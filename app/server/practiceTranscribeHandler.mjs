@@ -1,26 +1,37 @@
 // POST /api/practice/transcribe — isolated prototype (owner approval, #69
-// 7290678852). Turns ONE spoken Practice answer into raw text.
+// 7290678852; live owner test approved in #70 7291141964, hardened per #69
+// 7291142897). Turns ONE spoken Practice answer into raw text.
+// Every gate below fails CLOSED: if anything is missing, no paid call is made.
 //  - Off unless PRACTICE_TRANSCRIBE_ENABLED=true. Never served on the live
-//    pilot host. Requires a valid pilot session where pilot access is enforced.
-//  - Body: the raw recording (audio/mp4 or audio/webm), at most 1 MB, and an
-//    X-Recording-Ms header of at most 30 000. Nothing else is accepted: no
-//    verse, reference or expected text, so the transcript can never be steered
-//    toward the KJV wording. Grading runs on the raw transcript, client-side.
+//    pilot host. Only on an access-enforced deployment, and only for the OWNER:
+//    owner Basic credentials or an owner-issued `verify` session. Invite and
+//    link (participant) sessions are refused.
+//  - Body: the raw recording, audio/mp4 only, at most 1 MB. Its duration is
+//    read SERVER-SIDE from the MP4 container and must be <= 30 s (+1 s
+//    encoder slack); X-Recording-Ms is only a pre-check. A recording whose
+//    duration cannot be established is refused.
+//  - No verse, reference or expected text is accepted or sent, so the
+//    transcript can never be steered toward the KJV wording. Grading runs on
+//    the raw transcript, client-side.
 //  - Audio is held in memory for this request only, never written to disk,
 //    Blob storage or logs. Logs hold bytes, ms, model and status only.
-//  - Cost: each call reserves maxMs of audio at the VERIFIED per-minute price
-//    (PILOT_MODEL_PRICING_JSON[model].transcriptionUsdPerMinute) against the
-//    pilot's paid budget; with no verified price it refuses (503). Separate
-//    hard caps: PRACTICE_TRANSCRIBE_MAX_DAILY (default 300, max 300) and
-//    PRACTICE_TRANSCRIBE_MAX_PER_SESSION (default 60, max 60).
-import {withPilotService,reserveProviderCall,redisEval,LIMIT_SCRIPT,session,pilotEnforced} from './pilotSecurity.mjs';
+//  - Cost: whisper-1 only (other models need new approval). EVERY provider
+//    attempt, retries included, reserves 31 s at the VERIFIED per-minute price
+//    (PILOT_MODEL_PRICING_JSON[model].transcriptionUsdPerMinute) against
+//    (a) a CUMULATIVE test ledger that never resets: $2 and 300 attempts, and
+//    (b) the pilot's paid daily/monthly budget.
+//    Separate request caps: 300/day and 60/session. Env can lower, never raise.
+import {withPilotService,reserveProviderCall,providerContextActive,redisEval,LIMIT_SCRIPT,session,pilotEnforced,ownerAuthorized} from './pilotSecurity.mjs';
 import {pilotHostname} from './pilotCapabilities.mjs';
 import {openAIRequest} from './openaiService.mjs';
 import {sendJson} from './httpUtils.mjs';
+import {mp4DurationMs} from './audioDuration.mjs';
 
-export const TRANSCRIBE_LIMITS=Object.freeze({maxBytes:1_000_000,maxMs:30_000,minBytes:1_000});
-export const TRANSCRIBE_MODELS=Object.freeze(['whisper-1','gpt-4o-mini-transcribe','gpt-4o-transcribe']);
-const TYPES=new Map([['audio/mp4','answer.m4a'],['audio/webm','answer.webm']]);
+export const TRANSCRIBE_LIMITS=Object.freeze({maxBytes:1_000_000,maxMs:30_000,maxVerifiedMs:31_000,minBytes:1_000});
+export const TRANSCRIBE_MODELS=Object.freeze(['whisper-1']);
+// Cumulative ceiling for the whole approved owner test (#70 7291141964).
+export const TEST_LEDGER=Object.freeze({maxAttempts:300,maxMicros:2_000_000,prefix:'{jeremiah-pilot-v1}:practice-transcribe:ledger:v1:',ttlSeconds:10*365*24*3600});
+const TYPES=new Map([['audio/mp4','answer.m4a']]);
 // Fixed, general KJV vocabulary only (spelling help for archaic forms). It
 // names no verse and no doctrinal claim; a test keeps every practice line out.
 export const TRANSCRIBE_VOCABULARY='KJV English: thee, thou, thy, thine, ye, hath, shalt, saith, unto, doth, art, wherefore, begotten.';
@@ -28,12 +39,20 @@ export const TRANSCRIBE_VOCABULARY='KJV English: thee, thou, thy, thine, ye, hat
 export const transcribeEnabled=(env=process.env)=>env.PRACTICE_TRANSCRIBE_ENABLED==='true';
 export function transcribeModel(env=process.env){const m=env.PRACTICE_TRANSCRIBE_MODEL||'whisper-1';return TRANSCRIBE_MODELS.includes(m)?m:null;}
 const cap=(env,name,fallback,max)=>{const v=env[name];if(v===undefined||v==='')return fallback;const n=Number(v);return Number.isSafeInteger(n)&&n>0?Math.min(n,max):null;};
+const fail=(status,code)=>Object.assign(new Error(code),{status,code});
 
-// Conservative reservation in micro-dollars: the full 30 s cap, rounded up.
+// Conservative reservation in micro-dollars: the full verified cap, rounded up.
 export function transcriptionReservation(model,env=process.env){
  let price;try{price=JSON.parse(env.PILOT_MODEL_PRICING_JSON||'{}')[model]?.transcriptionUsdPerMinute;}catch{/* invalid JSON */}
- if(!(Number.isFinite(price)&&price>0&&price<=0.1))throw Object.assign(new Error('Verified transcription pricing is required.'),{status:503,code:'pricing_not_configured'});
- return Math.ceil(price*(TRANSCRIBE_LIMITS.maxMs/60000)*1e6);
+ if(!(Number.isFinite(price)&&price>0&&price<=0.1))throw fail(503,'pricing_not_configured');
+ return Math.ceil(Number((price*1e6*TRANSCRIBE_LIMITS.maxVerifiedMs/60000).toFixed(3)));
+}
+
+// Owner only: Basic owner credentials, or a `verify` session (issued only after
+// owner Basic auth). Requires an enforced deployment and signed sessions.
+export function ownerOnly(req,{enforced=pilotEnforced,owner=ownerAuthorized,sessionOf=session}={}){
+ if(!enforced())return false;
+ return owner(req)||sessionOf(req)?.scope==='verify';
 }
 
 function mediaType(req){const t=String(req.headers?.['content-type']||'').split(';')[0].trim().toLowerCase();return TYPES.has(t)?t:null;}
@@ -50,32 +69,44 @@ export async function readAudioBody(req,maxBytes=TRANSCRIBE_LIMITS.maxBytes){
  });
 }
 
-// Separate prototype caps, checked atomically before any provider call.
-async function reservePracticeCaps(env,s,evalFn){
+// Request caps, checked atomically before any provider call.
+async function reservePracticeCaps(env,sessionId,evalFn){
  const daily=cap(env,'PRACTICE_TRANSCRIBE_MAX_DAILY',300,300),perSession=cap(env,'PRACTICE_TRANSCRIBE_MAX_PER_SESSION',60,60);
- if(!daily||!perSession)throw Object.assign(new Error('caps misconfigured'),{status:503});
+ if(!daily||!perSession)throw fail(503,'caps_misconfigured');
  const day=new Date().toISOString().slice(0,10),prefix='{jeremiah-pilot-v1}:practice-transcribe:';
- const rejected=await evalFn(LIMIT_SCRIPT,[prefix+'day:'+day,prefix+'session:'+(s?.id||'local')],[daily,172800,1,perSession,86400,1]);
- if(rejected)throw Object.assign(new Error('cap'),{status:429});
+ const rejected=await evalFn(LIMIT_SCRIPT,[prefix+'day:'+day,prefix+'session:'+sessionId],[daily,172800,1,perSession,86400,1]);
+ if(rejected)throw fail(429,'cap');
+}
+// Cumulative ledger, charged once per PROVIDER ATTEMPT (so retries count).
+export async function reserveLedger(env,costMicros,evalFn){
+ const attempts=cap(env,'PRACTICE_TRANSCRIBE_TEST_MAX_ATTEMPTS',TEST_LEDGER.maxAttempts,TEST_LEDGER.maxAttempts);
+ const cents=cap(env,'PRACTICE_TRANSCRIBE_TEST_BUDGET_CENTS',TEST_LEDGER.maxMicros/10000,TEST_LEDGER.maxMicros/10000);
+ if(!attempts||!cents)throw fail(503,'ledger_misconfigured');
+ const rejected=await evalFn(LIMIT_SCRIPT,[TEST_LEDGER.prefix+'attempts',TEST_LEDGER.prefix+'micros'],[attempts,TEST_LEDGER.ttlSeconds,1,cents*10000,TEST_LEDGER.ttlSeconds,costMicros]);
+ if(rejected)throw fail(429,'test_ceiling');
 }
 
 const log=(fields)=>console.info(JSON.stringify({event:'practice_transcribe',...fields}));
 
-export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=redisEval,reserve=reserveProviderCall,request=openAIRequest}={}){
+export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=redisEval,reserve=reserveProviderCall,request=openAIRequest,isOwner=ownerOnly,hasBudgetContext=providerContextActive,sessionOf=session}={}){
  return async function handle(req,res){
   if(pilotHostname(req)){sendJson(res,404,{error:'Not found.'});return;}
   if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed'});return;}
   if(!transcribeEnabled(env)){sendJson(res,503,{error:'Voice transcription is off.',fallback:'tap'});return;}
+  if(!isOwner(req)){sendJson(res,403,{error:'Voice transcription is limited to the owner test.',fallback:'tap'});return;}
   const model=transcribeModel(env);
-  if(!model||!env.OPENAI_API_KEY){sendJson(res,503,{error:'Voice transcription is not configured.',fallback:'tap'});return;}
-  const type=mediaType(req),ms=Number(req.headers?.['x-recording-ms']);
-  if(!type){sendJson(res,415,{error:'Unsupported recording type.'});return;}
-  if(!Number.isFinite(ms)||ms<=0||ms>TRANSCRIBE_LIMITS.maxMs){sendJson(res,413,{error:'Recording is too long.'});return;}
+  if(!model||!env.OPENAI_API_KEY||!hasBudgetContext()){sendJson(res,503,{error:'Voice transcription is not configured.',fallback:'tap'});return;}
+  const type=mediaType(req),claimed=Number(req.headers?.['x-recording-ms']);
+  if(!type){sendJson(res,415,{error:'Unsupported recording type.',fallback:'tap'});return;}
+  if(!Number.isFinite(claimed)||claimed<=0||claimed>TRANSCRIBE_LIMITS.maxMs){sendJson(res,413,{error:'Recording is too long.'});return;}
   let audio;
   try{audio=await readAudioBody(req);}catch(e){sendJson(res,e.status===413?413:400,{error:e.status===413?'Recording is too large.':'Could not read the recording.'});return;}
   if(audio.length<TRANSCRIBE_LIMITS.minBytes){sendJson(res,400,{error:'Recording is empty.'});return;}
+  const ms=mp4DurationMs(audio);
+  if(!ms){log({status:422,bytes:audio.length,model,category:'duration_unverified'});sendJson(res,422,{error:'Could not verify the recording length.',fallback:'tap'});return;}
+  if(ms>TRANSCRIBE_LIMITS.maxVerifiedMs){log({status:413,bytes:audio.length,ms,model});sendJson(res,413,{error:'Recording is too long.'});return;}
   let cost;
-  try{cost=transcriptionReservation(model,env);await reservePracticeCaps(env,pilotEnforced()?session(req):null,evalFn);}
+  try{cost=transcriptionReservation(model,env);await reservePracticeCaps(env,sessionOf(req)?.id||'owner',evalFn);}
   catch(e){log({status:e.status===429?429:503,bytes:audio.length,ms,model});sendJson(res,e.status===429?429:503,{error:e.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is not configured.',fallback:'tap'});return;}
   const form=new FormData();
   form.append('model',model);
@@ -83,15 +114,17 @@ export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=re
   form.append('response_format','json');
   form.append('prompt',TRANSCRIBE_VOCABULARY);
   form.append('file',new Blob([audio],{type}),TYPES.get(type));
+  // Runs before EACH provider attempt: cumulative ledger first, then the pilot budget.
+  const reserveAttempt=async()=>{await reserveLedger(env,cost,evalFn);await reserve({costMicros:cost});};
   try{
-   const response=await request('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY},body:form},{service:'practice-transcribe',fetcher,reserve:()=>reserve({costMicros:cost})});
+   const response=await request('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY},body:form},{service:'practice-transcribe',fetcher,reserve:reserveAttempt});
    const data=await response.json();
    const text=typeof data?.text==='string'?data.text.replace(/\s+/g,' ').trim().slice(0,2000):'';
    log({status:200,bytes:audio.length,ms,model});
    sendJson(res,200,{text});
   }catch(e){
-   log({status:503,bytes:audio.length,ms,model,category:e?.code||'failed'});
-   sendJson(res,e?.status===429?429:503,{error:'Voice transcription is temporarily unavailable. Tap Answer or type.',fallback:'tap'});
+   log({status:e?.status===429?429:503,bytes:audio.length,ms,model,category:e?.code||'failed'});
+   sendJson(res,e?.status===429?429:503,{error:e?.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is temporarily unavailable. Tap Answer or type.',fallback:'tap'});
   }finally{audio=null;}
  };
 }

@@ -69,6 +69,9 @@ export function providerReservation(body){
  const upperInputTokens=Buffer.byteLength(body,'utf8')+2048;
  return Math.ceil(upperInputTokens*prices.inputUsdPerMillion+request.max_output_tokens*prices.outputUsdPerMillion);
 }
+// True only inside withPilotService on an enforced deployment, i.e. when paid
+// calls are actually charged against the pilot budget.
+export const providerContextActive=()=>Boolean(context.getStore());
 export function remainingProviderTime(){return Math.max(0,Math.min(20_000,(context.getStore()?.deadline||Date.now()+20_000)-Date.now()));}
 // costMicros: a caller that prices its own request (audio transcription is
 // billed per minute, not per JSON token) passes a verified upper bound.

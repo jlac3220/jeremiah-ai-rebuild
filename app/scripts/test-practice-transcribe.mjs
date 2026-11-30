@@ -6,7 +6,9 @@ import {EventEmitter} from 'node:events';
 import {CAPTURE_DEFAULTS,FRAME_MS,createEndpointer} from '../src/core/practice/voiceEndpointer.js';
 import {DEFAULTS as SPIKE} from '../public/mic-spike/spikeCore.js';
 import {AUDIO_CONSTRAINTS,createWebVoiceCapture,createServerTranscriber,createCaptureListener,persistentMicWanted} from '../src/features/practice/persistentVoice.js';
-import {createTranscribeHandler,TRANSCRIBE_VOCABULARY,TRANSCRIBE_LIMITS,transcriptionReservation} from '../server/practiceTranscribeHandler.mjs';
+import {createTranscribeHandler,TRANSCRIBE_VOCABULARY,TRANSCRIBE_LIMITS,TEST_LEDGER,transcriptionReservation,ownerOnly} from '../server/practiceTranscribeHandler.mjs';
+import {mp4DurationMs} from '../server/audioDuration.mjs';
+import {openAIRequest} from '../server/openaiService.mjs';
 import {OG1_PRACTICE_LINES,OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
 import {createPracticeController} from '../src/core/practice/practiceController.js';
 
@@ -108,20 +110,35 @@ await test('activation: off by default; ?mic=persistent or the iOS build flag tu
 });
 
 // ---- server endpoint (fakes only) ----
-function req({method='POST',host='preview.vercel.app',type='audio/mp4',ms='4000',bytes=5000,headers={}}={}){
+// Minimal MP4 writer for tests. fragmented=true mimics Safari MediaRecorder:
+// mvhd/mdhd durations 0, real length only in moof/trun sample durations.
+const box=(type,...parts)=>{const body=Buffer.concat(parts.map(p=>Buffer.isBuffer(p)?p:Buffer.from(p)));const h=Buffer.alloc(8);h.writeUInt32BE(8+body.length);h.write(type,4,'latin1');return Buffer.concat([h,body]);};
+const u32=(...n)=>{const b=Buffer.alloc(4*n.length);n.forEach((v,i)=>b.writeUInt32BE(v>>>0,i*4));return b;};
+function mp4(ms,{fragmented=true,scale=48000,pad=5000}={}){
+ const total=Math.round(ms*scale/1000),n=Math.ceil(total/1024),dur=fragmented?0:total;
+ const mvhd=box('mvhd',u32(0,0,0,1000,fragmented?0:Math.round(ms)),Buffer.alloc(80));
+ const mdhd=box('mdhd',u32(0,0,0,scale,dur),Buffer.alloc(4));
+ const moov=box('moov',mvhd,box('trak',box('mdia',mdhd)),...(fragmented?[box('mvex',box('trex',u32(0,1,1,0,0,0)))]:[]));
+ const frags=[];
+ if(fragmented){let left=total;while(left>0){const k=Math.min(n,50);const durs=[];for(let i=0;i<k&&left>0;i++){const d=Math.min(1024,left);durs.push(d);left-=d;}
+  frags.push(box('moof',box('traf',box('tfhd',u32(0x020000,1)),box('trun',u32(0x000100,durs.length),u32(...durs)))));}}
+ return Buffer.concat([box('ftyp','M4A ',u32(0)),moov,...frags,box('mdat',Buffer.alloc(pad,1))]);
+}
+function req({method='POST',host='preview.vercel.app',type='audio/mp4',ms='4000',audio=mp4(4000),bytes,headers={}}={}){
+ const body=bytes===undefined?audio:Buffer.alloc(bytes,1);
  const r=new EventEmitter();
- r.method=method;r.headers={host,'content-type':type,'x-recording-ms':ms,'content-length':String(bytes),...headers};
- setImmediate(()=>{r.emit('data',Buffer.alloc(bytes,1));r.emit('end');});return r;
+ r.method=method;r.headers={host,'content-type':type,'x-recording-ms':ms,'content-length':String(body.length),...headers};
+ setImmediate(()=>{r.emit('data',body);r.emit('end');});return r;
 }
 function res(){const r={statusCode:0,headers:{},body:'',setHeader(k,v){this.headers[k]=v;},end(b){this.body=b||'';this.done=true;},writeHead(s){this.statusCode=s;}};return r;}
 const PRICES=JSON.stringify({'whisper-1':{transcriptionUsdPerMinute:0.006}});
 const ENV={PRACTICE_TRANSCRIBE_ENABLED:'true',OPENAI_API_KEY:'sk-test',PILOT_MODEL_PRICING_JSON:PRICES};
-function rig(env=ENV,{capHit=0}={}){
+function rig(env=ENV,{capHit=0,owner=true,context=true,request}={}){
  const seen={forms:[],reserves:[],evals:[]};
- const handler=createTranscribeHandler({env,
-  evalFn:async(script,keys,args)=>{seen.evals.push({keys,args});return capHit;},
+ const handler=createTranscribeHandler({env,isOwner:()=>owner,hasBudgetContext:()=>context,sessionOf:()=>({id:'s1',scope:'verify'}),
+  evalFn:async(script,keys,args)=>{seen.evals.push({keys,args});return typeof capHit==='function'?capHit(keys):capHit;},
   reserve:async o=>{seen.reserves.push(o);},
-  request:async(url,opts,meta)=>{await meta.reserve();seen.forms.push(opts.body);seen.url=url;return new Response(JSON.stringify({text:'  Hear,  O Israel  '}),{status:200});}});
+  request:request||(async(url,opts,meta)=>{await meta.reserve();seen.forms.push(opts.body);seen.url=url;return new Response(JSON.stringify({text:'  Hear,  O Israel  '}),{status:200});})});
  return {handler,seen};
 }
 const json=r=>JSON.parse(r.body);
@@ -134,10 +151,54 @@ await test('endpoint: off by default (kill switch) and never on the live pilot h
 });
 await test('endpoint: hard limits on type, length and size, before any paid call',async()=>{
  const {handler,seen}=rig();
- for(const [opts,status] of [[{type:'audio/wav'},415],[{ms:'30001'},413],[{ms:'abc'},413],[{bytes:1_000_001},413],[{bytes:10},400],[{method:'GET'},405]]){
+ for(const [opts,status] of [[{type:'audio/wav'},415],[{type:'audio/webm'},415],[{ms:'30001'},413],[{ms:'abc'},413],[{bytes:1_000_001},413],[{bytes:10},400],[{method:'GET'},405]]){
   const r=res();await handler(req(opts),r);assert.equal(r.statusCode,status,JSON.stringify(opts));
  }
  assert.equal(seen.forms.length,0);assert.equal(seen.reserves.length,0);
+});
+await test('owner only: participants, unauthenticated and non-enforced deployments are refused before any call',async()=>{
+ for(const [owner,context,status] of [[false,true,403],[true,false,503]]){
+  const {handler,seen}=rig(ENV,{owner,context});const r=res();await handler(req(),r);
+  assert.equal(r.statusCode,status);assert.equal(seen.forms.length+seen.reserves.length+seen.evals.length,0);
+ }
+ const yes=()=>true,no=()=>false;
+ assert.equal(ownerOnly({},{enforced:no,owner:yes,sessionOf:()=>({scope:'verify'})}),false,'never without enforced access');
+ assert.equal(ownerOnly({},{enforced:yes,owner:no,sessionOf:()=>({scope:'invite'})}),false,'invite session refused');
+ assert.equal(ownerOnly({},{enforced:yes,owner:no,sessionOf:()=>({scope:'link'})}),false,'link session refused');
+ assert.equal(ownerOnly({},{enforced:yes,owner:no,sessionOf:()=>null}),false);
+ assert.equal(ownerOnly({},{enforced:yes,owner:no,sessionOf:()=>({scope:'verify'})}),true);
+ assert.equal(ownerOnly({},{enforced:yes,owner:yes,sessionOf:()=>null}),true);
+});
+await test('duration is read from the MP4 itself, not the header (fragmented Safari-style and plain)',async()=>{
+ for(const ms of [800,4000,29_500])assert.ok(Math.abs(mp4DurationMs(mp4(ms))-ms)<=25,'fragmented '+ms);
+ assert.ok(Math.abs(mp4DurationMs(mp4(12_000,{fragmented:false}))-12_000)<=25,'plain');
+ assert.equal(mp4DurationMs(Buffer.alloc(5000,1)),null,'not an MP4');
+ assert.equal(mp4DurationMs(mp4(4000).subarray(0,200)),null,'truncated header');
+ const {handler,seen}=rig();
+ let r=res();await handler(req({ms:'4000',audio:mp4(45_000)}),r);
+ assert.equal(r.statusCode,413,'header says 4 s, audio is 45 s');
+ r=res();await handler(req({bytes:5000}),r);
+ assert.equal(r.statusCode,422,'unverifiable length is refused');
+ assert.equal(seen.forms.length+seen.evals.length,0);
+});
+await test('cumulative ceiling ($2 / 300 attempts, never resets) is charged per attempt, retries included',async()=>{
+ assert.equal(TEST_LEDGER.maxAttempts,300);assert.equal(TEST_LEDGER.maxMicros,2_000_000);
+ let calls=0;const seenEval=[];
+ const fakeFetch=async()=>{calls++;return calls===1?new Response('{}',{status:503}):new Response(JSON.stringify({text:'ok'}),{status:200});};
+ const {handler,seen}=rig(ENV,{capHit:keys=>{seenEval.push(keys);return 0;},request:(url,opts,meta)=>openAIRequest(url,opts,{...meta,fetcher:fakeFetch,sleep:async()=>{}})});
+ const warn=console.warn;console.warn=()=>{};const r=res();try{await handler(req(),r);}finally{console.warn=warn;}
+ assert.equal(r.statusCode,200);assert.equal(calls,2);
+ const ledger=seen.evals.filter(e=>e.keys[0].includes(':ledger:'));
+ assert.equal(ledger.length,2,'one ledger charge per provider attempt');
+ assert.deepEqual(ledger[0].args,[300,TEST_LEDGER.ttlSeconds,1,2_000_000,TEST_LEDGER.ttlSeconds,3100]);
+ assert.ok(!ledger[0].keys.some(k=>/\d{4}-\d{2}/.test(k)),'ledger keys carry no day/month: no reset');
+ assert.equal(seen.reserves.length,2,'pilot budget also charged per attempt');
+ const over=rig(ENV,{capHit:keys=>keys[0].includes(':ledger:')?1:0});const r2=res();await over.handler(req(),r2);
+ assert.equal(r2.statusCode,429);assert.equal(over.seen.forms.length,0);assert.equal(over.seen.reserves.length,0);
+ const raised=rig({...ENV,PRACTICE_TRANSCRIBE_TEST_MAX_ATTEMPTS:'1000',PRACTICE_TRANSCRIBE_TEST_BUDGET_CENTS:'5000'});await raised.handler(req(),res());
+ const a=raised.seen.evals.find(e=>e.keys[0].includes(':ledger:')).args;assert.deepEqual([a[0],a[3]],[300,2_000_000],'env cannot raise the ceiling');
+ const other=rig({...ENV,PRACTICE_TRANSCRIBE_MODEL:'gpt-4o-mini-transcribe'});const r3=res();await other.handler(req(),r3);
+ assert.equal(r3.statusCode,503,'only whisper-1 is approved');
 });
 await test('endpoint: no verified price means no call; caps are 300/day and 60/session',async()=>{
  const {handler,seen}=rig({...ENV,PILOT_MODEL_PRICING_JSON:'{}'});const r=res();await handler(req(),r);
@@ -147,7 +208,7 @@ await test('endpoint: no verified price means no call; caps are 300/day and 60/s
  assert.deepEqual([capped.seen.evals[0].args[0],capped.seen.evals[0].args[3]],[300,60]);
  const raised=rig({...ENV,PRACTICE_TRANSCRIBE_MAX_DAILY:'5000',PRACTICE_TRANSCRIBE_MAX_PER_SESSION:'999'});await raised.handler(req(),res());
  assert.deepEqual([raised.seen.evals[0].args[0],raised.seen.evals[0].args[3]],[300,60],'env cannot raise the caps');
- assert.equal(transcriptionReservation('whisper-1',ENV),3000,'30 s at $0.006/min = $0.003 reserved per call');
+ assert.equal(transcriptionReservation('whisper-1',ENV),3100,'31 s at $0.006/min = $0.0031 reserved per attempt');
 });
 await test('endpoint: forwards only audio + fixed settings; returns raw text; logs no words or audio',async()=>{
  const {handler,seen}=rig();const logs=[];const orig=console.info;console.info=m=>logs.push(m);
@@ -157,7 +218,7 @@ await test('endpoint: forwards only audio + fixed settings; returns raw text; lo
  const form=seen.forms[0];
  assert.deepEqual([...form.keys()].sort(),['file','language','model','prompt','response_format']);
  assert.equal(form.get('prompt'),TRANSCRIBE_VOCABULARY);assert.equal(form.get('model'),'whisper-1');
- assert.deepEqual(seen.reserves,[{costMicros:3000}]);
+ assert.deepEqual(seen.reserves,[{costMicros:3100}]);
  assert.equal(logs.length,1);assert.deepEqual(Object.keys(JSON.parse(logs[0])).sort(),['bytes','event','model','ms','status']);
  assert.ok(!logs[0].includes('Hear'));
 });
