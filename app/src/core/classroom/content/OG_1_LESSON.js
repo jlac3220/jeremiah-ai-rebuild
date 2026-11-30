@@ -2,6 +2,7 @@ import { deepenOG1 } from './OG_1_deeper.js';
 import { alignAuthoredOrRegenerate } from './standardsDrivenLesson.js';
 import { curriculumContentRegistry, CURRICULUM_STUDIES } from './curriculumContent.js';
 import { OG1_MISCONCEPTIONS } from './og1Misconceptions.js';
+import { discussionCriterion } from '../answerGuidance.js';
 const base = curriculumContentRegistry['OG.1.1.18'];
 const study = CURRICULUM_STUDIES.find(s=>s.id==='OG');
 const standards = study.standards.filter(s=>s.domain===1);
@@ -24,7 +25,10 @@ const nt=[
 const incarnation=[verse('John 1:1','In the beginning was the Word, and the Word was with God, and the Word was God.','KJV. Read through verse 14: the Word became flesh.'),verse('Matthew 28:19','baptizing them in the name of the Father, and of the Son, and of the Holy Ghost:','KJV excerpt. Compare the command with Acts 2:38 in its full setting.'),verse('Acts 2:38','Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,','KJV excerpt. Peter’s apostolic instruction names Jesus Christ.'),verse('Luke 22:42','Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done.','KJV. Jesus’ prayer is real; his humanity must not be erased.')];
 const show=(id,title,teaching,scripture,next,visual,extra={})=>({id,type:'teach',stageId:'truth',phase:'Show me',title,teaching,scripture,next:{continue:next},visual,...extra});
 const match=(id,title,prompt,items,options,next,standardId,extra={})=>({id,type:'scenario',stageId:'checkpoint',phase:'Guide me',title,prompt,teaching:['Make the connections yourself. After you check, we will look at the reasoning behind each connection. You can revise the ones that need another look.'],interaction:{type:'match',items,options},next:{strong:next,partial:id,weak:id},standardIds:[standardId],evidenceIds:[],...extra});
-const attempt=(id,title,prompt,standard,next,scripture)=>({id,type:'free_response',stageId:'checkpoint',phase:'Let me try',title,prompt,teaching:['Use your own explanation. The support drawer is available if you need it; opening it makes this a supported attempt. A fresh attempt without support is needed to establish independent understanding.'],standardIds:[standard.id],assessmentCriteria:standard.evidence.map(e=>e.text),evidenceIds:standard.evidence.map(e=>`${standard.id}:evidence-${e.level}`),scripture,next:{strong:next,partial:id,weak:id}});
+// Discussion rubric: criteria are the standard's evidence text verbatim; a
+// criterion that asks for quotation gets the referenced-paraphrase note
+// (answerGuidance.js). shema-recite stays an exact KJV recall check.
+const attempt=(id,title,prompt,standard,next,scripture)=>({id,type:'free_response',stageId:'checkpoint',phase:'Let me try',title,prompt,teaching:['Use your own explanation. The support drawer is available if you need it; opening it makes this a supported attempt. A fresh attempt without support is needed to establish independent understanding.'],standardIds:[standard.id],assessmentCriteria:standard.evidence.map(e=>discussionCriterion(e.text)),evidenceIds:standard.evidence.map(e=>`${standard.id}:evidence-${e.level}`),scripture,next:{strong:next,partial:id,weak:id}});
 // Blueprint OG.1.1.18 — independent, non-AI KJV recall before exegesis.
 // The verse is deliberately omitted from this move's scripture payload so it
 // cannot appear on the screen while the learner is recalling it.
@@ -55,7 +59,7 @@ const moves=[
   {id:'one',label:'is one LORD',answer:'confession',explanation:'The confession concerns who God is, not just agreement within a group.'}
  ],[{id:'confession',label:'Confesses God’s oneness'},{id:'summons',label:'Calls Israel to listen'},{id:'identity',label:'Identifies the covenant God'}],'shema-try',standards[0].id),
  shemaRecall,
- ({...attempt('shema-try','Explain the anchor', 'Explain what the one LORD confession means in its covenant setting, including shema, echad, and why verse 5 follows verse 4. A friend suggests that “one flesh” in Genesis 2:24 proves that Deuteronomy 6:4 means multiple divine persons. Evaluate that reasoning using context, Isaiah 44:6, and Jesus’ words in Mark 12:29.',standards[0],'isaiah-show',[shema,mark,...isaiah.slice(0,2),...nt.slice(0,2)]),assessmentCriteria:standards[0].evidence.slice(1).map(e=>e.text),evidenceIds:standards[0].evidence.slice(1).map(e=>standards[0].id+':evidence-'+e.level)}),
+ ({...attempt('shema-try','Explain the anchor', 'Explain what the one LORD confession means in its covenant setting, including shema, echad, and why verse 5 follows verse 4. A friend suggests that “one flesh” in Genesis 2:24 proves that Deuteronomy 6:4 means multiple divine persons. Evaluate that reasoning using context, Isaiah 44:6, and Jesus’ words in Mark 12:29.',standards[0],'isaiah-show',[shema,mark,...isaiah.slice(0,2),...nt.slice(0,2)]),assessmentCriteria:standards[0].evidence.slice(1).map(e=>discussionCriterion(e.text)),evidenceIds:standards[0].evidence.slice(1).map(e=>standards[0].id+':evidence-'+e.level)}),
  show('isaiah-show','The witness stand',[
   'Isaiah 43 calls for witnesses. The issue is not which rival deity deserves first place. The LORD declares that no God was formed before him and none will follow. The later declarations add “beside me” and “none else.” Together they exclude rivals across time and alongside God.',
   'Watch the three directions in the visual: before, beside, after. These are a way to organize the words, not a picture of God. Isaiah 45 also connects the one God to salvation for all the earth.',
