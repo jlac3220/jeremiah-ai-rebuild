@@ -92,24 +92,16 @@
 .og2-voice[data-input=type]{justify-items:start;text-align:left;gap:2px}
 .og2-voice[data-input=type] .og2-voice-help{margin:0;color:var(--voice-quiet);font:450 .9rem/1.5 var(--font-body)}
 .og2-voice[data-input=type] .og2-voice-switch{padding-left:0}
-/* After a recording: quiet actions; details only when useful or asked for. */
+/* After a recording: Re-record only (the lesson's Check button submits). */
 .og2-voice-review{display:grid;gap:8px;margin:10px 0 0;color:#263e59;font:450 .92rem/1.5 var(--font-body)}
 .og2-voice-review p{margin:0}
 .og2-voice-review-actions{display:flex;flex-wrap:wrap;gap:8px}
-.og2-voice-review-actions button,.og2-voice-flags button,.og2-voice-tidy button{min-height:44px;padding:8px 14px;border:1px solid #c9d3e6;border-radius:999px;background:#fff;color:var(--og-ink,#1c344d);font:600 .88rem var(--font-body);cursor:pointer;touch-action:manipulation}
-.og2-voice-review button:focus-visible,.og2-voice-more summary:focus-visible,.og2-voice-original summary:focus-visible{outline:3px solid #e2a83a;outline-offset:2px}
-.og2-voice-tidy,.og2-voice-flags{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--desk-line)}
-.og2-voice-tidy p{flex:1 1 16em}
-.og2-voice-quiet{color:#5a6b80}
-.og2-voice-flags{display:block;color:#4a3a12}
-.og2-voice-flags strong{font-size:.82rem}
-.og2-voice-flags ul{margin:4px 0;padding-left:20px}.og2-voice-flags button{min-height:36px;padding:4px 12px;margin-top:4px}
+.og2-voice-review-actions button{min-height:44px;padding:8px 14px;border:1px solid #c9d3e6;border-radius:999px;background:#fff;color:var(--og-ink,#1c344d);font:600 .88rem var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-review button:focus-visible{outline:3px solid #e2a83a;outline-offset:2px}
+.og2-voice-flags{color:#4a3a12;font-size:.88rem}
 .og2-voice-review-notice{color:#1c344d;font-weight:600}
-.og2-voice-more>summary,.og2-voice-original>summary{min-height:44px;display:flex;align-items:center;color:#3449a8;font-weight:600;cursor:pointer;list-style-position:inside}
-.og2-voice-more[open]{display:grid;gap:6px}
-.og2-voice-original ol{margin:6px 0;padding-left:20px}.og2-voice-original li{display:grid;gap:2px;margin-bottom:6px}
-.og2-voice-original li span{font-size:.82rem;color:#5a6b80}.og2-voice-original li[data-removed] q{text-decoration:line-through;color:#6b7a8c}
-.og2-voice-original small{color:#5a6b80}
+/* A same-sound word waiting for the next words while listening. */
+.og2-voice-processing{letter-spacing:.1em}
 /* Confirmation before grading a spoken answer. */
 .og2-voice-confirm{display:grid;gap:10px;margin:16px 0 0;padding:18px;border-radius:14px;background:#f6f3ea;color:#263e59;font:450 .95rem/1.5 var(--font-body)}
 .og2-voice-confirm h3{margin:0;font:700 1.05rem/1.3 var(--font-body);color:#1c344d}

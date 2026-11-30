@@ -138,10 +138,38 @@ assert.match(core,/replace\(\/\\b\(\?:won\|1\)\\s\+\(god\|lord\)\\b\/g, "one \$1
 // 7. Typed answers are never normalized: only the speech hook calls it.
 const workspace=fs.readFileSync(new URL('../src/features/classroom/OG1ResponseWorkspace.jsx',import.meta.url),'utf8');
 const hook=fs.readFileSync(new URL('../src/features/classroom/useSpeechDictation.js',import.meta.url),'utf8');
-assert.match(workspace,/useSpeechDictation\(\{[^}]*normalize\}/,'normalizer goes to the speech hook only');
+assert.match(workspace,/useSpeechDictation\(\{[^}]*normalize,normalizeLive\}/,'normalizers go to the speech hook only');
 assert.doesNotMatch(workspace,/onChange=\{event=>onChange\(normalize/,'typing is not normalized');
 assert.doesNotMatch(workspace,/referenceText=[^\n]*expectedText/,'the recall answer key is never passed as context');
 assert.match(hook,/heard:heardText,shown:tidied\.text/,'take keeps raw and shown text');
 assert.doesNotMatch(fs.readFileSync(new URL('../src/core/classroom/transcriptNormalization.js',import.meta.url),'utf8'),/fetch\(|import\s.*openai/i,'local only, no paid dependency');
+
+// 8. Live transcription while recording (owner direction, Nov 30 2026; real iPhone
+//    screenshot "Here owe Israel the Lord our God is one Lord" for Deut 6:4).
+const {normalizeLiveTranscript:L}=await import('../src/core/classroom/transcriptNormalization.js');
+const deut={referenceText:''};
+assert.equal(N('Here owe Israel the Lord our God is one Lord',deut).text,'Hear, O Israel the Lord our God is one Lord','owe → O in the call to hear');
+assert.equal(N('here owe israel the lord our god is won lord',deut).text,'Hear, O Israel the Lord our God is one Lord');
+assert.equal(N('We owe him our lives',deut).text,'We owe him our lives','owe as a verb stays');
+assert.equal(N('I owe Israel nothing',deut).text,'I owe Israel nothing','owe before a name but not in a call to hear stays');
+assert.equal(N('Here Israel the Lord our God is one Lord',deut).text,'Hear Israel the Lord our God is one Lord','omitted O is never inserted');
+assert.equal(N('Here owe Israel the Lord our God is three Lords',deut).text,'Hear, O Israel the Lord our God is three Lords','incorrect theology is not corrected');
+assert.equal(N('Here owe Israel the Lord our God is a Lord',deut).text,'Hear, O Israel the Lord our God is a Lord','wrong word stays wrong');
+// Streaming: no raw "Here"/"owe" is ever shown; an undecided word is held, then appears once, spelled.
+const stream=[['','Here'],['','Here owe'],['','Here owe Israel'],['Here owe Israel the Lord','our God is'],['Here owe Israel the Lord our God is','won'],['Here owe Israel the Lord our God is won Lord','']];
+const seen=stream.map(([f,p])=>L(f,p,deut));
+for(const view of seen){assert.doesNotMatch(view.committed+' '+view.live,/\b(Here|here|owe|won)\b/,'no misleading raw homophone shown live');assert.ok(sameSpokenWords([view.committed,view.live].join(' ').trim(),[view.committed,view.live].join(' ').trim()));}
+assert.deepEqual(seen.map(v=>v.held),[true,true,false,false,true,false],'held only while the deciding words are missing');
+assert.equal(seen[2].live,'Hear, O Israel');
+assert.equal(seen.at(-1).committed,'Hear, O Israel the Lord our God is one Lord');
+// Committed text only grows by whole words (no flicker of words already in the box).
+for(let i=1;i<seen.length;i++)assert.ok(seen[i].committed.startsWith(seen[i-1].committed),'committed text never rewrites earlier words: '+i);
+// Shown words are always a prefix of the heard words: nothing invented, reordered or completed.
+for(const [f,p] of stream){const v=L(f,p,deut);const shown=[v.committed,v.live].filter(Boolean).join(' ');const heard=[f,p].filter(Boolean).join(' ');const k=shown?shown.split(' ').length:0;assert.ok(sameSpokenWords(heard.split(' ').slice(0,k).join(' '),shown),'prefix of heard words: '+heard);}
+// Multi-sentence open answer: both sentences normalized, learner uncertainty kept.
+const open2=L('I think the shema says here owe Israel the Lord our God is one Lord. Maybe it means God is won Lord','',{referenceText:'Explain why Deuteronomy 6:4 matters.'});
+assert.equal(open2.committed,'I think the shema says hear, O Israel the Lord our God is one Lord. Maybe it means God is one Lord');
+assert.equal(N('I am not sure. I think it is here in Mark twelve',deut).text,'I am not sure. I think it is here in Mark twelve','"here" (place) and uncertainty kept');
+assert.equal(N('I owe it all to him. He is here',deut).text,'I owe it all to him. He is here');
 
 console.log('OG.1 transcript normalization checks passed');

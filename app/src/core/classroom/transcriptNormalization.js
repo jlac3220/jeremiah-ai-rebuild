@@ -21,7 +21,9 @@
 const SOUND_GROUPS=[
  ['hear','here'],
  ['one','won','1'],
- ['o','oh'],
+ // "owe" only ever becomes O in a call to hear ("Here owe Israel", real iPhone
+ // test, Nov 30 2026); "we owe him" has no vocative and stays.
+ ['o','oh','owe'],
  ['israel','isreal','isrel'],
  ['whole','hole'],
  ['holy','wholly'],
@@ -55,7 +57,7 @@ const RULES={
  hear(p,n,nn,pp){
   // "here O Israel", "here ye", "ears to here" → hear. "is here", "came here" stay.
   if(HERE_AFTER_SAFE.has(p))return null;
-  if(n==='o'||n==='oh'){return VOCATIVE_NEXT.has(nn)?'hear':null;}
+  if(GROUP_OF.get(n)===2){return VOCATIVE_NEXT.has(nn)?'hear':null;}
   if(n==='ye')return 'hear';
   // Recognizers often drop the "O": "Here Israel, the Lord..." is still the
   // call to hear. Only at the start of a clause and only before a name being
@@ -77,6 +79,9 @@ const RULES={
  },
  israel(){return 'israel';},
 };
+// How many following words each rule reads. While recording, a word this close
+// to the end of what has been heard may still change, so it is held back.
+const LOOKAHEAD_FOR_GROUP=new Map([[0,2],[1,1],[2,1]]);
 const RULE_FOR_GROUP=new Map([[0,RULES.hear],[1,RULES.one],[2,RULES.o],[3,RULES.israel]]);
 
 // Names capitalized whenever heard. "god" is capitalized only when not
@@ -128,6 +133,14 @@ export function normalizeSpokenTranscript(raw,{referenceText='',sentenceStart=tr
  const source=String(raw??'');
  const list=tokens(source);
  if(!list.length)return {raw:source,text:source.trim(),changes:[]};
+ const {out,changes}=normalizeTokens(list,{referenceText,sentenceStart});
+ // No closing full stop is added: the learner often keeps speaking or typing.
+ return {raw:source,text:out.filter(token=>token!==null).join(' '),changes};
+}
+
+// Token-aligned core: out[i] is the shown form of list[i] (null when merged
+// into the previous token, e.g. the "38" of "2:38").
+function normalizeTokens(list,{referenceText='',sentenceStart=true}={}){
  const pairs=referenceBigrams(referenceText);
  const out=[...list],changes=[];
  const note=(index,from,to,reason)=>{if(from!==to)changes.push({index,from,to,reason});};
@@ -186,9 +199,45 @@ export function normalizeSpokenTranscript(raw,{referenceText='',sentenceStart=tr
  }
  // Report each spelling change as finally shown (after capitals/punctuation).
  for(const change of changes)if((change.reason==='sound'||change.reason==='spelling')&&out[change.index])change.to=out[change.index];
- const kept=out.filter(token=>token!==null);
- // No closing full stop is added: the learner often keeps speaking or typing.
- return {raw:source,text:kept.join(' '),changes};
+ return {out,changes};
+}
+
+/**
+ * Live view while the learner is still speaking (owner direction, Nov 30 2026:
+ * no misleading raw text such as "Here owe Israel" on screen while listening).
+ * The whole session so far (final + not-yet-final words) is normalized together,
+ * so a final word is spelled using the words that follow it. A same-sound word
+ * whose rule still needs words that have not arrived yet is HELD: it and
+ * everything after it are not shown as text; `held` tells the caller to show a
+ * brief "…" instead. When the next words arrive it appears once, already
+ * spelled, so the screen does not flip "Here" → "Hear".
+ * Never adds, removes, reorders or completes words. Pure and synchronous: the
+ * caller derives it from the newest recognizer event, so no stale result can
+ * overwrite a newer one.
+ * @returns {{committed:string, live:string, held:boolean, changes:Array}}
+ *   committed: settled final words, safe to write into the answer box;
+ *   live: settled words after that (not yet final), for the one-line preview.
+ */
+export function normalizeLiveTranscript(finalText,pendingText,{referenceText='',sentenceStart=true}={}){
+ const finals=tokens(finalText),pending=tokens(pendingText),list=[...finals,...pending];
+ if(!list.length)return {committed:'',live:'',held:false,changes:[]};
+ const {out,changes}=normalizeTokens(list,{referenceText,sentenceStart});
+ // First index that might still change once more words arrive.
+ let cut=list.length;
+ for(let i=0;i<list.length;i++){
+  const key=bare(list[i]);
+  const group=GROUP_OF.get(key);
+  if(group===undefined||MISSPELLINGS[key])continue;
+  const need=LOOKAHEAD_FOR_GROUP.get(group)||0;
+  if(list.length-1-i<need){cut=i;break;}
+ }
+ // A Bible reference split at the cut ("Acts 2" | "38") waits too.
+ while(cut>0&&cut<list.length&&out[cut]===null)cut--;
+ const shown=index=>out.slice(0,index).filter(token=>token!==null).join(' ');
+ const committedEnd=Math.min(cut,finals.length);
+ const committed=shown(committedEnd);
+ const live=out.slice(committedEnd,cut).filter(token=>token!==null).join(' ');
+ return {committed,live,held:cut<list.length,changes:changes.filter(change=>change.index<cut)};
 }
 
 // Words only, for invariant checks: every word of the result must be the

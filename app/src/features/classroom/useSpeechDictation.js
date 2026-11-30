@@ -157,11 +157,22 @@ const countWords=text=>String(text||'').trim().split(/\s+/).filter(Boolean).leng
 // `normalize(raw,{sentenceStart})` returns {text,changes}: contextual
 // spelling/punctuation of the words heard (transcriptNormalization.js). It is
 // applied only to what the microphone produced, never to typed text.
+// `normalizeLive(final,pending,{sentenceStart})` returns {committed,live,held}:
+// the same normalization applied while the learner is still speaking, with any
+// same-sound word that still depends on words not yet heard held back.
 const asIs=raw=>({text:raw,changes:[]});
-export default function useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize=asIs}){
+const liveAsIs=(finalText,pending)=>({committed:finalText,live:pending,held:false});
+export default function useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize=asIs,normalizeLive=liveAsIs}){
  const [mode,setMode]=useState('detecting');
  const [status,setStatus]=useState('idle');
  const [interim,setInterim]=useState('');
+ const [held,setHeld]=useState(false);
+ // Re-record (owner direction, Nov 30 2026): a fresh attempt replaces the
+ // answer instead of adding to it. The previous answer is kept here until the
+ // new attempt produces words; any failure puts it back.
+ const restoreRef=useRef(null);
+ const failedRef=useRef(false);
+ const [recovered,setRecovered]=useState(false);
  const [elapsed,setElapsed]=useState(0);
  const [issue,setIssueState]=useState(null);
  const onIssueRef=useRef(onIssue);
@@ -186,6 +197,8 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
  const onTakeRef=useRef(onTake);
  const normalizeRef=useRef(normalize);
  useEffect(()=>{normalizeRef.current=normalize||asIs;},[normalize]);
+ const normalizeLiveRef=useRef(normalizeLive);
+ useEffect(()=>{normalizeLiveRef.current=normalizeLive||liveAsIs;},[normalizeLive]);
  const disabledRef=useRef(disabled);
  useEffect(()=>{draftRef.current=value||'';},[value]);
  useEffect(()=>{onChangeRef.current=onChange;},[onChange]);
@@ -196,6 +209,14 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
 
  const clearTimer=useCallback(()=>{if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}if(forceRef.current){clearTimeout(forceRef.current);forceRef.current=null;}},[]);
  const commit=useCallback(text=>{if(disabledRef.current)return;draftRef.current=text;onChangeRef.current?.(text);},[]);
+ // A fresh attempt that failed or heard nothing: put the previous answer back.
+ const restorePrevious=useCallback(()=>{
+  const previous=restoreRef.current;restoreRef.current=null;
+  if(previous===null)return false;
+  if(draftRef.current!==previous)commit(previous);
+  setRecovered(Boolean(previous.trim()));
+  return true;
+ },[commit]);
  const stop=useCallback(()=>{
   const recognition=recognitionRef.current;
   if(!recognition)return;
@@ -217,15 +238,17 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
  // A phone call, app switch or screen lock interrupts listening; keep the words.
  useEffect(()=>{
   if(typeof document==='undefined')return undefined;
-  const onHide=()=>{if(document.visibilityState==='hidden'&&recognitionRef.current)stop();};
+  const onHide=()=>{if(document.visibilityState==='hidden'&&recognitionRef.current){failedRef.current=true;stop();}};
   document.addEventListener('visibilitychange',onHide);
   return ()=>document.removeEventListener('visibilitychange',onHide);
  },[stop]);
 
- const tidy=useCallback(raw=>raw?normalizeRef.current(raw,{sentenceStart:startsSentence(baseRef.current)}).text:raw,[]);
  const begin=useCallback((Recognition,mode,base=draftRef.current,retry=true)=>{
   if(disabledRef.current||recognitionRef.current)return false;
-  setIssue(null);setInterim('');setElapsed(0);
+  setIssue(null);setInterim('');setHeld(false);setElapsed(0);
+  failedRef.current=false;
+  // A fresh attempt clears the box at once so old words are never mistaken for new ones.
+  if(restoreRef.current!==null&&draftRef.current!==base)commit(base);
   baseRef.current=base;draftRef.current=base;sessionRef.current={finalText:'',pending:''};limitRef.current=null;
   const recognition=new Recognition();
   recognition.lang=LANG;recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
@@ -249,7 +272,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
     recognitionRef.current=null;
     try{recognition.abort?.();}catch{/* ignore */}
     if(!retriedRef.current&&retry){retriedRef.current=true;setStatus('idle');beginRef.current?.(Recognition,mode,base,false);return;}
-    clearTimer();setStatus('idle');setNotReady(true);
+    clearTimer();setStatus('idle');setNotReady(true);restorePrevious();
     const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
    },READY_TIMEOUT_MS);
   };
@@ -266,24 +289,42 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
     session.finalText=limitWords(session.finalText,limit);
     session.pending=limitWords(session.pending,Math.max(0,limit-finalWords));
    }
-   if(session.finalText!==sessionRef.current.finalText)commit(joinDictation(baseRef.current,tidy(session.finalText)));
+   // Words are spelled in context as they arrive (Hear, O Israel), and a
+   // same-sound word still waiting on the next words is held back as "…"
+   // rather than shown as raw recognizer text. Derived from this event alone,
+   // so an older event can never overwrite a newer one.
+   const live=normalizeLiveRef.current(session.finalText,session.pending,{sentenceStart:startsSentence(baseRef.current)});
+   const next=joinDictation(baseRef.current,live.committed);
+   if(live.committed&&next!==draftRef.current)commit(next);
    sessionRef.current=session;
-   setInterim(limit===null?session.pending:'');
+   setInterim(limit===null?live.live:'');setHeld(limit===null&&live.held);
   };
   recognition.onerror=event=>{
    const kind=classifyRecognitionError(event.error);
    if(!kind)return;
+   failedRef.current=true;
    setIssue(kind);
    if(kind==='missing')diagnoseAudioCapture().then(found=>{if(found!=='failed')setIssue(found);});
   };
   const finish=ended=>{
    if(recognitionRef.current!==ended)return;
-   clearTimer();clearReady();setInterim('');
+   clearTimer();clearReady();setInterim('');setHeld(false);
    // Safari can end with words still marked non-final; keep them for review.
    const {finalText,pending}=sessionRef.current;
    const heardText=[finalText,pending].filter(Boolean).join(' ');
    const tidied=heardText?normalizeRef.current(heardText,{sentenceStart:startsSentence(baseRef.current)}):{text:'',changes:[]};
-   if(pending||tidied.text!==tidy(finalText))commit(joinDictation(baseRef.current,tidied.text));
+   // A fresh attempt that failed (error, interruption) or heard nothing gives
+   // the previous answer back, and is not recorded as a take.
+   const fresh=restoreRef.current!==null;
+   if(fresh&&(!heardText||failedRef.current)){
+    sessionRef.current={finalText:'',pending:''};limitRef.current=null;restorePrevious();
+    setStatus('idle');recognitionRef.current=null;
+    const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
+    return;
+   }
+   restoreRef.current=null;
+   const finalAnswer=joinDictation(baseRef.current,tidied.text);
+   if(heardText&&finalAnswer!==draftRef.current)commit(finalAnswer);
    const heard=Boolean(heardText);
    // `heard` is the raw recognizer text, kept for comparison and undo.
    if(heard)onTakeRef.current?.({id:startedAt,before:baseRef.current,after:joinDictation(baseRef.current,tidied.text),heard:heardText,shown:tidied.text,changes:tidied.changes,seconds:Math.round((Date.now()-startedAt)/1000),mode});
@@ -300,9 +341,9 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   recognitionRef.current=recognition;stoppedRef.current=false;
   if(retry)retriedRef.current=false;
   setNotReady(false);setStatus('starting');
-  try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');setIssue('failed');return false;}
+  try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');restorePrevious();setIssue('failed');return false;}
   return true;
- },[clearTimer,clearReady,commit,stop,setIssue,tidy]);
+ },[clearTimer,clearReady,commit,stop,setIssue,restorePrevious]);
  useEffect(()=>{beginRef.current=begin;},[begin]);
 
  // Check a permission the learner already refused before starting, so the
@@ -325,11 +366,14 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   if(disabledRef.current||recognitionRef.current)return true;
   return false;
  },[setIssue]);
- const start=useCallback(async()=>{
+ // start({fresh:true}) is Re-record: the new words replace the answer.
+ const start=useCallback(async({fresh=false}={})=>{
   const Recognition=recognitionClass();
   if(!Recognition||!['on-device','browser-service'].includes(mode)||disabled||recognitionRef.current||status==='permission')return false;
-  const base=draftRef.current;// the answer at the moment of the tap
-  if(await blocked())return false;
+  setRecovered(false);
+  const base=fresh?'':draftRef.current;// the answer at the moment of the tap
+  if(await blocked())return false;// nothing has changed yet: the answer stays
+  restoreRef.current=fresh?draftRef.current:null;
   return begin(Recognition,mode,base);
  },[mode,disabled,begin,blocked,status]);
  // Resolve 'on-device-unknown' on tap. Returns true if recording started.
@@ -344,7 +388,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   if(await blocked())return 'blocked';
   return begin(recognitionClass(),'on-device',base)||'blocked';
  },[mode,start,begin,blocked]);
- return {mode,startOrProbe,status,listening:['listening','starting','processing'].includes(status),ready:status==='listening',askingPermission:status==='permission',notReady,interim,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
+ return {mode,startOrProbe,status,listening:['listening','starting','processing'].includes(status),ready:status==='listening',askingPermission:status==='permission',notReady,interim,held,recovered,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
   reportIssue:setIssue,clearIssue:()=>setIssue(null),clearNotReady:()=>setNotReady(false),start,stop,stopAndFlush,redetect,
   isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle'),
   // Replace the answer immediately (remove/retry a take) so a new take starts from it.

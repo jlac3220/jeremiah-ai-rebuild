@@ -102,7 +102,10 @@ const ui=fs.readFileSync(new URL('../src/features/classroom/OG1VoiceResponse.jsx
 const workspace=fs.readFileSync(new URL('../src/features/classroom/OG1ResponseWorkspace.jsx',import.meta.url),'utf8');
 assert.ok(ui.includes('Speak your answer')&&ui.includes('aria-live="polite"')&&ui.includes('aria-pressed'));
 const reviewUi=fs.readFileSync(new URL('../src/features/classroom/OG1VoiceReview.jsx',import.meta.url),'utf8');
-assert.ok(reviewUi.includes('Read my answer back to me'),'Read-back kept, under More options');
+// Review is Check (the lesson's own button) or Re-record; no extra choices (owner direction, Nov 30 2026).
+assert.ok(reviewUi.includes('>Re-record<'),'Re-record offered after a recording');
+for(const gone of ['Remove last recording','Record it again','Use the exact words heard','More options','Clear my answer','Keep one copy','Compare with what the microphone heard'])assert.ok(!reviewUi.includes(gone),'Removed from review: '+gone);
+assert.ok(/onRerecord=\{\(\)=>\{setBoxRequested\(false\);speech\.start\(\{fresh:true\}\);\}\}/.test(workspace),'Re-record is a fresh attempt that replaces the answer');
 assert.ok(ui.includes('data-phase')&&ui.includes('Getting the microphone ready'),'Listening is shown only after the recognizer is ready');
 assert.ok(workspace.includes('<OG1VoiceResponse')&&(workspace.match(/<textarea/g)||[]).length===1,'Transcript lands in the one editable textbox');
 assert.ok(/const showBox=effectiveInput==='type'\|\|Boolean\(\(value\|\|''\)\.trim\(\)\)/.test(workspace)&&workspace.includes('{showBox&&<>'),'Voice-primary: no empty box until words exist or typing is chosen');

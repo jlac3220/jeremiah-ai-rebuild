@@ -64,7 +64,7 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,input
    </button>
    <p id={textareaId+'-voice-status'} className="og2-voice-status" role="status" aria-live="polite">{statusText}</p>
    {/* One reserved line for live words or a hint, so the transcript box below never jumps. */}
-   <p className={speech.notReady&&!speech.listening?'og2-voice-hint':'og2-voice-interim'} aria-hidden={speech.notReady&&!speech.listening?undefined:'true'}>{speech.notReady&&!speech.listening?NOT_READY_MESSAGE:tail(speech.interim)}</p>
+   <p className={speech.notReady&&!speech.listening?'og2-voice-hint':'og2-voice-interim'} aria-hidden={speech.notReady&&!speech.listening?undefined:'true'}>{speech.notReady&&!speech.listening?NOT_READY_MESSAGE:<>{tail(speech.interim)}{speech.listening&&speech.held&&<span className="og2-voice-processing">{speech.interim?' …':'…'}</span>}</>}</p>
    {speech.error&&<p className="og2-voice-error" role="alert">{speech.error}</p>}
   </div>
   <div className="og2-voice-links">

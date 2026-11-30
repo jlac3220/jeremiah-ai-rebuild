@@ -72,7 +72,7 @@ const fakeSpeech=()=>{
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  assert.equal(await speak.getAttribute('aria-pressed'),'true');
  assert.match(await page.locator('.og2-voice-status').textContent(),/Listening · 0:0\d/);
- await say('Hear O Israel',false);await page.locator('.og2-voice-interim',{hasText:'Hear O Israel'}).waitFor();
+ await say('Hear O Israel',false);await page.locator('.og2-voice-interim',{hasText:'Hear, O Israel'}).waitFor();
  await say('Hear O Israel the Lord our God',true);
  await say('is one',false);
  assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God');
@@ -105,33 +105,41 @@ const fakeSpeech=()=>{
  await page.evaluate(()=>{window.__speech.finalOnStop=false;});
  console.log('PASS submit while recording: recording stops, final words kept, confirmed, one submission.');
 
- // 3a. Contextual spelling of what was said (here→hear, won→one, Isreal→Israel), shown and undoable; typing untouched.
+ // 3a. Live contextual transcription (real iPhone screenshot, Nov 30: "Here owe Israel ..."): the
+ //     raw homophones are never shown while listening; an undecided word waits as "…".
  await seed('shema-recite');
+ await page.evaluate(()=>{window.__live=[];new MutationObserver(()=>{const el=document.querySelector('.og2-voice-interim');const box=document.querySelector('textarea');window.__live.push((el?.textContent||'')+' | '+(box?.value||''));}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});});
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
- await say('here oh isreal the lord our god is won lord',true);
- await speak.click();await page.locator('.og2-voice-tidy').waitFor();
- assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord','Same-sound spellings resolved before the learner reviews');
- assert.match(await page.locator('.og2-voice-tidy').textContent(),/“here” → “Hear”.*“oh” → “O”.*“isreal” → “Israel”.*“won” → “one”.*No words added, removed or reordered/);
- if(process.env.SHOT)await page.locator('.og2-voice-review').screenshot({path:process.env.SHOT});
- await page.locator('.og2-voice-more>summary').click();await page.locator('.og2-voice-original>summary').click();
- assert.match(await page.locator('.og2-voice-original li').last().textContent(),/here oh isreal the lord our god is won lord.*Shown as: Hear, O Israel/,'Raw transcript kept beside the shown text');
- await page.getByRole('button',{name:'Use the exact words heard'}).click();
- assert.equal(await box.inputValue(),'Here oh isreal the lord our god is won lord','Undo restores the exact recognizer words');
- assert.equal(await page.locator('.og2-voice-tidy').count(),0);
+ await say('Here',false);await page.locator('.og2-voice-processing').waitFor();
+ assert.equal((await page.locator('.og2-voice-interim').textContent()).trim(),'…','"Here" alone is held, not shown raw');
+ await say('Here owe',false);
+ await say('Here owe Israel',false);await page.locator('.og2-voice-interim',{hasText:'Hear, O Israel'}).waitFor();
+ await say('Here owe Israel the Lord our God is',true);
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is','Final words land in the box already spelled');
+ await say('won',false);await page.locator('.og2-voice-processing').waitFor();
+ await say('won Lord',false);
+ await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord');
+ const live=await page.evaluate(()=>window.__live);
+ assert.ok(live.length>3&&live.every(t=>!/\b(Here|here|owe|won)\b/.test(t)),'No raw homophone ever on screen: '+live.filter(t=>/\b(Here|here|owe|won)\b/.test(t)).join(' / '));
+ // Review is the editable box, Re-record, and the lesson's Check button. No extra choices.
+ for(const gone of ['Use the exact words heard','Remove last recording','Record it again','Clear my answer'])assert.equal(await page.getByRole('button',{name:gone}).count(),0,'Removed: '+gone);
+ assert.equal(await page.locator('.og2-voice-more').count(),0,'No "More options"');
+ assert.equal(await page.getByRole('button',{name:'Re-record'}).count(),1);
+ assert.equal(await page.getByRole('button',{name:'I’d rather type'}).count(),1,'Typing still reachable');
+ if(process.env.SHOT)await page.locator('.og2-writing-desk').screenshot({path:process.env.SHOT});
+ assert.equal(await page.locator('.og2-teacher').count(),0,'Nothing graded before Check');
  await box.fill('here o israel the lord our god is won lord');
  assert.equal(await box.inputValue(),'here o israel the lord our god is won lord','Typed text is never normalized');
- console.log('PASS contextual spelling: same-sound fixes shown, raw kept, one-tap undo, typing untouched.');
- // 3b. Real iPhone retest (Nov 30): Safari delivered "Here Israel ..." with no "O", still unfinalized
- //     at Stop (Safari often ends this way). "Hear" from context; "O" is never inserted.
+ console.log('PASS live transcription: homophones spelled in context while listening, undecided words held, simple review.');
+ // 3b. "Here Israel" with no "O", still unfinalized at Stop: "Hear" from context; "O" is never inserted.
+ //     A wrong answer stays wrong.
  await seed('shema-recite');
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
- await say('Here Israel the Lord our God is one Lord',false);
- await speak.click();await page.locator('.og2-voice-tidy').waitFor();
- assert.equal(await box.inputValue(),'Hear Israel the Lord our God is one Lord','Hear fixed, missing O left missing');
- assert.match(await page.locator('.og2-voice-tidy').textContent(),/“Here” → “Hear”/);
- await page.locator('.og2-voice-more>summary').click();await page.locator('.og2-voice-original>summary').click();
- assert.match(await page.locator('.og2-voice-original li').last().textContent(),/Here Israel the Lord our God is one Lord.*Shown as: Hear Israel/);
- console.log('PASS iPhone retest transcript: "Here Israel" shown as "Hear Israel", no "O" inserted, raw kept.');
+ await say('Here Israel the Lord our God is a Lord',false);
+ await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
+ assert.equal(await box.inputValue(),'Hear Israel the Lord our God is a Lord','Hear fixed, missing O left missing, wrong word kept');
+ console.log('PASS omitted O not inserted; incorrect answer unchanged.');
 
  // 3b. Trailing speech after Stop (TV, talking to someone) is not added.
  await seed('isaiah-try');
@@ -141,32 +149,45 @@ const fakeSpeech=()=>{
  await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
  assert.equal(await box.inputValue(),'The Lord is the first and the last','Words heard after Stop are dropped');
  await page.evaluate(()=>{window.__speech.lateWords='';window.__speech.finalOnStop=false;});
- // Background speech inside the recording: learner removes the last recording explicitly.
- await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
- await say('turn that TV down please',true);
- await speak.click();await page.locator('.og2-voice-review').waitFor();
- assert.equal(await box.inputValue(),'The Lord is the first and the last turn that TV down please');
- await page.getByRole('button',{name:'Remove last recording'}).click();
- assert.equal(await box.inputValue(),'The Lord is the first and the last','Only the last recording is removed');
- // Retry: remove and record again in one tap.
- await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();await say('besides me there is no God',true);await speak.click();await page.locator('.og2-voice-review').waitFor();
- await page.getByRole('button',{name:'Record it again'}).click();
+ // Re-record: a fresh attempt that REPLACES the answer (multi-sentence), not graded until Check.
+ const gumBefore=await page.evaluate(()=>window.__speech.gum);
+ await page.getByRole('button',{name:'Re-record'}).click();
  await page.locator('.og2-voice[data-state=listening]').waitFor();
- await say('beside me there is no God',true);await speak.click();await page.locator('.og2-voice-review').waitFor();
- assert.equal(await box.inputValue(),'The Lord is the first and the last beside me there is no God');
- // The original transcript is kept for comparison, including removed takes.
- await page.locator('.og2-voice-more>summary').click();await page.locator('.og2-voice-original>summary').click();
- const heard=await page.locator('.og2-voice-original li').allTextContents();
- assert.equal(heard.length,4);
- assert.match(heard[1],/^Removed · .*turn that TV down please/);
- assert.match(heard[2],/^Removed · .*besides me there is no God/);
- // Delete: clear needs two taps.
- await page.getByRole('button',{name:'Clear my answer'}).click();
- assert.notEqual(await box.inputValue(),'');
- await page.getByRole('button',{name:'Tap again to clear the whole answer'}).click();
+ assert.equal(await box.count(),0,'Old words cleared at once during a fresh attempt');
+ await say('The Lord is the first and the last. Beside him there is no God.',true);
+ await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last. Beside him there is no God.','Re-record replaces, does not append');
+ assert.equal(await page.evaluate(()=>window.__speech.gum),gumBefore,'Re-record asks for no new permission');
+ assert.equal(await page.locator('.og2-teacher').count(),0,'Re-record never grades');
+ // Re-record that hears nothing: the previous answer comes back.
+ await page.getByRole('button',{name:'Re-record'}).click();
+ await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await speak.click();await page.locator('.og2-voice-review-notice').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last. Beside him there is no God.','Nothing heard: previous answer kept');
+ // Re-record refused by the browser's speech service: previous answer back, typing offered.
+ await page.evaluate(()=>{window.__speech.deny=true;});
+ await page.getByRole('button',{name:'Re-record'}).click();
+ await page.locator('.og2-voice-error').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last. Beside him there is no God.','Re-record denied: previous answer kept');
+ await page.evaluate(()=>{window.__speech.deny=false;});
+ await page.getByRole('button',{name:'Try voice again'}).click();await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await speak.click();await page.locator('.og2-voice[data-phase=idle]').waitFor();
+ // Re-record that fails part-way (microphone lost): the previous answer comes back, typing takes over.
+ await page.getByRole('button',{name:'Re-record'}).click();
+ await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await say('half a new',false);
+ await page.evaluate(()=>{const r=window.__speech.instances.at(-1);r.onerror({error:'network'});r.ended=true;r.onend();});
+ await page.locator('.og2-voice-error').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last. Beside him there is no God.','Failure: previous answer recovered');
+ await page.getByRole('button',{name:'Try voice again'}).click();
+ await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await speak.click();await page.locator('.og2-voice[data-phase=idle]').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last. Beside him there is no God.','Retry after failure keeps the answer');
+ // Clearing the box by hand returns to the microphone, no empty box.
+ await box.fill('');
  assert.equal(await box.count(),0,'Cleared answer returns to the microphone, no empty box');
  assert.equal(await page.locator('.og2-voice-status').textContent(),'Tap to answer');
- console.log('PASS trailing/background speech: dropped after Stop; remove, retry, clear; originals kept.');
+ console.log('PASS re-record: replaces, multi-sentence, no new permission, no grading; nothing heard or failure keeps the previous answer.');
 
  // 3c. Safari never fires onend: Stop still unlocks the textbox and keeps the words.
  await seed('isaiah-try');
@@ -180,31 +201,24 @@ const fakeSpeech=()=>{
  await page.evaluate(()=>{window.__speech.noEnd=false;});
  console.log('PASS stuck recognizer: forced finish, textbox editable, no late writes.');
 
- // 3d. Multiple recitations: flagged, never silently removed; learner may keep one copy.
+ // 3d. Multiple recitations: a quiet hint, never removed silently. Check after reviewing is the
+ //     explicit submission; only the words in the box are graded.
  await seed('shema-recite');
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  await say('Hear O Israel the Lord our God is one Lord Hear O Israel the Lord our God is one Lord',true);
  await speak.click();await page.locator('.og2-voice-flags').waitFor();
  assert.match(await page.locator('.og2-voice-flags').textContent(),/said “Hear, O Israel the Lord our God is one Lord” twice/);
- assert.equal((await box.inputValue()).split('Hear').length-1,2,'Flag does not change the answer');
- await page.getByRole('button',{name:'Keep one copy'}).click();
- assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord');
- // Reload: draft and originals survive in this tab, and confirmation is still required.
- await page.reload();await page.locator('.og2-voice').waitFor();
- assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord');
- assert.equal(await page.locator('.og2-voice-original li').count(),1);
- await page.locator('nav.ogp-controls button.ogp-action').click();
- await page.locator('.og2-voice-confirm').waitFor();
- // Keep editing returns to the box; an edit after confirming needs a new confirmation.
- await page.getByRole('button',{name:'Keep editing'}).click();
- assert.equal(await box.evaluate(el=>el===document.activeElement),true);
+ assert.equal((await box.inputValue()).split('Hear').length-1,2,'Hint does not change the answer');
  await box.fill('Hear O Israel the Lord our God is a Lord');
+ // Reload: draft survives in this tab.
+ await page.reload();await page.locator('.og2-voice').waitFor();
+ assert.equal(await box.inputValue(),'Hear O Israel the Lord our God is a Lord');
+ assert.equal(await page.locator('.og2-teacher').count(),0);
  await page.locator('nav.ogp-controls button.ogp-action').click();
- assert.equal(await page.locator('.og2-voice-confirm blockquote').textContent(),'Hear O Israel the Lord our God is a Lord');
- await page.getByRole('button',{name:'Yes, check this answer'}).click();
  await page.locator('.og2-teacher').waitFor();
- assert.equal((await stored()).experience.teachingDecision.decision.verdict,'weak','Only the confirmed text is graded');
- console.log('PASS repeats flagged with explicit fix; reload keeps draft, originals and the confirmation step.');
+ assert.equal(await page.locator('.og2-voice-confirm').count(),0,'Reviewed answer: Check submits once, no extra step');
+ assert.equal((await stored()).experience.teachingDecision.decision.verdict,'weak','Only the words in the box are graded');
+ console.log('PASS repeats hinted, reload keeps draft, Check after review submits the exact words.');
 
  // 3e. Typed-only answers keep the one-tap check (no regression).
  await seed('isaiah-try');await page.getByRole('button',{name:'I’d rather type'}).click();await box.fill('Typed only answer');

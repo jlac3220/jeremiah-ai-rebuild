@@ -3,7 +3,7 @@ import LessonIcon from '../../shared/lesson/LessonIcon';
 import OG1VoiceResponse from './OG1VoiceResponse';
 import OG1VoiceReview,{OG1VoiceConfirm} from './OG1VoiceReview';
 import {loadTakes,saveTakes} from './voiceTranscriptReview';
-import {normalizeSpokenTranscript} from '../../core/classroom/transcriptNormalization';
+import {normalizeLiveTranscript,normalizeSpokenTranscript} from '../../core/classroom/transcriptNormalization';
 import useSpeechDictation,{microphoneCapability} from './useSpeechDictation';
 import './OG1ResponseWorkspace.css';
 
@@ -51,7 +51,8 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  // answer is never passed in, so it cannot shape the transcript.
  const referenceText=[move.prompt,...(move.scripture||[]).map(s=>s?.text)].filter(Boolean).join(' ');
  const normalize=useCallback((raw,options)=>normalizeSpokenTranscript(raw,{...options,referenceText}),[referenceText]);
- const speech=useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize});
+ const normalizeLive=useCallback((finalText,pending,options)=>normalizeLiveTranscript(finalText,pending,{...options,referenceText}),[referenceText]);
+ const speech=useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize,normalizeLive});
  // Voice or typing, remembered for this tab. A microphone failure switches to
  // typing and focuses the box (a phone keyboard may still need a tap).
  const [inputMode,setInputModeState]=useState(()=>{try{return sessionStorage.getItem(INPUT_MODE_KEY)==='type'?'type':'voice';}catch{return 'voice';}});
@@ -68,15 +69,19 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  const [boxRequested,setBoxRequested]=useState(false);
  const showBox=effectiveInput==='type'||Boolean((value||'').trim())||boxRequested||confirming;
  async function chooseType(){await speech.stopAndFlush();setInputMode('type');focusBox();}
- // A spoken answer is graded only after the learner confirms the exact words.
- // Typed-only answers keep the existing one-tap check.
- const spoken=takes.some(take=>!take.removed);
+ // Nothing is graded until the learner taps the lesson's Check button. After a
+ // recording the editable transcript is on screen, so that tap is the explicit
+ // submission (owner direction, Nov 30 2026: review is submit or Re-record).
+ // Tapping Check WHILE recording would grade words not yet seen, so recording
+ // finishes first and the learner confirms those exact words once.
+ const confirmFlushedRef=useRef(false);
  function intercept(event){
   if(disabled)return;
   const button=event.target.closest?.('button.ogp-action');
   if(!button||button.disabled)return;
-  const needsConfirm=spoken&&Boolean((value||'').trim())&&confirmedRef.current!==value;
+  const needsConfirm=confirmFlushedRef.current&&Boolean((value||'').trim())&&confirmedRef.current!==value;
   if(!speech.isRecording()&&!needsConfirm)return;
+  confirmFlushedRef.current=true;
   event.preventDefault();event.stopPropagation();
   pendingButtonRef.current=button;
   // Submitting while recording: finish recording and write the last words
@@ -84,11 +89,11 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
   speech.stopAndFlush().then(()=>setConfirming(true));
  }
  function confirm(){
-  confirmedRef.current=value;setConfirming(false);
+  confirmedRef.current=value;confirmFlushedRef.current=false;setConfirming(false);
   const button=pendingButtonRef.current;pendingButtonRef.current=null;
   setTimeout(()=>{if(button?.isConnected&&!button.disabled)button.click();},30);
  }
- function keepEditing(){setConfirming(false);pendingButtonRef.current=null;document.getElementById(id+'-response')?.focus();}
+ function keepEditing(){confirmFlushedRef.current=false;setConfirming(false);pendingButtonRef.current=null;document.getElementById(id+'-response')?.focus();}
  function toggleSupport(){
   if(!supportOpen&&!feedback)onUseSupport?.();
   setSupportOpen(open=>!open);
@@ -107,10 +112,8 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
      placeholder={effectiveInput==='voice'?'Your words will appear here. Edit anything misheard.':recall?'Type the entire verse from memory…':'Type your explanation in your own words…'}/>
     <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':''}</span><span>Saved as you go</span></div>
     </>}
-    <OG1VoiceReview speech={speech} value={value||''} takes={takes} disabled={disabled||confirming} textareaId={id+'-response'}
-     onRemoved={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,removed:true}:take))}
-     onUntidied={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,untidied:true}:take))}
-     onRetry={()=>speech.start()}/>
+    <OG1VoiceReview speech={speech} value={value||''} takes={takes} disabled={disabled||confirming}
+     onRerecord={()=>{setBoxRequested(false);speech.start({fresh:true});}}/>
     {confirming&&!disabled&&<OG1VoiceConfirm value={value||''} onConfirm={confirm} onCancel={keepEditing}/>}
     <OG1TeacherFeedback feedback={feedback} move={move} onReadBible={onReadBible}/>
     <nav hidden={confirming&&!disabled} className="ogp-controls og2-workspace-actions" aria-label="Lesson moment navigation" onClickCapture={intercept}>{actions}</nav>
