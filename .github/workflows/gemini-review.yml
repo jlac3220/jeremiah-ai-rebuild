@@ -1,5 +1,5 @@
 # On-demand, independent Gemini reviewer (third collaborator).
-# DRAFT — not active until Jacob approves merging it to the default branch.
+# Merge to main approved by Jacob (recorded in #70, comment 7282081603).
 #
 # Trigger: the label `ask-gemini` added to an issue or PR by the repo owner,
 #          or a manual run (workflow_dispatch) for the one-off ping test.
@@ -84,11 +84,13 @@ jobs:
       - name: Load context
         id: load
         run: |
+          set -euo pipefail
+          delim="CTX_$(openssl rand -hex 16)"   # unguessable, so issue text can't end the block
           {
-            echo 'text<<CTX_EOF_7f3a'
+            echo "text<<$delim"
             cat context.txt
             echo
-            echo 'CTX_EOF_7f3a'
+            echo "$delim"
           } >> "$GITHUB_OUTPUT"
       - name: Run Gemini (no tools)
         id: gemini
@@ -96,6 +98,7 @@ jobs:
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           gemini_model: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          gemini_cli_version: '0.71.1'   # pinned; bump deliberately
           upload_artifacts: 'false'
           settings: |-
             {
