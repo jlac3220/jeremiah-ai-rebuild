@@ -66,6 +66,7 @@ const guardedFetcher=(perCase)=>async(url,options)=>{
 };
 
 const out=[];
+let stoppedEarly=null;
 for(const [id,moveId,learnerResponse] of chosen){
  const move=OG1.instructionalMoves.find(m=>m.id===moveId);
  if(!move)throw new Error('unknown move '+moveId);
@@ -76,11 +77,14 @@ for(const [id,moveId,learnerResponse] of chosen){
  row.droppedBySanitizer=[...(Array.isArray(row.rawEvidence)?row.rawEvidence:[]),...(Array.isArray(row.rawMisconceptions)?row.rawMisconceptions:[])].map(String).filter(x=>!row.evidence.includes(x)&&!row.misconceptions.includes(x));
  row.failures=d.source==='openai'?checkRow(id,row):['not graded by the model (source '+d.source+')'];
  out.push(row);
+ // Stop on the first row the model did not grade (HTTP error, timeout, bad
+ // reply): later rows would likely fail the same way, and nothing is retried.
+ if(d.source!=='openai'){stoppedEarly={afterRow:id,source:d.source};break;}
 }
 const byId=Object.fromEntries(out.map(r=>[r.id,r]));
 const pairs=checkPairs(byId);
 const failedRows=out.filter(r=>r.failures.length).map(r=>r.id);
 const failedPairs=pairs.filter(p=>p.failures.length).map(p=>p.pair.join('/'));
-console.log(JSON.stringify({commit:'see git rev-parse HEAD',model:process.env.JEREMIAH_OPENAI_MODEL_DEEP,paidRequests:sent,
+console.log(JSON.stringify({commit:'see git rev-parse HEAD',model:process.env.JEREMIAH_OPENAI_MODEL_DEEP,paidRequests:sent,stoppedEarly,
  summary:{rows:out.length,rowsPassing:out.length-failedRows.length,failedRows,pairs:pairs.length,failedPairs},pairs,results:out},null,1));
-if(out.some(r=>r.source!=='openai'))console.error('Some rows were NOT graded by the model (source != openai). Report them; do not rerun automatically.');
+if(stoppedEarly){console.error(`Stopped after row ${stoppedEarly.afterRow}: not graded by the model (source ${stoppedEarly.source}). ${chosen.length-out.length} rows not sent. Report it; do not rerun automatically.`);process.exitCode=1;}

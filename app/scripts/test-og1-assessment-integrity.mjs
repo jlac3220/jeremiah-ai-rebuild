@@ -246,5 +246,15 @@ for(const r of report.results){
  assert.ok(Array.isArray(r.failures));
 }
 assert.ok(report.summary.failedRows.includes('M-para'),'a partial reply fails the mastery expectation (the comparator is not a rubber stamp)');
+assert.equal(report.stoppedEarly,null);
+// Fake model that returns HTTP 429: the run must stop after the first row.
+const fail429=`globalThis.__og1TestFetch=async()=>new Response('{"error":{"message":"rate"}}',{status:429,headers:{'content-type':'application/json'}});`;
+const stopped=run({OG1_LIVE_CHECK_CONFIRM:'24',OPENAI_API_KEY:'fake',JEREMIAH_OPENAI_MODEL_DEEP:'unit'},['--import','data:text/javascript,'+encodeURIComponent(fail429)]);
+assert.equal(stopped.status,1,'an ungraded row exits non-zero');
+const stopReport=JSON.parse(stopped.stdout.slice(stopped.stdout.indexOf('{\n')));
+assert.equal(stopReport.paidRequests,1,'stops after the first failed request');
+assert.equal(stopReport.results.length,1);
+assert.ok(stopReport.stoppedEarly&&stopReport.stoppedEarly.source!=='openai');
+assert.match(stopped.stderr,/Stopped after row/);
 
 console.log(`OG.1 assessment integrity: ${ids.length} standard-quoted misconceptions (2 per standard); move-scoped misconception/evidence sanitizing with dedupe and empty-catalog handling; referenced-paraphrase rubric note and grader rule on discussion moves while shema-recite stays exact KJV recall; ${CASES.length}-row live validation set (${EQUIVALENT_PAIRS.length} equivalent pairs, all ${ids.length} misconceptions targeted) and its dry-run/fake-fetch harness verified offline (no paid calls).`);
