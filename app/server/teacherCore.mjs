@@ -3,6 +3,7 @@ import { classroomContentRegistry } from "../src/core/classroom/content/classroo
 
 import { evaluateTeachingChoice } from "../src/core/classroom/teacherLedEngine.js";
 import { DISCUSSION_GRADING_RULES, isDiscussionQuestion } from "../src/core/classroom/answerGuidance.js";
+import { applicableMisconceptions } from "../src/core/classroom/content/og1Misconceptions.js";
 
 const standards = classroomContentRegistry;
 
@@ -157,10 +158,15 @@ function extractOutputText(responseJson) {
   return "";
 }
 
-function sanitizeDecision(decision, content) {
+// Keeps only IDs the current move can legitimately produce: misconception IDs
+// from the catalog entries applicable to this move, and evidence IDs listed on
+// this move. Anything else (unknown, other-move, other-standard) is dropped.
+export function sanitizeDecision(decision, content, move) {
   const knownMisconceptions = new Set(
-    (content.brain?.misconceptions || []).map((item) => item.id)
+    applicableMisconceptions(content.brain?.misconceptions, move).map((item) => item.id)
   );
+  const moveEvidence = new Set(move?.evidenceIds || []);
+  const unique = (items) => [...new Set((Array.isArray(items) ? items : []).map(String))];
 
   return {
     verdict: ["strong", "partial", "weak"].includes(decision.verdict)
@@ -171,10 +177,10 @@ function sanitizeDecision(decision, content) {
       : "clarify",
     teacherMessage: String(decision.teacherMessage || "").slice(0, 900),
     followUpPrompt: String(decision.followUpPrompt || "").slice(0, 500),
-    misconceptionIds: (decision.misconceptionIds || []).filter((id) =>
+    misconceptionIds: unique(decision.misconceptionIds).filter((id) =>
       knownMisconceptions.has(id)
     ),
-    evidenceObserved: (decision.evidenceObserved || []).map(String).slice(0, 8),
+    evidenceObserved: unique(decision.evidenceObserved).filter((id) => moveEvidence.has(id)),
     source: "openai",
   };
 }
@@ -225,7 +231,9 @@ export async function teachWithJeremiah({
     "When the answer is strong, affirm specifically and deepen the connection in one or two sentences.",
     "If encounter memory is supplied, use it only when it genuinely helps: for example, reconnect a word the learner marked or a source they explored. Do not force a reference to it.",
     "Keep teacherMessage concise (normally under 110 words) and followUpPrompt under 45 words.",
-    "Only return misconception IDs that exist in the supplied standard.",
+    "Only return misconception IDs listed in standard.misconceptions; they are the ones that apply to this move. If that list is empty, return no misconception IDs.",
+    "Return a misconception ID only when the learner's own words assert that claim. A missing idea, an incomplete answer or a vague answer is a gap, not a misconception: teach toward the gap and return no ID for it.",
+    "Return only evidence IDs listed in currentMove.evidenceIds.",
     "Judge meaning, not spelling. Answers may be dictated: spelling, capitalization, punctuation and same-sound words (here/hear, won/one, Isreal/Israel) are never evidence of misunderstanding. Do not treat a misheard spelling as a wrong or missing idea, and do not credit an idea the learner did not express.",
     "When assessmentCriteria are supplied, assess every criterion by meaning, not by keyword presence. A verse citation alone does not show understanding. Give a strong verdict only when all criteria are demonstrated. Return the current evidence IDs only when their criteria are met. Otherwise identify the specific gap and teach toward it without writing the learner’s complete answer for them.",
     ...(isDiscussionQuestion(move) ? DISCUSSION_GRADING_RULES : []),
@@ -240,7 +248,7 @@ export async function teachWithJeremiah({
       scopeAndClarifications: content.coveredStandards?.filter(s=>move.standardIds?.includes(s.id)).map(s=>s.scope).join("\n") || content.sourceStandard?.scope || "",
       readinessEvidence: content.coveredStandards?.filter(s=>move.standardIds?.includes(s.id)).flatMap(s=>s.evidence) || content.sourceStandard?.evidence || [],
       requiredKnowledge: content.brain?.requiredKnowledge,
-      misconceptions: content.brain?.misconceptions,
+      misconceptions: applicableMisconceptions(content.brain?.misconceptions, move).map(({id,label,description})=>({id,label,description})),
       evidenceOfUnderstanding: content.brain?.evidenceOfUnderstanding,
       teacherGuardrails: content.brain?.teacherGuardrails,
     },
@@ -305,7 +313,7 @@ export async function teachWithJeremiah({
   const outputText = extractOutputText(responseJson);
 
   try {
-    const decision = sanitizeDecision(JSON.parse(outputText), content);
+    const decision = sanitizeDecision(JSON.parse(outputText), content, move);
     const hasObjectiveKey = (move.expectedChoiceIds || []).length > 0;
     if (hasObjectiveKey) {
       decision.verdict = deterministicVerdict(move, learnerResponse);

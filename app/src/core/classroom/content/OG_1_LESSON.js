@@ -1,6 +1,7 @@
 import { deepenOG1 } from './OG_1_deeper.js';
 import { alignAuthoredOrRegenerate } from './standardsDrivenLesson.js';
 import { curriculumContentRegistry, CURRICULUM_STUDIES } from './curriculumContent.js';
+import { OG1_MISCONCEPTIONS } from './og1Misconceptions.js';
 const base = curriculumContentRegistry['OG.1.1.18'];
 const study = CURRICULUM_STUDIES.find(s=>s.id==='OG');
 const standards = study.standards.filter(s=>s.domain===1);
@@ -143,7 +144,7 @@ const authoredLesson = {...base,standardId:'OG.1.LESSON.18',standardTitle:'One G
  completionSummary:'You investigated the confession, weighed Isaiah’s witnesses, traced New Testament continuity, explained the doctrinal distinction fairly, and connected the confession to life.',
  takeaways:['Read the Shema within its covenant and scriptural context.','Let Isaiah’s declarations accumulate into an argument.','Trace the confession through Jesus and the apostles.','Represent another position accurately before explaining the Apostolic response.','Connect the confession to worship, ethics, and mission.'],
  presets:Object.fromEntries(Object.entries(base.presets).map(([id,p])=>[id,{...p,currentMoveId:'learn',currentStageId:'truth'}])),
- brain:{...base.brain,masteryTarget:standards.map(s=>s.statement).join('\n'),requiredKnowledge:knowledge,evidenceOfUnderstanding:knowledge,requiredScripture:[shema,mark,...isaiah,...nt,...incarnation],teacherGuardrails:[...base.brain.teacherGuardrails,'Assess only the current standard. All its listed criteria must be demonstrated for strong. Do not infer recall from copied support. Be precise and respectful about trinitarian beliefs. Teach the supplied Apostolic interpretation without presenting a caricature of other Christians.']}};
+ brain:{...base.brain,misconceptions:OG1_MISCONCEPTIONS,masteryTarget:standards.map(s=>s.statement).join('\n'),requiredKnowledge:knowledge,evidenceOfUnderstanding:knowledge,requiredScripture:[shema,mark,...isaiah,...nt,...incarnation],teacherGuardrails:[...base.brain.teacherGuardrails,'Assess only the current standard. All its listed criteria must be demonstrated for strong. Do not infer recall from copied support. Be precise and respectful about trinitarian beliefs. Teach the supplied Apostolic interpretation without presenting a caricature of other Christians.']}};
 
 
 // Refreshes chapter plans from the approved standards. When those standards are

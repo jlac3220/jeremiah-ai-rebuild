@@ -51,6 +51,8 @@ jobs:
         run: npm run test:og1-transcript
       - name: OG.1 discussion answer guidance
         run: npm run test:og1-answer-guidance
+      - name: OG.1 assessment integrity (misconceptions, evidence IDs, paired fixtures)
+        run: npm run test:og1-assessment-integrity
 
       - name: Validate grouped lesson coverage and assessment
         run: npm run test:grouped
