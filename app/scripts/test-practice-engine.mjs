@@ -13,6 +13,10 @@ import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../src/core/practice/og1Pra
 import {createUtteranceListener,createAshSpeaker,primeAudio} from '../src/features/practice/practiceVoice.js';
 import {isPracticeRoute} from '../src/features/practice/practiceRoute.js';
 import {isAllowedNarrationText} from '../server/narrationHandler.mjs';
+import {clipUrlsFromManifest,loadPracticeClipUrls,PRACTICE_MANIFEST_SCHEMA} from '../src/core/practice/practiceClips.js';
+import {run as runClipGenerator,clipKey,verify as verifyClips,EXPECTED_LINE_COUNT} from './generate-practice-clips.mjs';
+import os from 'node:os';
+import path from 'node:path';
 
 let passed=0;
 const test=async(name,fn)=>{await fn();passed++;console.log('ok -',name);};
@@ -248,6 +252,80 @@ await test('speaker: plays the allow-listed narration URL on the unlocked elemen
  const s3=[];const ac3=new AbortController();const p3=createAshSpeaker({Audio:Missing,onStatus:x=>s3.push(x)})('Short.',{signal:ac3.signal});
  await tick();ac3.abort();assert.equal(await p3,'failed');assert.deepEqual(s3,['unavailable'],'server refusal (e.g. clips not set up) is visible');
  assert.equal(primeAudio(undefined),null);
+});
+
+
+// ---- Static pre-generated clips ----
+await test('speaker: plays the static clip when the manifest lists the line, else the narration endpoint',async()=>{
+ const srcs=[];class Rec{play(){srcs.push(this.src);queueMicrotask(()=>this.onended?.());return Promise.resolve();}pause(){}removeAttribute(){}}
+ const clipUrls=new Map([[FIXED_LINES.exact,'/practice-audio/'+'a'.repeat(64)+'.mp3']]);
+ const speak=createAshSpeaker({Audio:Rec,clipUrls});
+ await speak(FIXED_LINES.exact);await speak(FIXED_LINES.done);
+ assert.deepEqual(srcs,['/practice-audio/'+'a'.repeat(64)+'.mp3','/api/jeremiah/narration?text='+encodeURIComponent(FIXED_LINES.done)]);
+});
+await test('clip manifest: only well-formed, allow-listed entries become URLs; failures give no clips',async()=>{
+ const good={text:FIXED_LINES.exact,file:clipKey(FIXED_LINES.exact)+'.mp3'};
+ const m={schema:PRACTICE_MANIFEST_SCHEMA,clips:[good,{text:'Say anything I like.',file:'b'.repeat(64)+'.mp3'},{text:FIXED_LINES.done,file:'../../secret.mp3'},null]};
+ const urls=clipUrlsFromManifest(m,OG1_PRACTICE_LINES);
+ assert.deepEqual([...urls],[[good.text,'/practice-audio/'+good.file]]);
+ assert.equal(clipUrlsFromManifest({...m,schema:'other'},OG1_PRACTICE_LINES).size,0);
+ const asked=[];const ok=async u=>{asked.push(u);return {ok:true,headers:{get:()=>'application/json'},json:async()=>m};};
+ assert.equal((await loadPracticeClipUrls(OG1_PRACTICE_LINES,{fetcher:ok})).size,1);
+ assert.deepEqual(asked,['/practice-audio/manifest.json'],'only the static manifest is fetched');
+ // SPA rewrite returns index.html (text/html) when no manifest is deployed.
+ assert.equal((await loadPracticeClipUrls(OG1_PRACTICE_LINES,{fetcher:async()=>({ok:true,headers:{get:()=>'text/html'},json:async()=>m})})).size,0);
+ assert.equal((await loadPracticeClipUrls(OG1_PRACTICE_LINES,{fetcher:async()=>{throw new Error('offline');}})).size,0);
+ const clipsSrc=fs.readFileSync(new URL('../src/core/practice/practiceClips.js',import.meta.url),'utf8');
+ for(const banned of ['/api/','OPENAI','Authorization'])assert.ok(!clipsSrc.includes(banned));
+});
+
+const fakeMp3=text=>{const b=Buffer.alloc(2000,7);b[0]=73;b[1]=68;b[2]=51;b.write(text.slice(0,40),10);return b;};
+const okSpeech=calls=>async(url,init)=>{calls.push(JSON.parse(init.body));return {ok:true,status:200,arrayBuffer:async()=>fakeMp3(JSON.parse(init.body).input)};};
+const quiet=()=>{};
+await test('clip generator: dry run by default, finite list, no network, refuses without key or with unknown flags',async()=>{
+ assert.equal(OG1_PRACTICE_LINES.length,EXPECTED_LINE_COUNT);
+ const outDir=fs.mkdtempSync(path.join(os.tmpdir(),'pwj-'));
+ const calls=[];
+ const dry=await runClipGenerator([],{env:{OPENAI_API_KEY:'sk-test'},fetcher:okSpeech(calls),outDir,log:quiet});
+ assert.equal(dry.mode,'dry-run');assert.equal(dry.todo,116);assert.equal(calls.length,0,'dry run makes no calls even with a key set');
+ assert.ok(dry.estimate.usd<1);
+ await assert.rejects(runClipGenerator(['--confirm-paid'],{env:{},fetcher:okSpeech(calls),outDir,log:quiet}),/OPENAI_API_KEY/);
+ await assert.rejects(runClipGenerator(['--confirm-paid=yes'],{env:{OPENAI_API_KEY:'k'},fetcher:okSpeech(calls),outDir,log:quiet}),/Unknown option/);
+ await assert.rejects(runClipGenerator([],{outDir,lines:[...OG1_PRACTICE_LINES,'Extra line.'],log:quiet}),/Expected 116/);
+ assert.equal(calls.length,0);
+ assert.deepEqual(fs.readdirSync(outDir),[]);
+});
+await test('clip generator: paid run makes exactly one request per line, verifies, then skips everything on re-run',async()=>{
+ const outDir=fs.mkdtempSync(path.join(os.tmpdir(),'pwj-'));
+ const calls=[];
+ const r=await runClipGenerator(['--confirm-paid'],{env:{OPENAI_API_KEY:'sk-secret-value'},fetcher:okSpeech(calls),outDir,log:quiet});
+ assert.equal(r.ok,true,r.problems?.join('; '));assert.equal(r.made,116);assert.equal(calls.length,116);
+ assert.deepEqual(new Set(calls.map(c=>c.input)),new Set(OG1_PRACTICE_LINES),'only allow-listed lines are sent');
+ assert.ok(calls.every(c=>c.model==='gpt-4o-mini-tts'&&c.voice==='ash'));
+ const manifestText=fs.readFileSync(path.join(outDir,'manifest.json'),'utf8');
+ assert.ok(!manifestText.includes('sk-secret-value'),'the key is never written');
+ assert.equal(clipUrlsFromManifest(JSON.parse(manifestText),OG1_PRACTICE_LINES).size,116);
+ const again=await runClipGenerator(['--confirm-paid'],{env:{OPENAI_API_KEY:'k'},fetcher:okSpeech(calls),outDir,log:quiet});
+ assert.equal(again.made,0);assert.equal(calls.length,116,'verified clips are skipped');
+ // Tampering is caught, and only the damaged clip is regenerated.
+ const victim=clipKey(FIXED_LINES.exact)+'.mp3';
+ fs.writeFileSync(path.join(outDir,victim),fakeMp3('tampered'));
+ assert.equal((await verifyClips({outDir})).ok,false);
+ const fix=await runClipGenerator(['--confirm-paid'],{env:{OPENAI_API_KEY:'k'},fetcher:okSpeech(calls),outDir,log:quiet});
+ assert.equal(fix.made,1);assert.equal(fix.ok,true);
+});
+await test('clip generator: stops on the first error without retrying and keeps verified progress',async()=>{
+ const outDir=fs.mkdtempSync(path.join(os.tmpdir(),'pwj-'));
+ let n=0;const calls=[];
+ const flaky=async(url,init)=>{n++;if(n===4)return {ok:false,status:429,arrayBuffer:async()=>new ArrayBuffer(0)};return okSpeech(calls)(url,init);};
+ await assert.rejects(runClipGenerator(['--confirm-paid'],{env:{OPENAI_API_KEY:'k'},fetcher:flaky,outDir,log:quiet}),/HTTP 429/);
+ assert.equal(n,4,'no retry after a failed (possibly billed) request');
+ const m=JSON.parse(fs.readFileSync(path.join(outDir,'manifest.json'),'utf8'));
+ assert.equal(m.count,3);
+ const bad=async()=>({ok:true,status:200,arrayBuffer:async()=>new TextEncoder().encode('{"error":"x"}').buffer});
+ await assert.rejects(runClipGenerator(['--confirm-paid'],{env:{OPENAI_API_KEY:'k'},fetcher:bad,outDir,log:quiet}),/not a valid MP3/);
+ const resume=await runClipGenerator(['--confirm-paid'],{env:{OPENAI_API_KEY:'k'},fetcher:okSpeech([]),outDir,log:quiet});
+ assert.equal(resume.made,113);assert.equal(resume.ok,true);
 });
 
 // ---- Gating and separation ----

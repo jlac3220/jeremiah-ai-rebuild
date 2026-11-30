@@ -72,17 +72,22 @@ These fixes add no new network calls, no `getUserMedia` and no recording.
 
 All of these must be **Preview-scoped to this branch only**. The key must be a separate key with its own hard spend limit. Never reuse production values.
 
-**Bounded generation, recommended.** Generate the clips once, not on demand. That means 116 lines (`OG1_PRACTICE_LINES`, 6,893 characters in total), about 8 to 9 minutes of audio. The estimate is well under $1; check it against current OpenAI pricing first. Use a one-time script that the owner runs locally:
-- It uses the same `NARRATOR` settings.
-- It dry-runs by default, printing the count, characters and estimate.
-- It refuses to run without `--confirm-paid`.
-- It skips lines it already has and stops after 116 requests.
+**Static clips (built, owner-approved in #69 comment 7287313766).** The clips are generated once, offline, and served as plain static files. Practice then needs no server keys, no KV, no pilot services and no paid calls at runtime.
 
-The script writes static MP3s and a manifest that the client plays directly. Practice then needs no server keys, no KV and no paid calls when it runs. The script is **not built yet**; it needs owner approval.
+- **Script:** `app/scripts/generate-practice-clips.mjs`.
+  - `node scripts/generate-practice-clips.mjs` is a **dry run** (the default). It prints the line count, characters and a cost estimate, and makes no network calls.
+  - `node scripts/generate-practice-clips.mjs --verify` checks the manifest and every clip, also with no network calls.
+  - `OPENAI_API_KEY=… node scripts/generate-practice-clips.mjs --confirm-paid` is the only paid mode.
+- **Bounded:** only the 116 lines in `OG1_PRACTICE_LINES`. It refuses to run if that count changes or if more than 150 requests are planned. It makes one request per missing clip, with the same `NARRATOR` settings as lesson narration.
+- **Safe to re-run:** clips that already verify (MP3 shape and SHA-256 in the manifest) are skipped. It stops on the first error, never retries a request that may have been billed, and saves the manifest for whatever already succeeded.
+- **Integrity:** the files are `public/practice-audio/<sha256 of narrator settings + text>.mp3`, plus `manifest.json` (text, file, SHA-256, size). `--verify` checks that the manifest lists exactly the allowed lines, with no extras, no duplicates, correct file names and matching hashes.
+- **No secrets:** the key is read from the environment only, and never written to disk or the manifest.
+- **Client:** `src/core/practice/practiceClips.js` fetches only `/practice-audio/manifest.json`. It accepts only allow-listed lines with well-formed file names. A line with a static clip plays that file. Any other line falls back to the narration endpoint, as before. If there is no manifest (the SPA rewrite returns HTML), there are no static clips, and the voice check reports it as before.
+- The voice check, tap-unlocked audio, tap-to-answer recovery and automatic listening are unchanged.
 
 ## Cost
 - **At runtime: $0.** Grading is deterministic and the clips are cached.
-- **One-time:** generating the 116 OG.1 practice clips, about 6,900 characters or roughly 8 minutes of Ash audio. **Estimated** at well under $1 with `gpt-4o-mini-tts`. That figure is unverified, so confirm current pricing before approving. Clips are cached in the existing private Blob store, so each is generated once.
+- **One-time:** generating the 116 OG.1 practice clips, about 6,900 characters or roughly 8 minutes of Ash audio. **Estimated** at well under $1 with `gpt-4o-mini-tts`. That figure is unverified, so confirm current pricing before approving. With the static generator, clips are generated once and committed as files.
 
 ## Prototype vs platform feature
 
@@ -94,7 +99,7 @@ The script writes static MP3s and a manifest that the client plays directly. Pra
 | Data | On this device only | Optional sync after a separate privacy decision |
 
 ## Tests
-- `npm run test:practice` runs 20 offline tests, with mocked recognition, audio and storage and no network. It is added to CI.
+- `npm run test:practice` runs 27 offline tests (5 cover static clips and the generator, with a fake OpenAI), with mocked recognition, audio and storage and no network. It is added to CI.
 - Browser smoke test with mocked speech and audio, at 390 px. It covers consent, then start, then the hands-free loop through two verses, then auto-pause on silence, then switching to typing, then stop. Local progress was saved and there were no page errors. Screenshots: `docs/practice-evidence/`.
 - Existing suites still pass: narration, og1-voice, og1-transcript, og1-answer-guidance, standalone-pilot, pilot-services, og1-journey, vercel, brain and teacher-led. The build also passes.
 - **Not tested:** real devices, real earbuds, real speech recognition, or real Ash playback of practice lines (they are off).

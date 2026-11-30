@@ -1,5 +1,7 @@
 // Browser adapters for Practice with Jeremiah.
-// speak: plays the fixed server-produced Ash clip for an allow-listed line,
+// speak: plays the fixed Ash clip for an allow-listed line: the static
+//   pre-generated file from /practice-audio/ when the manifest lists it
+//   (no server, no keys), otherwise the narration endpoint,
 //   on one audio element unlocked by the Start tap (see primeAudio).
 //   Never the device's speech voices. If a clip is unavailable (for example,
 //   practice narration not yet approved), the line stays on screen and the
@@ -44,7 +46,8 @@ export function primeAudio(Audio=globalThis.Audio){
 // onStatus reports what happened to Jeremiah's voice, for the visible voice check:
 //   'ok' (a clip played) | 'blocked' (the browser refused to play sound)
 //   'unavailable' (the server did not send a clip) | 'unsupported'
-export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{}}={}){
+export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null}={}){
+ const urlFor=line=>clipUrls?.get?.(line)||narrationUrl(line);
  return function speak(line,{signal}={}){
   if(!player&&typeof Audio!=='function'){onStatus('unsupported');return wait(readingPause(line),signal).then(()=>'failed');}
   return new Promise(resolve=>{
@@ -60,7 +63,7 @@ export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()
    audio.onended=()=>{onStatus('ok');done('ended');};
    audio.onerror=()=>{onStatus('unavailable');done('failed');};
    signal?.addEventListener('abort',()=>done('ended'),{once:true});
-   audio.src=narrationUrl(line);
+   audio.src=urlFor(line);
    let played;
    try{played=audio.play();}catch(error){played=Promise.reject(error);}
    played?.then(()=>{if(!settled)onStatus('ok');},error=>{if(settled)return;onStatus(error?.name==='NotAllowedError'?'blocked':'unavailable');done('failed');});

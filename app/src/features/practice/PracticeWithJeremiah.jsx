@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import './PracticeWithJeremiah.css';
-import {OG1_PRACTICE_ITEMS} from '../../core/practice/og1Practice.js';
+import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../../core/practice/og1Practice.js';
 import {createPracticeController} from '../../core/practice/practiceController.js';
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
+import {loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,practiceSpeechMode,primeAudio,requestWakeLock} from './practiceVoice.js';
 
 // Practice with Jeremiah (prototype, behind VITE_PRACTICE_WITH_JEREMIAH).
@@ -84,6 +85,7 @@ export default function PracticeWithJeremiah(){
  const [voiceStatus,setVoiceStatus]=useState(null);
  const controllerRef=useRef(null);
  const wakeRef=useRef(null);
+ const clipsRef=useRef(null);
  const round=useMemo(()=>selectRound(OG1_PRACTICE_ITEMS,progress,{limit:5}),[progress]);
 
  const releaseWake=()=>{try{wakeRef.current?.release();}catch{/* ignore */}wakeRef.current=null;};
@@ -93,12 +95,15 @@ export default function PracticeWithJeremiah(){
   const player=primeAudio();
   controllerRef.current?.stop();
   setVoiceStatus(null);
+  // Static pre-generated clips, when present (no server or keys needed).
+  clipsRef.current||=loadPracticeClipUrls(OG1_PRACTICE_LINES);
+  const clipUrls=await clipsRef.current;
   const mode=forceTyping?'typing':await practiceSpeechMode();
   setSpeechMode(mode);
   let latest=loadProgress(storage());
   const controller=createPracticeController({
    items:selectRound(OG1_PRACTICE_ITEMS,latest,{limit:5}),
-   speak:createAshSpeaker({player,onStatus:setVoiceStatus}),
+   speak:createAshSpeaker({player,onStatus:setVoiceStatus,clipUrls}),
    listen:createUtteranceListener({mode}),
    onChange:setView,
    onOutcome:(id,outcome)=>{latest=applyOutcome(latest,id,outcome);saveProgress(storage(),latest);setProgress(latest);},
