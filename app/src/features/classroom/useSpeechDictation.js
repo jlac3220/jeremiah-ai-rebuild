@@ -123,6 +123,15 @@ const FLUSH_TIMEOUT_MS=1500;
 // textbox never stays locked (seen in the first owner iPhone test).
 const FORCE_END_MS=1600;
 const MAX_RECORDING_MS=3*60*1000;
+// First-tap reliability (owner iPhone retest, Nov 30 2026): Safari can report
+// onstart while the microphone is not yet capturing, typically right after a
+// permission prompt. "Listening" is shown only once audio actually starts
+// (onaudiostart) or words arrive. If neither happens in READY_TIMEOUT_MS the
+// recognizer is restarted once, silently; if it still is not ready, it is
+// stopped and the learner is told plainly to tap again. Nothing is bypassed:
+// any permission prompt is still the browser's own.
+export const READY_TIMEOUT_MS=2500;
+export const NOT_READY_MESSAGE='The microphone didn’t start. Tap it again to speak.';
 
 // Words heard after the learner taps Stop are trailing speech (a TV, a
 // second recitation, talking to someone). Late results may still revise the
@@ -156,6 +165,12 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
  const forceRef=useRef(null);
  const flushRef=useRef([]);
  const finishRef=useRef(null);
+ const readyRef=useRef(null);
+ const retriedRef=useRef(false);
+ const stoppedRef=useRef(false);
+ const beginRef=useRef(null);
+ const [notReady,setNotReady]=useState(false);
+ const clearReady=useCallback(()=>{if(readyRef.current){clearTimeout(readyRef.current);readyRef.current=null;}},[]);
  const onChangeRef=useRef(onChange);
  const onTakeRef=useRef(onTake);
  const normalizeRef=useRef(normalize);
@@ -173,10 +188,12 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
  const stop=useCallback(()=>{
   const recognition=recognitionRef.current;
   if(!recognition)return;
+  stoppedRef.current=true;clearReady();
+  setStatus(previous=>previous==='listening'?'processing':previous);
   if(limitRef.current===null){const {finalText,pending}=sessionRef.current;limitRef.current=countWords([finalText,pending].filter(Boolean).join(' '));}
   try{recognition.stop();}catch{/* forced below */}
   if(!forceRef.current)forceRef.current=setTimeout(()=>{forceRef.current=null;if(recognitionRef.current===recognition){try{recognition.abort?.();}catch{/* ignore */}finishRef.current?.(recognition);}},FORCE_END_MS);
- },[]);
+ },[clearReady]);
  // Stop and wait until the last words are written into the textbox.
  const stopAndFlush=useCallback(()=>new Promise(resolve=>{
   if(!recognitionRef.current){resolve();return;}
@@ -184,7 +201,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   stop();
   setTimeout(()=>{const pending=flushRef.current;flushRef.current=[];pending.forEach(fn=>fn());},FLUSH_TIMEOUT_MS+300);
  }),[stop]);
- useEffect(()=>()=>{clearTimer();recognitionRef.current?.abort?.();},[clearTimer]);
+ useEffect(()=>()=>{clearTimer();clearReady();recognitionRef.current?.abort?.();},[clearTimer,clearReady]);
  useEffect(()=>{disabledRef.current=disabled;if(disabled)stop();},[disabled,stop]);
  // A phone call, app switch or screen lock interrupts listening; keep the words.
  useEffect(()=>{
@@ -195,7 +212,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
  },[stop]);
 
  const tidy=useCallback(raw=>raw?normalizeRef.current(raw,{sentenceStart:startsSentence(baseRef.current)}).text:raw,[]);
- const begin=useCallback((Recognition,mode,base=draftRef.current)=>{
+ const begin=useCallback((Recognition,mode,base=draftRef.current,retry=true)=>{
   if(disabledRef.current||recognitionRef.current)return false;
   setIssue(null);setInterim('');setElapsed(0);
   baseRef.current=base;draftRef.current=base;sessionRef.current={finalText:'',pending:''};limitRef.current=null;
@@ -203,9 +220,33 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   recognition.lang=LANG;recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
   if(mode==='on-device')recognition.processLocally=true;
   const startedAt=Date.now();
-  recognition.onstart=()=>{setStatus('listening');if(timerRef.current)clearInterval(timerRef.current);timerRef.current=setInterval(()=>{const ms=Date.now()-startedAt;setElapsed(Math.floor(ms/1000));if(ms>=MAX_RECORDING_MS)stop();},500);};
+  let ready=false;
+  const markReady=()=>{
+   if(ready||recognitionRef.current!==recognition)return;
+   ready=true;clearReady();setNotReady(false);setStatus(previous=>previous==='starting'?'listening':previous);
+   const readyAt=Date.now();
+   if(timerRef.current)clearInterval(timerRef.current);
+   timerRef.current=setInterval(()=>{const ms=Date.now()-readyAt;setElapsed(Math.floor(ms/1000));if(ms>=MAX_RECORDING_MS)stop();},500);
+  };
+  recognition.onstart=()=>{
+   if(recognitionRef.current!==recognition)return;
+   clearReady();
+   readyRef.current=setTimeout(()=>{
+    readyRef.current=null;
+    if(ready||stoppedRef.current||recognitionRef.current!==recognition)return;
+    // Not capturing: discard this recognizer without writing anything.
+    recognitionRef.current=null;
+    try{recognition.abort?.();}catch{/* ignore */}
+    if(!retriedRef.current&&retry){retriedRef.current=true;setStatus('idle');beginRef.current?.(Recognition,mode,base,false);return;}
+    clearTimer();setStatus('idle');setNotReady(true);
+    const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
+   },READY_TIMEOUT_MS);
+  };
+  recognition.onaudiostart=markReady;
+  recognition.onspeechstart=markReady;
   recognition.onresult=event=>{
    if(recognitionRef.current!==recognition)return;
+   markReady();
    const session=transcriptFromResults(event.results);
    const limit=limitRef.current;
    if(limit!==null){
@@ -226,7 +267,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   };
   const finish=ended=>{
    if(recognitionRef.current!==ended)return;
-   clearTimer();setInterim('');
+   clearTimer();clearReady();setInterim('');
    // Safari can end with words still marked non-final; keep them for review.
    const {finalText,pending}=sessionRef.current;
    const heardText=[finalText,pending].filter(Boolean).join(' ');
@@ -236,17 +277,22 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
    // `heard` is the raw recognizer text, kept for comparison and undo.
    if(heard)onTakeRef.current?.({id:startedAt,before:baseRef.current,after:joinDictation(baseRef.current,tidied.text),heard:heardText,shown:tidied.text,changes:tidied.changes,seconds:Math.round((Date.now()-startedAt)/1000),mode});
    sessionRef.current={finalText:'',pending:''};limitRef.current=null;
-   setStatus(previous=>(previous==='listening'||previous==='starting')&&heard?'reviewing':'idle');
+   // Ended before audio ever started, with no error: say so instead of
+   // silently returning to idle (first-tap failure on iPhone).
+   if(!ready&&!heard&&!stoppedRef.current)setNotReady(true);
+   setStatus(previous=>['listening','starting','processing'].includes(previous)&&heard?'reviewing':'idle');
    recognitionRef.current=null;
    const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
   };
   finishRef.current=finish;
   recognition.onend=()=>finish(recognition);
-  recognitionRef.current=recognition;
-  setStatus('starting');
+  recognitionRef.current=recognition;stoppedRef.current=false;
+  if(retry)retriedRef.current=false;
+  setNotReady(false);setStatus('starting');
   try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');setIssue('failed');return false;}
   return true;
- },[clearTimer,commit,stop,setIssue,tidy]);
+ },[clearTimer,clearReady,commit,stop,setIssue,tidy]);
+ useEffect(()=>{beginRef.current=begin;},[begin]);
 
  // Check a permission the learner already refused before starting, so the
   // browser is not asked again; this never prompts.
@@ -274,11 +320,11 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   if(await blocked())return 'blocked';
   return begin(recognitionClass(),'on-device',base)||'blocked';
  },[mode,start,begin,blocked]);
- return {mode,startOrProbe,status,listening:status==='listening'||status==='starting',interim,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
-  reportIssue:setIssue,clearIssue:()=>setIssue(null),start,stop,stopAndFlush,redetect,
+ return {mode,startOrProbe,status,listening:['listening','starting','processing'].includes(status),ready:status==='listening',notReady,interim,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
+  reportIssue:setIssue,clearIssue:()=>setIssue(null),clearNotReady:()=>setNotReady(false),start,stop,stopAndFlush,redetect,
   isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle'),
   // Replace the answer immediately (remove/retry a take) so a new take starts from it.
-  replaceDraft:text=>{commit(text);setStatus('idle');}};
+  replaceDraft:text=>{commit(text);setStatus('idle');setNotReady(false);}};
 }
 
 export function canReadAloud(){return typeof window!=='undefined'&&'speechSynthesis' in window&&typeof window.SpeechSynthesisUtterance==='function';}

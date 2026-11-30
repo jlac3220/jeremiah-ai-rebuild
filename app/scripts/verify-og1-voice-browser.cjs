@@ -10,7 +10,7 @@ const fakeSpeech=()=>{
  window.__speech={instances:[],deny:false};
  class FakeRecognition{
   constructor(){window.__speech.instances.push(this);this.results=[];}
-  start(){setTimeout(()=>{if(window.__speech.deny){this.onerror?.({error:'not-allowed'});this.onend?.();return;}this.onstart?.();},10);}
+  start(){setTimeout(()=>{if(window.__speech.deny){this.onerror?.({error:'not-allowed'});this.onend?.();return;}this.onstart?.();if(!window.__speech.noAudio)setTimeout(()=>this.onaudiostart?.(),5);},10);}
   stop(){if(window.__speech.noEnd)return;setTimeout(()=>{if(this.ended)return;this.ended=true;if(window.__speech.lateWords){this.results=[...this.results,Object.assign([{transcript:' '+window.__speech.lateWords}],{isFinal:true})];this.onresult?.({resultIndex:0,results:this.results});}if(window.__speech.finalOnStop){this.results=this.results.map(r=>Object.assign([r[0]],{isFinal:true}));this.onresult?.({resultIndex:0,results:this.results});}this.onend?.();},120);}
   abort(){this.ended=true;this.onend?.();}
   say(text,isFinal){const r=Object.assign([{transcript:text}],{isFinal});this.results=[...this.results.filter(x=>x.isFinal),r];this.onresult?.({resultIndex:0,results:this.results});}
@@ -49,7 +49,7 @@ const fakeSpeech=()=>{
  await page.locator('.og2-voice[data-mode=browser-service]').waitFor();
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  assert.equal(await speak.getAttribute('aria-pressed'),'true');
- assert.match(await page.locator('.og2-voice-status').textContent(),/Listening… 0:0\d/);
+ assert.match(await page.locator('.og2-voice-status').textContent(),/Listening · 0:0\d/);
  await say('Hear O Israel',false);await page.locator('.og2-voice-interim',{hasText:'Hear O Israel'}).waitFor();
  await say('Hear O Israel the Lord our God',true);
  await say('is one',false);
@@ -89,9 +89,9 @@ const fakeSpeech=()=>{
  await say('here oh isreal the lord our god is won lord',true);
  await speak.click();await page.locator('.og2-voice-tidy').waitFor();
  assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord','Same-sound spellings resolved before the learner reviews');
- assert.match(await page.locator('.og2-voice-tidy').textContent(),/“here” → “Hear”.*“oh” → “O”.*“isreal” → “Israel”.*“won” → “one”.*No words were added, removed or reordered/);
+ assert.match(await page.locator('.og2-voice-tidy').textContent(),/“here” → “Hear”.*“oh” → “O”.*“isreal” → “Israel”.*“won” → “one”.*No words added, removed or reordered/);
  if(process.env.SHOT)await page.locator('.og2-voice-review').screenshot({path:process.env.SHOT});
- await page.locator('.og2-voice-original summary').click();
+ await page.locator('.og2-voice-more>summary').click();await page.locator('.og2-voice-original>summary').click();
  assert.match(await page.locator('.og2-voice-original li').last().textContent(),/here oh isreal the lord our god is won lord.*Shown as: Hear, O Israel/,'Raw transcript kept beside the shown text');
  await page.getByRole('button',{name:'Use the exact words heard'}).click();
  assert.equal(await box.inputValue(),'Here oh isreal the lord our god is won lord','Undo restores the exact recognizer words');
@@ -107,7 +107,7 @@ const fakeSpeech=()=>{
  await speak.click();await page.locator('.og2-voice-tidy').waitFor();
  assert.equal(await box.inputValue(),'Hear Israel the Lord our God is one Lord','Hear fixed, missing O left missing');
  assert.match(await page.locator('.og2-voice-tidy').textContent(),/“Here” → “Hear”/);
- await page.locator('.og2-voice-original summary').click();
+ await page.locator('.og2-voice-more>summary').click();await page.locator('.og2-voice-original>summary').click();
  assert.match(await page.locator('.og2-voice-original li').last().textContent(),/Here Israel the Lord our God is one Lord.*Shown as: Hear Israel/);
  console.log('PASS iPhone retest transcript: "Here Israel" shown as "Hear Israel", no "O" inserted, raw kept.');
 
@@ -133,7 +133,7 @@ const fakeSpeech=()=>{
  await say('beside me there is no God',true);await speak.click();await page.locator('.og2-voice-review').waitFor();
  assert.equal(await box.inputValue(),'The Lord is the first and the last beside me there is no God');
  // The original transcript is kept for comparison, including removed takes.
- await page.locator('.og2-voice-original summary').click();
+ await page.locator('.og2-voice-more>summary').click();await page.locator('.og2-voice-original>summary').click();
  const heard=await page.locator('.og2-voice-original li').allTextContents();
  assert.equal(heard.length,4);
  assert.match(heard[1],/^Removed · .*turn that TV down please/);
@@ -281,6 +281,33 @@ const fakeSpeech=()=>{
  await page.locator('.og2-voice-speak').waitFor();
  assert.equal(await box.inputValue(),'The Lord is the first and the last, saith the LORD','Switching back to voice keeps the answer');
  console.log('PASS voluntary typing on iPhone: switch either way, answer kept, choice remembered in this tab.');
+
+ // 5f. First-tap reliability: "Listening" only once audio really starts. A recognizer that
+ // reports onstart but never captures is restarted once, silently; if still dead, the learner is told.
+ await seed('isaiah-try');
+ await page.evaluate(()=>{window.__speech.noAudio=true;window.__count=window.__speech.instances.length;});
+ await speak.click();await page.locator('.og2-voice[data-phase=starting]').waitFor();
+ await page.waitForTimeout(400);
+ assert.equal(await page.locator('.og2-voice-status').textContent(),'Getting the microphone ready…','Not "Listening" before audio starts');
+ assert.equal(await page.locator('.og2-voice[data-phase=listening]').count(),0);
+ await page.evaluate(()=>{window.__speech.noAudio=false;});
+ await page.locator('.og2-voice[data-phase=listening]').waitFor({timeout:6000});
+ assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),2,'One silent restart');
+ await say('The Lord is the first',true);await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first','Words captured after the restart');
+ await seed('isaiah-try');
+ await page.evaluate(()=>{window.__speech.noAudio=true;window.__count=window.__speech.instances.length;});
+ await speak.click();
+ await page.locator('.og2-voice-hint').waitFor({timeout:8000});
+ assert.match(await page.locator('.og2-voice-hint').textContent(),/didn’t start\. Tap it again/);
+ assert.equal(await page.locator('.og2-voice').getAttribute('data-phase'),'idle');
+ assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),2,'Only one automatic restart, never a loop');
+ assert.equal(await box.evaluate(el=>el.readOnly),false);
+ await page.evaluate(()=>{window.__speech.noAudio=false;});
+ await speak.click();await page.locator('.og2-voice[data-phase=listening]').waitFor();
+ assert.equal(await page.locator('.og2-voice-hint').count(),0);
+ await speak.click();await page.locator('.og2-voice[data-phase=idle]').waitFor();
+ console.log('PASS first-tap readiness: no false "Listening", one silent restart, plain retry message.');
 
  // 6. Chrome-style on-device probe never runs on page load (it crashed Chromium 158 headless).
  await page.evaluate(()=>{window.__speech.deny=false;});await seed('isaiah-try');

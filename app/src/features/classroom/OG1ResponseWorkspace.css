@@ -48,52 +48,75 @@
  .ogp-page .og2-writing-desk textarea{min-height:210px;padding:14px;font-size:1rem}
  .og2-workspace[data-mode=recall] .og2-writing-desk textarea{min-height:165px}
 }
-/* Voice-first answer control (OG.1). Typing stays fully available below. */
-.og2-voice{display:grid;gap:8px;margin:0 0 18px;padding:16px;border:1px solid #c9d3e6;border-radius:16px;background:#f5f8fd}
-.og2-voice-speak{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:60px;border:0;border-radius:999px;background:#1c344d;color:#fff;font:700 1.08rem/1.2 var(--font-body);cursor:pointer;touch-action:manipulation}
-.og2-voice-speak:focus-visible{outline:3px solid #f0b44c;outline-offset:3px}
-.og2-voice-speak:disabled{opacity:.55;cursor:not-allowed}
-.og2-voice[data-state=listening] .og2-voice-speak{background:#a3302a}
-.og2-voice-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.16)}
-.og2-voice-icon svg{width:22px;height:22px;fill:currentColor;stroke:currentColor}
-.og2-voice[data-state=listening] .og2-voice-icon{animation:og2-voice-pulse 1.2s ease-in-out infinite}
-@keyframes og2-voice-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.55)}50%{box-shadow:0 0 0 10px rgba(255,255,255,0)}}
-@media (prefers-reduced-motion:reduce){.og2-voice[data-state=listening] .og2-voice-icon{animation:none;outline:2px solid #fff}}
-.og2-voice-help{margin:0;color:#334a63;font:450 .98rem/1.5 var(--font-body)}
-.og2-voice-status{margin:0;min-height:1em;color:#1c344d;font:600 .98rem/1.5 var(--font-body)}
-.og2-voice-status:empty{display:none}
-.og2-voice-interim{margin:0;padding:10px 12px;border-radius:10px;background:#fff;color:#52647a;font:italic 450 1rem/1.5 var(--font-body)}
-.og2-voice-error{margin:0;color:#8a2a24;font:600 .98rem/1.5 var(--font-body)}
-.og2-voice-readback{justify-self:start;min-height:44px;padding:8px 16px;border:1px solid #1c344d;border-radius:999px;background:#fff;color:#1c344d;font:600 .95rem var(--font-body);cursor:pointer}
-.og2-voice-privacy{color:#52647a;font-size:.88rem}
 .og2-recall-diff{margin:10px 0;padding-left:20px;color:#263e59}
 .og2-recall-diff strong{display:inline;font-size:inherit}
-.og2-voice-test{display:grid;gap:6px;padding:12px;border:1px dashed #8a6a1f;border-radius:12px;background:#fffaf0;color:#4a3a12;font:450 .92rem/1.45 var(--font-body)}
-.og2-voice-test button,.og2-voice-test-off{justify-self:start;min-height:44px;padding:8px 14px;border:1px solid #4a3a12;border-radius:999px;background:#fff;color:#4a3a12;font:600 .92rem var(--font-body);cursor:pointer}
-.og2-voice-test-off{min-height:32px;padding:4px 10px;margin-left:4px}
-/* Spoken-answer review and confirmation (owner iPhone test, Nov 30 2026). */
-.og2-voice-review,.og2-voice-confirm{display:grid;gap:10px;margin:14px 0;padding:16px;border:1px solid #c9d3e6;border-radius:14px;background:#fff;color:#263e59;font:450 .98rem/1.5 var(--font-body)}
-.og2-voice-review h3,.og2-voice-confirm h3{margin:0;font:700 1.05rem/1.3 var(--font-body);color:#1c344d}
-.og2-voice-review p,.og2-voice-confirm p{margin:0}
-.og2-voice-review-actions{display:flex;flex-wrap:wrap;gap:8px}
-.og2-voice-review-actions button,.og2-voice-flags button{min-height:44px;padding:8px 16px;border:1px solid #1c344d;border-radius:999px;background:#fff;color:#1c344d;font:600 .95rem var(--font-body);cursor:pointer;touch-action:manipulation}
-.og2-voice-review-actions button:focus-visible,.og2-voice-flags button:focus-visible{outline:3px solid #f0b44c;outline-offset:2px}
-.og2-voice-confirm{border:2px solid #1c344d;background:#f5f8fd}
-.og2-voice-confirm blockquote{margin:0;padding:12px 14px;border-left:4px solid #1c344d;border-radius:8px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
-.og2-voice-confirm-yes{background:#1c344d!important;color:#fff!important}
-.og2-voice-review-notice{color:#1c344d;font-weight:600}
-.og2-voice-flags{padding:10px 12px;border-radius:10px;background:#fffaf0;color:#4a3a12}
-.og2-voice-flags ul{margin:6px 0;padding-left:20px}.og2-voice-flags button{min-height:36px;padding:4px 12px;margin-top:4px}
-.og2-voice-original summary{cursor:pointer;font-weight:600;min-height:32px}
-.og2-voice-original ol{margin:8px 0;padding-left:20px}.og2-voice-original li{display:grid;gap:2px;margin-bottom:6px}
-.og2-voice-original li span{font-size:.85rem;color:#52647a}.og2-voice-original li[data-removed] q{text-decoration:line-through;color:#6b7a8c}
-.og2-voice-original small{color:#52647a}
-/* Voice-first, never voice-only */
-.og2-voice-switch{justify-self:center;min-height:44px;padding:8px 18px;border:1px solid #1c344d;border-radius:999px;background:#fff;color:#1c344d;font:600 .95rem var(--font-body);cursor:pointer;touch-action:manipulation}
-.og2-voice-switch:focus-visible{outline:3px solid #f0b44c;outline-offset:2px}
+/* Voice-first answer workspace (owner redesign, Nov 30 2026): one central
+   microphone, the editable transcript beneath it, quiet secondary actions.
+   Typing stays a full alternative. */
+.og2-voice{--mic:#1c344d;--mic-live:#a3302a;--mic-gold:#e2a83a;--voice-quiet:#5a6b80;display:grid;justify-items:center;gap:6px;margin:0 0 18px;text-align:center}
+.og2-voice-stage{display:grid;justify-items:center;gap:10px;width:100%;padding:18px 0 6px;background:radial-gradient(closest-side,#f3efe4 0,#f3efe400 100%) center 0/240px 150px no-repeat}
+.og2-voice-speak{position:relative;display:grid;place-items:center;width:84px;height:84px;padding:0;border:0;border-radius:50%;background:var(--mic);color:#fff;cursor:pointer;touch-action:manipulation;box-shadow:0 10px 26px #1c344d33,inset 0 0 0 3px #ffffff14;transition:background-color .2s,transform .15s}
+.og2-voice-speak:active{transform:scale(.96)}
+.og2-voice-speak:focus-visible{outline:3px solid var(--mic-gold);outline-offset:5px}
+.og2-voice-speak:disabled{opacity:.55;cursor:not-allowed}
+.og2-voice-icon{display:grid;place-items:center;width:34px;height:34px}
+.og2-voice-icon svg{width:30px;height:30px;fill:currentColor;stroke:currentColor}
+.og2-voice-ring{position:absolute;inset:-7px;border-radius:50%;border:2px solid transparent;pointer-events:none}
+.og2-voice[data-phase=starting] .og2-voice-ring{border-color:var(--mic-gold) transparent transparent;animation:og2-voice-spin 1s linear infinite}
+.og2-voice[data-phase=listening] .og2-voice-speak,.og2-voice[data-phase=processing] .og2-voice-speak{background:var(--mic-live);box-shadow:0 10px 26px #a3302a33}
+.og2-voice[data-phase=listening] .og2-voice-ring{border-color:#a3302a59;animation:og2-voice-breathe 1.8s ease-in-out infinite}
+@keyframes og2-voice-spin{to{transform:rotate(360deg)}}
+@keyframes og2-voice-breathe{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.14);opacity:.35}}
+@media (prefers-reduced-motion:reduce){
+ .og2-voice-ring{animation:none!important}
+ .og2-voice[data-phase=starting] .og2-voice-ring{border-color:var(--mic-gold);border-style:dashed}
+ .og2-voice[data-phase=listening] .og2-voice-ring{border-color:var(--mic-live);border-width:3px}
+ .og2-voice-speak{transition:none}
+}
+.og2-voice-status{margin:0;min-height:1.5em;color:var(--mic);font:600 .98rem/1.5 var(--font-body)}
+.og2-voice[data-phase=listening] .og2-voice-status{color:var(--mic-live);font-variant-numeric:tabular-nums}
+.og2-voice-hint{margin:0;color:#7a4b12;font:500 .92rem/1.45 var(--font-body)}
+.og2-voice-interim,.og2-voice-hint{min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.og2-voice-hint{white-space:normal}
+.og2-voice-interim{margin:0;max-width:100%;color:var(--voice-quiet);font:italic 450 .98rem/1.5 var(--font-body)}
+.og2-voice-error{margin:0;max-width:34em;color:#8a2a24;font:600 .95rem/1.5 var(--font-body)}
+.og2-voice-links{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px}
+.og2-voice-switch{min-height:44px;padding:8px 6px;border:0;background:none;color:#3449a8;font:600 .92rem/1.3 var(--font-body);text-decoration:underline;text-decoration-color:#3449a84d;text-underline-offset:4px;cursor:pointer;touch-action:manipulation}
+.og2-voice-switch:focus-visible{outline:3px solid var(--mic-gold);outline-offset:2px;border-radius:6px}
 .og2-voice-switch:disabled{opacity:.55;cursor:not-allowed}
-.og2-voice[data-input=type]{background:#fff}
-.og2-voice[data-input=type] .og2-voice-switch{justify-self:start}
-.og2-voice-tidy{padding:10px 12px;border-radius:10px;background:#f1f6fb;color:#1c344d}
-.og2-voice-tidy p{margin:0 0 6px}.og2-voice-tidy button{min-height:36px;padding:4px 12px}
-.og2-voice-tidy button:focus-visible{outline:3px solid #f0b44c;outline-offset:2px}
+.og2-voice-privacy{max-width:34em;color:var(--voice-quiet);font:450 .78rem/1.45 var(--font-body)}
+.og2-voice-test{display:grid;gap:6px;max-width:34em;padding:12px;border:1px dashed #8a6a1f;border-radius:12px;background:#fffaf0;color:#4a3a12;font:450 .88rem/1.45 var(--font-body);text-align:left}
+.og2-voice-test button,.og2-voice-test-off{justify-self:start;min-height:44px;padding:8px 14px;border:1px solid #4a3a12;border-radius:999px;background:#fff;color:#4a3a12;font:600 .9rem var(--font-body);cursor:pointer}
+.og2-voice-test-off{min-height:32px;padding:4px 10px;margin-left:4px}
+.ogp-page .og2-workspace .og2-writing-desk textarea{min-height:150px}
+.ogp-page .og2-workspace[data-mode=recall] .og2-writing-desk textarea{min-height:120px}
+/* Typing mode: one calm line and a way back to voice. */
+.og2-voice[data-input=type]{justify-items:start;text-align:left;gap:2px}
+.og2-voice[data-input=type] .og2-voice-help{margin:0;color:var(--voice-quiet);font:450 .9rem/1.5 var(--font-body)}
+.og2-voice[data-input=type] .og2-voice-switch{padding-left:0}
+/* After a recording: quiet actions; details only when useful or asked for. */
+.og2-voice-review{display:grid;gap:8px;margin:10px 0 0;color:#263e59;font:450 .92rem/1.5 var(--font-body)}
+.og2-voice-review p{margin:0}
+.og2-voice-review-actions{display:flex;flex-wrap:wrap;gap:8px}
+.og2-voice-review-actions button,.og2-voice-flags button,.og2-voice-tidy button{min-height:44px;padding:8px 14px;border:1px solid #c9d3e6;border-radius:999px;background:#fff;color:var(--og-ink,#1c344d);font:600 .88rem var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-review button:focus-visible,.og2-voice-more summary:focus-visible,.og2-voice-original summary:focus-visible{outline:3px solid #e2a83a;outline-offset:2px}
+.og2-voice-tidy,.og2-voice-flags{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--desk-line)}
+.og2-voice-tidy p{flex:1 1 16em}
+.og2-voice-quiet{color:#5a6b80}
+.og2-voice-flags{display:block;color:#4a3a12}
+.og2-voice-flags strong{font-size:.82rem}
+.og2-voice-flags ul{margin:4px 0;padding-left:20px}.og2-voice-flags button{min-height:36px;padding:4px 12px;margin-top:4px}
+.og2-voice-review-notice{color:#1c344d;font-weight:600}
+.og2-voice-more>summary,.og2-voice-original>summary{min-height:44px;display:flex;align-items:center;color:#3449a8;font-weight:600;cursor:pointer;list-style-position:inside}
+.og2-voice-more[open]{display:grid;gap:6px}
+.og2-voice-original ol{margin:6px 0;padding-left:20px}.og2-voice-original li{display:grid;gap:2px;margin-bottom:6px}
+.og2-voice-original li span{font-size:.82rem;color:#5a6b80}.og2-voice-original li[data-removed] q{text-decoration:line-through;color:#6b7a8c}
+.og2-voice-original small{color:#5a6b80}
+/* Confirmation before grading a spoken answer. */
+.og2-voice-confirm{display:grid;gap:10px;margin:16px 0 0;padding:18px;border-radius:14px;background:#f6f3ea;color:#263e59;font:450 .95rem/1.5 var(--font-body)}
+.og2-voice-confirm h3{margin:0;font:700 1.05rem/1.3 var(--font-body);color:#1c344d}
+.og2-voice-confirm p{margin:0}
+.og2-voice-confirm blockquote{margin:0;padding:12px 14px;border-left:3px solid #e2a83a;border-radius:6px;background:#fff;font-family:Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.og2-voice-confirm .og2-voice-review-actions button{border-color:#1c344d}
+.og2-voice-confirm-yes{background:#1c344d!important;color:#fff!important}
+@media(max-width:380px){.og2-voice-status{min-height:3em;display:grid;align-items:center}}
