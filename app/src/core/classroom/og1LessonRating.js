@@ -81,7 +81,15 @@ export function rateOG1Lesson(content,state){
   const evidence=level===4?'Extensive written reasoning verified against the standard rubric':
    strongWritten?'Independent written explanation':partialWritten?'Developing written explanation':
    strongGuided?'Correct guided connection':correctExam?'Scripture recognition':'Limited evidence collected';
+  // A written answer that was saved but could not be assessed (grader
+  // outage, offline fallback) is pending, not failed. Until a written answer
+  // is assessed, the level is a floor and must be labelled as undetermined.
+  const writtenAttempts=responses.filter(x=>['free_response','mastery_response'].includes(x.move.type)&&x.move.assessmentRole!=='memory_recall');
+  const pendingAssessment=written.length===0&&writtenAttempts.some(x=>!x.record.usedSupport&&(x.record.verdict==='unscored'||['fallback','service-unavailable'].includes(x.record.source)));
   return {standardId,level,label:OG1_RATING_LABELS[level],meaning:OG1_RATING_MEANINGS[level],
+   levelDetermined:!pendingAssessment,
+   displayLabel:pendingAssessment?'Level not yet determined':`Level ${level} · ${OG1_RATING_LABELS[level]}`,
+   pendingMessage:pendingAssessment?'Your written answer was saved but could not be assessed yet. This is not a judgement of your understanding.':null,
    nextStep:recitationRequired&&!recitationVerified?'Recite Deuteronomy 6:4 from memory, then demonstrate the meaning in Scripture.':level===4?'Continue applying and defending this understanding with Scripture.':OG1_NEXT_STEPS[standardId]||'Explain the standard with supporting Scripture.',
    score,coverage,components:Object.fromEntries(components.map(x=>[x.key,x.values.length?rounded(mean(x.values)):null])),
    attempted:responses.length,unscored:responses.length-scoredResponses.length,possible:related.length,
@@ -101,6 +109,10 @@ export function rateOG1Lesson(content,state){
  const allExtensive=rows.length>0&&rows.every(x=>x.level===4);
  const preliminary=allExtensive&&score>=85?4:hasAdvanced&&score>=70?Math.min(3,averageLevel):Math.min(2,averageLevel);
  const level=coverage<50?Math.min(2,preliminary):preliminary;
+ const levelDetermined=rows.every(x=>x.levelDetermined);
  return {level,score,coverage,standards:rows,label:OG1_RATING_LABELS[level],meaning:OG1_RATING_MEANINGS[level],
+  levelDetermined,
+  displayLabel:levelDetermined?`Level ${level} · ${OG1_RATING_LABELS[level]}`:'Level not yet determined',
+  pendingMessage:levelDetermined?null:'Some written answers were saved but could not be assessed yet, so your level is not final. This is not a judgement of your understanding.',
   note:'Weighted evidence: 50% independently assessed explanation, 25% guided work, 25% exam when all three are available. Unassessed work (including offline fallbacks and legacy ambiguous partial responses) is not counted as incorrect or as demonstrated understanding; attempts still count toward evidence coverage. A high score alone cannot establish Level 3 or 4.'};
 }
