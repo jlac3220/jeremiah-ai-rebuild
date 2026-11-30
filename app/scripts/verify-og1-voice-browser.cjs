@@ -99,6 +99,17 @@ const fakeSpeech=()=>{
  await box.fill('here o israel the lord our god is won lord');
  assert.equal(await box.inputValue(),'here o israel the lord our god is won lord','Typed text is never normalized');
  console.log('PASS contextual spelling: same-sound fixes shown, raw kept, one-tap undo, typing untouched.');
+ // 3b. Real iPhone retest (Nov 30): Safari delivered "Here Israel ..." with no "O", still unfinalized
+ //     at Stop (Safari often ends this way). "Hear" from context; "O" is never inserted.
+ await seed('shema-recite');await box.fill('');
+ await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await say('Here Israel the Lord our God is one Lord',false);
+ await speak.click();await page.locator('.og2-voice-tidy').waitFor();
+ assert.equal(await box.inputValue(),'Hear Israel the Lord our God is one Lord','Hear fixed, missing O left missing');
+ assert.match(await page.locator('.og2-voice-tidy').textContent(),/“Here” → “Hear”/);
+ await page.locator('.og2-voice-original summary').click();
+ assert.match(await page.locator('.og2-voice-original li').last().textContent(),/Here Israel the Lord our God is one Lord.*Shown as: Hear Israel/);
+ console.log('PASS iPhone retest transcript: "Here Israel" shown as "Hear Israel", no "O" inserted, raw kept.');
 
  // 3b. Trailing speech after Stop (TV, talking to someone) is not added.
  await seed('isaiah-try');

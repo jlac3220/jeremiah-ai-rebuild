@@ -46,12 +46,21 @@ const HEAR_AFTER=new Set(['to','will','shall','can','cannot','could','would','sh
 const HERE_AFTER_SAFE=new Set(['is','am','are','was','were','be','been','being','come','came','coming','stay','stayed','live','lived','from','right','over','near','in','out','up','down']);
 const DIVINE_NEXT=new Set(['lord','god']);
 const VOCATIVE_NEXT=new Set(['israel','isreal','isrel','lord','god','jerusalem','zion','jacob','judah','heavens']);
+// Names addressed in a call to hear (no "lord"/"god": "Here, Lord, I am" is a
+// real use of "here").
+const VOCATIVE_NAME=new Set(['israel','isreal','isrel','jerusalem','zion','jacob','judah','heavens']);
+// "Moses said here Israel": a quoted call after a verb of speaking.
+const SPEECH_VERB=new Set(['said','says','saying','say','declared','declares','wrote','writes','commanded','commands','proclaimed','cried','spoke','spake','quoted','quotes','answered','answers','replied','taught','teaches','told']);
 const RULES={
  hear(p,n,nn,pp){
   // "here O Israel", "here ye", "ears to here" → hear. "is here", "came here" stay.
   if(HERE_AFTER_SAFE.has(p))return null;
   if(n==='o'||n==='oh'){return VOCATIVE_NEXT.has(nn)?'hear':null;}
   if(n==='ye')return 'hear';
+  // Recognizers often drop the "O": "Here Israel, the Lord..." is still the
+  // call to hear. Only at the start of a clause and only before a name being
+  // addressed; nothing is inserted ("O" stays missing). "Israel is here" stays.
+  if((p===''||SPEECH_VERB.has(p))&&VOCATIVE_NAME.has(n))return 'hear';
   if(p==='to'&&pp==='ears')return 'hear';
   if(HEAR_AFTER.has(p)&&(HEAR_BEFORE.has(n)||n===''))return 'hear';
   return null;
@@ -129,7 +138,10 @@ export function normalizeSpokenTranscript(raw,{referenceText='',sentenceStart=tr
   const key=keys[i];
   const group=GROUP_OF.get(key);
   if(group===undefined)continue;
-  const p=keys[i-1]||'',n=keys[i+1]||'',nn=keys[i+2]||'',pp=keys[i-2]||'';
+  // A word after . ! ? ; : (or a comma) starts a clause in a longer answer, so
+  // the previous sentence's last word is not used as its neighbour.
+  const boundary=i===0||/[.!?;:,]["”’)]?$/.test(list[i-1]);
+  const p=boundary?'':(keys[i-1]||''),n=keys[i+1]||'',nn=keys[i+2]||'',pp=boundary?'':(keys[i-2]||'');
   const chosen=MISSPELLINGS[key]||RULE_FOR_GROUP.get(group)?.(p,n,nn,pp)||fromReference(group,p,n,pairs);
   if(!chosen||chosen===key)continue;
   if(GROUP_OF.get(chosen)!==group)continue;// invariant: same sound only

@@ -98,6 +98,43 @@ assert.equal(untidyTake(take.after+' extra',take),null,'edited after: no guess')
 assert.equal(startsSentence(''),true);assert.equal(startsSentence('One thing.'),true);assert.equal(startsSentence('One thing'),false);
 assert.equal(N('and then here o israel',{sentenceStart:false}).text,'and then hear, O Israel');
 
+// 6b. Real iPhone retest of b8ffab5 (Nov 30): Safari dropped the "O" and the
+//     rule only fired before "O". Fix "Here" from context; never insert "O".
+const iphone='Here Israel the Lord our God is one Lord';
+const fixed=said(iphone);
+assert.equal(fixed.text,'Hear Israel the Lord our God is one Lord','"Here" → "Hear"; the missing "O" stays missing');
+assert.equal(fixed.raw,iphone);
+assert.equal(fixed.text.split(/\s+/).length,9,'still 9 words');
+assert.deepEqual(fixed.changes.map(c=>[c.from,c.to]),[['Here','Hear']]);
+assert.equal(N(iphone,{referenceText:recallContext+' '+recallMove.interaction.expectedText}).text,'Hear Israel the Lord our God is one Lord','no "O" even with the key as context');
+assert.equal(said('here israel the lord our god is one lord').text,'Hear Israel the Lord our God is one Lord');
+assert.equal(check(fixed.text).verdict,'weak','missing "O" is still a recall difference: no inflation');
+assert.equal(compareScriptureRecall(kjv,fixed.text).distance,compareScriptureRecall(kjv,iphone).distance,'same score as raw');
+// Ordinary "here" + name stays.
+for(const t of ['Israel is here','Israel stayed here','Here Lord I am','is here Israel','He was here. Israel left.']){
+ assert.equal(said(t).text.replace(/^./,c=>c.toLowerCase()),t.replace(/^./,c=>c.toLowerCase()),t);
+}
+// 6c. Multi-sentence open answers: clause boundaries, quoted calls, meaning kept.
+const open=[
+ ['The scribe asked which is first. Jesus answered here Israel the Lord our God is one Lord, so God is not three persons. He was here to teach.',
+  'The scribe asked which is first. Jesus answered hear Israel the Lord our God is one Lord, so God is not three persons. He was here to teach.'],
+ ['Moses said here o israel. that means there is won god and he is not divided. i am here because i want to know him.',
+  'Moses said hear, O Israel. That means there is one God and he is not divided. I am here because I want to know him.'],
+ ['I believe Jesus is the won God manifest in flesh. Paul wrote in Ephesians 4 5 there is won lord won faith won baptism.',
+  'I believe Jesus is the one God manifest in flesh. Paul wrote in Ephesians 4:5 there is one Lord won faith won baptism.'],// verse not on screen: "won faith" left as heard (limitation)
+ ['God is come. here Israel the Lord our God is one Lord.','God is come. Hear Israel the Lord our God is one Lord.'],
+ ['i no god is one','I no god is one'],// know/no ambiguous without context: left as heard
+];
+for(const [raw,want] of open){
+ const result=N(raw,{referenceText:''});
+ assert.equal(result.text,want,raw);
+ assert.ok(sameSpokenWords(raw,result.text),'same spoken words: '+raw);
+}
+// Grader: open answers are judged by meaning, not recognizer spelling.
+const core=fs.readFileSync(new URL('../server/teacherCore.mjs',import.meta.url),'utf8');
+assert.match(core,/Judge meaning, not spelling[^\n]*here\/hear, won\/one[^\n]*do not credit an idea the learner did not express/,'AI grader told not to penalize spelling or credit absent ideas');
+assert.match(core,/replace\(\/\\b\(\?:won\|1\)\\s\+\(god\|lord\)\\b\/g, "one \$1"\)/,'fallback grader treats "won God" as "one God"');
+
 // 7. Typed answers are never normalized: only the speech hook calls it.
 const workspace=fs.readFileSync(new URL('../src/features/classroom/OG1ResponseWorkspace.jsx',import.meta.url),'utf8');
 const hook=fs.readFileSync(new URL('../src/features/classroom/useSpeechDictation.js',import.meta.url),'utf8');

@@ -55,7 +55,9 @@ function getMove(content, moveId) {
 function deterministicVerdict(move, learnerResponse) {
   if (move.type === "free_response" || move.type === "mastery_response") {
     const raw = String(learnerResponse?.text || "").trim();
-    const text = raw.toLowerCase();
+    // Same-sound recognizer spellings ("won God", "1 Lord") are the same words
+    // as "one God"/"one Lord"; they are not evidence of misunderstanding.
+    const text = raw.toLowerCase().replace(/\b(?:won|1)\s+(god|lord)\b/g, "one $1");
     const words = raw.split(/\s+/).filter(Boolean);
     const positive = [
       "god is one",
@@ -223,6 +225,7 @@ export async function teachWithJeremiah({
     "If encounter memory is supplied, use it only when it genuinely helps: for example, reconnect a word the learner marked or a source they explored. Do not force a reference to it.",
     "Keep teacherMessage concise (normally under 110 words) and followUpPrompt under 45 words.",
     "Only return misconception IDs that exist in the supplied standard.",
+    "Judge meaning, not spelling. Answers may be dictated: spelling, capitalization, punctuation and same-sound words (here/hear, won/one, Isreal/Israel) are never evidence of misunderstanding. Do not treat a misheard spelling as a wrong or missing idea, and do not credit an idea the learner did not express.",
     "When assessmentCriteria are supplied, assess every criterion by meaning, not by keyword presence. A verse citation alone does not show understanding. Give a strong verdict only when all criteria are demonstrated. Return the current evidence IDs only when their criteria are met. Otherwise identify the specific gap and teach toward it without writing the learner’s complete answer for them.",
   ].join("\n");
 
