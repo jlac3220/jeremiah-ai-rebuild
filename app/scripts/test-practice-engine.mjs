@@ -10,7 +10,7 @@ import {createSession,reduceSession,MAX_HINT_LEVEL} from '../src/core/practice/r
 import {applyOutcome,emptyProgress,selectRound,loadProgress,saveProgress,STORAGE_KEY} from '../src/core/practice/spacedRepetition.js';
 import {createPracticeController} from '../src/core/practice/practiceController.js';
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../src/core/practice/og1Practice.js';
-import {createUtteranceListener,createAshSpeaker,primeAudio,holdPracticeAudioSession,listenTimeoutFor} from '../src/features/practice/practiceVoice.js';
+import {createUtteranceListener,createAshSpeaker,primeAudio,holdPracticeAudioSession,listenTimeoutFor,practiceFlags,READY_TIMEOUT_MS,RESULT_READY_MS} from '../src/features/practice/practiceVoice.js';
 import {isPracticeRoute} from '../src/features/practice/practiceRoute.js';
 import {isAllowedNarrationText} from '../server/narrationHandler.mjs';
 import {clipUrlsFromManifest,loadPracticeClipUrls,PRACTICE_MANIFEST_SCHEMA} from '../src/core/practice/practiceClips.js';
@@ -457,6 +457,73 @@ await test('route is off by default and separate from the pilot and assessment',
   .map(f=>fs.readFileSync(new URL(f,import.meta.url),'utf8')).join('\n');
  for(const banned of ['/api/jeremiah/teach','/api/jeremiah/ask','/api/pilot','speechSynthesis','MediaRecorder','getUserMedia','fetch(','learnerState','teacherCore'])
   assert.ok(!src.includes(banned),'practice must not use '+banned);
+});
+
+// ---- Diagnostic build (iPhone trace on dbb7bad: turn #2 'audiostart' at +2 ms, then nothing for 18 s) ----
+await test('readiness: after a turn with sound events, a bare audiostart no longer counts as capture (iPhone trace)',async()=>{
+ assert.equal(READY_TIMEOUT_MS,4000);assert.equal(RESULT_READY_MS,8000);
+ const diag=[];
+ const {FakeRec,made}=fakeRecognition((r,n)=>{
+  r.onstart();r.onaudiostart();
+  if(n===1){r.onsoundstart();r.onspeechstart();r.onresult({results:results(['Hear O Israel',true,0.9])});r.onend();return;}
+  r.abort=()=>{r.calls.push('abort');setTimeout(()=>{r.onerror?.({error:'aborted'});r.onend?.();},2);};
+ });
+ const listen=createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast,timeoutMs:500,onDiag:x=>diag.push(x),sessionType:()=>'play-and-record'});
+ assert.deepEqual(await listen(),{transcript:'Hear O Israel',confidence:0.9});
+ assert.deepEqual(await listen(),{error:'not-capturing'},'turn #2 goes to tap within the readiness window, not after the 18 s time limit');
+ assert.ok(made[1].calls.includes('abort'));
+ assert.ok(diag.some(d=>/^#1 start as=play-and-record \+/.test(d)),'audio session type logged at each start');
+ assert.ok(diag.some(d=>/^#1 done words sound=yes ready=audio \+\d+ms$/.test(d)),diag.join('|'));
+ assert.ok(diag.some(d=>/^#2 not-ready /.test(d)));
+ assert.ok(diag.some(d=>/^#2 done not-capturing sound=no ready=sound \+\d+ms$/.test(d)),diag.join('|'));
+});
+await test('readiness: a learner who makes sound while thinking is not cut off',async()=>{
+ const {FakeRec}=fakeRecognition((r,n)=>{
+  r.onstart();r.onaudiostart();
+  if(n===1){r.onsoundstart();r.onresult({results:results(['first',true,0.9])});r.onend();return;}
+  setTimeout(()=>r.onsoundstart(),10);
+  setTimeout(()=>r.onresult({results:results(['Hear O Israel',true,0.8])}),60);
+  r.stop=()=>{r.calls.push('stop');setTimeout(()=>r.onend?.(),2);};
+ });
+ const listen=createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast,timeoutMs:1000});
+ await listen();
+ assert.deepEqual(await listen(),{transcript:'Hear O Israel',confidence:0.8},'words after the readiness window still count once sound was heard');
+});
+await test('readiness: browsers that never send sound events get the longer words-only window',async()=>{
+ const diag=[];
+ const {FakeRec}=fakeRecognition((r,n)=>{
+  r.onstart();r.onaudiostart();
+  if(n===1){r.onresult({results:results(['first',true,0.9])});r.onend();return;}
+  if(n===2){setTimeout(()=>r.onresult({results:results(['Hear O Israel',true,0.8])}),60);r.stop=()=>{setTimeout(()=>r.onend?.(),2);};return;}
+  r.abort=()=>{setTimeout(()=>{r.onerror?.({error:'aborted'});r.onend?.();},2);};
+ });
+ const listen=createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast,resultReadyMs:120,timeoutMs:1000,onDiag:x=>diag.push(x)});
+ await listen();
+ assert.deepEqual(await listen(),{transcript:'Hear O Israel',confidence:0.8},'a thinking pause longer than readyMs is allowed');
+ assert.deepEqual(await listen(),{error:'not-capturing'});
+ assert.ok(diag.some(d=>/^#3 done not-capturing sound=no ready=result \+/.test(d)),diag.join('|'));
+});
+await test('readiness: the first turn is unchanged (audiostart counts; silence is plain no-speech)',async()=>{
+ const q=fakeRecognition(r=>{r.onstart();r.onaudiostart();setTimeout(()=>{r.onerror({error:'no-speech'});r.onend();},60);});
+ assert.deepEqual(await createUtteranceListener({mode:'on-device',Recognition:q.FakeRec,...fast})(),{noSpeech:true});
+});
+await test('speaker: clip play/playing/ended reach the trace (no words); skipClip shows text without audio',async()=>{
+ const diag=[];let plays=0;
+ class A{play(){plays++;queueMicrotask(()=>{this.onplaying?.();this.onended?.();});return Promise.resolve();}pause(){}removeAttribute(){}load(){}}
+ let skip=false;
+ const speak=createAshSpeaker({player:new A(),onDiag:x=>diag.push(x),skipClip:()=>skip});
+ assert.equal(await speak(FIXED_LINES.exact),'ended');
+ assert.deepEqual(diag,['clip play','clip playing','clip ended']);
+ skip=true;const ac=new AbortController();const p=speak(FIXED_LINES.exact,{signal:ac.signal});await tick();ac.abort();
+ assert.equal(await p,'ended');assert.equal(plays,1,'no audio when the clip is skipped');assert.equal(diag.at(-1),'clip skipped');
+ assert.ok(!diag.join(' ').includes('Israel'));
+});
+await test('diagnostic URL flags: ?pv=noclip|as-off|both, anything else is default',()=>{
+ assert.deepEqual(practiceFlags('?pv=noclip'),{noClip:true,sessionOff:false,label:'noclip'});
+ assert.deepEqual(practiceFlags('?pv=as-off'),{noClip:false,sessionOff:true,label:'as-off'});
+ assert.deepEqual(practiceFlags('?pv=both'),{noClip:true,sessionOff:true,label:'both'});
+ assert.deepEqual(practiceFlags(''),{noClip:false,sessionOff:false,label:'default'});
+ assert.deepEqual(practiceFlags('?pv=<script>'),{noClip:false,sessionOff:false,label:'default'});
 });
 
 console.log(`\n${passed} practice tests passed (offline, mocked voice, no paid calls).`);

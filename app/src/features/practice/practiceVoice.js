@@ -45,26 +45,33 @@ export function primeAudio(Audio=globalThis.Audio){
 // onStatus reports what happened to Jeremiah's voice, for the visible voice check:
 //   'ok' (a clip played) | 'blocked' (the browser refused to play sound)
 //   'unavailable' (the server did not send a clip) | 'unsupported'
-export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null}={}){
+// onDiag receives clip event names only (play, playing, ended, error), never
+// the line itself. skipClip(): when it returns true the line is shown as text
+// and no audio plays (the ?pv=noclip diagnostic for iPhone).
+export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null,onDiag=()=>{},skipClip=()=>false}={}){
  const urlFor=line=>clipUrls?.get?.(line)||narrationUrl(line);
+ const diag=name=>{try{onDiag('clip '+name);}catch{/* optional */}};
  return function speak(line,{signal}={}){
+  if(skipClip()){diag('skipped');return wait(readingPause(line),signal).then(()=>'ended');}
   if(!player&&typeof Audio!=='function'){onStatus('unsupported');return wait(readingPause(line),signal).then(()=>'failed');}
   return new Promise(resolve=>{
    const audio=player||new Audio();
    let settled=false;
    const done=result=>{
     if(settled)return;settled=true;
-    audio.onended=audio.onerror=null;
+    audio.onended=audio.onerror=audio.onplaying=null;
     try{audio.pause();audio.removeAttribute('src');audio.load?.();}catch{/* already released */}
     if(result==='failed'&&!signal?.aborted)wait(readingPause(line),signal).then(()=>resolve('failed'));
     else resolve(result);
    };
-   audio.onended=()=>{onStatus('ok');done('ended');};
-   audio.onerror=()=>{onStatus('unavailable');done('failed');};
+   audio.onended=()=>{diag('ended');onStatus('ok');done('ended');};
+   audio.onerror=()=>{diag('error');onStatus('unavailable');done('failed');};
+   audio.onplaying=()=>{if(!settled)diag('playing');};
    signal?.addEventListener('abort',()=>done('ended'),{once:true});
    try{audio.volume=1;}catch{/* read-only on iOS */}
    audio.src=urlFor(line);
    let played;
+   diag('play');
    try{played=audio.play();}catch(error){played=Promise.reject(error);}
    played?.then(()=>{if(!settled)onStatus('ok');},error=>{if(settled)return;onStatus(error?.name==='NotAllowedError'?'blocked':'unavailable');done('failed');});
   });
@@ -90,18 +97,30 @@ export async function practiceSpeechMode({Recognition=recognitionClass(),allowBr
 //  - The promise resolves only after the recognizer has ended (onend, or a
 //    forced end after FLUSH_MS), so the microphone is released before
 //    Jeremiah's next clip plays.
-//  - Readiness: if the recognizer starts but no audio arrives within
-//    READY_TIMEOUT_MS, the turn returns {error:'not-capturing'} instead of a
+//  - Readiness: if the recognizer starts but no audio arrives within the
+//    readiness window, the turn returns {error:'not-capturing'} instead of a
 //    silent "no speech", so the controller can offer tap-to-answer.
+//    What counts as audio depends on what this browser has shown earlier on
+//    this page (iPhone trace on dbb7bad, Nov 30 2026: turn #2 fired
+//    'audiostart' at +2 ms and then nothing, so 'audiostart' alone is not
+//    proof of a live microphone):
+//      'sound'  an earlier turn fired soundstart/speechstart: only those or a
+//               result count, within READY_TIMEOUT_MS.
+//      'result' an earlier turn produced words but never a sound event: only
+//               sound/speech/result count, within RESULT_READY_MS, which
+//               leaves room for a learner who is still thinking.
+//      'audio'  first turn, nothing known yet: 'audiostart' still counts
+//               (unchanged behavior, so a silent first turn stays "no speech").
 //  - Events from an earlier recognizer are ignored.
 //  - onDiag receives event names and timings only: never words, never audio.
-export const READY_TIMEOUT_MS=2500;
+export const READY_TIMEOUT_MS=4000;
+export const RESULT_READY_MS=8000;
 export const SILENCE_END_MS=1800;
 export const FLUSH_MS=1500;
 export const listenTimeoutFor=words=>Math.min(30000,8000+600*Math.max(0,Number(words)||0));
 
-export function createUtteranceListener({mode,Recognition=recognitionClass(),timeoutMs=null,readyMs=READY_TIMEOUT_MS,silenceMs=SILENCE_END_MS,flushMs=FLUSH_MS,onDiag=()=>{},now=()=>Date.now()}){
- let turn=0;
+export function createUtteranceListener({mode,Recognition=recognitionClass(),timeoutMs=null,readyMs=READY_TIMEOUT_MS,resultReadyMs=RESULT_READY_MS,silenceMs=SILENCE_END_MS,flushMs=FLUSH_MS,onDiag=()=>{},now=()=>Date.now(),sessionType=()=>null}){
+ let turn=0,soundEverSeen=false,wordsEverSeen=false;
  return function listen({signal,expectedWords=0}={}){
   if(!Recognition||mode==='typing')return Promise.resolve({error:'unsupported'});
   const myTurn=++turn;
@@ -112,7 +131,9 @@ export function createUtteranceListener({mode,Recognition=recognitionClass(),tim
    if(mode==='on-device')rec.processLocally=true;
    const t0=now();
    const diag=name=>{try{onDiag(`#${myTurn} ${name} +${now()-t0}ms`);}catch{/* diagnostics are optional */}};
-   let heard={finalText:'',pending:''},confidence,captured=false,settled=false,ending=null;
+   const policy=soundEverSeen?'sound':wordsEverSeen?'result':'audio';
+   const windowMs=policy==='result'?resultReadyMs:readyMs;
+   let heard={finalText:'',pending:''},confidence,captured=false,soundThisTurn=false,settled=false,ending=null;
    const timers=new Set();
    const later=(fn,ms)=>{const t=setTimeout(()=>{timers.delete(t);fn();},ms);timers.add(t);return t;};
    let silenceTimer=null,readyTimer=null;
@@ -125,7 +146,7 @@ export function createUtteranceListener({mode,Recognition=recognitionClass(),tim
     if(settled)return;settled=true;
     for(const t of timers)clearTimeout(t);timers.clear();
     rec.onstart=rec.onaudiostart=rec.onsoundstart=rec.onspeechstart=rec.onresult=rec.onerror=rec.onend=null;
-    diag('done '+(value.error||(value.noSpeech?'no-speech':'words')));
+    diag('done '+(value.error||(value.noSpeech?'no-speech':'words'))+` sound=${soundThisTurn?'yes':'no'} ready=${policy}`);
     resolve(value);
    };
    // value: null = use whatever was heard when the recognizer ends.
@@ -136,18 +157,26 @@ export function createUtteranceListener({mode,Recognition=recognitionClass(),tim
     try{hard?rec.abort():rec.stop();}catch{/* already ended */}
     later(()=>{diag('forced-end');try{rec.abort();}catch{/* ignore */}settle(ending.value||outcome());},flushMs);
    };
-   const markCaptured=name=>()=>{if(settled)return;diag(name);if(!captured){captured=true;if(readyTimer){clearTimeout(readyTimer);timers.delete(readyTimer);readyTimer=null;}}};
-   rec.onstart=()=>{
-    if(settled)return;diag('start');
-    readyTimer=later(()=>{readyTimer=null;if(!captured){diag('not-ready');end({error:'not-capturing'},{hard:true});}},readyMs);
+   // counts: does this event prove a live microphone under this turn's policy?
+   const markCaptured=(name,counts=true)=>()=>{
+    if(settled)return;diag(name);
+    if(name==='soundstart'||name==='speechstart'){soundThisTurn=true;soundEverSeen=true;}
+    if(counts&&!captured){captured=true;if(readyTimer){clearTimeout(readyTimer);timers.delete(readyTimer);readyTimer=null;}}
    };
-   rec.onaudiostart=markCaptured('audiostart');
+   rec.onstart=()=>{
+    if(settled)return;
+    let type=null;try{type=sessionType();}catch{/* optional */}
+    diag('start'+(type?' as='+type:''));
+    readyTimer=later(()=>{readyTimer=null;if(!captured){diag('not-ready');end({error:'not-capturing'},{hard:true});}},windowMs);
+   };
+   rec.onaudiostart=markCaptured('audiostart',policy==='audio');
    rec.onsoundstart=markCaptured('soundstart');
    rec.onspeechstart=markCaptured('speechstart');
    rec.onresult=e=>{
     if(settled)return;
     markCaptured('result')();
     heard=transcriptFromResults(e.results);
+    if(heard.finalText||heard.pending)wordsEverSeen=true;
     const last=e.results?.[e.results.length-1];
     if(last?.isFinal&&typeof last?.[0]?.confidence==='number')confidence=last[0].confidence;
     const finals=[...(e.results||[])].filter(r=>r?.isFinal).length;
@@ -174,6 +203,15 @@ export function createUtteranceListener({mode,Recognition=recognitionClass(),tim
    try{rec.start();diag('start-called');}catch{diag('start-threw');settle({error:'failed'});}
   });
  };
+}
+
+// Diagnostic flags for the iPhone A/B test, read from the page URL:
+//   ?pv=noclip  after the first answer, lines are shown as text, no clip plays
+//   ?pv=as-off  no audio-session hold
+//   ?pv=both    both
+export function practiceFlags(search=typeof window==='undefined'?'':window.location.search){
+ let pv='';try{pv=new URLSearchParams(search).get('pv')||'';}catch{/* ignore */}
+ return {noClip:pv==='noclip'||pv==='both',sessionOff:pv==='as-off'||pv==='both',label:['noclip','as-off','both'].includes(pv)?pv:'default'};
 }
 
 // iPhone audio session (Safari 16.4+ navigator.audioSession, where present).
