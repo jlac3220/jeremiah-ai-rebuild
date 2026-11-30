@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
+import {flushSync} from 'react-dom';
 import LessonIcon from '../../shared/lesson/LessonIcon';
 import OG1VoiceResponse from './OG1VoiceResponse';
 import OG1VoiceReview,{OG1VoiceConfirm} from './OG1VoiceReview';
@@ -63,6 +64,17 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  const noVoice=speech.mode==='keyboard'&&!microphoneCapability().touch;
  const effectiveInput=speech.issue||noVoice?'type':inputMode;
  async function chooseType(){await speech.stopAndFlush();setInputMode('type');focusBox();}
+ // Voice is the primary answer method (owner direction, Nov 30 2026): an
+ // unanswered spoken-answer question shows only the microphone. The text box
+ // appears once there are words to review or edit, when typing is chosen or
+ // forced by a microphone issue, or when the phone keyboard's own microphone
+ // is the voice path (it needs the box). Existing answers always stay visible.
+ const [boxRevealed,setBoxRevealed]=useState(false);
+ const hasText=Boolean((value||'').trim());
+ const showBox=effectiveInput==='type'||hasText||boxRevealed||speech.mode==='keyboard'||Boolean(feedback);
+ // Called inside the tap that opens keyboard dictation, so the box exists
+ // before it is focused (iOS opens the keyboard only within the gesture).
+ const revealBox=useCallback(()=>flushSync(()=>setBoxRevealed(true)),[]);
  // A spoken answer is graded only after the learner confirms the exact words.
  // Typed-only answers keep the existing one-tap check.
  const spoken=takes.some(take=>!take.removed);
@@ -95,11 +107,13 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
     {recall&&<div className="og2-recall-note"><LessonIcon name="context"/><span>Memory recall and explanation are separate. Review the KJV after checking your attempt.</span></div>}
    </div>
    <div className="og2-writing-desk">
-    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} recall={recall} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>setInputMode('voice')}/>
-    <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label>{usedSupport&&!recall&&<span>Supported attempt</span>}</div>
-    <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?4:6}
-     placeholder={effectiveInput==='voice'?'Your words will appear here. Edit anything misheard.':recall?'Type the entire verse from memory…':'Type your explanation in your own words…'}/>
-    <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':''}</span><span>Saved as you go</span></div>
+    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>{setBoxRevealed(false);setInputMode('voice');}} onRevealBox={revealBox}/>
+    {showBox&&<>
+     <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label>{usedSupport&&!recall&&<span>Supported attempt</span>}</div>
+     <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?4:6}
+      placeholder={effectiveInput==='voice'?'Your words will appear here. Edit anything misheard.':recall?'Type the entire verse from memory…':'Type your explanation in your own words…'}/>
+     <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':''}</span><span>Saved as you go</span></div>
+    </>}
     <OG1VoiceReview speech={speech} value={value||''} takes={takes} disabled={disabled||confirming} textareaId={id+'-response'}
      onRemoved={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,removed:true}:take))}
      onUntidied={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,untidied:true}:take))}

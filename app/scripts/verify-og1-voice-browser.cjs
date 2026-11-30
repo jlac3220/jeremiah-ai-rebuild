@@ -40,6 +40,8 @@ const fakeSpeech=()=>{
  const stored=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
  async function seed(id,search=''){const state=createLearningState(content,'direct');state.currentMoveId=id;await page.evaluate(({key,state})=>{localStorage.setItem(key,JSON.stringify(state));localStorage.setItem('jeremiah.lesson.narration.enabled','false');Object.keys(sessionStorage).filter(k=>k.startsWith('og1.voice.')).forEach(k=>sessionStorage.removeItem(k));},{key,state});await page.goto(base+'/'+search+'#lesson');await page.reload();await page.locator('.og2-voice').waitFor();}
  const speak=page.locator('.og2-voice-speak'),box=page.getByRole('textbox');
+ // Voice-first: an unanswered question has no text box until typing is chosen.
+ async function typeFirst(text){await page.getByRole('button',{name:'I’d rather type'}).click();await box.fill(text);}
  const say=(text,isFinal)=>page.evaluate(([t,f])=>window.__speech.instances.at(-1).say(t,f),[text,isFinal]);
 
  // 1. No learner-facing enable step anywhere, including the retired ?voice-test=browser link.
@@ -61,6 +63,16 @@ const fakeSpeech=()=>{
  await seed('shema-recite');
  assert.equal(await page.locator('.og2-voice').getAttribute('data-mode'),'browser-service','Voice on by default in preview');
  assert.equal(await page.getByRole('button',{name:'I’d rather type'}).count(),1,'Typing alternative visible');
+ // Voice-first default (owner direction, Nov 30): circular mic, "Tap to answer", quiet typing link, no empty box.
+ assert.equal(await page.locator('.og2-voice-status').textContent(),'Tap to answer');
+ assert.equal(await page.locator('textarea').count(),0,'No empty text box by default');
+ assert.equal(await page.evaluate(()=>window.__speech.gum+window.__speech.instances.length),0,'Microphone never starts on its own');
+ await page.getByRole('button',{name:'I’d rather type'}).click();
+ await page.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
+ assert.equal(await page.locator('.og2-voice[data-input=type]').count(),1,'Choosing to type reveals the box, focused');
+ await page.getByRole('button',{name:'Use my voice instead'}).click();
+ assert.equal(await page.locator('textarea').count(),0,'Back to voice with nothing written: box hidden again');
+ assert.equal(await page.evaluate(()=>window.__speech.gum+window.__speech.instances.length),0,'Switching modes never starts the microphone');
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  assert.equal(await speak.getAttribute('aria-pressed'),'true');
  assert.match(await page.locator('.og2-voice-status').textContent(),/Listening · 0:0\d/);
@@ -75,10 +87,13 @@ const fakeSpeech=()=>{
  assert.equal(await box.evaluate(el=>el.readOnly),false);
  await box.fill('Hear, O Israel: The LORD our God is one LORD:');
  assert.equal((await stored()).experience.drafts['shema-recite'].responseText,'Hear, O Israel: The LORD our God is one LORD:','Edited transcript autosaves');
- console.log('PASS default entry: no enable step, one-tap record, live feedback, no duplicate words, editable transcript.');
+ await page.reload();await page.locator('.og2-voice').waitFor();
+ assert.equal(await box.inputValue(),'Hear, O Israel: The LORD our God is one LORD:','Existing answer stays visible in voice mode');
+ assert.equal(await page.locator('.og2-voice-status').textContent(),'Tap to add more');
+ console.log('PASS default entry: voice-first (mic, Tap to answer, no empty box), no enable step, one-tap record, live feedback, no duplicate words, editable transcript.');
 
  // 3. Submitting while recording finishes the words first, asks for confirmation, then submits once.
- await seed('shema-recite');await box.fill('');
+ await seed('shema-recite');
  await page.evaluate(()=>{window.__speech.finalOnStop=true;});
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  await say('Hear O Israel the Lord our God',true);await say('is one Lord',false);
@@ -98,7 +113,7 @@ const fakeSpeech=()=>{
  console.log('PASS submit while recording: recording stops, final words kept, confirmed, one submission.');
 
  // 3a. Contextual spelling of what was said (here→hear, won→one, Isreal→Israel), shown and undoable; typing untouched.
- await seed('shema-recite');await box.fill('');
+ await seed('shema-recite');
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  await say('here oh isreal the lord our god is won lord',true);
  await speak.click();await page.locator('.og2-voice-tidy').waitFor();
@@ -115,7 +130,7 @@ const fakeSpeech=()=>{
  console.log('PASS contextual spelling: same-sound fixes shown, raw kept, one-tap undo, typing untouched.');
  // 3b. Real iPhone retest (Nov 30): Safari delivered "Here Israel ..." with no "O", still unfinalized
  //     at Stop (Safari often ends this way). "Hear" from context; "O" is never inserted.
- await seed('shema-recite');await box.fill('');
+ await seed('shema-recite');
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  await say('Here Israel the Lord our God is one Lord',false);
  await speak.click();await page.locator('.og2-voice-tidy').waitFor();
@@ -156,7 +171,7 @@ const fakeSpeech=()=>{
  await page.getByRole('button',{name:'Clear my answer'}).click();
  assert.notEqual(await box.inputValue(),'');
  await page.getByRole('button',{name:'Tap again to clear the whole answer'}).click();
- assert.equal(await box.inputValue(),'');
+ assert.equal(await page.locator('textarea').count(),0,'Cleared answer: back to the mic with no empty box');
  console.log('PASS trailing/background speech: dropped after Stop; remove, retry, clear; originals kept.');
 
  // 3c. Safari never fires onend: Stop still unlocks the textbox and keeps the words.
@@ -198,7 +213,7 @@ const fakeSpeech=()=>{
  console.log('PASS repeats flagged with explicit fix; reload keeps draft, originals and the confirmation step.');
 
  // 3e. Typed-only answers keep the one-tap check (no regression).
- await seed('isaiah-try');await box.fill('Typed only answer');
+ await seed('isaiah-try');await typeFirst('Typed only answer');
  await page.locator('nav.ogp-controls button.ogp-action').click();
  await page.locator('.og2-teacher').waitFor();
  assert.equal(await page.locator('.og2-voice-confirm').count(),0);
@@ -222,7 +237,7 @@ const fakeSpeech=()=>{
  console.log('PASS interrupted: app switch and lost microphone keep the transcript.');
 
  // 5. Denied microphone: named reason, switches to typing, box focused, words kept, retry offered.
- await seed('isaiah-try');await box.fill('Typed before trying voice');await page.evaluate(()=>{window.__speech.deny=true;});
+ await seed('isaiah-try');await typeFirst('Typed before trying voice');await page.getByRole('button',{name:'Use my voice instead'}).click();await page.evaluate(()=>{window.__speech.deny=true;});
  await speak.click();await page.locator('.og2-voice[data-input=type][data-issue=denied]').waitFor();
  assert.match(await page.locator('.og2-voice-error').textContent(),/Microphone access is blocked/);
  await page.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
@@ -316,7 +331,7 @@ const fakeSpeech=()=>{
  assert.match(await page.locator('.og2-voice-hint').textContent(),/didn’t start\. Tap it again/);
  assert.equal(await page.locator('.og2-voice').getAttribute('data-phase'),'idle');
  assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),2,'Only one automatic restart, never a loop');
- assert.equal(await box.evaluate(el=>el.readOnly),false);
+ assert.equal(await page.locator('textarea').count(),0,'Nothing heard: still the mic, no empty or locked box');
  await page.evaluate(()=>{window.__speech.noAudio=false;});
  await speak.click();await page.locator('.og2-voice[data-phase=listening]').waitFor();
  assert.equal(await page.locator('.og2-voice-hint').count(),0);
@@ -396,7 +411,7 @@ const fakeSpeech=()=>{
   await dctx.close();console.log('PASS desktop with microphone: records, voluntary typing keeps the words.');}
  // 8c. Desktop without a microphone: recognizer reports audio-capture; with permission granted the diagnostic says missing.
  {const {dctx,dpage,dbox}=await desktop(()=>{window.webkitSpeechRecognition.available=async()=>'available';navigator.permissions.query=async()=>({state:'granted'});window.__gumImpl=async()=>{throw Object.assign(new Error('x'),{name:'NotFoundError'});};},'desktop no mic');
-  await dbox.fill('Draft first');
+  await dpage.getByRole('button',{name:'I’d rather type'}).click();await dbox.fill('Draft first');await dpage.getByRole('button',{name:'Use my voice instead'}).click();
   await dpage.locator('.og2-voice-speak').click();await dpage.locator('.og2-voice[data-state=listening]').waitFor();
   await dpage.evaluate(()=>{const r=window.__speech.instances.at(-1);r.onerror({error:'audio-capture'});r.ended=true;r.onend();});
   await dpage.locator('.og2-voice[data-issue=missing]').waitFor();

@@ -11,7 +11,7 @@ const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0
 // lives in OG1ResponseWorkspace so submitting can finish recording first.
 // Voice-first, never voice-only: "I'd rather type" is always visible, and
 // switching either way keeps the answer (the textarea is the single source).
-export default function OG1VoiceResponse({speech,value,disabled,textareaId,recall,inputMode='voice',noVoice=false,onChooseType,onChooseVoice}){
+export default function OG1VoiceResponse({speech,value,disabled,textareaId,inputMode='voice',noVoice=false,onChooseType,onChooseVoice,onRevealBox}){
  const [keyboardTip,setKeyboardTip]=useState(false);
  const native=['on-device','browser-service'].includes(speech.mode);
  const maybeNative=native||speech.mode==='on-device-unknown';
@@ -28,6 +28,7 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,recal
   if(!microphoneCapability().touch){speech.reportIssue('unsupported');return;}
   // Keyboard dictation: opening the keyboard is the most a web page can do.
   setKeyboardTip(true);
+  onRevealBox?.();
   document.getElementById(textareaId)?.focus();
  }
 
@@ -52,7 +53,7 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,recal
   listening:`Listening · ${clock(speech.elapsed)}`,
   processing:'Finishing your words…',
   reviewing:'Check your words below, then submit.',
-  idle:keyboardTip&&!native?'Tap the microphone key on your keyboard, or type.':maybeNative?(hasText?'Tap to add more':recall?'Tap and say the verse from memory':'Tap and answer in your own words'):'Tap, then use your keyboard’s microphone'
+  idle:keyboardTip&&!native?'Tap the microphone key on your keyboard, or type.':maybeNative?(hasText?'Tap to add more':'Tap to answer'):'Tap, then use your keyboard’s microphone'
  }[state];
  const buttonLabel=state==='permission'?'Waiting for microphone permission':state==='listening'?'Stop recording':state==='starting'?'Cancel, microphone not ready yet':state==='processing'?'Finishing':hasText&&maybeNative?'Speak to add more':'Speak your answer';
  return <div className="og2-voice" data-state={speech.listening?'listening':speech.status} data-phase={state} data-mode={speech.mode}>
