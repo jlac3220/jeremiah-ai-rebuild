@@ -1,6 +1,8 @@
-import {useId,useState} from 'react';
+import {useCallback,useId,useRef,useState} from 'react';
 import LessonIcon from '../../shared/lesson/LessonIcon';
 import OG1VoiceResponse from './OG1VoiceResponse';
+import OG1VoiceReview,{OG1VoiceConfirm} from './OG1VoiceReview';
+import {loadTakes,saveTakes} from './voiceTranscriptReview';
 import useSpeechDictation from './useSpeechDictation';
 import './OG1ResponseWorkspace.css';
 
@@ -32,16 +34,34 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  const recall=move.assessmentRole==='memory_recall';
  const label=recall?'Your recitation of Deuteronomy 6:4':'Your explanation';
  const hasSupport=!recall&&Boolean(guidance||move.supportSteps?.length);
- const speech=useSpeechDictation({value,onChange,disabled});
- // Submitting while recording: finish recording, write the last words into
- // the textbox, then repeat the tap so the complete answer is submitted.
- function finishRecordingFirst(event){
-  if(!speech.isRecording())return;
-  const button=event.target.closest?.('button');
-  if(!button)return;
+ const [takes,setTakes]=useState(()=>loadTakes(move.id));
+ const [confirming,setConfirming]=useState(false);
+ const confirmedRef=useRef(null);
+ const pendingButtonRef=useRef(null);
+ const updateTakes=useCallback(update=>setTakes(previous=>{const next=update(previous);saveTakes(move.id,next);return next;}),[move.id]);
+ const onTake=useCallback(take=>updateTakes(previous=>[...previous,take]),[updateTakes]);
+ const speech=useSpeechDictation({value,onChange,disabled,onTake});
+ // A spoken answer is graded only after the learner confirms the exact words.
+ // Typed-only answers keep the existing one-tap check.
+ const spoken=takes.some(take=>!take.removed);
+ function intercept(event){
+  if(disabled)return;
+  const button=event.target.closest?.('button.ogp-action');
+  if(!button||button.disabled)return;
+  const needsConfirm=spoken&&Boolean((value||'').trim())&&confirmedRef.current!==value;
+  if(!speech.isRecording()&&!needsConfirm)return;
   event.preventDefault();event.stopPropagation();
-  speech.stopAndFlush().then(()=>setTimeout(()=>{if(button.isConnected&&!button.disabled)button.click();},60));
+  pendingButtonRef.current=button;
+  // Submitting while recording: finish recording and write the last words
+  // first, then ask the learner to confirm the full answer.
+  speech.stopAndFlush().then(()=>setConfirming(true));
  }
+ function confirm(){
+  confirmedRef.current=value;setConfirming(false);
+  const button=pendingButtonRef.current;pendingButtonRef.current=null;
+  setTimeout(()=>{if(button?.isConnected&&!button.disabled)button.click();},30);
+ }
+ function keepEditing(){setConfirming(false);pendingButtonRef.current=null;document.getElementById(id+'-response')?.focus();}
  function toggleSupport(){
   if(!supportOpen&&!feedback)onUseSupport?.();
   setSupportOpen(open=>!open);
@@ -57,8 +77,12 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
     <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label><span>{recall?'Independent recall · speak or type':usedSupport?'Supported attempt · speak or type':'In your own words · speak or type'}</span></div>
     <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?5:8} placeholder={recall?'Speak or type the entire verse from memory…':'Speak or type your explanation, using the task and Scripture to guide your reasoning…'}/>
     <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':'Your words. Your reasoning.'}</span><span>Autosaved · edit anything misheard</span></div>
+    <OG1VoiceReview speech={speech} value={value||''} takes={takes} disabled={disabled||confirming} textareaId={id+'-response'}
+     onRemoved={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,removed:true}:take))}
+     onRetry={()=>speech.start()}/>
+    {confirming&&!disabled&&<OG1VoiceConfirm value={value||''} onConfirm={confirm} onCancel={keepEditing}/>}
     <OG1TeacherFeedback feedback={feedback} move={move} onReadBible={onReadBible}/>
-    <nav className="ogp-controls og2-workspace-actions" aria-label="Lesson moment navigation" onClickCapture={finishRecordingFirst}>{actions}</nav>
+    <nav hidden={confirming&&!disabled} className="ogp-controls og2-workspace-actions" aria-label="Lesson moment navigation" onClickCapture={intercept}>{actions}</nav>
     {hasSupport&&<div className="og2-support">
      <button type="button" aria-expanded={supportOpen} aria-controls={id+'-support'} onClick={toggleSupport}><LessonIcon name="context"/>{supportOpen?'Close teaching support':'Open teaching support'}<span aria-hidden="true">{supportOpen?'−':'+'}</span></button>
      {usedSupport&&<small>Support used · this remains a supported attempt after closing.</small>}

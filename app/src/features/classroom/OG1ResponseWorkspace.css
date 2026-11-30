@@ -71,3 +71,20 @@
 .og2-voice-test{display:grid;gap:6px;padding:12px;border:1px dashed #8a6a1f;border-radius:12px;background:#fffaf0;color:#4a3a12;font:450 .92rem/1.45 var(--font-body)}
 .og2-voice-test button,.og2-voice-test-off{justify-self:start;min-height:44px;padding:8px 14px;border:1px solid #4a3a12;border-radius:999px;background:#fff;color:#4a3a12;font:600 .92rem var(--font-body);cursor:pointer}
 .og2-voice-test-off{min-height:32px;padding:4px 10px;margin-left:4px}
+/* Spoken-answer review and confirmation (owner iPhone test, Nov 30 2026). */
+.og2-voice-review,.og2-voice-confirm{display:grid;gap:10px;margin:14px 0;padding:16px;border:1px solid #c9d3e6;border-radius:14px;background:#fff;color:#263e59;font:450 .98rem/1.5 var(--font-body)}
+.og2-voice-review h3,.og2-voice-confirm h3{margin:0;font:700 1.05rem/1.3 var(--font-body);color:#1c344d}
+.og2-voice-review p,.og2-voice-confirm p{margin:0}
+.og2-voice-review-actions{display:flex;flex-wrap:wrap;gap:8px}
+.og2-voice-review-actions button,.og2-voice-flags button{min-height:44px;padding:8px 16px;border:1px solid #1c344d;border-radius:999px;background:#fff;color:#1c344d;font:600 .95rem var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-review-actions button:focus-visible,.og2-voice-flags button:focus-visible{outline:3px solid #f0b44c;outline-offset:2px}
+.og2-voice-confirm{border:2px solid #1c344d;background:#f5f8fd}
+.og2-voice-confirm blockquote{margin:0;padding:12px 14px;border-left:4px solid #1c344d;border-radius:8px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+.og2-voice-confirm-yes{background:#1c344d!important;color:#fff!important}
+.og2-voice-review-notice{color:#1c344d;font-weight:600}
+.og2-voice-flags{padding:10px 12px;border-radius:10px;background:#fffaf0;color:#4a3a12}
+.og2-voice-flags ul{margin:6px 0;padding-left:20px}.og2-voice-flags button{min-height:36px;padding:4px 12px;margin-top:4px}
+.og2-voice-original summary{cursor:pointer;font-weight:600;min-height:32px}
+.og2-voice-original ol{margin:8px 0;padding-left:20px}.og2-voice-original li{display:grid;gap:2px;margin-bottom:6px}
+.og2-voice-original li span{font-size:.85rem;color:#52647a}.og2-voice-original li[data-removed] q{text-decoration:line-through;color:#6b7a8c}
+.og2-voice-original small{color:#52647a}

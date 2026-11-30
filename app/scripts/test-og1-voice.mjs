@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import {compareScriptureRecall,normalizeRecall} from '../src/core/classroom/scriptureRecall.js';
 import {evaluateTeachingChoice} from '../src/core/classroom/teacherLedEngine.js';
 import {detectSpeechMode,deviceOptedIn,joinDictation,probeOnDevice,setDeviceOptIn,testLinkRequested,transcriptFromResults} from '../src/features/classroom/useSpeechDictation.js';
+import {limitWords} from '../src/features/classroom/useSpeechDictation.js';
+import {findRepeatedRuns,removeRepeatedRun,removeTake,reviewFlags} from '../src/features/classroom/voiceTranscriptReview.js';
 import {rateOG1Lesson} from '../src/core/classroom/og1LessonRating.js';
 import OG_1_LESSON from '../src/core/classroom/content/OG_1_LESSON.js';
 const ratingContent={standardId:'OG.1.LESSON.18',coveredStandards:[{id:'OG.1.1.18'}],instructionalMoves:[{id:'shema-try',type:'free_response',standardIds:['OG.1.1.18']}]};
@@ -83,6 +85,25 @@ assert.equal(assessed.standards[0].levelDetermined,true);
 assert.match(assessed.standards[0].displayLabel,/^Level \d · /);
 const empty=rateOG1Lesson(ratingContent,{teacherHistory:[],experience:{}});
 assert.equal(empty.levelDetermined,true,'No attempt is limited evidence, not a pending assessment');
+
+// Trailing speech: after Stop, late results may revise shown words but not add new ones.
+assert.equal(limitWords('Hear O Israel the TV is loud',3),'Hear O Israel');
+assert.equal(limitWords('a b',null),'a b');
+// Review aids flag, never fix silently, and never see the expected answer.
+const twice='Hear O Israel the Lord our God is one Lord Hear O Israel the Lord our God is one Lord';
+assert.equal(findRepeatedRuns(twice).length,1,'A second recitation is flagged');
+assert.equal(removeRepeatedRun(twice,findRepeatedRuns(twice)[0]),'Hear O Israel the Lord our God is one Lord');
+assert.deepEqual(reviewFlags('Hear O Israel the Lord our God is one Lord'),[],'A clean answer has no flags');
+assert.ok(reviewFlags('The the Lord is one').some(f=>f.type==='stutter'));
+assert.ok(reviewFlags('Hear O Israel, sorry, let me start again. Hear O Israel').some(f=>f.type==='self-correction'));
+assert.deepEqual(reviewFlags('one Lord one Lord').map(f=>f.type),[],'Two-word phrases are normal speech, not flagged');
+const review=fs.readFileSync(new URL('../src/features/classroom/voiceTranscriptReview.js',import.meta.url),'utf8');
+assert.ok(!/OG_1_LESSON|expectedText|scriptureRecall|fetch\(/.test(review),'Cleanup never uses the expected answer or the network');
+// Removing a take restores exactly the earlier words; edits after it are not guessed at.
+const take={before:'My first point.',after:'My first point. and the TV said hello'};
+assert.equal(removeTake(take.after,take),'My first point.');
+assert.equal(removeTake('Edited  and the TV said hello ',take),'Edited');
+assert.equal(removeTake('Completely rewritten',take),null);
 
 // UI contract: prominent voice control, single editable textbox, accessible status.
 const ui=fs.readFileSync(new URL('../src/features/classroom/OG1VoiceResponse.jsx',import.meta.url),'utf8');

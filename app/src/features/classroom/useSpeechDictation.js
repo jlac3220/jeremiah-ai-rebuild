@@ -78,8 +78,22 @@ const ERROR_MESSAGES={
  'language-not-supported':'Speech recognition for English is not ready on this device. Use your keyboard microphone or type.'
 };
 const FLUSH_TIMEOUT_MS=1500;
+// Safari sometimes never fires onend after stop(); finish locally so the
+// textbox never stays locked (seen in the first owner iPhone test).
+const FORCE_END_MS=1600;
+const MAX_RECORDING_MS=3*60*1000;
 
-export default function useSpeechDictation({value,onChange,disabled}){
+// Words heard after the learner taps Stop are trailing speech (a TV, a
+// second recitation, talking to someone). Late results may still revise the
+// words that were on screen at Stop, but may not add new ones.
+export function limitWords(text,limit){
+ if(limit===null||limit===undefined)return text;
+ const list=String(text||'').trim().split(/\s+/).filter(Boolean);
+ return list.slice(0,Math.max(0,limit)).join(' ');
+}
+const countWords=text=>String(text||'').trim().split(/\s+/).filter(Boolean).length;
+
+export default function useSpeechDictation({value,onChange,disabled,onTake}){
  const [mode,setMode]=useState('detecting');
  const [status,setStatus]=useState('idle');
  const [interim,setInterim]=useState('');
@@ -89,70 +103,95 @@ export default function useSpeechDictation({value,onChange,disabled}){
  const draftRef=useRef(value||'');
  const baseRef=useRef('');
  const sessionRef=useRef({finalText:'',pending:''});
+ const limitRef=useRef(null);
  const timerRef=useRef(null);
+ const forceRef=useRef(null);
  const flushRef=useRef([]);
+ const finishRef=useRef(null);
  const onChangeRef=useRef(onChange);
+ const onTakeRef=useRef(onTake);
  const disabledRef=useRef(disabled);
  useEffect(()=>{draftRef.current=value||'';},[value]);
  useEffect(()=>{onChangeRef.current=onChange;},[onChange]);
+ useEffect(()=>{onTakeRef.current=onTake;},[onTake]);
 
  const redetect=useCallback(()=>{let live=true;detectSpeechMode().then(next=>{if(live)setMode(next);});return ()=>{live=false;};},[]);
  useEffect(()=>redetect(),[redetect]);
 
- const clearTimer=useCallback(()=>{if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}},[]);
+ const clearTimer=useCallback(()=>{if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}if(forceRef.current){clearTimeout(forceRef.current);forceRef.current=null;}},[]);
  const commit=useCallback(text=>{if(disabledRef.current)return;draftRef.current=text;onChangeRef.current?.(text);},[]);
- const stop=useCallback(()=>{recognitionRef.current?.stop();},[]);
+ const stop=useCallback(()=>{
+  const recognition=recognitionRef.current;
+  if(!recognition)return;
+  if(limitRef.current===null){const {finalText,pending}=sessionRef.current;limitRef.current=countWords([finalText,pending].filter(Boolean).join(' '));}
+  try{recognition.stop();}catch{/* forced below */}
+  if(!forceRef.current)forceRef.current=setTimeout(()=>{forceRef.current=null;if(recognitionRef.current===recognition){try{recognition.abort?.();}catch{/* ignore */}finishRef.current?.(recognition);}},FORCE_END_MS);
+ },[]);
  // Stop and wait until the last words are written into the textbox.
  const stopAndFlush=useCallback(()=>new Promise(resolve=>{
   if(!recognitionRef.current){resolve();return;}
   flushRef.current.push(resolve);
-  try{recognitionRef.current.stop();}catch{/* onend or timeout resolves */}
-  setTimeout(()=>{const pending=flushRef.current;flushRef.current=[];pending.forEach(fn=>fn());},FLUSH_TIMEOUT_MS);
- }),[]);
+  stop();
+  setTimeout(()=>{const pending=flushRef.current;flushRef.current=[];pending.forEach(fn=>fn());},FLUSH_TIMEOUT_MS+300);
+ }),[stop]);
  useEffect(()=>()=>{clearTimer();recognitionRef.current?.abort?.();},[clearTimer]);
- useEffect(()=>{disabledRef.current=disabled;if(disabled)recognitionRef.current?.stop();},[disabled]);
+ useEffect(()=>{disabledRef.current=disabled;if(disabled)stop();},[disabled,stop]);
  // A phone call, app switch or screen lock interrupts listening; keep the words.
  useEffect(()=>{
   if(typeof document==='undefined')return undefined;
-  const onHide=()=>{if(document.visibilityState==='hidden'&&recognitionRef.current)recognitionRef.current.stop();};
+  const onHide=()=>{if(document.visibilityState==='hidden'&&recognitionRef.current)stop();};
   document.addEventListener('visibilitychange',onHide);
   return ()=>document.removeEventListener('visibilitychange',onHide);
- },[]);
+ },[stop]);
 
  const begin=useCallback((Recognition,mode)=>{
   if(disabledRef.current||recognitionRef.current)return false;
   setError('');setInterim('');setElapsed(0);
-  baseRef.current=draftRef.current;sessionRef.current={finalText:'',pending:''};
+  baseRef.current=draftRef.current;sessionRef.current={finalText:'',pending:''};limitRef.current=null;
   const recognition=new Recognition();
   recognition.lang=LANG;recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
   if(mode==='on-device')recognition.processLocally=true;
-  recognition.onstart=()=>{setStatus('listening');clearTimer();const began=Date.now();timerRef.current=setInterval(()=>setElapsed(Math.floor((Date.now()-began)/1000)),500);};
+  const startedAt=Date.now();
+  recognition.onstart=()=>{setStatus('listening');if(timerRef.current)clearInterval(timerRef.current);timerRef.current=setInterval(()=>{const ms=Date.now()-startedAt;setElapsed(Math.floor(ms/1000));if(ms>=MAX_RECORDING_MS)stop();},500);};
   recognition.onresult=event=>{
+   if(recognitionRef.current!==recognition)return;
    const session=transcriptFromResults(event.results);
+   const limit=limitRef.current;
+   if(limit!==null){
+    // After Stop: keep revisions of the words already shown, drop new ones.
+    const finalWords=countWords(session.finalText);
+    session.finalText=limitWords(session.finalText,limit);
+    session.pending=limitWords(session.pending,Math.max(0,limit-finalWords));
+   }
    if(session.finalText!==sessionRef.current.finalText)commit(joinDictation(baseRef.current,session.finalText));
    sessionRef.current=session;
-   setInterim(session.pending);
+   setInterim(limit===null?session.pending:'');
   };
   recognition.onerror=event=>{
    if(event.error!=='aborted'&&event.error!=='no-speech')setError(ERROR_MESSAGES[event.error]||'Speech recognition stopped. Your words so far are kept.');
    if(['not-allowed','service-not-allowed','language-not-supported'].includes(event.error))setMode('keyboard');
   };
-  recognition.onend=()=>{
+  const finish=ended=>{
+   if(recognitionRef.current!==ended)return;
    clearTimer();setInterim('');
    // Safari can end with words still marked non-final; keep them for review.
    const {finalText,pending}=sessionRef.current;
-   if(pending)commit(joinDictation(baseRef.current,[finalText,pending].filter(Boolean).join(' ')));
-   const heard=Boolean(finalText||pending);
-   sessionRef.current={finalText:'',pending:''};
+   const heardText=[finalText,pending].filter(Boolean).join(' ');
+   if(pending)commit(joinDictation(baseRef.current,heardText));
+   const heard=Boolean(heardText);
+   if(heard)onTakeRef.current?.({id:startedAt,before:baseRef.current,after:joinDictation(baseRef.current,heardText),heard:heardText,seconds:Math.round((Date.now()-startedAt)/1000),mode});
+   sessionRef.current={finalText:'',pending:''};limitRef.current=null;
    setStatus(previous=>(previous==='listening'||previous==='starting')&&heard?'reviewing':'idle');
    recognitionRef.current=null;
    const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
   };
+  finishRef.current=finish;
+  recognition.onend=()=>finish(recognition);
   recognitionRef.current=recognition;
   setStatus('starting');
   try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');setError('Speech recognition could not start. You can type your answer below.');return false;}
   return true;
- },[clearTimer,commit]);
+ },[clearTimer,commit,stop]);
 
  const start=useCallback(()=>{
   const Recognition=recognitionClass();
@@ -169,7 +208,9 @@ export default function useSpeechDictation({value,onChange,disabled}){
   return local?begin(recognitionClass(),'on-device'):false;
  },[mode,start,begin]);
  return {mode,startOrProbe,status,listening:status==='listening'||status==='starting',interim,elapsed,error,start,stop,stopAndFlush,redetect,
-  isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle')};
+  isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle'),
+  // Replace the answer immediately (remove/retry a take) so a new take starts from it.
+  replaceDraft:text=>{commit(text);setStatus('idle');}};
 }
 
 export function canReadAloud(){return typeof window!=='undefined'&&'speechSynthesis' in window&&typeof window.SpeechSynthesisUtterance==='function';}
