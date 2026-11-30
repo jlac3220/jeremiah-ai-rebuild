@@ -5,6 +5,9 @@
 #          (answers the newest owner comment with a line starting "[To Gemini]"),
 #          or a manual run (workflow_dispatch) by the owner: ping, or an exact
 #          issue_number + assignment_comment_id for deterministic targeting.
+# Script:  fetched via the contents API at github.workflow_sha (default
+#          branch only, by the gate) and blob-verified; no checkout, so the
+#          historical reference/current-app gitlink is never traversed.
 # Targeting: .github/scripts/gemini-context.mjs paginates all comments, validates
 #          the target (this issue, owner-authored), puts it first, and rejects
 #          any reply that does not cite exactly that comment ID.
@@ -47,22 +50,39 @@ jobs:
        github.actor == github.repository_owner &&
        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event.label.name == 'ask-gemini' &&
-       github.event.sender.login == github.repository_owner)
+       github.event.sender.login == github.repository_owner &&
+       (github.event_name == 'issues' ||
+        github.event.pull_request.base.ref == github.event.repository.default_branch))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read         # checkout of .github/scripts
+      contents: read         # contents API read of .github/scripts
       issues: write          # only to remove the ask-gemini label (claim)
       pull-requests: read
     outputs:
       number: ${{ steps.ctx.outputs.number }}
       target_id: ${{ steps.ctx.outputs.target_id }}
     steps:
-      - uses: actions/checkout@v4   # default branch only, never PR head
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-          sparse-checkout: .github/scripts
+      # No checkout action: its auth cleanup runs `git submodule foreach`, which
+      # fails on the historical reference/current-app gitlink (no .gitmodules).
+      # Fetch only the trusted script at this run's workflow commit and verify it.
+      - name: Fetch trusted script (workflow commit, blob-verified)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          path=.github/scripts/gemini-context.mjs
+          case "$SHA" in *[!0-9a-f]*|'') echo "bad sha"; exit 1;; esac
+          [ "${#SHA}" -eq 40 ] || { echo "bad sha"; exit 1; }
+          meta="$(gh api "repos/$REPO/contents/$path?ref=$SHA")"
+          [ "$(jq -r .type <<<"$meta")" = file ] && [ "$(jq -r .path <<<"$meta")" = "$path" ] || { echo "unexpected path"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/trusted"
+          jq -r .content <<<"$meta" | base64 -d > "$RUNNER_TEMP/trusted/gemini-context.mjs"
+          got="$(git hash-object "$RUNNER_TEMP/trusted/gemini-context.mjs")"
+          [ "$got" = "$(jq -r .sha <<<"$meta")" ] || { echo "blob sha mismatch"; exit 1; }
+          echo "SCRIPT=$RUNNER_TEMP/trusted/gemini-context.mjs" >> "$GITHUB_ENV"
       - name: Claim and collect context
         id: ctx
         env:
@@ -82,7 +102,7 @@ jobs:
             if [ "$EVENT" != "workflow_dispatch" ]; then
               gh api -X DELETE "repos/$REPO/issues/$NUM/labels/ask-gemini" >/dev/null || { echo "already claimed"; exit 1; }
             fi
-            target="$(node .github/scripts/gemini-context.mjs gather)"
+            target="$(node "$SCRIPT" gather)"
             case "$target" in ''|*[!0-9]*) echo "bad target id"; exit 1;; esac
             echo "Answering comment $target on #$NUM"
             echo "number=$NUM" >> "$GITHUB_OUTPUT"
@@ -161,15 +181,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
-      contents: read         # checkout of .github/scripts
+      contents: read         # contents API read of .github/scripts
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4   # default branch only, never PR head
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-          sparse-checkout: .github/scripts
+      # No checkout action: its auth cleanup runs `git submodule foreach`, which
+      # fails on the historical reference/current-app gitlink (no .gitmodules).
+      # Fetch only the trusted script at this run's workflow commit and verify it.
+      - name: Fetch trusted script (workflow commit, blob-verified)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          path=.github/scripts/gemini-context.mjs
+          case "$SHA" in *[!0-9a-f]*|'') echo "bad sha"; exit 1;; esac
+          [ "${#SHA}" -eq 40 ] || { echo "bad sha"; exit 1; }
+          meta="$(gh api "repos/$REPO/contents/$path?ref=$SHA")"
+          [ "$(jq -r .type <<<"$meta")" = file ] && [ "$(jq -r .path <<<"$meta")" = "$path" ] || { echo "unexpected path"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/trusted"
+          jq -r .content <<<"$meta" | base64 -d > "$RUNNER_TEMP/trusted/gemini-context.mjs"
+          got="$(git hash-object "$RUNNER_TEMP/trusted/gemini-context.mjs")"
+          [ "$got" = "$(jq -r .sha <<<"$meta")" ] || { echo "blob sha mismatch"; exit 1; }
+          echo "SCRIPT=$RUNNER_TEMP/trusted/gemini-context.mjs" >> "$GITHUB_ENV"
       - name: Validate reply, then post one comment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -179,5 +214,5 @@ jobs:
           SUMMARY: ${{ needs.review.outputs.summary }}
         run: |
           set -euo pipefail
-          node .github/scripts/gemini-context.mjs validate   # exits 1 on wrong/missing ID; nothing posted
+          node "$SCRIPT" validate   # exits 1 on wrong/missing ID; nothing posted
           gh api "repos/$REPO/issues/$NUM/comments" -F body=@body.md >/dev/null

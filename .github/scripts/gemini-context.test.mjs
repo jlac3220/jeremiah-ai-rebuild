@@ -150,14 +150,14 @@ test('workflow keeps the ping path, owner gate and no-tools settings', () => {
   assert.match(yml, /github\.event\.sender\.login == github\.repository_owner/);
   assert.match(yml, /github\.actor == github\.repository_owner/);
   assert.match(yml, /"tools": \{ "core": \[\] \}/);
-  assert.match(yml, /node \.github\/scripts\/gemini-context\.mjs validate/);
+  assert.match(yml, /node "\$SCRIPT" validate/);
   assert.doesNotMatch(yml, /\.\[-12:\]/);
   // Gemini step gets no GitHub token
   const review = yml.slice(yml.indexOf('\n  review:'), yml.indexOf('\n  post:'));
   assert.doesNotMatch(review, /GH_TOKEN|github\.token/);
 });
 
-test('workflow: least privilege, pinned checkout, unambiguous prompt', () => {
+test('workflow: least privilege, no checkout, verified script fetch, unambiguous prompt', () => {
   const yml = readFileSync(new URL('../workflows/gemini-review.yml', import.meta.url), 'utf8');
   const job = (name, next) => yml.slice(yml.indexOf(`\n  ${name}:`), next ? yml.indexOf(`\n  ${next}:`) : undefined);
   const gatherJob = job('gather', 'review');
@@ -166,9 +166,19 @@ test('workflow: least privilege, pinned checkout, unambiguous prompt', () => {
   assert.match(yml, /^permissions: \{\}$/m);
   for (const j of [gatherJob, postJob]) {
     assert.match(j, /permissions:\n\s+contents: read/);
-    assert.match(j, /actions\/checkout@v4[^\n]*\n\s+with:\n\s+ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
-    assert.match(j, /persist-credentials: false/);
+    // Regression (run on 1b8c3b8): checkout's auth cleanup traverses the
+    // reference/current-app gitlink and dies with exit 128. Never check out.
+    assert.doesNotMatch(j, /actions\/checkout/);
+    assert.match(j, /SHA: \$\{\{ github\.workflow_sha \}\}/);
+    assert.match(j, /contents\/\$path\?ref=\$SHA/);
+    assert.match(j, /\.path <<<"\$meta"\)" = "\$path"/);
+    assert.match(j, /git hash-object/);
+    assert.match(j, /blob sha mismatch/);
+    assert.match(j, /node "\$SCRIPT" (gather|validate)/);
   }
+  assert.doesNotMatch(yml, /actions\/checkout/);
+  // Labeled PRs only when based on the default branch, so workflow_sha is trusted.
+  assert.match(gatherJob, /github\.event\.pull_request\.base\.ref == github\.event\.repository\.default_branch/);
   // Manual runs only from the default branch, so the workflow file itself is trusted.
   assert.match(gatherJob, /github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)/);
   // No contradictory "answer the newest request" wording; assignment only.
