@@ -16,6 +16,17 @@
   ],
   "redirects": [
     {
+      "source": "/mic-spike.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "pilot.jeremiah.app"
+        }
+      ],
+      "destination": "/#pilot",
+      "permanent": false
+    },
+    {
       "source": "/voice-audition.html",
       "has": [
         {
