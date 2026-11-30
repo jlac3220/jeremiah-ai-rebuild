@@ -50,7 +50,8 @@
     "test:pilot-services": "node scripts/test-pilot-service-gates.mjs",
     "test:standalone-pilot": "node scripts/test-standalone-pilot.mjs",
     "test:practice": "node scripts/test-practice-engine.mjs",
-    "test:mic-spike": "node scripts/test-mic-spike.mjs"
+    "test:mic-spike": "node scripts/test-mic-spike.mjs",
+    "test:practice-transcribe": "node scripts/test-practice-transcribe.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",
