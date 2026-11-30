@@ -1,5 +1,6 @@
 import {useId,useState} from 'react';
 import LessonIcon from '../../shared/lesson/LessonIcon';
+import OG1VoiceResponse from './OG1VoiceResponse';
 import './OG1ResponseWorkspace.css';
 
 export function OG1TeacherFeedback({feedback,move,onReadBible}) {
@@ -8,12 +9,13 @@ export function OG1TeacherFeedback({feedback,move,onReadBible}) {
  const source=unscored?'Assessment unavailable':feedback.source==='lesson'
   ?move.assessmentRole==='memory_recall'?'KJV recall check':'Authored activity feedback'
   :feedback.source==='openai'?'Meaning-based assessment':'Assessment feedback';
- const status=unscored?'Saved · not assessed':feedback.supportedPass?'Supported practice':
+ const status=unscored?'Saved · not assessed':feedback.recallStatus==='close'?'Close — check the wording':feedback.supportedPass?'Supported practice':
   feedback.verdict==='strong'?'Connection established':feedback.verdict==='weak'?'A connection to revisit':'Keep developing your explanation';
  return <section className="og2-teacher" data-status={unscored?'unscored':feedback.verdict} aria-label="Jeremiah feedback" role="status">
   <header><span aria-hidden="true" className="og2-teacher-mark">J</span><div><strong>Jeremiah responds</strong><small>{source}</small></div></header>
   <h3>{status}</h3>
   <p>{feedback.teacherMessage}</p>
+  {feedback.recallStatus==='close'&&feedback.recallDifferences?.length>0&&<ul className="og2-recall-diff" aria-label="Words that differ from the KJV">{feedback.recallDifferences.map((d,index)=><li key={index}>{d.type==='missing'?<>Missing word: <strong>“{d.expected}”</strong></>:d.type==='extra'?<>Extra word: <strong>“{d.given}”</strong></>:<>You said <strong>“{d.given}”</strong>; the KJV reads <strong>“{d.expected}”</strong></>}</li>)}</ul>}
   {feedback.itemResults?.length>0&&<ul>{feedback.itemResults.map((result,index)=><li key={result.id}>
    <strong>{result.correct?'Connected':'Revisit'} · {move.interaction?.items?.[index]?.label||result.id}</strong>
    <span>{result.message}</span>
@@ -40,9 +42,10 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
     {recall&&<div className="og2-recall-note"><LessonIcon name="context"/><span>Memory recall and explanation are separate. Review the KJV after checking your attempt.</span></div>}
    </div>
    <div className="og2-writing-desk">
-    <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label><span>{recall?'Independent recall':usedSupport?'Supported attempt':'In your own words'}</span></div>
-    <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} onChange={event=>onChange(event.target.value)} rows={recall?5:8} placeholder={recall?'Write the entire verse from memory…':'Develop your explanation here, using the task and Scripture to guide your reasoning…'}/>
-    <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':'Your words. Your reasoning.'}</span><span>Autosaved as you write</span></div>
+    <OG1VoiceResponse value={value} onChange={onChange} disabled={disabled} textareaId={id+'-response'} recall={recall}/>
+    <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label><span>{recall?'Independent recall · speak or type':usedSupport?'Supported attempt · speak or type':'In your own words · speak or type'}</span></div>
+    <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} onChange={event=>onChange(event.target.value)} rows={recall?5:8} placeholder={recall?'Speak or type the entire verse from memory…':'Speak or type your explanation, using the task and Scripture to guide your reasoning…'}/>
+    <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':'Your words. Your reasoning.'}</span><span>Autosaved · edit anything misheard</span></div>
     <OG1TeacherFeedback feedback={feedback} move={move} onReadBible={onReadBible}/>
     <nav className="ogp-controls og2-workspace-actions" aria-label="Lesson moment navigation">{actions}</nav>
     {hasSupport&&<div className="og2-support">

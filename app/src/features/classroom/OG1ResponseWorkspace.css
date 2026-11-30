@@ -48,3 +48,23 @@
  .ogp-page .og2-writing-desk textarea{min-height:210px;padding:14px;font-size:1rem}
  .og2-workspace[data-mode=recall] .og2-writing-desk textarea{min-height:165px}
 }
+/* Voice-first answer control (OG.1). Typing stays fully available below. */
+.og2-voice{display:grid;gap:8px;margin:0 0 18px;padding:16px;border:1px solid #c9d3e6;border-radius:16px;background:#f5f8fd}
+.og2-voice-speak{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:60px;border:0;border-radius:999px;background:#1c344d;color:#fff;font:700 1.08rem/1.2 var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-speak:focus-visible{outline:3px solid #f0b44c;outline-offset:3px}
+.og2-voice-speak:disabled{opacity:.55;cursor:not-allowed}
+.og2-voice[data-state=listening] .og2-voice-speak{background:#a3302a}
+.og2-voice-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.16)}
+.og2-voice-icon svg{width:22px;height:22px;fill:currentColor;stroke:currentColor}
+.og2-voice[data-state=listening] .og2-voice-icon{animation:og2-voice-pulse 1.2s ease-in-out infinite}
+@keyframes og2-voice-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.55)}50%{box-shadow:0 0 0 10px rgba(255,255,255,0)}}
+@media (prefers-reduced-motion:reduce){.og2-voice[data-state=listening] .og2-voice-icon{animation:none;outline:2px solid #fff}}
+.og2-voice-help{margin:0;color:#334a63;font:450 .98rem/1.5 var(--font-body)}
+.og2-voice-status{margin:0;min-height:1em;color:#1c344d;font:600 .98rem/1.5 var(--font-body)}
+.og2-voice-status:empty{display:none}
+.og2-voice-interim{margin:0;padding:10px 12px;border-radius:10px;background:#fff;color:#52647a;font:italic 450 1rem/1.5 var(--font-body)}
+.og2-voice-error{margin:0;color:#8a2a24;font:600 .98rem/1.5 var(--font-body)}
+.og2-voice-readback{justify-self:start;min-height:44px;padding:8px 16px;border:1px solid #1c344d;border-radius:999px;background:#fff;color:#1c344d;font:600 .95rem var(--font-body);cursor:pointer}
+.og2-voice-privacy{color:#52647a;font-size:.88rem}
+.og2-recall-diff{margin:10px 0;padding-left:20px;color:#263e59}
+.og2-recall-diff strong{display:inline;font-size:inherit}

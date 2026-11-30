@@ -1,20 +1,25 @@
+import { compareScriptureRecall } from './scriptureRecall.js';
 import { createLearningState, advanceUnscoredMove, recordAttempt, resolveNextMoveId, updateLearningExperience, markLearningMilestones } from './learningEngine.js';
 
 export function evaluateTeachingChoice(move, learnerResponse) {
  if (move.interaction?.type === 'scripture_recall') {
-  // Compare the KJV text for words only. Punctuation, case and whitespace do
-  // not indicate recall failure. No generative model or keyword shortcut is used.
-  const normalize = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
-  const response=normalize(learnerResponse?.text);
-  const expected=normalize(move.interaction.expectedText);
-  const accurate=Boolean(response && expected && response===expected);
+  // Compare the KJV text for words only. Punctuation, case, whitespace and
+  // common dictation sound-alikes (O/oh, hear/here) do not indicate recall
+  // failure. No generative model or keyword shortcut is used.
+  const comparison=compareScriptureRecall(move.interaction.expectedText,learnerResponse?.text);
+  const accurate=comparison.accurate;
+  const close=comparison.status==='close';
   return {
    verdict:accurate?'strong':'weak',
    strategy:accurate?'affirm_and_deepen':'scripture_revisit',
    source:'lesson',
+   recallStatus:comparison.status,
+   recallDifferences:comparison.differences,
    teacherMessage:accurate
     ? 'You recalled the KJV wording accurately. Next, explain what that confession means and how the Scriptures support it.'
-    : 'Your attempt is saved, but the wording is not yet the complete KJV verse. Review Deuteronomy 6:4 and practice the words before trying again. Your explanation can continue without calling this recall mastered.',
+    : close
+     ? 'Very close — one word differs from the KJV. If you spoke your answer, check the transcript for a misheard word, or review Deuteronomy 6:4 and try again. Your explanation can continue without calling this recall mastered.'
+     : 'Your attempt is saved, but the wording is not yet the complete KJV verse. Review Deuteronomy 6:4 and practice the words before trying again. Your explanation can continue without calling this recall mastered.',
    followUpPrompt:'Continue to explain the confession in its scriptural setting.',
    evidenceObserved:accurate?(move.evidenceIds||[]):[],
    misconceptionIds:[]

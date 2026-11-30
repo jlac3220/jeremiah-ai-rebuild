@@ -39,6 +39,7 @@
     "test:og1-journey": "node scripts/test-og1-journey-map.mjs && node scripts/test-og1-scene-flow.mjs && node scripts/test-og1-stage1.mjs",
     "test:og1-inline-bible": "node scripts/test-og1-inline-bible.mjs",
     "test:og1-rating": "node scripts/test-og1-rating.mjs",
+    "test:og1-voice": "node scripts/test-og1-voice.mjs",
     "test:pilot": "node scripts/test-pilot-feedback.mjs",
     "pilot:report": "node scripts/report-pilot-feedback.mjs",
     "pilot:report:vercel": "node scripts/report-vercel-pilot-feedback.mjs",

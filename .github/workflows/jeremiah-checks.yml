@@ -45,6 +45,9 @@ jobs:
       - name: Validate teacher-led lesson
         run: npm run test:teacher-led
 
+      - name: Validate OG.1 voice responses, KJV recall tolerance and pending assessment
+        run: npm run test:og1-voice
+
       - name: Validate grouped lesson coverage and assessment
         run: npm run test:grouped
 
