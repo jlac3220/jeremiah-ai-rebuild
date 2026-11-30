@@ -62,6 +62,11 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  // shown, without moving focus or asking for anything.
  const noVoice=speech.mode==='keyboard'&&!microphoneCapability().touch;
  const effectiveInput=speech.issue||noVoice?'type':inputMode;
+ // Voice is the primary method: an unanswered spoken question shows the
+ // microphone, not an empty box. The box appears once there are words to
+ // review or edit, when typing is chosen, or for keyboard dictation.
+ const [boxRequested,setBoxRequested]=useState(false);
+ const showBox=effectiveInput==='type'||Boolean((value||'').trim())||boxRequested||confirming;
  async function chooseType(){await speech.stopAndFlush();setInputMode('type');focusBox();}
  // A spoken answer is graded only after the learner confirms the exact words.
  // Typed-only answers keep the existing one-tap check.
@@ -95,11 +100,13 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
     {recall&&<div className="og2-recall-note"><LessonIcon name="context"/><span>Memory recall and explanation are separate. Review the KJV after checking your attempt.</span></div>}
    </div>
    <div className="og2-writing-desk">
-    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} recall={recall} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>setInputMode('voice')}/>
+    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>{setBoxRequested(false);setInputMode('voice');}} onRevealBox={()=>setBoxRequested(true)}/>
+    {showBox&&<>
     <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label>{usedSupport&&!recall&&<span>Supported attempt</span>}</div>
     <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?4:6}
      placeholder={effectiveInput==='voice'?'Your words will appear here. Edit anything misheard.':recall?'Type the entire verse from memory…':'Type your explanation in your own words…'}/>
     <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':''}</span><span>Saved as you go</span></div>
+    </>}
     <OG1VoiceReview speech={speech} value={value||''} takes={takes} disabled={disabled||confirming} textareaId={id+'-response'}
      onRemoved={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,removed:true}:take))}
      onUntidied={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,untidied:true}:take))}

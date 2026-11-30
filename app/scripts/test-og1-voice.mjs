@@ -105,6 +105,7 @@ const reviewUi=fs.readFileSync(new URL('../src/features/classroom/OG1VoiceReview
 assert.ok(reviewUi.includes('Read my answer back to me'),'Read-back kept, under More options');
 assert.ok(ui.includes('data-phase')&&ui.includes('Getting the microphone ready'),'Listening is shown only after the recognizer is ready');
 assert.ok(workspace.includes('<OG1VoiceResponse')&&(workspace.match(/<textarea/g)||[]).length===1,'Transcript lands in the one editable textbox');
+assert.ok(/const showBox=effectiveInput==='type'\|\|Boolean\(\(value\|\|''\)\.trim\(\)\)/.test(workspace)&&workspace.includes('{showBox&&<>'),'Voice-primary: no empty box until words exist or typing is chosen');
 const hook=fs.readFileSync(new URL('../src/features/classroom/useSpeechDictation.js',import.meta.url),'utf8');
 assert.ok(!/MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon/.test(ui+workspace+hook),'No audio is recorded or uploaded by Jeremiah');
 // getUserMedia appears twice, each releasing its tracks at once: (1) a diagnostic after a failure, only with
