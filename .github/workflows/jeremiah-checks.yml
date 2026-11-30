@@ -47,6 +47,8 @@ jobs:
 
       - name: Validate OG.1 voice responses, KJV recall tolerance and pending assessment
         run: npm run test:og1-voice
+      - name: OG.1 spoken transcript normalization
+        run: npm run test:og1-transcript
 
       - name: Validate grouped lesson coverage and assessment
         run: npm run test:grouped

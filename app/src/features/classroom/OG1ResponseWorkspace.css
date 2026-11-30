@@ -94,3 +94,6 @@
 .og2-voice-switch:disabled{opacity:.55;cursor:not-allowed}
 .og2-voice[data-input=type]{background:#fff}
 .og2-voice[data-input=type] .og2-voice-switch{justify-self:start}
+.og2-voice-tidy{padding:10px 12px;border-radius:10px;background:#f1f6fb;color:#1c344d}
+.og2-voice-tidy p{margin:0 0 6px}.og2-voice-tidy button{min-height:36px;padding:4px 12px}
+.og2-voice-tidy button:focus-visible{outline:3px solid #f0b44c;outline-offset:2px}

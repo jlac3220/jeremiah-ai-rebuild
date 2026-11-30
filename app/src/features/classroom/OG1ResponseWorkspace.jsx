@@ -3,6 +3,7 @@ import LessonIcon from '../../shared/lesson/LessonIcon';
 import OG1VoiceResponse from './OG1VoiceResponse';
 import OG1VoiceReview,{OG1VoiceConfirm} from './OG1VoiceReview';
 import {loadTakes,saveTakes} from './voiceTranscriptReview';
+import {normalizeSpokenTranscript} from '../../core/classroom/transcriptNormalization';
 import useSpeechDictation,{microphoneCapability} from './useSpeechDictation';
 import './OG1ResponseWorkspace.css';
 
@@ -44,7 +45,13 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  const onTake=useCallback(take=>updateTakes(previous=>[...previous,take]),[updateTakes]);
  const onIssueRef=useRef(null);
  const onIssue=useCallback(kind=>onIssueRef.current?.(kind),[]);
- const speech=useSpeechDictation({value,onChange,disabled,onTake,onIssue});
+ // Spoken words get contextual spelling and punctuation before they appear in
+ // the box (here/hear, won/one, Acts 2:38). Context is only what is already on
+ // screen: the prompt and this moment's Scripture. A recall item's expected
+ // answer is never passed in, so it cannot shape the transcript.
+ const referenceText=[move.prompt,...(move.scripture||[]).map(s=>s?.text)].filter(Boolean).join(' ');
+ const normalize=useCallback((raw,options)=>normalizeSpokenTranscript(raw,{...options,referenceText}),[referenceText]);
+ const speech=useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize});
  // Voice or typing, remembered for this tab. A microphone failure switches to
  // typing and focuses the box (a phone keyboard may still need a tap).
  const [inputMode,setInputModeState]=useState(()=>{try{return sessionStorage.getItem(INPUT_MODE_KEY)==='type'?'type':'voice';}catch{return 'voice';}});
@@ -94,6 +101,7 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
     <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':'Your words. Your reasoning.'}</span><span>Autosaved · edit anything misheard</span></div>
     <OG1VoiceReview speech={speech} value={value||''} takes={takes} disabled={disabled||confirming} textareaId={id+'-response'}
      onRemoved={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,removed:true}:take))}
+     onUntidied={takeId=>updateTakes(previous=>previous.map(take=>take.id===takeId?{...take,untidied:true}:take))}
      onRetry={()=>speech.start()}/>
     {confirming&&!disabled&&<OG1VoiceConfirm value={value||''} onConfirm={confirm} onCancel={keepEditing}/>}
     <OG1TeacherFeedback feedback={feedback} move={move} onReadBible={onReadBible}/>

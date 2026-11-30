@@ -53,10 +53,10 @@ const fakeSpeech=()=>{
  await say('Hear O Israel',false);await page.locator('.og2-voice-interim',{hasText:'Hear O Israel'}).waitFor();
  await say('Hear O Israel the Lord our God',true);
  await say('is one',false);
- assert.equal(await box.inputValue(),'Hear O Israel the Lord our God');
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God');
  assert.equal(await box.evaluate(el=>el.readOnly),true,'Textbox is read-only only while recording');
  await say('is one Lord',true);
- assert.equal(await box.inputValue(),'Hear O Israel the Lord our God is one Lord','Re-delivered finals are not duplicated');
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord','Re-delivered finals are not duplicated');
  await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
  assert.equal(await box.evaluate(el=>el.readOnly),false);
  await box.fill('Hear, O Israel: The LORD our God is one LORD:');
@@ -71,17 +71,34 @@ const fakeSpeech=()=>{
  const callsBefore=teachCalls;
  await page.locator('nav.ogp-controls button.ogp-action').click();
  await page.locator('.og2-voice-confirm').waitFor();
- assert.equal(await page.locator('.og2-voice-confirm blockquote').textContent(),'Hear O Israel the Lord our God is one Lord','Confirmation shows the exact words to be graded');
+ assert.equal(await page.locator('.og2-voice-confirm blockquote').textContent(),'Hear, O Israel the Lord our God is one Lord','Confirmation shows the exact words to be graded');
  assert.equal(await page.locator('.og2-teacher').count(),0,'Nothing is graded before confirmation');
  await page.getByRole('button',{name:'Yes, check this answer'}).click();
  await page.locator('.og2-teacher').waitFor();
  const decision=(await stored()).experience.teachingDecision.decision;
  assert.equal(decision.verdict,'strong','Last words spoken before tapping Check are included');
- assert.equal(await box.inputValue(),'Hear O Israel the Lord our God is one Lord');
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord');
  assert.equal(await page.evaluate(()=>window.__speech.instances.at(-1).ended),true);
  assert.equal(teachCalls,callsBefore,'KJV recall is checked locally');
  await page.evaluate(()=>{window.__speech.finalOnStop=false;});
  console.log('PASS submit while recording: recording stops, final words kept, confirmed, one submission.');
+
+ // 3a. Contextual spelling of what was said (here→hear, won→one, Isreal→Israel), shown and undoable; typing untouched.
+ await seed('shema-recite');await box.fill('');
+ await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await say('here oh isreal the lord our god is won lord',true);
+ await speak.click();await page.locator('.og2-voice-tidy').waitFor();
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord','Same-sound spellings resolved before the learner reviews');
+ assert.match(await page.locator('.og2-voice-tidy').textContent(),/“here” → “Hear”.*“oh” → “O”.*“isreal” → “Israel”.*“won” → “one”.*No words were added, removed or reordered/);
+ if(process.env.SHOT)await page.locator('.og2-voice-review').screenshot({path:process.env.SHOT});
+ await page.locator('.og2-voice-original summary').click();
+ assert.match(await page.locator('.og2-voice-original li').last().textContent(),/here oh isreal the lord our god is won lord.*Shown as: Hear, O Israel/,'Raw transcript kept beside the shown text');
+ await page.getByRole('button',{name:'Use the exact words heard'}).click();
+ assert.equal(await box.inputValue(),'Here oh isreal the lord our god is won lord','Undo restores the exact recognizer words');
+ assert.equal(await page.locator('.og2-voice-tidy').count(),0);
+ await box.fill('here o israel the lord our god is won lord');
+ assert.equal(await box.inputValue(),'here o israel the lord our god is won lord','Typed text is never normalized');
+ console.log('PASS contextual spelling: same-sound fixes shown, raw kept, one-tap undo, typing untouched.');
 
  // 3b. Trailing speech after Stop (TV, talking to someone) is not added.
  await seed('isaiah-try');
@@ -134,13 +151,13 @@ const fakeSpeech=()=>{
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  await say('Hear O Israel the Lord our God is one Lord Hear O Israel the Lord our God is one Lord',true);
  await speak.click();await page.locator('.og2-voice-flags').waitFor();
- assert.match(await page.locator('.og2-voice-flags').textContent(),/said “Hear O Israel the Lord our God is one Lord” twice/);
+ assert.match(await page.locator('.og2-voice-flags').textContent(),/said “Hear, O Israel the Lord our God is one Lord” twice/);
  assert.equal((await box.inputValue()).split('Hear').length-1,2,'Flag does not change the answer');
  await page.getByRole('button',{name:'Keep one copy'}).click();
- assert.equal(await box.inputValue(),'Hear O Israel the Lord our God is one Lord');
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord');
  // Reload: draft and originals survive in this tab, and confirmation is still required.
  await page.reload();await page.locator('.og2-voice').waitFor();
- assert.equal(await box.inputValue(),'Hear O Israel the Lord our God is one Lord');
+ assert.equal(await box.inputValue(),'Hear, O Israel the Lord our God is one Lord');
  assert.equal(await page.locator('.og2-voice-original li').count(),1);
  await page.locator('nav.ogp-controls button.ogp-action').click();
  await page.locator('.og2-voice-confirm').waitFor();

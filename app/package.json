@@ -40,6 +40,7 @@
     "test:og1-inline-bible": "node scripts/test-og1-inline-bible.mjs",
     "test:og1-rating": "node scripts/test-og1-rating.mjs",
     "test:og1-voice": "node scripts/test-og1-voice.mjs",
+    "test:og1-transcript": "node scripts/test-og1-transcript-normalization.mjs",
     "verify:og1-voice-browser": "node scripts/verify-og1-voice-browser.cjs",
     "test:pilot": "node scripts/test-pilot-feedback.mjs",
     "pilot:report": "node scripts/report-pilot-feedback.mjs",

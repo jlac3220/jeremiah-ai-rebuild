@@ -71,6 +71,22 @@ export function removeTake(value,take){
  return null;
 }
 
+// Put back the exact words the microphone heard for one recording (undo the
+// spelling/punctuation tidy-up). Same rule as removeTake: if the learner has
+// edited that part since, return null rather than guess.
+export function untidyTake(value,take){
+ const current=String(value||'');
+ if(!take||!take.changes?.length||!take.shown)return null;
+ const base=take.before.replace(/\s+$/,'');
+ const shown=take.after.slice(base.length).trim();
+ const raw=String(take.heard||'').trim();
+ const rawJoined=base?raw:raw.charAt(0).toUpperCase()+raw.slice(1);
+ if(current===take.after)return base?base+' '+rawJoined:rawJoined;
+ const end=current.trimEnd();
+ if(shown&&end.endsWith(shown))return end.slice(0,end.length-shown.length)+rawJoined;
+ return null;
+}
+
 const takesKey=id=>'og1.voice.takes:'+id;
 function session(){try{return typeof window!=='undefined'?window.sessionStorage:null;}catch{return null;}}
 export function loadTakes(id){try{return JSON.parse(session()?.getItem(takesKey(id))||'[]');}catch{return [];}}

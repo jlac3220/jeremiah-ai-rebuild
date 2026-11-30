@@ -50,6 +50,7 @@ export async function detectSpeechMode({allowBrowserService=import.meta.env?.VIT
  return await probeOnDevice(Recognition)?'on-device':'keyboard';
 }
 
+export const startsSentence=draft=>{const text=String(draft||'').trim();return !text||/[.!?]["”’)]?$/.test(text);};
 export function joinDictation(draft,spoken){
  const text=String(spoken||'').trim();
  if(!text)return draft||'';
@@ -133,7 +134,11 @@ export function limitWords(text,limit){
 }
 const countWords=text=>String(text||'').trim().split(/\s+/).filter(Boolean).length;
 
-export default function useSpeechDictation({value,onChange,disabled,onTake,onIssue}){
+// `normalize(raw,{sentenceStart})` returns {text,changes}: contextual
+// spelling/punctuation of the words heard (transcriptNormalization.js). It is
+// applied only to what the microphone produced, never to typed text.
+const asIs=raw=>({text:raw,changes:[]});
+export default function useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize=asIs}){
  const [mode,setMode]=useState('detecting');
  const [status,setStatus]=useState('idle');
  const [interim,setInterim]=useState('');
@@ -153,6 +158,8 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
  const finishRef=useRef(null);
  const onChangeRef=useRef(onChange);
  const onTakeRef=useRef(onTake);
+ const normalizeRef=useRef(normalize);
+ useEffect(()=>{normalizeRef.current=normalize||asIs;},[normalize]);
  const disabledRef=useRef(disabled);
  useEffect(()=>{draftRef.current=value||'';},[value]);
  useEffect(()=>{onChangeRef.current=onChange;},[onChange]);
@@ -187,6 +194,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   return ()=>document.removeEventListener('visibilitychange',onHide);
  },[stop]);
 
+ const tidy=useCallback(raw=>raw?normalizeRef.current(raw,{sentenceStart:startsSentence(baseRef.current)}).text:raw,[]);
  const begin=useCallback((Recognition,mode,base=draftRef.current)=>{
   if(disabledRef.current||recognitionRef.current)return false;
   setIssue(null);setInterim('');setElapsed(0);
@@ -206,7 +214,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
     session.finalText=limitWords(session.finalText,limit);
     session.pending=limitWords(session.pending,Math.max(0,limit-finalWords));
    }
-   if(session.finalText!==sessionRef.current.finalText)commit(joinDictation(baseRef.current,session.finalText));
+   if(session.finalText!==sessionRef.current.finalText)commit(joinDictation(baseRef.current,tidy(session.finalText)));
    sessionRef.current=session;
    setInterim(limit===null?session.pending:'');
   };
@@ -222,9 +230,11 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
    // Safari can end with words still marked non-final; keep them for review.
    const {finalText,pending}=sessionRef.current;
    const heardText=[finalText,pending].filter(Boolean).join(' ');
-   if(pending)commit(joinDictation(baseRef.current,heardText));
+   const tidied=heardText?normalizeRef.current(heardText,{sentenceStart:startsSentence(baseRef.current)}):{text:'',changes:[]};
+   if(pending||tidied.text!==tidy(finalText))commit(joinDictation(baseRef.current,tidied.text));
    const heard=Boolean(heardText);
-   if(heard)onTakeRef.current?.({id:startedAt,before:baseRef.current,after:joinDictation(baseRef.current,heardText),heard:heardText,seconds:Math.round((Date.now()-startedAt)/1000),mode});
+   // `heard` is the raw recognizer text, kept for comparison and undo.
+   if(heard)onTakeRef.current?.({id:startedAt,before:baseRef.current,after:joinDictation(baseRef.current,tidied.text),heard:heardText,shown:tidied.text,changes:tidied.changes,seconds:Math.round((Date.now()-startedAt)/1000),mode});
    sessionRef.current={finalText:'',pending:''};limitRef.current=null;
    setStatus(previous=>(previous==='listening'||previous==='starting')&&heard?'reviewing':'idle');
    recognitionRef.current=null;
@@ -236,7 +246,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   setStatus('starting');
   try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');setIssue('failed');return false;}
   return true;
- },[clearTimer,commit,stop,setIssue]);
+ },[clearTimer,commit,stop,setIssue,tidy]);
 
  // Check a permission the learner already refused before starting, so the
   // browser is not asked again; this never prompts.
