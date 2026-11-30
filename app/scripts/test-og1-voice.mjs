@@ -115,8 +115,11 @@ assert.ok(ui.includes('data-phase')&&ui.includes('Getting the microphone ready')
 assert.ok(workspace.includes('<OG1VoiceResponse')&&(workspace.match(/<textarea/g)||[]).length===1,'Transcript lands in the one editable textbox');
 const hook=fs.readFileSync(new URL('../src/features/classroom/useSpeechDictation.js',import.meta.url),'utf8');
 assert.ok(!/MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon/.test(ui+workspace+hook),'No audio is recorded or uploaded by Jeremiah');
-// getUserMedia appears once: a diagnostic after a failure, only with permission already granted, tracks stopped at once.
-assert.equal((hook.match(/getUserMedia\(/g)||[]).length,1);
+// getUserMedia appears twice, each releasing its tracks at once: (1) a diagnostic after a failure, only with
+// permission already granted; (2) the explicit permission step on the learner's tap, before any recognizer exists,
+// only when the microphone is not yet known to be granted on this page (owner iPhone report, Nov 30 2026).
+assert.equal((hook.match(/getUserMedia\(/g)||[]).length,2);
+assert.ok(/pageMicGranted\|\|!microphoneCapability\(\)\.media\)return false;[\s\S]{0,200}getUserMedia\(\{audio:true\}\);\s*stream\.getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/.test(hook),'Permission step asks only when needed and never keeps the stream');
 assert.ok(/microphonePermission\(\)!=='granted'[\s\S]{0,200}getUserMedia\(\{audio:true\}\);stream\.getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/.test(hook),'Diagnostic never prompts and never keeps the stream');
 assert.ok(!/enumerateDevices/.test(ui+workspace+hook),'Device lists are not used to decide (inconclusive before permission)');
 // Voice-first, never voice-only.

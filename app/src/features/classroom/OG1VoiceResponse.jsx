@@ -45,20 +45,22 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,recal
   </div>;
  }
  // One central microphone. Its label and the single status line beneath it
- // name the real state: idle, getting ready (not yet capturing), listening
+ // name the real state: idle, asking permission (the browser's prompt is
+ // open; no recognizer exists yet), getting ready (not yet capturing), listening
  // (audio confirmed), finishing, or ready to check.
- const state=speech.status==='starting'?'starting':speech.status==='processing'?'processing':speech.ready?'listening':speech.status==='reviewing'?'reviewing':'idle';
+ const state=speech.askingPermission?'permission':speech.status==='starting'?'starting':speech.status==='processing'?'processing':speech.ready?'listening':speech.status==='reviewing'?'reviewing':'idle';
  const statusText={
+  permission:'Allow the microphone when your browser asks.',
   starting:'Getting the microphone ready…',
   listening:`Listening · ${clock(speech.elapsed)}`,
   processing:'Finishing your words…',
   reviewing:'Check your words below, then submit.',
   idle:keyboardTip&&!native?'Tap the microphone key on your keyboard, or type.':maybeNative?(hasText?'Tap to add more':recall?'Tap and say the verse from memory':'Tap and answer in your own words'):'Tap, then use your keyboard’s microphone'
  }[state];
- const buttonLabel=state==='listening'?'Stop recording':state==='starting'?'Cancel, microphone not ready yet':state==='processing'?'Finishing':hasText&&maybeNative?'Speak to add more':'Speak your answer';
+ const buttonLabel=state==='permission'?'Waiting for microphone permission':state==='listening'?'Stop recording':state==='starting'?'Cancel, microphone not ready yet':state==='processing'?'Finishing':hasText&&maybeNative?'Speak to add more':'Speak your answer';
  return <div className="og2-voice" data-state={speech.listening?'listening':speech.status} data-phase={state} data-mode={speech.mode}>
   <div className="og2-voice-stage">
-   <button type="button" className="og2-voice-speak" onClick={speak} disabled={disabled||speech.mode==='detecting'||state==='processing'} aria-pressed={speech.listening} aria-label={buttonLabel} aria-describedby={textareaId+'-voice-status'}>
+   <button type="button" className="og2-voice-speak" onClick={speak} disabled={disabled||speech.mode==='detecting'||state==='processing'||state==='permission'} aria-pressed={speech.listening} aria-label={buttonLabel} aria-describedby={textareaId+'-voice-status'}>
     <span className="og2-voice-ring" aria-hidden="true"/>
     <span className="og2-voice-icon" aria-hidden="true">{speech.listening?<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>:<svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" strokeWidth="2" strokeLinecap="round"/></svg>}</span>
    </button>

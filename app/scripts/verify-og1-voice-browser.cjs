@@ -16,6 +16,9 @@ const fakeSpeech=()=>{
   say(text,isFinal){const r=Object.assign([{transcript:text}],{isFinal});this.results=[...this.results.filter(x=>x.isFinal),r];this.onresult?.({resultIndex:0,results:this.results});}
  }
  window.SpeechRecognition=undefined;window.webkitSpeechRecognition=FakeRecognition;
+ // getUserMedia stands in for the browser's own permission prompt (gumDelay = time the learner takes).
+ Object.assign(window.__speech,{gum:0,trackStops:0,gumDelay:0,gumError:null});
+ if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async()=>{const s=window.__speech;s.gum++;s.gumAt=s.instances.length;if(s.gumDelay)await new Promise(r=>setTimeout(r,s.gumDelay));if(s.gumError)throw Object.assign(new Error('x'),{name:s.gumError});return {getTracks:()=>[{stop(){s.trackStops++;}}]};};
 };
 (async()=>{
  const {default:content}=await import('../src/core/classroom/content/OG_1_LESSON.js');
@@ -243,11 +246,11 @@ const fakeSpeech=()=>{
  }
  // Without granted permission the diagnostic is skipped (it would prompt): reported as missing.
  await seed('isaiah-try');
- await page.evaluate(()=>{window.__gum=0;navigator.permissions.query=async()=>({state:'prompt'});navigator.mediaDevices.getUserMedia=async()=>{window.__gum++;throw new Error('x');};});
+ await page.evaluate(()=>{window.__gum=0;navigator.permissions.query=async()=>({state:'prompt'});navigator.mediaDevices.getUserMedia=async()=>{window.__gum++;if(window.__gum>1)throw new Error('x');return {getTracks:()=>[{stop(){}}]};};});
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  await page.evaluate(()=>{const r=window.__speech.instances.at(-1);r.onerror({error:'audio-capture'});r.ended=true;r.onend();});
  await page.locator('.og2-voice[data-issue=missing]').waitFor();
- assert.equal(await page.evaluate(()=>window.__gum),0,'No getUserMedia prompt from the diagnostic');
+ assert.equal(await page.evaluate(()=>window.__gum),1,'Only the tap\'s permission step; no getUserMedia prompt from the diagnostic');
  console.log('PASS missing/busy microphone: named reason, words kept, no extra prompt.');
 
  // 5d. Runtime failures: start() throws, or the service fails mid-answer.
@@ -308,6 +311,38 @@ const fakeSpeech=()=>{
  assert.equal(await page.locator('.og2-voice-hint').count(),0);
  await speak.click();await page.locator('.og2-voice[data-phase=idle]').waitFor();
  console.log('PASS first-tap readiness: no false "Listening", one silent restart, plain retry message.');
+
+ // 5g. First grant (owner iPhone report, Nov 30): the tap asks for the microphone first; no recognizer
+ // exists while the prompt is open (even past the readiness watchdog), then capture starts in the same tap.
+ await seed('isaiah-try');
+ await page.evaluate(()=>{Object.assign(window.__speech,{gum:0,trackStops:0,gumDelay:3200,noAudio:false});window.__count=window.__speech.instances.length;});
+ await speak.click();await page.locator('.og2-voice[data-phase=permission]').waitFor();
+ assert.equal(await page.locator('.og2-voice-status').textContent(),'Allow the microphone when your browser asks.');
+ assert.equal(await speak.isDisabled(),true,'No second tap while the prompt is open');
+ await page.waitForTimeout(2800);
+ assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),0,'No recognizer (and no restart) during the prompt');
+ assert.equal(await page.locator('.og2-voice[data-phase=listening]').count(),0,'Never "Listening" while asking');
+ await page.locator('.og2-voice[data-phase=listening]').waitFor({timeout:4000});
+ assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),1,'One recognizer, started after the grant, same tap');
+ assert.equal(await page.evaluate(()=>[window.__speech.gum,window.__speech.trackStops].join()),'1,1','Permission stream released at once');
+ await say('The Lord is the first',true);await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first','First tap after the grant captures words');
+ // Later answers on this page: no second permission request from Jeremiah.
+ await page.evaluate(()=>{window.__speech.gumDelay=0;});
+ await speak.click();await page.locator('.og2-voice[data-phase=listening]').waitFor();
+ await say('and the last',true);await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
+ assert.equal(await page.evaluate(()=>window.__speech.gum),1,'Granted once per page load');
+ // Denial at the prompt: named reason, no recognizer, typing; retry asks again and works.
+ await seed('isaiah-try');
+ await page.evaluate(()=>{Object.assign(window.__speech,{gum:0,gumError:'NotAllowedError'});window.__count=window.__speech.instances.length;});
+ await speak.click();await page.locator('.og2-voice[data-issue=denied]').waitFor();
+ assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),0,'Denied: no recognizer started');
+ assert.equal(await box.evaluate(el=>el.readOnly),false);
+ await page.evaluate(()=>{window.__speech.gumError=null;});
+ await page.getByRole('button',{name:'Try voice again'}).click();await page.locator('.og2-voice[data-phase=listening]').waitFor();
+ assert.equal(await page.evaluate(()=>window.__speech.gum),2,'Retry asks the browser again (learner chose it)');
+ await speak.click();await page.locator('.og2-voice[data-phase=idle]').waitFor();
+ console.log('PASS first grant: explicit permission step, capture in the same tap, no repeat request, denial and retry.');
 
  // 6. Chrome-style on-device probe never runs on page load (it crashed Chromium 158 headless).
  await page.evaluate(()=>{window.__speech.deny=false;});await seed('isaiah-try');

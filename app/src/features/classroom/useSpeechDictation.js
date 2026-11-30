@@ -118,6 +118,21 @@ export async function diagnoseAudioCapture(){
  try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(track=>track.stop());return 'failed';}
  catch(error){return classifyMediaError(error?.name);}
 }
+// Permission before recognition (owner iPhone report, Nov 30 2026): on the
+// first tap, Safari showed its microphone prompt while the recognizer had
+// already "started". The 2.5 s readiness watchdog then fired during the prompt
+// and restarted the recognizer, which (a) could raise the prompt again and
+// (b) left a recognizer that never captured, so the learner had to stop and
+// tap again. Now, when the microphone is not yet known to be granted, the tap
+// first asks for it with getUserMedia (status 'permission', the browser's own
+// prompt), releases that stream at once, and only then starts recognition,
+// in the same tap. The stream is never kept: nothing records between answers.
+// A grant is remembered for this page load so later answers skip the step.
+let pageMicGranted=false;
+export const resetPageMicGrant=()=>{pageMicGranted=false;};
+// Lets Safari hand the audio session back to the recognizer after the
+// preflight stream is released (unverified on a real iPhone; harmless elsewhere).
+const SETTLE_AFTER_GRANT_MS=200;
 const FLUSH_TIMEOUT_MS=1500;
 // Safari sometimes never fires onend after stop(); finish locally so the
 // textbox never stays locked (seen in the first owner iPhone test).
@@ -298,16 +313,29 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   // browser is not asked again; this never prompts.
  const blocked=useCallback(async()=>{
   if(!microphoneCapability().secure){setIssue('unsupported');return true;}
-  if(await microphonePermission()==='denied'){setIssue('denied');return true;}
+  const permission=await microphonePermission();
+  if(permission==='denied'){setIssue('denied');return true;}
+  if(permission==='granted'){pageMicGranted=true;return false;}
+  if(pageMicGranted||!microphoneCapability().media)return false;
+  // Ask once, explicitly, before any recognizer exists (see pageMicGranted).
+  setIssue(null);setStatus('permission');
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   stream.getTracks().forEach(track=>track.stop());
+   pageMicGranted=true;
+  }catch(error){setStatus('idle');setIssue(classifyMediaError(error?.name));return true;}
+  await new Promise(resolve=>setTimeout(resolve,SETTLE_AFTER_GRANT_MS));
+  setStatus('idle');
+  if(disabledRef.current||recognitionRef.current)return true;
   return false;
  },[setIssue]);
  const start=useCallback(async()=>{
   const Recognition=recognitionClass();
-  if(!Recognition||!['on-device','browser-service'].includes(mode)||disabled||recognitionRef.current)return false;
+  if(!Recognition||!['on-device','browser-service'].includes(mode)||disabled||recognitionRef.current||status==='permission')return false;
   const base=draftRef.current;// the answer at the moment of the tap
   if(await blocked())return false;
   return begin(Recognition,mode,base);
- },[mode,disabled,begin,blocked]);
+ },[mode,disabled,begin,blocked,status]);
  // Resolve 'on-device-unknown' on tap. Returns true if recording started.
  const startOrProbe=useCallback(async()=>{
   if(mode!=='on-device-unknown')return start();
@@ -320,7 +348,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   if(await blocked())return 'blocked';
   return begin(recognitionClass(),'on-device',base)||'blocked';
  },[mode,start,begin,blocked]);
- return {mode,startOrProbe,status,listening:['listening','starting','processing'].includes(status),ready:status==='listening',notReady,interim,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
+ return {mode,startOrProbe,status,listening:['listening','starting','processing'].includes(status),ready:status==='listening',askingPermission:status==='permission',notReady,interim,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
   reportIssue:setIssue,clearIssue:()=>setIssue(null),clearNotReady:()=>setNotReady(false),start,stop,stopAndFlush,redetect,
   isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle'),
   // Replace the answer immediately (remove/retry a take) so a new take starts from it.

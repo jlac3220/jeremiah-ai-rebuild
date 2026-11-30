@@ -63,6 +63,7 @@
 .og2-voice-icon svg{width:30px;height:30px;fill:currentColor;stroke:currentColor}
 .og2-voice-ring{position:absolute;inset:-7px;border-radius:50%;border:2px solid transparent;pointer-events:none}
 .og2-voice[data-phase=starting] .og2-voice-ring{border-color:var(--mic-gold) transparent transparent;animation:og2-voice-spin 1s linear infinite}
+.og2-voice[data-phase=permission] .og2-voice-ring{border-color:var(--mic-gold);opacity:.55}
 .og2-voice[data-phase=listening] .og2-voice-speak,.og2-voice[data-phase=processing] .og2-voice-speak{background:var(--mic-live);box-shadow:0 10px 26px #a3302a33}
 .og2-voice[data-phase=listening] .og2-voice-ring{border-color:#a3302a59;animation:og2-voice-breathe 1.8s ease-in-out infinite}
 @keyframes og2-voice-spin{to{transform:rotate(360deg)}}
