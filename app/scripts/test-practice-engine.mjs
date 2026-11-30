@@ -10,7 +10,7 @@ import {createSession,reduceSession,MAX_HINT_LEVEL} from '../src/core/practice/r
 import {applyOutcome,emptyProgress,selectRound,loadProgress,saveProgress,STORAGE_KEY} from '../src/core/practice/spacedRepetition.js';
 import {createPracticeController} from '../src/core/practice/practiceController.js';
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../src/core/practice/og1Practice.js';
-import {createUtteranceListener,createAshSpeaker,primeAudio} from '../src/features/practice/practiceVoice.js';
+import {createUtteranceListener,createAshSpeaker,primeAudio,holdPracticeAudioSession,listenTimeoutFor} from '../src/features/practice/practiceVoice.js';
 import {isPracticeRoute} from '../src/features/practice/practiceRoute.js';
 import {isAllowedNarrationText} from '../server/narrationHandler.mjs';
 import {clipUrlsFromManifest,loadPracticeClipUrls,PRACTICE_MANIFEST_SCHEMA} from '../src/core/practice/practiceClips.js';
@@ -219,20 +219,137 @@ await test('stop during listening aborts the mic and nothing else plays',async()
 });
 
 // ---- Browser adapters with mocks ----
-await test('listener: one utterance, on-device flag, errors and silence mapped',async()=>{
+// A scriptable fake SpeechRecognition: each instance runs `script(rec)` on start().
+function fakeRecognition(script){
  const made=[];
- class FakeRec{constructor(){made.push(this);}start(){queueMicrotask(()=>this.script(this));}abort(){}}
- FakeRec.prototype.script=r=>{r.onresult({results:[Object.assign([{transcript:'hear o israel',confidence:0.8}],{isFinal:true})]});r.onend();};
- assert.deepEqual(await createUtteranceListener({mode:'on-device',Recognition:FakeRec})(),{transcript:'hear o israel',confidence:0.8});
- assert.equal(made[0].processLocally,true);assert.equal(made[0].continuous,false);
- FakeRec.prototype.script=r=>r.onerror({error:'not-allowed'});
- assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:FakeRec})(),{error:'not-allowed'});
- assert.equal(made[1].processLocally,undefined,'browser-service does not claim on-device');
- FakeRec.prototype.script=r=>r.onerror({error:'no-speech'});
- assert.deepEqual(await createUtteranceListener({mode:'on-device',Recognition:FakeRec})(),{noSpeech:true});
- FakeRec.prototype.script=()=>{};
- assert.deepEqual(await createUtteranceListener({mode:'on-device',Recognition:FakeRec,timeoutMs:5})(),{noSpeech:true});
- assert.deepEqual(await createUtteranceListener({mode:'typing',Recognition:FakeRec})(),{error:'unsupported'});
+ class FakeRec{constructor(){made.push(this);this.calls=[];}start(){this.calls.push('start');queueMicrotask(()=>script(this,made.length));}
+  stop(){this.calls.push('stop');}abort(){this.calls.push('abort');}}
+ return {FakeRec,made};
+}
+const results=(...rs)=>rs.map(([transcript,isFinal,confidence])=>Object.assign([{transcript,confidence}],{isFinal}));
+const fast={readyMs:30,silenceMs:20,flushMs:40};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+await test('listener: Chrome-style final result, on-device flag, errors mapped (desktop unchanged)',async()=>{
+ const {FakeRec,made}=fakeRecognition(r=>{r.onstart?.();r.onaudiostart?.();r.onresult({results:results(['hear o israel',true,0.8])});r.onend();});
+ assert.deepEqual(await createUtteranceListener({mode:'on-device',Recognition:FakeRec,...fast})(),{transcript:'hear o israel',confidence:0.8});
+ assert.equal(made[0].processLocally,true);assert.equal(made[0].continuous,true);assert.equal(made[0].interimResults,true);
+ const e=fakeRecognition(r=>{r.onstart?.();r.onerror({error:'not-allowed'});r.onend();});
+ assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:e.FakeRec,...fast})(),{error:'not-allowed'});
+ assert.equal(e.made[0].processLocally,undefined,'browser-service does not claim on-device');
+ const q=fakeRecognition(r=>{r.onstart();r.onaudiostart();r.onerror({error:'no-speech'});r.onend();});
+ assert.deepEqual(await createUtteranceListener({mode:'on-device',Recognition:q.FakeRec,...fast})(),{noSpeech:true},'audio arrived but no words: plain no-speech');
+ assert.deepEqual(await createUtteranceListener({mode:'typing',Recognition:q.FakeRec})(),{error:'unsupported'});
+});
+await test('listener: Safari-style non-final-only words followed by onend are kept',async()=>{
+ const {FakeRec}=fakeRecognition(r=>{r.onstart();r.onaudiostart();r.onresult({results:results(['Hear O Israel',false])});r.onend();});
+ assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast})(),{transcript:'Hear O Israel'});
+});
+await test('listener: silence after words ends with stop() (never abort) and late words are used',async()=>{
+ const {FakeRec,made}=fakeRecognition(r=>{r.onstart();r.onaudiostart();r.onresult({results:results(['Hear O',false])});
+  r.stop=()=>{r.calls.push('stop');setTimeout(()=>{r.onresult?.({results:results(['Hear O Israel',true,0.9])});r.onend?.();},5);};});
+ assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast})(),{transcript:'Hear O Israel',confidence:0.9});
+ assert.deepEqual(made[0].calls,['start','stop']);
+});
+await test('listener: time limit while speaking calls stop() and keeps the words; limit grows with verse length',async()=>{
+ const {FakeRec,made}=fakeRecognition(r=>{r.onstart();r.onaudiostart();
+  const talk=setInterval(()=>r.onresult?.({results:results(['Hear O Israel the LORD',false])}),5);
+  r.stop=()=>{r.calls.push('stop');clearInterval(talk);setTimeout(()=>r.onend?.(),5);};});
+ assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast,silenceMs:1000,timeoutMs:40})(),{transcript:'Hear O Israel the LORD'});
+ assert.ok(!made[0].calls.includes('abort'),'pending words are not thrown away');
+ assert.equal(listenTimeoutFor(0),8000);assert.equal(listenTimeoutFor(10),14000);assert.equal(listenTimeoutFor(200),30000);
+});
+await test('listener: onstart with no audio within the readiness window returns not-capturing',async()=>{
+ const {FakeRec,made}=fakeRecognition(r=>{r.onstart();r.abort=()=>{r.calls.push('abort');setTimeout(()=>{r.onerror?.({error:'aborted'});r.onend?.();},2);};});
+ assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast})(),{error:'not-capturing'});
+ assert.ok(made[0].calls.includes('abort'));
+ const silent=fakeRecognition(r=>{r.onstart();r.onerror({error:'no-speech'});r.onend();});
+ assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:silent.FakeRec,...fast})(),{error:'not-capturing'},'silent no-speech with no audio events is not "no speech"');
+});
+await test('listener: waits for the recognizer to end, forces an end if Safari never sends onend',async()=>{
+ let ended=false;
+ const {FakeRec}=fakeRecognition(r=>{r.onstart();r.onaudiostart();r.onresult({results:results(['Hear',true,0.7])});r.stop=()=>{r.calls.push('stop');setTimeout(()=>{ended=true;r.onend?.();},15);};});
+ const p=createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast})();
+ assert.deepEqual(await p,{transcript:'Hear',confidence:0.7});assert.equal(ended,true,'resolved only after onend: microphone released before the next clip');
+ const never=fakeRecognition(r=>{r.onstart();r.onaudiostart();r.onresult({results:results(['Hear',true,0.7])});});
+ const t0=Date.now();
+ assert.deepEqual(await createUtteranceListener({mode:'browser-service',Recognition:never.FakeRec,...fast})(),{transcript:'Hear',confidence:0.7});
+ assert.ok(Date.now()-t0<500);assert.ok(never.made[0].calls.includes('abort'),'forced end releases the recognizer');
+});
+await test('listener: events from an earlier recognizer cannot change a later turn',async()=>{
+ const {FakeRec,made}=fakeRecognition((r,n)=>{r.onstart();r.onaudiostart();r.onresult({results:results([n===1?'first answer':'second answer',true,0.9])});r.onend();});
+ const listen=createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast});
+ assert.equal((await listen()).transcript,'first answer');
+ const second=listen();
+ made[0].onresult?.({results:results(['stale words',true,1])});made[0].onend?.();
+ assert.equal(made[0].onresult,null,'handlers of a finished recognizer are detached');
+ assert.equal((await second).transcript,'second answer');
+});
+await test('listener: pause/stop cancels at once with abort(); diagnostics never contain words',async()=>{
+ const diag=[];
+ const {FakeRec,made}=fakeRecognition(r=>{r.onstart();r.onaudiostart();r.onresult({results:results(['Hear O Israel secret words',false])});});
+ const ac=new AbortController();
+ const p=createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast,silenceMs:5000,onDiag:x=>diag.push(x)})({signal:ac.signal});
+ await wait(5);ac.abort();
+ assert.deepEqual(await p,{noSpeech:true,cancelled:true});assert.ok(made[0].calls.includes('abort'));
+ assert.ok(diag.some(l=>/start/.test(l))&&diag.some(l=>/results n=1 final=0/.test(l))&&diag.some(l=>/cancelled/.test(l)));
+ assert.ok(diag.every(l=>!/israel|secret|hear/i.test(l)),'no transcript in diagnostics');
+ assert.ok(diag.every(l=>/^#1 .* \+\d+ms$/.test(l)));
+});
+await test('controller + listener: several consecutive clip/listen cycles keep listening hands-free',async()=>{
+ const said=['Hear O Israel the LORD our God is one LORD','Hear O Israel the LORD our God is one LORD','Hear O Israel the LORD our God is one LORD'];
+ const {FakeRec,made}=fakeRecognition((r,n)=>{r.onstart();r.onaudiostart();r.onresult({results:results([said[n-1],false])});r.onend();});
+ const order=[];let liveRecognizers=0;
+ const listen=createUtteranceListener({mode:'browser-service',Recognition:FakeRec,...fast});
+ const items=[shema,{...shema,id:'b'},{...shema,id:'c'}];
+ const c=createPracticeController({items,welcome:false,listenGapMs:5,
+  speak:async l=>{order.push('speak');assert.equal(liveRecognizers,0,'no recognizer is open while a clip plays');return 'ended';},
+  listen:async opts=>{order.push('listen:'+opts.expectedWords);liveRecognizers++;try{return await listen(opts);}finally{liveRecognizers--;}}});
+ c.start();
+ for(let i=0;i<100&&c.state.phase!=='done';i++)await wait(5);
+ assert.equal(c.state.phase,'done');assert.equal(c.inputMode,'voice','never fell back to tap or typing');
+ assert.equal(made.length,3,'one fresh recognizer per turn');
+ assert.deepEqual(order.filter(x=>x.startsWith('listen')),['listen:10','listen:10','listen:10'],'time limit scales with the verse');
+ assert.ok(items.every(i=>c.state.outcomes[i.id].result==='exact'));
+});
+await test('controller: not-capturing after a good first answer switches to tap; Answer starts listening in the tap',async()=>{
+ const replies=[{transcript:'Hear O Israel the LORD our God is one LORD'},{error:'not-capturing'},{transcript:'Hear O Israel the LORD our God is one LORD'}];
+ let calls=0;const views=[];
+ const c=createPracticeController({items:[shema,{...shema,id:'b'}],welcome:false,speak:async()=>'ended',
+  listen:()=>{calls++;return Promise.resolve(replies.shift());},onChange:v=>views.push(v)});
+ c.start();await settle();
+ assert.equal(c.state.outcomes[shema.id].result,'exact');
+ assert.equal(c.inputMode,'tap');assert.equal(views.at(-1).voiceError,'not-capturing');assert.equal(c.state.phase,'listening');
+ assert.equal(c.listenNow(),true);assert.equal(calls,3,'listen() runs synchronously inside the tap');
+ await settle();assert.equal(c.state.outcomes.b.result,'exact');
+});
+await test('controller: the gap before listening is cancelled by pause; nothing listens afterwards',async()=>{
+ let calls=0;
+ const c=createPracticeController({items:[shema],welcome:false,listenGapMs:200,speak:async()=>'ended',listen:async()=>{calls++;return {noSpeech:true};}});
+ c.start();await settle();c.pause();await wait(250);
+ assert.equal(calls,0);assert.equal(c.state.phase,'paused');
+});
+await test('audio session: held as play-and-record during practice and restored on release; no-op without support',()=>{
+ const nav={audioSession:{type:'auto'}};
+ const h=holdPracticeAudioSession(nav);
+ assert.equal(h.type,'play-and-record');assert.equal(nav.audioSession.type,'play-and-record');
+ h.release();h.release();assert.equal(nav.audioSession.type,'auto');
+ const none=holdPracticeAudioSession({});assert.equal(none.type,null);none.release();
+ const bad=holdPracticeAudioSession({audioSession:{get type(){return 'auto';},set type(v){throw new Error('nope');}}});
+ assert.equal(bad.type,null);
+});
+await test('speaker: releases the clip after playback so the microphone can take over',async()=>{
+ const events=[];
+ class A{play(){events.push('play:'+this.volume);queueMicrotask(()=>this.onended?.());return Promise.resolve();}pause(){events.push('pause');}removeAttribute(){events.push('unset');}load(){events.push('load');}}
+ const speak=createAshSpeaker({player:new A()});
+ await speak(FIXED_LINES.exact);await speak(FIXED_LINES.done);
+ assert.deepEqual(events,['play:1','pause','unset','load','play:1','pause','unset','load']);
+});
+await test('American spelling: no "practise" in practice UI or spoken lines',()=>{
+ for(const line of OG1_PRACTICE_LINES)assert.ok(!/practis/i.test(line),line);
+ for(const f of ['../src/features/practice/PracticeWithJeremiah.jsx','../src/features/practice/practiceVoice.js','../src/core/practice/practiceLines.js','../src/core/practice/recallSession.js'])
+  assert.ok(!/practis/i.test(fs.readFileSync(new URL(f,import.meta.url),'utf8')),f);
+ assert.equal(FIXED_LINES.welcome,'Let us practice Scripture together. I will say a reference. When I stop, say the verse.');
 });
 await test('speaker: plays the allow-listed narration URL on the unlocked element; failures are reported',async()=>{
  const made=[];

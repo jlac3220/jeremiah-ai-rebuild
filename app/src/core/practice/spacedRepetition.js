@@ -20,7 +20,7 @@ export function applyOutcome(progress,itemId,outcome,now=Date.now()){
  return {...progress,items:{...progress.items,[itemId]:entry}};
 }
 
-// Due items first (oldest due first), then items never practised, in source order.
+// Due items first (oldest due first), then items never practiced, in source order.
 export function selectRound(items,progress,{now=Date.now(),limit=5}={}){
  const due=items.filter(i=>progress.items[i.id]&&progress.items[i.id].dueAt<=now)
   .sort((a,b)=>progress.items[a.id].dueAt-progress.items[b.id].dueAt);

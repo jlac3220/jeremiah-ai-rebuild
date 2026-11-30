@@ -99,5 +99,5 @@ export function reduceSession(s,event){
 export function summarizeSession(s){
  const values=Object.values(s.outcomes);
  const count=r=>values.filter(v=>v.result===r).length;
- return {practised:values.length,exact:count('exact'),learning:count('learning'),unclear:count('unclear'),skipped:count('skipped')};
+ return {practiced:values.length,exact:count('exact'),learning:count('learning'),unclear:count('unclear'),skipped:count('skipped')};
 }

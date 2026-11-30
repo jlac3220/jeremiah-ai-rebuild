@@ -33,3 +33,5 @@
 .pwj-check-title{margin:0;font-weight:700;color:var(--pwj-ink)}
 .pwj-check-problem{border-color:var(--pwj-stop);border-left-width:4px}
 .pwj .pwj-answer{width:100%;margin-top:8px}
+.pwj-diag{margin-top:.5rem;font-size:.8rem}
+.pwj-diag pre{white-space:pre-wrap;word-break:break-word;margin:.25rem 0 0;font-size:.75rem;user-select:text}

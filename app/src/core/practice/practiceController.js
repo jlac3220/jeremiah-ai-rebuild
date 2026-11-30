@@ -3,14 +3,26 @@
 //   speak(line, {signal}) -> Promise<'ended'|'failed'>   (Ash clip playback)
 //   listen({signal})      -> Promise<{transcript, confidence}|{noSpeech:true}|{error}>
 // A listen error never fails silently: it is published as voiceError for the
-// on-screen voice check. 'not-allowed' first switches to tap-to-answer, because
-// some browsers (iOS Safari) only start the microphone from a tap; any other
-// error, or a second refusal, switches to typing. The learner can always type,
+// on-screen voice check. 'not-allowed' and 'not-capturing' (the recognizer
+// started but no audio arrived, seen on iPhone after the first answer) first
+// switch to tap-to-answer, because some browsers (iOS Safari) only start the
+// microphone reliably from a tap; any other error, or a second failure in tap
+// mode, switches to typing. Hands-free stays the default until then. The learner can always type,
 // and nothing is ever recorded or uploaded by us.
-const TAP_MAY_HELP=new Set(['not-allowed']);
+const TAP_MAY_HELP=new Set(['not-allowed','not-capturing']);
 import {createSession,reduceSession} from './recallSession.js';
 
-export function createPracticeController({items,speak,listen,onChange=()=>{},onOutcome=()=>{},welcome=true}){
+const wordsIn=text=>String(text||'').trim().split(/\s+/).filter(Boolean).length;
+const pause=(ms,signal)=>new Promise(resolve=>{
+ if(!ms||signal?.aborted){resolve();return;}
+ const t=setTimeout(resolve,ms);
+ signal?.addEventListener('abort',()=>{clearTimeout(t);resolve();},{once:true});
+});
+
+// listenGapMs: a short pause after Jeremiah's clip ends and before the
+// microphone opens on its own, so the phone can finish switching from playing
+// to listening. Not used for a tapped "Answer", which must start in the tap.
+export function createPracticeController({items,speak,listen,onChange=()=>{},onOutcome=()=>{},welcome=true,listenGapMs=0}){
  let state=createSession(items,{welcome});
  let inputMode='voice'; // 'voice' | 'tap' (listen starts from a tap) | 'typing'
  let voiceError=null;
@@ -27,6 +39,7 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
  }
 
  function cancelIo(){abort?.abort();abort=null;}
+ const expectedWords=()=>wordsIn(state.items?.[state.index]?.kjvText);
 
  async function run(){
   if(running)return;
@@ -48,7 +61,9 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
     }else if(turn.kind==='listen'){
      if(inputMode!=='voice')return; // wait for listenNow() or submitTyped()
      abort=new AbortController();
-     const heard=await listen({signal:abort.signal});
+     const signal=abort.signal;
+     if(listenGapMs){await pause(listenGapMs,signal);if(generation!==myGeneration)return;}
+     const heard=await listen({signal,expectedWords:expectedWords()});
      if(generation!==myGeneration)return;
      if(!applyHeard(heard))return;
     }else return;
@@ -71,6 +86,19 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
 
  function interrupt(){generation++;running=false;cancelIo();}
 
+ // Starts listening synchronously (no await before listen()), so a click
+ // handler that calls it starts recognition inside the tap.
+ function listenInTap(){
+  interrupt();
+  const myGeneration=generation;running=true;
+  abort=new AbortController();
+  listen({signal:abort.signal,expectedWords:expectedWords()}).then(heard=>{
+   if(generation!==myGeneration)return;
+   running=false;
+   if(applyHeard(heard))void run();
+  });
+ }
+
  return {
   get state(){return state;},
   get inputMode(){return inputMode;},
@@ -86,18 +114,11 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
   // synchronously inside the tap, which browsers like iOS Safari require.
   listenNow(){
    if(state.turn.kind!=='listen'||inputMode==='typing')return false;
-   interrupt();
-   const myGeneration=generation;running=true;
-   abort=new AbortController();
-   listen({signal:abort.signal}).then(heard=>{
-    if(generation!==myGeneration)return;
-    running=false;
-    if(applyHeard(heard))void run();
-   });
+   listenInTap();
    return true;
   },
   // "Try voice again": also called from a click, so the first listen starts inside the tap.
-  useVoice(){if(inputMode==='voice')return;inputMode='voice';voiceError=null;publish();if(state.turn.kind==='listen'){interrupt();void run();}},
+  useVoice(){if(inputMode==='voice')return;inputMode='voice';voiceError=null;publish();if(state.turn.kind==='listen'&&state.phase==='listening')listenInTap();},
   submitTyped(text){
    if(state.turn.kind!=='listen')return false;
    interrupt();

@@ -4,7 +4,7 @@
 // repeats a learner's words aloud, and never synthesizes anything new.
 
 export const FIXED_LINES=Object.freeze({
- welcome:'Let us practise Scripture together. I will say a reference. When I stop, say the verse.',
+ welcome:'Let us practice Scripture together. I will say a reference. When I stop, say the verse.',
  exact:'Word for word. Well done.',
  close:'Very close. Listen, then try again.',
  notYet:'Not quite yet. Listen, then try again.',
