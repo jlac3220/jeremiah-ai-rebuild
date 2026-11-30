@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ogLesson from "../src/core/classroom/content/OG_1_LESSON.js";
 import { OG1_AUTHORED_NARRATION_TEXTS } from "../src/core/classroom/og1NarrationManifest.js";
+import { OG1_PRACTICE_LINES } from "../src/core/practice/og1Practice.js";
 
 // One narrator for every phone and computer. Never use the device's TTS voices.
 // This Speech API model is a temporary generation backend; generated MP3s are
@@ -56,8 +57,16 @@ const allowedText = new Set([
   ),
 ]);
 
-export function isAllowedNarrationText(text) {
-  return typeof text === "string" && text.length <= 1200 && allowedText.has(text);
+// "Practice with Jeremiah" lines (prototype) are a fixed, finite list, but
+// serving them would generate new paid Ash clips on first use. They stay off
+// until the owner approves the clip list and cost cap and sets
+// JEREMIAH_PRACTICE_NARRATION=true for that environment.
+const practiceText = new Set(OG1_PRACTICE_LINES);
+export const practiceNarrationEnabled = (env = process.env) => env.JEREMIAH_PRACTICE_NARRATION === "true";
+
+export function isAllowedNarrationText(text, env = process.env) {
+  if (typeof text !== "string" || text.length > 1200) return false;
+  return allowedText.has(text) || (practiceNarrationEnabled(env) && practiceText.has(text));
 }
 
 // Auditions use the very same KJV verse and reading directions for fair comparison.
