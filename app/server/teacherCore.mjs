@@ -2,6 +2,7 @@ import {configuredModel,openAIRequest,OpenAIServiceError,logResponseUsage} from 
 import { classroomContentRegistry } from "../src/core/classroom/content/classroomContentRegistry.js";
 
 import { evaluateTeachingChoice } from "../src/core/classroom/teacherLedEngine.js";
+import { DISCUSSION_GRADING_RULES, isDiscussionQuestion } from "../src/core/classroom/answerGuidance.js";
 
 const standards = classroomContentRegistry;
 
@@ -227,6 +228,7 @@ export async function teachWithJeremiah({
     "Only return misconception IDs that exist in the supplied standard.",
     "Judge meaning, not spelling. Answers may be dictated: spelling, capitalization, punctuation and same-sound words (here/hear, won/one, Isreal/Israel) are never evidence of misunderstanding. Do not treat a misheard spelling as a wrong or missing idea, and do not credit an idea the learner did not express.",
     "When assessmentCriteria are supplied, assess every criterion by meaning, not by keyword presence. A verse citation alone does not show understanding. Give a strong verdict only when all criteria are demonstrated. Return the current evidence IDs only when their criteria are met. Otherwise identify the specific gap and teach toward it without writing the learner’s complete answer for them.",
+    ...(isDiscussionQuestion(move) ? DISCUSSION_GRADING_RULES : []),
   ].join("\n");
 
   const modelInput = {

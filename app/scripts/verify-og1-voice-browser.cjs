@@ -42,6 +42,14 @@ const fakeSpeech=()=>{
  const speak=page.locator('.og2-voice-speak'),box=page.getByRole('textbox');
  const say=(text,isFinal)=>page.evaluate(([t,f])=>window.__speech.instances.at(-1).say(t,f),[text,isFinal]);
 
+ // 0. Discussion questions show the shared own-words guidance beneath the
+ // prompt (linked to the answer box); the rote KJV recall item does not.
+ {const text='Answer in your own words. Jeremiah evaluates your understanding, not your spelling, grammar, or sentence structure. Focus on communicating what you understand.';
+ for(const id of ['isaiah-try','shema-try']){await seed(id);const g=page.locator('.og2-task-brief [data-answer-guidance=discussion]');assert.equal((await g.innerText()).replace(/\s+/g,' ').trim(),text,id+' shows the guidance');
+  if(process.env.GUIDANCE_SHOTS)await page.locator('.og2-task-brief').screenshot({path:process.env.GUIDANCE_SHOTS+'/'+id+'.png'});}
+ if(!production){await seed('isaiah-try');await page.getByRole('button',{name:'I’d rather type'}).click();assert.match(await box.getAttribute('aria-describedby'),/-guidance/,'answer box references the guidance');}
+ await seed('shema-recite');assert.equal(await page.locator('[data-answer-guidance]').count(),0,'exact recall has no own-words guidance');}
+
  // 1. No learner-facing enable step anywhere, including the retired ?voice-test=browser link.
  for(const search of ['','?voice-test=browser']){
   await seed('shema-recite',search);

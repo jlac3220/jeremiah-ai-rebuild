@@ -8,6 +8,8 @@
 .og2-task-brief>p{margin:14px 0 20px;font:450 1.04rem/1.75 var(--font-body);color:#324c66}
 .og2-recall-note{display:flex;gap:12px;padding-top:18px;border-top:1px solid var(--desk-line);font:450 .85rem/1.65 var(--font-body);color:#52647a}
 .og2-recall-note .lesson-icon{margin-top:3px}
+.og2-answer-guidance{margin:0 0 4px;padding:12px 14px;border-left:3px solid #5265c1;border-radius:0 8px 8px 0;background:rgba(82,101,193,.06);font:450 .88rem/1.6 var(--font-body);color:#3f5168}
+.og2-answer-guidance strong{color:#24344a;font-weight:650}
 .og2-writing-desk{background:var(--desk-paper);border:1px solid var(--desk-line);border-radius:18px;padding:clamp(18px,3vw,30px);box-shadow:0 12px 34px #19314a0a;min-width:0}
 .og2-writing-meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
 .og2-writing-meta label{font:700 1rem/1.4 var(--font-body);color:var(--og-ink)}
@@ -43,6 +45,7 @@
  .og2-workspace-grid{grid-template-columns:1fr;gap:16px}
  .og2-task-brief{padding-bottom:0}.og2-task-brief>p{font-size:1rem;line-height:1.7;margin:10px 0 12px}
  .og2-recall-note{font-size:.8rem;padding-top:12px}
+ .og2-answer-guidance{font-size:.82rem;padding:10px 12px}
  .og2-writing-desk{padding:20px 16px;border-radius:14px}
  .og2-writing-meta{gap:6px;margin-bottom:14px}.og2-writing-meta label{font-size:.94rem}
  .ogp-page .og2-writing-desk textarea{min-height:210px;padding:14px;font-size:1rem}

@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import LessonIcon from '../../shared/lesson/LessonIcon';
 import OG1VoiceResponse from './OG1VoiceResponse';
+import OG1AnswerGuidance from './OG1AnswerGuidance';
 import OG1VoiceReview,{OG1VoiceConfirm} from './OG1VoiceReview';
 import {loadTakes,saveTakes} from './voiceTranscriptReview';
 import {normalizeLiveTranscript,normalizeSpokenTranscript} from '../../core/classroom/transcriptNormalization';
@@ -102,13 +103,14 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
   <header className="og2-workspace-heading"><span>{recall?'RECALL THE WORDS':usedSupport?'SUPPORTED EXPLANATION':'EXPLAIN THE CONNECTION'}</span><h2>{title||move.title}</h2></header>
   <div className="og2-workspace-grid">
    <div className="og2-task-brief"><span className="og2-task-label">Your task</span><p id={id+'-prompt'}>{move.prompt}</p>
+    <OG1AnswerGuidance move={move} id={id+'-guidance'}/>
     {recall&&<div className="og2-recall-note"><LessonIcon name="context"/><span>Memory recall and explanation are separate. Review the KJV after checking your attempt.</span></div>}
    </div>
    <div className="og2-writing-desk">
     <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>{setBoxRequested(false);setInputMode('voice');}} onRevealBox={()=>setBoxRequested(true)}/>
     {showBox&&<>
     <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label>{usedSupport&&!recall&&<span>Supported attempt</span>}</div>
-    <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?4:6}
+    <textarea id={id+'-response'} aria-describedby={recall?id+'-prompt':id+'-prompt '+id+'-guidance'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?4:6}
      placeholder={effectiveInput==='voice'?'Your words will appear here. Edit anything misheard.':recall?'Type the entire verse from memory…':'Type your explanation in your own words…'}/>
     <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':''}</span><span>Saved as you go</span></div>
     </>}

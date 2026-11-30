@@ -49,6 +49,8 @@ jobs:
         run: npm run test:og1-voice
       - name: OG.1 spoken transcript normalization
         run: npm run test:og1-transcript
+      - name: OG.1 discussion answer guidance
+        run: npm run test:og1-answer-guidance
 
       - name: Validate grouped lesson coverage and assessment
         run: npm run test:grouped
