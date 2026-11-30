@@ -111,5 +111,33 @@ const workspace=fs.readFileSync(new URL('../src/features/classroom/OG1ResponseWo
 assert.ok(ui.includes('Speak your answer')&&ui.includes('aria-live="polite"')&&ui.includes('aria-pressed'));
 assert.ok(ui.includes('Read my answer back to me'));
 assert.ok(workspace.includes('<OG1VoiceResponse')&&(workspace.match(/<textarea/g)||[]).length===1,'Transcript lands in the one editable textbox');
-assert.ok(!/MediaRecorder|getUserMedia|fetch\(/.test(ui+fs.readFileSync(new URL('../src/features/classroom/useSpeechDictation.js',import.meta.url),'utf8')),'No audio is recorded or uploaded by Jeremiah');
+const hook=fs.readFileSync(new URL('../src/features/classroom/useSpeechDictation.js',import.meta.url),'utf8');
+assert.ok(!/MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon/.test(ui+workspace+hook),'No audio is recorded or uploaded by Jeremiah');
+// getUserMedia appears once: a diagnostic after a failure, only with permission already granted, tracks stopped at once.
+assert.equal((hook.match(/getUserMedia\(/g)||[]).length,1);
+assert.ok(/microphonePermission\(\)!=='granted'[\s\S]{0,200}getUserMedia\(\{audio:true\}\);stream\.getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/.test(hook),'Diagnostic never prompts and never keeps the stream');
+assert.ok(!/enumerateDevices/.test(ui+workspace+hook),'Device lists are not used to decide (inconclusive before permission)');
+// Voice-first, never voice-only.
+assert.ok(ui.includes('I’d rather type')&&ui.includes('Use my voice instead')&&ui.includes('Try voice again'));
+assert.ok(/stopAndFlush\(\);setInputMode\('type'\)/.test(workspace),'Switching to typing finishes the recording first, keeping words');
+
+// Microphone failures are named and every one hands over to typing.
+const v=await import('../src/features/classroom/useSpeechDictation.js');
+assert.equal(v.classifyMediaError('NotAllowedError'),'denied');
+assert.equal(v.classifyMediaError('SecurityError'),'denied');
+assert.equal(v.classifyMediaError('NotFoundError'),'missing');
+assert.equal(v.classifyMediaError('OverconstrainedError'),'missing');
+assert.equal(v.classifyMediaError('NotReadableError'),'busy');
+assert.equal(v.classifyMediaError('AbortError'),'busy');
+assert.equal(v.classifyMediaError('TypeError'),'unsupported');
+assert.equal(v.classifyMediaError('Weird'),'failed');
+assert.equal(v.classifyRecognitionError('no-speech'),null);
+assert.equal(v.classifyRecognitionError('aborted'),null);
+assert.equal(v.classifyRecognitionError('not-allowed'),'denied');
+assert.equal(v.classifyRecognitionError('service-not-allowed'),'denied');
+assert.equal(v.classifyRecognitionError('audio-capture'),'missing');
+assert.equal(v.classifyRecognitionError('language-not-supported'),'unsupported');
+assert.equal(v.classifyRecognitionError('network'),'failed');
+for(const kind of ['denied','missing','busy','unsupported','failed'])assert.match(v.MIC_ISSUE_MESSAGES[kind],/type/,kind+' message points to typing');
+for(const kind of ['denied','missing','busy','failed'])assert.match(v.MIC_ISSUE_MESSAGES[kind],/kept/,kind+' message says words are kept');
 console.log('OG.1 voice response tests passed');

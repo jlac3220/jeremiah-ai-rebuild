@@ -99,7 +99,7 @@ const fakeSpeech=()=>{
  await page.getByRole('button',{name:'Remove last recording'}).click();
  assert.equal(await box.inputValue(),'The Lord is the first and the last','Only the last recording is removed');
  // Retry: remove and record again in one tap.
- await speak.click();await say('besides me there is no God',true);await speak.click();await page.locator('.og2-voice-review').waitFor();
+ await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();await say('besides me there is no God',true);await speak.click();await page.locator('.og2-voice-review').waitFor();
  await page.getByRole('button',{name:'Record it again'}).click();
  await page.locator('.og2-voice[data-state=listening]').waitFor();
  await say('beside me there is no God',true);await speak.click();await page.locator('.og2-voice-review').waitFor();
@@ -179,14 +179,80 @@ const fakeSpeech=()=>{
  assert.equal(await box.inputValue(),'The Lord is the first and the last beside him there is no God');
  console.log('PASS interrupted: app switch and lost microphone keep the transcript.');
 
- // 5. Denied microphone: clear message, falls back to keyboard, typing still works.
- await seed('isaiah-try');await page.evaluate(()=>{window.__speech.deny=true;});
- await speak.click();await page.locator('.og2-voice-error').waitFor();
- assert.match(await page.locator('.og2-voice-error').textContent(),/Microphone access is off/);
- assert.equal(await page.locator('.og2-voice').getAttribute('data-mode'),'keyboard');
- assert.equal(await page.locator('.og2-voice').getAttribute('data-state'),'idle');
+ // 5. Denied microphone: named reason, switches to typing, box focused, words kept, retry offered.
+ await seed('isaiah-try');await box.fill('Typed before trying voice');await page.evaluate(()=>{window.__speech.deny=true;});
+ await speak.click();await page.locator('.og2-voice[data-input=type][data-issue=denied]').waitFor();
+ assert.match(await page.locator('.og2-voice-error').textContent(),/Microphone access is blocked/);
+ await page.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
+ assert.equal(await box.inputValue(),'Typed before trying voice','Answer kept after denial');
  await box.fill('Typed after denial');assert.equal(await box.inputValue(),'Typed after denial');
- console.log('PASS denied microphone: message, keyboard fallback, typing works.');
+ // Retry once the learner allows the microphone.
+ await page.evaluate(()=>{window.__speech.deny=false;});
+ await page.getByRole('button',{name:'Try voice again'}).click();
+ await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await say('and beside me',true);await speak.click();await page.locator('.og2-voice[data-state=reviewing]').waitFor();
+ assert.equal(await box.inputValue(),'Typed after denial and beside me','Voice after typing appends, nothing lost');
+ console.log('PASS denied microphone: reason shown, typing focused, words kept, retry works.');
+
+ // 5b. Permission already refused: Jeremiah does not ask the browser again.
+ await seed('isaiah-try');
+ await page.evaluate(()=>{window.__count=window.__speech.instances.length;navigator.permissions.query=async()=>({state:'denied'});});
+ await speak.click();await page.locator('.og2-voice[data-issue=denied]').waitFor();
+ assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),0,'No recognizer (no prompt) when permission is already denied');
+ console.log('PASS already-denied permission: no new prompt, straight to typing.');
+
+ // 5c. Missing vs busy microphone, told apart only when permission is already granted.
+ for(const [name,issue,text] of [['NotReadableError','busy',/Another app is using the microphone/],['NotFoundError','missing',/No working microphone/]]){
+  await seed('isaiah-try');
+  await page.evaluate(n=>{navigator.permissions.query=async()=>({state:'granted'});navigator.mediaDevices.getUserMedia=async()=>{throw Object.assign(new Error('x'),{name:n});};},name);
+  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
+  await say('The Lord is the first',true);
+  await page.evaluate(()=>{const r=window.__speech.instances.at(-1);r.onerror({error:'audio-capture'});r.ended=true;r.onend();});
+  await page.locator(`.og2-voice[data-issue=${issue}]`).waitFor();
+  assert.match(await page.locator('.og2-voice-error').textContent(),text);
+  assert.equal(await box.inputValue(),'The Lord is the first');
+  assert.equal(await box.evaluate(el=>el.readOnly),false);
+ }
+ // Without granted permission the diagnostic is skipped (it would prompt): reported as missing.
+ await seed('isaiah-try');
+ await page.evaluate(()=>{window.__gum=0;navigator.permissions.query=async()=>({state:'prompt'});navigator.mediaDevices.getUserMedia=async()=>{window.__gum++;throw new Error('x');};});
+ await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await page.evaluate(()=>{const r=window.__speech.instances.at(-1);r.onerror({error:'audio-capture'});r.ended=true;r.onend();});
+ await page.locator('.og2-voice[data-issue=missing]').waitFor();
+ assert.equal(await page.evaluate(()=>window.__gum),0,'No getUserMedia prompt from the diagnostic');
+ console.log('PASS missing/busy microphone: named reason, words kept, no extra prompt.');
+
+ // 5d. Runtime failures: start() throws, or the service fails mid-answer.
+ await seed('isaiah-try');
+ await page.evaluate(()=>{window.__startThrows=true;const R=window.webkitSpeechRecognition;const orig=R.prototype.start;R.prototype.start=function(){if(window.__startThrows)throw new Error('InvalidStateError');return orig.call(this);};});
+ await speak.click();await page.locator('.og2-voice[data-issue=failed]').waitFor();
+ await page.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
+ await page.evaluate(()=>{window.__startThrows=false;});
+ await page.getByRole('button',{name:'Try voice again'}).click();await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await say('The Lord is the first',true);
+ await page.evaluate(()=>window.__speech.instances.at(-1).onerror({error:'network'}));
+ await page.locator('.og2-voice[data-issue=failed]').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first');
+ console.log('PASS runtime failures: typing takes over, words kept, retry offered.');
+
+ // 5e. Voluntary typing on iPhone: "I'd rather type" mid-recording keeps the words; switching back keeps them too.
+ await seed('isaiah-try');
+ await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
+ await say('The Lord is the first',true);await say('and the last',false);
+ await page.evaluate(()=>{window.__speech.finalOnStop=true;});
+ await page.getByRole('button',{name:'I’d rather type'}).click();
+ await page.locator('.og2-voice[data-input=type]').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last','Words finished and kept when switching to typing');
+ assert.equal(await box.evaluate(el=>el.readOnly),false);
+ await page.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
+ await page.evaluate(()=>{window.__speech.finalOnStop=false;});
+ await box.press('End');await box.type(', saith the LORD');
+ await page.reload();await page.locator('.og2-voice[data-input=type]').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last, saith the LORD','Typing choice and answer survive reload');
+ await page.getByRole('button',{name:'Use my voice instead'}).click();
+ await page.locator('.og2-voice-speak').waitFor();
+ assert.equal(await box.inputValue(),'The Lord is the first and the last, saith the LORD','Switching back to voice keeps the answer');
+ console.log('PASS voluntary typing on iPhone: switch either way, answer kept, choice remembered in this tab.');
 
  // 6. Chrome-style on-device probe never runs on page load (it crashed Chromium 158 headless).
  await page.evaluate(()=>{window.__speech.deny=false;});await seed('isaiah-try');
@@ -201,6 +267,59 @@ const fakeSpeech=()=>{
 
  // 7. Opt-out removed the device flag.
  assert.equal(await page.evaluate(()=>localStorage.getItem('og1.voiceTest.browserSpeech')),null);
+ assert.deepEqual(errors,[]);
+
+ // 8. Desktop (no touch). Nothing asks for the microphone on load in any case.
+ async function desktop(setup,label){
+  const dctx=await browser.newContext({viewport:{width:1280,height:900}});
+  await dctx.addInitScript(fakeSpeech);
+  await dctx.addInitScript(setup);
+  await dctx.addInitScript(()=>{window.__gum=0;window.__permQ=0;if(navigator.mediaDevices){const g=navigator.mediaDevices.getUserMedia?.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async(...a)=>{window.__gum++;return window.__gumImpl?window.__gumImpl(...a):g(...a);};}});
+  const dpage=await dctx.newPage();dpage.on('pageerror',e=>errors.push(label+': '+e.message));
+  await dpage.route(/\/api\/(jeremiah\/(teach|narration)|bible)/,r=>r.fulfill({status:503,contentType:'application/json',body:'{"error":"Offline voice test"}'}));
+  await dpage.goto(base+'/#pilot');await dpage.getByRole('button',{name:'Start the lesson'}).waitFor();
+  for(const select of await dpage.locator('select').all())await select.selectOption({index:1});
+  for(const b of await dpage.getByRole('checkbox').all())await b.check();
+  await dpage.getByRole('button',{name:'Start the lesson'}).click();
+  const state=createLearningState(content,'direct');state.currentMoveId='isaiah-try';
+  await dpage.evaluate(({key,state})=>{localStorage.setItem(key,JSON.stringify(state));localStorage.setItem('jeremiah.lesson.narration.enabled','false');},{key,state});
+  await dpage.goto(base+'/#lesson');await dpage.reload();await dpage.locator('.og2-voice').waitFor();
+  await dpage.waitForTimeout(300);
+  assert.equal(await dpage.evaluate(()=>window.__gum+window.__speech.instances.length),0,label+': no microphone request before choosing voice');
+  return {dctx,dpage,dbox:dpage.getByRole('textbox')};
+ }
+ // 8a. Browser without speech recognition (e.g. Firefox): typing from the start, reason shown, focus not stolen.
+ {const {dctx,dpage,dbox}=await desktop(()=>{window.webkitSpeechRecognition=undefined;},'desktop unsupported');
+  await dpage.locator('.og2-voice[data-input=type][data-issue=unsupported]').waitFor();
+  assert.match(await dpage.locator('.og2-voice-error').textContent(),/not available in this browser/);
+  assert.equal(await dpage.locator('.og2-voice-switch').count(),0,'No voice button where voice cannot work');
+  assert.notEqual(await dpage.evaluate(()=>document.activeElement?.tagName),'TEXTAREA','Focus is not moved on load');
+  await dbox.fill('Typed on desktop');assert.equal(await dbox.inputValue(),'Typed on desktop');
+  await dctx.close();console.log('PASS desktop without speech: typing shown with reason, no prompt, no focus theft.');}
+ // 8b. Desktop with a microphone and an on-device model: voice works, "I'd rather type" works.
+ {const {dctx,dpage,dbox}=await desktop(()=>{window.webkitSpeechRecognition.available=async()=>'available';},'desktop mic');
+  await dpage.locator('.og2-voice[data-mode=on-device-unknown]').waitFor();
+  await dpage.locator('.og2-voice-speak').click();await dpage.locator('.og2-voice[data-state=listening]').waitFor();
+  await dpage.evaluate(()=>window.__speech.instances.at(-1).say('The Lord is the first',true));
+  await dpage.getByRole('button',{name:'I’d rather type'}).click();await dpage.locator('.og2-voice[data-input=type]').waitFor();
+  assert.equal(await dbox.inputValue(),'The Lord is the first');
+  await dpage.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
+  await dctx.close();console.log('PASS desktop with microphone: records, voluntary typing keeps the words.');}
+ // 8c. Desktop without a microphone: recognizer reports audio-capture; with permission granted the diagnostic says missing.
+ {const {dctx,dpage,dbox}=await desktop(()=>{window.webkitSpeechRecognition.available=async()=>'available';navigator.permissions.query=async()=>({state:'granted'});window.__gumImpl=async()=>{throw Object.assign(new Error('x'),{name:'NotFoundError'});};},'desktop no mic');
+  await dbox.fill('Draft first');
+  await dpage.locator('.og2-voice-speak').click();await dpage.locator('.og2-voice[data-state=listening]').waitFor();
+  await dpage.evaluate(()=>{const r=window.__speech.instances.at(-1);r.onerror({error:'audio-capture'});r.ended=true;r.onend();});
+  await dpage.locator('.og2-voice[data-issue=missing]').waitFor();
+  await dpage.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
+  assert.equal(await dbox.inputValue(),'Draft first');
+  await dctx.close();console.log('PASS desktop without microphone: named reason, typing focused, draft kept.');}
+ // 8d. Desktop Chrome without an on-device model: probe on tap, then typing with reason (vendor service stays off).
+ {const {dctx,dpage}=await desktop(()=>{window.webkitSpeechRecognition.available=async()=>'downloadable';},'desktop no model');
+  await dpage.locator('.og2-voice-speak').click();
+  await dpage.locator('.og2-voice[data-input=type][data-issue=unsupported]').waitFor();
+  assert.equal(await dpage.evaluate(()=>window.__speech.instances.length),0);
+  await dctx.close();console.log('PASS desktop without on-device speech: typing with reason, nothing sent to a vendor.');}
  assert.deepEqual(errors,[]);
  await browser.close();console.log('PASS OG.1 voice browser checks.');
 })().catch(e=>{console.error(e);process.exit(1);});

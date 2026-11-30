@@ -88,3 +88,9 @@
 .og2-voice-original ol{margin:8px 0;padding-left:20px}.og2-voice-original li{display:grid;gap:2px;margin-bottom:6px}
 .og2-voice-original li span{font-size:.85rem;color:#52647a}.og2-voice-original li[data-removed] q{text-decoration:line-through;color:#6b7a8c}
 .og2-voice-original small{color:#52647a}
+/* Voice-first, never voice-only */
+.og2-voice-switch{justify-self:center;min-height:44px;padding:8px 18px;border:1px solid #1c344d;border-radius:999px;background:#fff;color:#1c344d;font:600 .95rem var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-switch:focus-visible{outline:3px solid #f0b44c;outline-offset:2px}
+.og2-voice-switch:disabled{opacity:.55;cursor:not-allowed}
+.og2-voice[data-input=type]{background:#fff}
+.og2-voice[data-input=type] .og2-voice-switch{justify-self:start}

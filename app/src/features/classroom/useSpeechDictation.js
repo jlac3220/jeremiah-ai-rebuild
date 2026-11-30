@@ -70,13 +70,53 @@ export function transcriptFromResults(results){
  return {finalText:finalText.replace(/\s+/g,' ').trim(),pending:pending.replace(/\s+/g,' ').trim()};
 }
 
-const ERROR_MESSAGES={
- 'not-allowed':'Microphone access is off. You can allow it in your browser settings, or type your answer below.',
- 'service-not-allowed':'Speech recognition is not available here. Use the microphone on your keyboard, or type your answer below.',
- 'audio-capture':'The microphone stopped or was not found. Your words so far are kept; you can try again or type.',
- 'network':'Speech recognition lost its connection. Your words so far are kept; you can try again or type.',
- 'language-not-supported':'Speech recognition for English is not ready on this device. Use your keyboard microphone or type.'
+// Voice-first, never voice-only (owner direction, Nov 30 2026). Jeremiah never
+// asks for the microphone until the learner chooses voice, and never decides
+// from a device list (a device list is not conclusive before permission).
+// Every failure is named, keeps the words so far, and hands over to typing.
+export const MIC_ISSUE_MESSAGES={
+ denied:'Microphone access is blocked for this site, so you can type instead. Your words are kept. To use voice, allow the microphone in your browser settings and try again.',
+ missing:'No working microphone was found, so you can type instead. Your words so far are kept. Connect a microphone and try again if you like.',
+ busy:'Another app is using the microphone, so you can type instead. Your words so far are kept. Close that app and try again if you like.',
+ unsupported:'Voice answers are not available in this browser, so please type your answer.',
+ failed:'Voice stopped working, so you can type instead. Your words so far are kept. You can try voice again.'
 };
+// getUserMedia DOMException names.
+export function classifyMediaError(name){
+ if(name==='NotAllowedError'||name==='SecurityError'||name==='PermissionDeniedError')return 'denied';
+ if(name==='NotFoundError'||name==='OverconstrainedError'||name==='DevicesNotFoundError')return 'missing';
+ if(name==='NotReadableError'||name==='TrackStartError'||name==='AbortError')return 'busy';
+ if(name==='TypeError'||name==='NotSupportedError')return 'unsupported';
+ return 'failed';
+}
+// SpeechRecognition error codes. null = not a failure.
+export function classifyRecognitionError(code){
+ if(code==='aborted'||code==='no-speech')return null;
+ if(code==='not-allowed'||code==='service-not-allowed')return 'denied';
+ if(code==='audio-capture')return 'missing';
+ if(code==='language-not-supported')return 'unsupported';
+ return 'failed';
+}
+export function microphoneCapability(){
+ if(typeof window==='undefined')return {recognition:false,media:false,secure:false,touch:false};
+ return {recognition:Boolean(recognitionClass()),media:typeof navigator!=='undefined'&&typeof navigator.mediaDevices?.getUserMedia==='function',
+  secure:window.isSecureContext!==false,touch:Boolean(window.matchMedia?.('(pointer: coarse)')?.matches)};
+}
+// Reads the permission without prompting. 'unknown' where unsupported or slow.
+export async function microphonePermission(){
+ try{
+  if(typeof navigator==='undefined'||typeof navigator.permissions?.query!=='function')return 'unknown';
+  const result=await Promise.race([navigator.permissions.query({name:'microphone'}),new Promise(resolve=>setTimeout(()=>resolve(null),300))]);
+  return result?.state||'unknown';
+ }catch{return 'unknown';}
+}
+// After 'audio-capture', tell "no microphone" from "microphone busy" only when
+// permission is already granted, so this never shows a second prompt.
+export async function diagnoseAudioCapture(){
+ if(await microphonePermission()!=='granted'||!microphoneCapability().media)return 'missing';
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(track=>track.stop());return 'failed';}
+ catch(error){return classifyMediaError(error?.name);}
+}
 const FLUSH_TIMEOUT_MS=1500;
 // Safari sometimes never fires onend after stop(); finish locally so the
 // textbox never stays locked (seen in the first owner iPhone test).
@@ -93,12 +133,15 @@ export function limitWords(text,limit){
 }
 const countWords=text=>String(text||'').trim().split(/\s+/).filter(Boolean).length;
 
-export default function useSpeechDictation({value,onChange,disabled,onTake}){
+export default function useSpeechDictation({value,onChange,disabled,onTake,onIssue}){
  const [mode,setMode]=useState('detecting');
  const [status,setStatus]=useState('idle');
  const [interim,setInterim]=useState('');
  const [elapsed,setElapsed]=useState(0);
- const [error,setError]=useState('');
+ const [issue,setIssueState]=useState(null);
+ const onIssueRef=useRef(onIssue);
+ useEffect(()=>{onIssueRef.current=onIssue;},[onIssue]);
+ const setIssue=useCallback(kind=>{setIssueState(kind);if(kind)onIssueRef.current?.(kind);},[]);
  const recognitionRef=useRef(null);
  const draftRef=useRef(value||'');
  const baseRef=useRef('');
@@ -144,10 +187,10 @@ export default function useSpeechDictation({value,onChange,disabled,onTake}){
   return ()=>document.removeEventListener('visibilitychange',onHide);
  },[stop]);
 
- const begin=useCallback((Recognition,mode)=>{
+ const begin=useCallback((Recognition,mode,base=draftRef.current)=>{
   if(disabledRef.current||recognitionRef.current)return false;
-  setError('');setInterim('');setElapsed(0);
-  baseRef.current=draftRef.current;sessionRef.current={finalText:'',pending:''};limitRef.current=null;
+  setIssue(null);setInterim('');setElapsed(0);
+  baseRef.current=base;draftRef.current=base;sessionRef.current={finalText:'',pending:''};limitRef.current=null;
   const recognition=new Recognition();
   recognition.lang=LANG;recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
   if(mode==='on-device')recognition.processLocally=true;
@@ -168,8 +211,10 @@ export default function useSpeechDictation({value,onChange,disabled,onTake}){
    setInterim(limit===null?session.pending:'');
   };
   recognition.onerror=event=>{
-   if(event.error!=='aborted'&&event.error!=='no-speech')setError(ERROR_MESSAGES[event.error]||'Speech recognition stopped. Your words so far are kept.');
-   if(['not-allowed','service-not-allowed','language-not-supported'].includes(event.error))setMode('keyboard');
+   const kind=classifyRecognitionError(event.error);
+   if(!kind)return;
+   setIssue(kind);
+   if(kind==='missing')diagnoseAudioCapture().then(found=>{if(found!=='failed')setIssue(found);});
   };
   const finish=ended=>{
    if(recognitionRef.current!==ended)return;
@@ -189,25 +234,38 @@ export default function useSpeechDictation({value,onChange,disabled,onTake}){
   recognition.onend=()=>finish(recognition);
   recognitionRef.current=recognition;
   setStatus('starting');
-  try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');setError('Speech recognition could not start. You can type your answer below.');return false;}
+  try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');setIssue('failed');return false;}
   return true;
- },[clearTimer,commit,stop]);
+ },[clearTimer,commit,stop,setIssue]);
 
- const start=useCallback(()=>{
+ // Check a permission the learner already refused before starting, so the
+  // browser is not asked again; this never prompts.
+ const blocked=useCallback(async()=>{
+  if(!microphoneCapability().secure){setIssue('unsupported');return true;}
+  if(await microphonePermission()==='denied'){setIssue('denied');return true;}
+  return false;
+ },[setIssue]);
+ const start=useCallback(async()=>{
   const Recognition=recognitionClass();
   if(!Recognition||!['on-device','browser-service'].includes(mode)||disabled||recognitionRef.current)return false;
-  return begin(Recognition,mode);
- },[mode,disabled,begin]);
+  const base=draftRef.current;// the answer at the moment of the tap
+  if(await blocked())return false;
+  return begin(Recognition,mode,base);
+ },[mode,disabled,begin,blocked]);
  // Resolve 'on-device-unknown' on tap. Returns true if recording started.
  const startOrProbe=useCallback(async()=>{
   if(mode!=='on-device-unknown')return start();
+  const base=draftRef.current;
   setStatus('starting');
   const local=await probeOnDevice();
   setStatus('idle');
   setMode(local?'on-device':'keyboard');
-  return local?begin(recognitionClass(),'on-device'):false;
- },[mode,start,begin]);
- return {mode,startOrProbe,status,listening:status==='listening'||status==='starting',interim,elapsed,error,start,stop,stopAndFlush,redetect,
+  if(!local)return false;
+  if(await blocked())return 'blocked';
+  return begin(recognitionClass(),'on-device',base)||'blocked';
+ },[mode,start,begin,blocked]);
+ return {mode,startOrProbe,status,listening:status==='listening'||status==='starting',interim,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
+  reportIssue:setIssue,clearIssue:()=>setIssue(null),start,stop,stopAndFlush,redetect,
   isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle'),
   // Replace the answer immediately (remove/retry a take) so a new take starts from it.
   replaceDraft:text=>{commit(text);setStatus('idle');}};

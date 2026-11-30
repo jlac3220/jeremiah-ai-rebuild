@@ -1,10 +1,12 @@
-import {useCallback,useId,useRef,useState} from 'react';
+import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import LessonIcon from '../../shared/lesson/LessonIcon';
 import OG1VoiceResponse from './OG1VoiceResponse';
 import OG1VoiceReview,{OG1VoiceConfirm} from './OG1VoiceReview';
 import {loadTakes,saveTakes} from './voiceTranscriptReview';
-import useSpeechDictation from './useSpeechDictation';
+import useSpeechDictation,{microphoneCapability} from './useSpeechDictation';
 import './OG1ResponseWorkspace.css';
+
+const INPUT_MODE_KEY='og1.voice.inputMode';
 
 export function OG1TeacherFeedback({feedback,move,onReadBible}) {
  if(!feedback)return null;
@@ -40,7 +42,20 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  const pendingButtonRef=useRef(null);
  const updateTakes=useCallback(update=>setTakes(previous=>{const next=update(previous);saveTakes(move.id,next);return next;}),[move.id]);
  const onTake=useCallback(take=>updateTakes(previous=>[...previous,take]),[updateTakes]);
- const speech=useSpeechDictation({value,onChange,disabled,onTake});
+ const onIssueRef=useRef(null);
+ const onIssue=useCallback(kind=>onIssueRef.current?.(kind),[]);
+ const speech=useSpeechDictation({value,onChange,disabled,onTake,onIssue});
+ // Voice or typing, remembered for this tab. A microphone failure switches to
+ // typing and focuses the box (a phone keyboard may still need a tap).
+ const [inputMode,setInputModeState]=useState(()=>{try{return sessionStorage.getItem(INPUT_MODE_KEY)==='type'?'type':'voice';}catch{return 'voice';}});
+ const setInputMode=useCallback(next=>{setInputModeState(next);try{sessionStorage.setItem(INPUT_MODE_KEY,next);}catch{/* per-tab convenience only */}},[]);
+ const focusBox=useCallback(()=>setTimeout(()=>document.getElementById(id+'-response')?.focus(),0),[id]);
+ useEffect(()=>{onIssueRef.current=()=>{setInputMode('type');focusBox();};},[setInputMode,focusBox]);
+ // A desktop browser with no voice path starts in typing, with the reason
+ // shown, without moving focus or asking for anything.
+ const noVoice=speech.mode==='keyboard'&&!microphoneCapability().touch;
+ const effectiveInput=speech.issue||noVoice?'type':inputMode;
+ async function chooseType(){await speech.stopAndFlush();setInputMode('type');focusBox();}
  // A spoken answer is graded only after the learner confirms the exact words.
  // Typed-only answers keep the existing one-tap check.
  const spoken=takes.some(take=>!take.removed);
@@ -73,7 +88,7 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
     {recall&&<div className="og2-recall-note"><LessonIcon name="context"/><span>Memory recall and explanation are separate. Review the KJV after checking your attempt.</span></div>}
    </div>
    <div className="og2-writing-desk">
-    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} recall={recall}/>
+    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} recall={recall} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>setInputMode('voice')}/>
     <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label><span>{recall?'Independent recall · speak or type':usedSupport?'Supported attempt · speak or type':'In your own words · speak or type'}</span></div>
     <textarea id={id+'-response'} aria-describedby={id+'-prompt'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?5:8} placeholder={recall?'Speak or type the entire verse from memory…':'Speak or type your explanation, using the task and Scripture to guide your reasoning…'}/>
     <div className="og2-save-state"><span>{(value||'').trim()?value.trim().split(/\s+/).length+' words':'Your words. Your reasoning.'}</span><span>Autosaved · edit anything misheard</span></div>
