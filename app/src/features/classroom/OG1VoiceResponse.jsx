@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {MIC_ISSUE_MESSAGES,NOT_READY_MESSAGE,browserSpeechSupported,deviceOptedIn,microphoneCapability,setDeviceOptIn,stopReadAloud,testLinkRequested} from './useSpeechDictation';
+import {MIC_ISSUE_MESSAGES,NOT_READY_MESSAGE,microphoneCapability,stopReadAloud} from './useSpeechDictation';
 
 // Show only the newest live words in one line; the full text lands in the box.
 const tail=text=>{const words=String(text||'').trim().split(/\s+/).filter(Boolean);return words.length>7?'…'+words.slice(-7).join(' '):words.join(' ');};
@@ -16,8 +16,6 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,recal
  const native=['on-device','browser-service'].includes(speech.mode);
  const maybeNative=native||speech.mode==='on-device-unknown';
  const hasText=Boolean((value||'').trim());
- const offerTest=testLinkRequested()&&browserSpeechSupported()&&!native&&speech.mode!=='detecting';
- const optedIn=deviceOptedIn();
 
  async function speak(){
   if(speech.listening){speech.stop();return;}
@@ -32,7 +30,6 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,recal
   setKeyboardTip(true);
   document.getElementById(textareaId)?.focus();
  }
- function optIn(on){setDeviceOptIn(on);speech.redetect();}
 
  const voicePossible=native||speech.mode==='on-device-unknown'||microphoneCapability().touch;
  if(inputMode==='type'){
@@ -72,12 +69,7 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,recal
   <div className="og2-voice-links">
    <button type="button" className="og2-voice-switch" onClick={()=>onChooseType?.()} disabled={disabled}>I’d rather type</button>
   </div>
-  {offerTest&&<div className="og2-voice-test" role="group" aria-label="Owner voice test">
-   <strong>Owner test: one-tap microphone</strong>
-   <span>This uses your browser’s speech service. On iPhone, Apple processes the audio; Jeremiah does not record or upload it. It applies to this device only.</span>
-   <button type="button" onClick={()=>optIn(true)}>Turn on for this device</button>
-  </div>}
-  {speech.mode==='browser-service'&&<small className="og2-voice-privacy">Your browser turns speech into text (Apple on iPhone). Jeremiah keeps no recording.{optedIn&&<> <button type="button" className="og2-voice-test-off" onClick={()=>optIn(false)}>Turn off owner test</button></>}</small>}
+  {speech.mode==='browser-service'&&<small className="og2-voice-privacy">Your browser turns speech into text (Apple on iPhone). Jeremiah keeps no recording.</small>}
   {speech.mode==='on-device'&&<small className="og2-voice-privacy">Speech is turned into text on this device. Jeremiah keeps no recording.</small>}
  </div>;
 }

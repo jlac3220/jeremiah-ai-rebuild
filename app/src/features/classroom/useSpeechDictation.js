@@ -8,29 +8,25 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 //  - 'browser-service': the browser's own SpeechRecognition, which may send
 //    audio to the browser vendor (Apple on iPhone Safari, Google in Chrome).
 //    This is the only genuine one-tap microphone iPhone Safari offers. It is
-//    OFF unless (a) the build sets VITE_OG1_BROWSER_SPEECH=true, which needs
-//    owner approval, or (b) someone opts in on their own device through the
-//    owner test link (?voice-test=browser) and confirms the notice.
+//    on by default in preview builds (Vercel VERCEL_ENV=preview, owner
+//    direction Nov 30 2026) and in any build with VITE_OG1_BROWSER_SPEECH=true.
+//    Production stays off until the owner approves it there. There is no
+//    learner-facing switch, query parameter or per-device opt-in.
 //  - 'keyboard': the phone keyboard's own microphone (iOS/Android dictation).
 //    Jeremiah guides the learner to it; the OS handles the audio, as it
 //    already does today.
 // Server transcription (recording audio and uploading it to a paid API) is
 // deliberately not implemented: it needs owner approval for cost and privacy.
 const LANG='en-US';
-export const BROWSER_SPEECH_OPT_IN_KEY='og1.voiceTest.browserSpeech';
+// Set at build time in vite.config.js; undefined under plain Node (tests).
+// eslint-disable-next-line no-undef
+export const BROWSER_SPEECH_BY_DEFAULT=typeof __OG1_BROWSER_SPEECH_DEFAULT__!=='undefined'&&__OG1_BROWSER_SPEECH_DEFAULT__===true;
 
 function recognitionClass(){
  if(typeof window==='undefined')return null;
  return window.SpeechRecognition||window.webkitSpeechRecognition||null;
 }
 
-function safeStorage(){try{return typeof window!=='undefined'?window.localStorage:null;}catch{return null;}}
-export function deviceOptedIn(){try{return safeStorage()?.getItem(BROWSER_SPEECH_OPT_IN_KEY)==='yes';}catch{return false;}}
-export function setDeviceOptIn(on){try{const s=safeStorage();if(!s)return false;if(on)s.setItem(BROWSER_SPEECH_OPT_IN_KEY,'yes');else s.removeItem(BROWSER_SPEECH_OPT_IN_KEY);return true;}catch{return false;}}
-// The owner test link only offers the opt-in; it never turns speech on by itself.
-export function testLinkRequested(search=typeof window!=='undefined'?window.location?.search:''){
- try{return new URLSearchParams(search||'').get('voice-test')==='browser';}catch{return false;}
-}
 export function browserSpeechSupported(){return Boolean(recognitionClass());}
 
 // Probing for an on-device model (SpeechRecognition.available) crashed the
@@ -41,7 +37,7 @@ export async function probeOnDevice(Recognition=recognitionClass()){
  if(typeof Recognition?.available!=='function')return false;
  try{return await Recognition.available({langs:[LANG],processLocally:true})==='available';}catch{return false;}
 }
-export async function detectSpeechMode({allowBrowserService=import.meta.env?.VITE_OG1_BROWSER_SPEECH==='true'||deviceOptedIn(),probe=false}={}){
+export async function detectSpeechMode({allowBrowserService=BROWSER_SPEECH_BY_DEFAULT,probe=false}={}){
  const Recognition=recognitionClass();
  if(!Recognition)return 'keyboard';
  if(allowBrowserService)return 'browser-service';

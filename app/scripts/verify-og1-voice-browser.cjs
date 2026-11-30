@@ -5,6 +5,10 @@
 const assert=require('node:assert/strict'),{chromium,devices}=require('playwright');
 const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
 const key='jeremiah-learning-state:OG.1.LESSON.18:direct';
+// Browser speech is a build-time default: on in preview builds, off in production.
+// Run against a preview-style build (VERCEL_ENV=preview npm run build) for the full
+// learner journey, and against a production build with OG1_VOICE_BUILD=production.
+const production=process.env.OG1_VOICE_BUILD==='production';
 const fakeSpeech=()=>{
  // Mimics iPhone Safari: no available()/processLocally, earlier finals re-delivered.
  window.__speech={instances:[],deny:false};
@@ -38,18 +42,25 @@ const fakeSpeech=()=>{
  const speak=page.locator('.og2-voice-speak'),box=page.getByRole('textbox');
  const say=(text,isFinal)=>page.evaluate(([t,f])=>window.__speech.instances.at(-1).say(t,f),[text,isFinal]);
 
- // 1. Default: Safari-style speech exists but stays off; keyboard path, no opt-in offered to learners.
+ // 1. No learner-facing enable step anywhere, including the retired ?voice-test=browser link.
+ for(const search of ['','?voice-test=browser']){
+  await seed('shema-recite',search);
+  assert.equal(await page.locator('.og2-voice-test').count(),0,'No owner-test panel');
+  assert.equal(await page.getByRole('button',{name:/Turn (on|off)/}).count(),0,'No enable/disable switch');
+  assert.equal(await page.evaluate(()=>window.__speech.gum+window.__speech.instances.length),0,'Nothing asks for the microphone on entry');
+ }
+ if(production){
+  // Production build: vendor speech stays off; keyboard dictation path.
+  await seed('shema-recite');
+  assert.equal(await page.locator('.og2-voice').getAttribute('data-mode'),'keyboard');
+  await speak.click();assert.equal(await page.evaluate(()=>window.__speech.instances.length),0,'No speech service starts in production');
+  assert.equal(await box.evaluate(el=>el===document.activeElement),true);
+  console.log('PASS production build: vendor speech off, keyboard dictation path, no enable step.');
+ }else{
+ // 2. Preview default entry: the circular mic is live with no switch or query parameter; one tap records.
  await seed('shema-recite');
- assert.equal(await page.locator('.og2-voice').getAttribute('data-mode'),'keyboard');
- assert.equal(await page.locator('.og2-voice-test').count(),0,'Learners never see the owner test');
- await speak.click();assert.equal(await page.evaluate(()=>window.__speech.instances.length),0,'No speech service starts without opt-in');
- assert.equal(await box.evaluate(el=>el===document.activeElement),true);
- console.log('PASS default: vendor speech off, keyboard dictation path, no owner test shown.');
-
- // 2. Owner test link offers a per-device opt-in; one tap then records.
- await seed('shema-recite','?voice-test=browser');
- await page.getByRole('button',{name:'Turn on for this device'}).click();
- await page.locator('.og2-voice[data-mode=browser-service]').waitFor();
+ assert.equal(await page.locator('.og2-voice').getAttribute('data-mode'),'browser-service','Voice on by default in preview');
+ assert.equal(await page.getByRole('button',{name:'I’d rather type'}).count(),1,'Typing alternative visible');
  await speak.click();await page.locator('.og2-voice[data-state=listening]').waitFor();
  assert.equal(await speak.getAttribute('aria-pressed'),'true');
  assert.match(await page.locator('.og2-voice-status').textContent(),/Listening · 0:0\d/);
@@ -64,7 +75,7 @@ const fakeSpeech=()=>{
  assert.equal(await box.evaluate(el=>el.readOnly),false);
  await box.fill('Hear, O Israel: The LORD our God is one LORD:');
  assert.equal((await stored()).experience.drafts['shema-recite'].responseText,'Hear, O Israel: The LORD our God is one LORD:','Edited transcript autosaves');
- console.log('PASS owner opt-in: one-tap record, live feedback, no duplicate words, editable transcript.');
+ console.log('PASS default entry: no enable step, one-tap record, live feedback, no duplicate words, editable transcript.');
 
  // 3. Submitting while recording finishes the words first, asks for confirmation, then submits once.
  await seed('shema-recite');await box.fill('');
@@ -344,19 +355,7 @@ const fakeSpeech=()=>{
  await speak.click();await page.locator('.og2-voice[data-phase=idle]').waitFor();
  console.log('PASS first grant: explicit permission step, capture in the same tap, no repeat request, denial and retry.');
 
- // 6. Chrome-style on-device probe never runs on page load (it crashed Chromium 158 headless).
- await page.evaluate(()=>{window.__speech.deny=false;});await seed('isaiah-try');
- await page.evaluate(()=>{window.__probed=0;window.__count=window.__speech.instances.length;window.webkitSpeechRecognition.available=async()=>{window.__probed++;return 'downloadable';};});
- await page.getByRole('button',{name:'Turn off owner test'}).click();
- await page.locator('.og2-voice[data-mode=on-device-unknown]').waitFor();
- assert.equal(await page.evaluate(()=>window.__probed),0);
- await speak.click();await page.locator('.og2-voice[data-mode=keyboard]').waitFor();
- assert.equal(await page.evaluate(()=>window.__probed),1,'Probed once, on tap');
- assert.equal(await page.evaluate(()=>window.__speech.instances.length-window.__count),0,'No recording starts when no local model');
- console.log('PASS on-device probe only on tap; no model means keyboard, no vendor service.');
-
- // 7. Opt-out removed the device flag.
- assert.equal(await page.evaluate(()=>localStorage.getItem('og1.voiceTest.browserSpeech')),null);
+ }
  assert.deepEqual(errors,[]);
 
  // 8. Desktop (no touch). Nothing asks for the microphone on load in any case.
@@ -388,7 +387,7 @@ const fakeSpeech=()=>{
   await dctx.close();console.log('PASS desktop without speech: typing shown with reason, no prompt, no focus theft.');}
  // 8b. Desktop with a microphone and an on-device model: voice works, "I'd rather type" works.
  {const {dctx,dpage,dbox}=await desktop(()=>{window.webkitSpeechRecognition.available=async()=>'available';},'desktop mic');
-  await dpage.locator('.og2-voice[data-mode=on-device-unknown]').waitFor();
+  await dpage.locator(production?'.og2-voice[data-mode=on-device-unknown]':'.og2-voice[data-mode=browser-service]').waitFor();
   await dpage.locator('.og2-voice-speak').click();await dpage.locator('.og2-voice[data-state=listening]').waitFor();
   await dpage.evaluate(()=>window.__speech.instances.at(-1).say('The Lord is the first',true));
   await dpage.getByRole('button',{name:'I’d rather type'}).click();await dpage.locator('.og2-voice[data-input=type]').waitFor();
@@ -405,7 +404,7 @@ const fakeSpeech=()=>{
   assert.equal(await dbox.inputValue(),'Draft first');
   await dctx.close();console.log('PASS desktop without microphone: named reason, typing focused, draft kept.');}
  // 8d. Desktop Chrome without an on-device model: probe on tap, then typing with reason (vendor service stays off).
- {const {dctx,dpage}=await desktop(()=>{window.webkitSpeechRecognition.available=async()=>'downloadable';},'desktop no model');
+ if(production){const {dctx,dpage}=await desktop(()=>{window.webkitSpeechRecognition.available=async()=>'downloadable';},'desktop no model');
   await dpage.locator('.og2-voice-speak').click();
   await dpage.locator('.og2-voice[data-input=type][data-issue=unsupported]').waitFor();
   assert.equal(await dpage.evaluate(()=>window.__speech.instances.length),0);

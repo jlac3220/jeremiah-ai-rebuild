@@ -37,7 +37,13 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   Object.assign(process.env, env);
 
+  // Browser speech (Apple on iPhone) is on by default only in Vercel preview
+  // builds, or where VITE_OG1_BROWSER_SPEECH=true; production stays off.
+  const browserSpeechByDefault =
+    env.VITE_OG1_BROWSER_SPEECH === "true" || env.VERCEL_ENV === "preview";
+
   return {
+    define: { __OG1_BROWSER_SPEECH_DEFAULT__: JSON.stringify(browserSpeechByDefault) },
     plugins: [react(), jeremiahApiPlugin()],
   };
 });

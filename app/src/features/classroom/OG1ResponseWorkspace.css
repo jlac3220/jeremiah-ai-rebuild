@@ -86,9 +86,6 @@
 .og2-voice-switch:focus-visible{outline:3px solid var(--mic-gold);outline-offset:2px;border-radius:6px}
 .og2-voice-switch:disabled{opacity:.55;cursor:not-allowed}
 .og2-voice-privacy{max-width:34em;color:var(--voice-quiet);font:450 .78rem/1.45 var(--font-body)}
-.og2-voice-test{display:grid;gap:6px;max-width:34em;padding:12px;border:1px dashed #8a6a1f;border-radius:12px;background:#fffaf0;color:#4a3a12;font:450 .88rem/1.45 var(--font-body);text-align:left}
-.og2-voice-test button,.og2-voice-test-off{justify-self:start;min-height:44px;padding:8px 14px;border:1px solid #4a3a12;border-radius:999px;background:#fff;color:#4a3a12;font:600 .9rem var(--font-body);cursor:pointer}
-.og2-voice-test-off{min-height:32px;padding:4px 10px;margin-left:4px}
 .ogp-page .og2-workspace .og2-writing-desk textarea{min-height:150px}
 .ogp-page .og2-workspace[data-mode=recall] .og2-writing-desk textarea{min-height:120px}
 /* Typing mode: one calm line and a way back to voice. */
