@@ -4,29 +4,50 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 // always available, no new paid service and no new transfer of audio off the
 // device without owner approval. Modes, in order of preference:
 //  - 'on-device': the browser's SpeechRecognition with processLocally, where
-//    the browser confirms an installed on-device English model.
-//  - 'browser-service': the browser's default SpeechRecognition, which sends
-//    audio to the browser vendor (Apple or Google). Off unless
-//    VITE_OG1_BROWSER_SPEECH=true, which needs owner approval.
+//    the browser confirms an installed on-device English model (Chrome).
+//  - 'browser-service': the browser's own SpeechRecognition, which may send
+//    audio to the browser vendor (Apple on iPhone Safari, Google in Chrome).
+//    This is the only genuine one-tap microphone iPhone Safari offers. It is
+//    OFF unless (a) the build sets VITE_OG1_BROWSER_SPEECH=true, which needs
+//    owner approval, or (b) someone opts in on their own device through the
+//    owner test link (?voice-test=browser) and confirms the notice.
 //  - 'keyboard': the phone keyboard's own microphone (iOS/Android dictation).
 //    Jeremiah guides the learner to it; the OS handles the audio, as it
 //    already does today.
+// Server transcription (recording audio and uploading it to a paid API) is
+// deliberately not implemented: it needs owner approval for cost and privacy.
 const LANG='en-US';
+export const BROWSER_SPEECH_OPT_IN_KEY='og1.voiceTest.browserSpeech';
 
 function recognitionClass(){
  if(typeof window==='undefined')return null;
  return window.SpeechRecognition||window.webkitSpeechRecognition||null;
 }
 
-export async function detectSpeechMode({allowBrowserService=import.meta.env?.VITE_OG1_BROWSER_SPEECH==='true'}={}){
+function safeStorage(){try{return typeof window!=='undefined'?window.localStorage:null;}catch{return null;}}
+export function deviceOptedIn(){try{return safeStorage()?.getItem(BROWSER_SPEECH_OPT_IN_KEY)==='yes';}catch{return false;}}
+export function setDeviceOptIn(on){try{const s=safeStorage();if(!s)return false;if(on)s.setItem(BROWSER_SPEECH_OPT_IN_KEY,'yes');else s.removeItem(BROWSER_SPEECH_OPT_IN_KEY);return true;}catch{return false;}}
+// The owner test link only offers the opt-in; it never turns speech on by itself.
+export function testLinkRequested(search=typeof window!=='undefined'?window.location?.search:''){
+ try{return new URLSearchParams(search||'').get('voice-test')==='browser';}catch{return false;}
+}
+export function browserSpeechSupported(){return Boolean(recognitionClass());}
+
+// Probing for an on-device model (SpeechRecognition.available) crashed the
+// whole page renderer in Chromium 158 headless, so Jeremiah never probes on
+// page load: it reports 'on-device-unknown' and probes only when the learner
+// taps Speak, after their draft is already autosaved.
+export async function probeOnDevice(Recognition=recognitionClass()){
+ if(typeof Recognition?.available!=='function')return false;
+ try{return await Recognition.available({langs:[LANG],processLocally:true})==='available';}catch{return false;}
+}
+export async function detectSpeechMode({allowBrowserService=import.meta.env?.VITE_OG1_BROWSER_SPEECH==='true'||deviceOptedIn(),probe=false}={}){
  const Recognition=recognitionClass();
  if(!Recognition)return 'keyboard';
- if(typeof Recognition.available==='function'){
-  try{
-   if(await Recognition.available({langs:[LANG],processLocally:true})==='available')return 'on-device';
-  }catch{/* fall through */}
- }
- return allowBrowserService?'browser-service':'keyboard';
+ if(allowBrowserService)return 'browser-service';
+ if(typeof Recognition.available!=='function')return 'keyboard';
+ if(!probe)return 'on-device-unknown';
+ return await probeOnDevice(Recognition)?'on-device':'keyboard';
 }
 
 export function joinDictation(draft,spoken){
@@ -36,13 +57,27 @@ export function joinDictation(draft,spoken){
  return base?base+' '+text:text.charAt(0).toUpperCase()+text.slice(1);
 }
 
+// Rebuild the whole session transcript from every result on each event.
+// iPhone Safari re-delivers earlier final results, so appending only "new"
+// finals duplicates words; rebuilding from the full list cannot.
+export function transcriptFromResults(results){
+ let finalText='',pending='';
+ for(let i=0;i<(results?.length||0);i++){
+  const transcript=String(results[i]?.[0]?.transcript||'');
+  if(results[i].isFinal)finalText+=(finalText&&!/^\s/.test(transcript)?' ':'')+transcript;
+  else pending+=(pending&&!/^\s/.test(transcript)?' ':'')+transcript;
+ }
+ return {finalText:finalText.replace(/\s+/g,' ').trim(),pending:pending.replace(/\s+/g,' ').trim()};
+}
+
 const ERROR_MESSAGES={
  'not-allowed':'Microphone access is off. You can allow it in your browser settings, or type your answer below.',
  'service-not-allowed':'Speech recognition is not available here. Use the microphone on your keyboard, or type your answer below.',
- 'audio-capture':'No microphone was found. You can type your answer below.',
+ 'audio-capture':'The microphone stopped or was not found. Your words so far are kept; you can try again or type.',
  'network':'Speech recognition lost its connection. Your words so far are kept; you can try again or type.',
  'language-not-supported':'Speech recognition for English is not ready on this device. Use your keyboard microphone or type.'
 };
+const FLUSH_TIMEOUT_MS=1500;
 
 export default function useSpeechDictation({value,onChange,disabled}){
  const [mode,setMode]=useState('detecting');
@@ -52,43 +87,89 @@ export default function useSpeechDictation({value,onChange,disabled}){
  const [error,setError]=useState('');
  const recognitionRef=useRef(null);
  const draftRef=useRef(value||'');
+ const baseRef=useRef('');
+ const sessionRef=useRef({finalText:'',pending:''});
  const timerRef=useRef(null);
+ const flushRef=useRef([]);
+ const onChangeRef=useRef(onChange);
+ const disabledRef=useRef(disabled);
  useEffect(()=>{draftRef.current=value||'';},[value]);
+ useEffect(()=>{onChangeRef.current=onChange;},[onChange]);
 
- useEffect(()=>{let live=true;detectSpeechMode().then(next=>{if(live)setMode(next);});return ()=>{live=false;};},[]);
+ const redetect=useCallback(()=>{let live=true;detectSpeechMode().then(next=>{if(live)setMode(next);});return ()=>{live=false;};},[]);
+ useEffect(()=>redetect(),[redetect]);
 
- const clearTimer=()=>{if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}};
+ const clearTimer=useCallback(()=>{if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}},[]);
+ const commit=useCallback(text=>{if(disabledRef.current)return;draftRef.current=text;onChangeRef.current?.(text);},[]);
  const stop=useCallback(()=>{recognitionRef.current?.stop();},[]);
- useEffect(()=>()=>{clearTimer();recognitionRef.current?.abort?.();},[]);
- useEffect(()=>{if(disabled)recognitionRef.current?.stop();},[disabled]);
+ // Stop and wait until the last words are written into the textbox.
+ const stopAndFlush=useCallback(()=>new Promise(resolve=>{
+  if(!recognitionRef.current){resolve();return;}
+  flushRef.current.push(resolve);
+  try{recognitionRef.current.stop();}catch{/* onend or timeout resolves */}
+  setTimeout(()=>{const pending=flushRef.current;flushRef.current=[];pending.forEach(fn=>fn());},FLUSH_TIMEOUT_MS);
+ }),[]);
+ useEffect(()=>()=>{clearTimer();recognitionRef.current?.abort?.();},[clearTimer]);
+ useEffect(()=>{disabledRef.current=disabled;if(disabled)recognitionRef.current?.stop();},[disabled]);
+ // A phone call, app switch or screen lock interrupts listening; keep the words.
+ useEffect(()=>{
+  if(typeof document==='undefined')return undefined;
+  const onHide=()=>{if(document.visibilityState==='hidden'&&recognitionRef.current)recognitionRef.current.stop();};
+  document.addEventListener('visibilitychange',onHide);
+  return ()=>document.removeEventListener('visibilitychange',onHide);
+ },[]);
 
- const start=useCallback(()=>{
-  const Recognition=recognitionClass();
-  if(!Recognition||!['on-device','browser-service'].includes(mode)||disabled)return false;
+ const begin=useCallback((Recognition,mode)=>{
+  if(disabledRef.current||recognitionRef.current)return false;
   setError('');setInterim('');setElapsed(0);
+  baseRef.current=draftRef.current;sessionRef.current={finalText:'',pending:''};
   const recognition=new Recognition();
   recognition.lang=LANG;recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
   if(mode==='on-device')recognition.processLocally=true;
   recognition.onstart=()=>{setStatus('listening');clearTimer();const began=Date.now();timerRef.current=setInterval(()=>setElapsed(Math.floor((Date.now()-began)/1000)),500);};
   recognition.onresult=event=>{
-   let finalText='',pending='';
-   for(let i=event.resultIndex;i<event.results.length;i++){
-    const transcript=event.results[i][0]?.transcript||'';
-    if(event.results[i].isFinal)finalText+=transcript;else pending+=transcript;
-   }
-   if(finalText.trim()){const next=joinDictation(draftRef.current,finalText);draftRef.current=next;onChange(next);}
-   setInterim(pending.trim());
+   const session=transcriptFromResults(event.results);
+   if(session.finalText!==sessionRef.current.finalText)commit(joinDictation(baseRef.current,session.finalText));
+   sessionRef.current=session;
+   setInterim(session.pending);
   };
-  recognition.onerror=event=>{if(event.error!=='aborted'&&event.error!=='no-speech')setError(ERROR_MESSAGES[event.error]||'Speech recognition stopped. Your words so far are kept.');if(['not-allowed','service-not-allowed','language-not-supported'].includes(event.error))setMode('keyboard');};
-  recognition.onend=()=>{clearTimer();setInterim('');setStatus(previous=>previous==='listening'||previous==='starting'?'reviewing':previous);recognitionRef.current=null;};
+  recognition.onerror=event=>{
+   if(event.error!=='aborted'&&event.error!=='no-speech')setError(ERROR_MESSAGES[event.error]||'Speech recognition stopped. Your words so far are kept.');
+   if(['not-allowed','service-not-allowed','language-not-supported'].includes(event.error))setMode('keyboard');
+  };
+  recognition.onend=()=>{
+   clearTimer();setInterim('');
+   // Safari can end with words still marked non-final; keep them for review.
+   const {finalText,pending}=sessionRef.current;
+   if(pending)commit(joinDictation(baseRef.current,[finalText,pending].filter(Boolean).join(' ')));
+   const heard=Boolean(finalText||pending);
+   sessionRef.current={finalText:'',pending:''};
+   setStatus(previous=>(previous==='listening'||previous==='starting')&&heard?'reviewing':'idle');
+   recognitionRef.current=null;
+   const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
+  };
   recognitionRef.current=recognition;
   setStatus('starting');
-  try{recognition.start();}catch{setStatus('idle');setError('Speech recognition could not start. You can type your answer below.');return false;}
+  try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');setError('Speech recognition could not start. You can type your answer below.');return false;}
   return true;
- },[mode,disabled,onChange]);
+ },[clearTimer,commit]);
 
- return {mode,status,listening:status==='listening'||status==='starting',interim,elapsed,error,start,stop,
-  dismissReview:()=>setStatus('idle')};
+ const start=useCallback(()=>{
+  const Recognition=recognitionClass();
+  if(!Recognition||!['on-device','browser-service'].includes(mode)||disabled||recognitionRef.current)return false;
+  return begin(Recognition,mode);
+ },[mode,disabled,begin]);
+ // Resolve 'on-device-unknown' on tap. Returns true if recording started.
+ const startOrProbe=useCallback(async()=>{
+  if(mode!=='on-device-unknown')return start();
+  setStatus('starting');
+  const local=await probeOnDevice();
+  setStatus('idle');
+  setMode(local?'on-device':'keyboard');
+  return local?begin(recognitionClass(),'on-device'):false;
+ },[mode,start,begin]);
+ return {mode,startOrProbe,status,listening:status==='listening'||status==='starting',interim,elapsed,error,start,stop,stopAndFlush,redetect,
+  isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle')};
 }
 
 export function canReadAloud(){return typeof window!=='undefined'&&'speechSynthesis' in window&&typeof window.SpeechSynthesisUtterance==='function';}

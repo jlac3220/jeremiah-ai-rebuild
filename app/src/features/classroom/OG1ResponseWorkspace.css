@@ -68,3 +68,6 @@
 .og2-voice-privacy{color:#52647a;font-size:.88rem}
 .og2-recall-diff{margin:10px 0;padding-left:20px;color:#263e59}
 .og2-recall-diff strong{display:inline;font-size:inherit}
+.og2-voice-test{display:grid;gap:6px;padding:12px;border:1px dashed #8a6a1f;border-radius:12px;background:#fffaf0;color:#4a3a12;font:450 .92rem/1.45 var(--font-body)}
+.og2-voice-test button,.og2-voice-test-off{justify-self:start;min-height:44px;padding:8px 14px;border:1px solid #4a3a12;border-radius:999px;background:#fff;color:#4a3a12;font:600 .92rem var(--font-body);cursor:pointer}
+.og2-voice-test-off{min-height:32px;padding:4px 10px;margin-left:4px}

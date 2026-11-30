@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {compareScriptureRecall,normalizeRecall} from '../src/core/classroom/scriptureRecall.js';
 import {evaluateTeachingChoice} from '../src/core/classroom/teacherLedEngine.js';
-import {detectSpeechMode,joinDictation} from '../src/features/classroom/useSpeechDictation.js';
+import {detectSpeechMode,deviceOptedIn,joinDictation,probeOnDevice,setDeviceOptIn,testLinkRequested,transcriptFromResults} from '../src/features/classroom/useSpeechDictation.js';
 import {rateOG1Lesson} from '../src/core/classroom/og1LessonRating.js';
 import OG_1_LESSON from '../src/core/classroom/content/OG_1_LESSON.js';
 const ratingContent={standardId:'OG.1.LESSON.18',coveredStandards:[{id:'OG.1.1.18'}],instructionalMoves:[{id:'shema-try',type:'free_response',standardIds:['OG.1.1.18']}]};
@@ -42,12 +42,34 @@ assert.equal(joinDictation('Kept','   '),'Kept');
 // Without on-device recognition or owner opt-in, voice falls back to keyboard dictation (no new audio transfer).
 assert.equal(await detectSpeechMode(),'keyboard');
 globalThis.window={webkitSpeechRecognition:class{}};
-assert.equal(await detectSpeechMode(),'keyboard','Vendor speech service stays off without owner approval');
+assert.equal(await detectSpeechMode(),'keyboard','Vendor speech service (iPhone Safari) stays off without owner approval');
 assert.equal(await detectSpeechMode({allowBrowserService:true}),'browser-service');
-globalThis.window={SpeechRecognition:class{static async available(){return 'available';}}};
-assert.equal(await detectSpeechMode(),'on-device');
+let probes=0;
+globalThis.window={SpeechRecognition:class{static async available(){probes++;return 'available';}}};
+assert.equal(await detectSpeechMode(),'on-device-unknown','Page load never probes for an on-device model');
+assert.equal(probes,0);
+assert.equal(await detectSpeechMode({probe:true}),'on-device');
+assert.equal(await probeOnDevice(),true);
 globalThis.window={SpeechRecognition:class{static async available(){return 'downloadable';}}};
-assert.equal(await detectSpeechMode(),'keyboard','A model that is not installed is not used or downloaded silently');
+assert.equal(await detectSpeechMode({probe:true}),'keyboard','A model that is not installed is not used or downloaded silently');
+globalThis.window={SpeechRecognition:class{static async available(){throw new Error('x');}}};
+assert.equal(await probeOnDevice(),false);
+// Owner test link only offers the opt-in; it never enables speech by itself.
+assert.equal(testLinkRequested('?voice-test=browser'),true);
+assert.equal(testLinkRequested('?voice-test=1'),false);
+assert.equal(testLinkRequested(''),false);
+const store=new Map();
+globalThis.window={webkitSpeechRecognition:class{},localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}};
+assert.equal(deviceOptedIn(),false);assert.equal(await detectSpeechMode(),'keyboard');
+setDeviceOptIn(true);assert.equal(deviceOptedIn(),true);assert.equal(await detectSpeechMode(),'browser-service','Owner opted this device in');
+setDeviceOptIn(false);assert.equal(await detectSpeechMode(),'keyboard');
+globalThis.window={get localStorage(){throw new Error('blocked');}};
+assert.equal(deviceOptedIn(),false,'Blocked storage is treated as not opted in');
+// iPhone Safari re-delivers earlier final results; the transcript is rebuilt, not appended.
+const r=(t,f)=>Object.assign([{transcript:t}],{isFinal:f});
+assert.deepEqual(transcriptFromResults([r('Hear O Israel',true),r(' the Lord',true),r('our',false)]),{finalText:'Hear O Israel the Lord',pending:'our'});
+assert.deepEqual(transcriptFromResults([r('one',true),r('Lord',true)]),{finalText:'one Lord',pending:''});
+assert.deepEqual(transcriptFromResults([]),{finalText:'',pending:''});
 delete globalThis.window;
 
 // A grader outage is "not yet determined", never a low level.
