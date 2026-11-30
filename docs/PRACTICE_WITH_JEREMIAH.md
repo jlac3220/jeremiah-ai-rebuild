@@ -6,7 +6,7 @@ This is a standalone Scripture-memory practice feature. It is separate from less
 
 ## How to try it
 - Build with `VITE_PRACTICE_WITH_JEREMIAH=true`, then open `/#practice`. Without the flag, `#practice` shows the normal app.
-- Jeremiah's voice clips stay **off** until the owner sets `JEREMIAH_PRACTICE_NARRATION=true` (see "Decisions"). Until then, every line appears on screen and the session moves on after a short reading pause.
+- Jeremiah's voice clips stay **off** until clips are set up (see "Voice check, troubleshooting and narration prerequisites"). Until then, every line appears on screen, the voice check says why, and the session moves on after a short reading pause.
 
 ## The defining use case
 A child aged 10 to 12 is riding to church with earbuds in. A grown-up does the one-time setup. The child taps **Start practice**, and after that the session alternates on its own:
@@ -50,6 +50,35 @@ Practice never imports `teacherCore`, `learnerState` or any `/api/jeremiah/teach
 
 ## Realtime voice alternative (not used)
 A realtime speech model could make the conversation more natural, but it sends learner audio to OpenAI, which would be a **new data flow for children**. It is also billed per minute with no natural cap per session. Exact recall doesn't need a model at all. Revisit it only for the later spoken-discussion phase, with a hard per-session cap and its own privacy review.
+
+## Voice check, troubleshooting and narration prerequisites
+Owner test of preview `fa4b6af` (#69, comment 7287063333): no sound and no speech capture. Causes found in the code:
+
+- **No sound (expected on that preview).** On Vercel (`VERCEL=1`), every `/api/jeremiah/narration` request first passes the pilot service gate. With no project env vars, `PILOT_SESSION_SECRET` is missing, so the gate answers **503** before the allowlist is checked. The client then showed text only, and gave no sign that the clip had failed.
+- **Phones block late sound.** The first clip played only after several `await`s, outside the Start tap, on a new `Audio` element. iOS Safari refuses that (`NotAllowedError`). Fix: `primeAudio()` plays a silent WAV synchronously inside the Start tap, and every clip reuses that unlocked element.
+- **Speech capture failed silently.** On that preview the mode is `browser-service`, because `VERCEL_ENV=preview` turns browser speech on. Any recognition error, for example `not-allowed` when a browser only starts the microphone from a tap, silently switched to typing. Fix: the error is published as `voiceError`. `not-allowed` first switches to **tap to answer**: the "Answer" button calls `listenNow()`, which starts recognition synchronously inside the tap. A second refusal, or any other error, switches to typing. "Try voice again" also starts listening inside the tap.
+- **Visible voice check.** The live card and the end screen now show the speech mode, the last recognition error with plain-language recovery steps (permission, iPhone Dictation, no microphone, network, unsupported language), and the state of Jeremiah's voice (playing, blocked by the browser, no clip sent, or muted).
+
+These fixes add no new network calls, no `getUserMedia` and no recording.
+
+**What clips on a Vercel preview need, from the code:**
+- `PILOT_SESSION_SECRET` (at least 32 characters).
+- `PILOT_ACCESS_MODE=verify`, plus `PILOT_OWNER_PASSWORD` (at least 32 characters) for owner-only access.
+- Upstash/KV REST URL and token for the usage limits.
+- `PILOT_MODEL_PRICING_JSON` with a verified `maxAuthoredClipUsd` for `gpt-4o-mini-tts`.
+- `OPENAI_API_KEY`.
+- `JEREMIAH_PRACTICE_NARRATION=true`.
+- Optionally `BLOB_READ_WRITE_TOKEN`. Without it, clips are cached only in each function instance and are paid for again after a cold start.
+
+All of these must be **Preview-scoped to this branch only**. The key must be a separate key with its own hard spend limit. Never reuse production values.
+
+**Bounded generation, recommended.** Generate the clips once, not on demand. That means 116 lines (`OG1_PRACTICE_LINES`, 6,893 characters in total), about 8 to 9 minutes of audio. The estimate is well under $1; check it against current OpenAI pricing first. Use a one-time script that the owner runs locally:
+- It uses the same `NARRATOR` settings.
+- It dry-runs by default, printing the count, characters and estimate.
+- It refuses to run without `--confirm-paid`.
+- It skips lines it already has and stops after 116 requests.
+
+The script writes static MP3s and a manifest that the client plays directly. Practice then needs no server keys, no KV and no paid calls when it runs. The script is **not built yet**; it needs owner approval.
 
 ## Cost
 - **At runtime: $0.** Grading is deterministic and the clips are cached.

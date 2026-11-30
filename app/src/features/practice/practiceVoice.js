@@ -1,5 +1,6 @@
 // Browser adapters for Practice with Jeremiah.
-// speak: plays the fixed server-produced Ash clip for an allow-listed line.
+// speak: plays the fixed server-produced Ash clip for an allow-listed line,
+//   on one audio element unlocked by the Start tap (see primeAudio).
 //   Never the device's speech voices. If a clip is unavailable (for example,
 //   practice narration not yet approved), the line stays on screen and the
 //   session continues after a short reading pause.
@@ -20,11 +21,34 @@ function wait(ms,signal){
  });
 }
 
-export function createAshSpeaker({Audio=globalThis.Audio}={}){
+// A tiny silent WAV, played once inside the Start tap. Phones (iOS Safari in
+// particular) only let a page play sound after a tap, and a later clip played
+// from a timer is refused unless the SAME audio element was unlocked in that
+// tap. The speaker reuses this element for every clip.
+function silentWav(){
+ const n=800,b=new Uint8Array(44+n),v=new DataView(b.buffer);
+ const str=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i);};
+ str(0,'RIFF');v.setUint32(4,36+n,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);str(36,'data');v.setUint32(40,n,true);
+ b.fill(128,44);
+ let bin='';for(const x of b)bin+=String.fromCharCode(x);
+ return 'data:audio/wav;base64,'+btoa(bin);
+}
+
+// Call synchronously inside the click handler, before any await.
+export function primeAudio(Audio=globalThis.Audio){
+ if(typeof Audio!=='function')return null;
+ try{const a=new Audio();a.src=silentWav();a.play()?.catch(()=>{/* the clip itself will report */});return a;}catch{return null;}
+}
+
+// onStatus reports what happened to Jeremiah's voice, for the visible voice check:
+//   'ok' (a clip played) | 'blocked' (the browser refused to play sound)
+//   'unavailable' (the server did not send a clip) | 'unsupported'
+export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{}}={}){
  return function speak(line,{signal}={}){
-  if(typeof Audio!=='function')return wait(readingPause(line),signal).then(()=>'failed');
+  if(!player&&typeof Audio!=='function'){onStatus('unsupported');return wait(readingPause(line),signal).then(()=>'failed');}
   return new Promise(resolve=>{
-   const audio=new Audio(narrationUrl(line));
+   const audio=player||new Audio();
    let settled=false;
    const done=result=>{
     if(settled)return;settled=true;
@@ -33,10 +57,13 @@ export function createAshSpeaker({Audio=globalThis.Audio}={}){
     if(result==='failed'&&!signal?.aborted)wait(readingPause(line),signal).then(()=>resolve('failed'));
     else resolve(result);
    };
-   audio.onended=()=>done('ended');
-   audio.onerror=()=>done('failed');
+   audio.onended=()=>{onStatus('ok');done('ended');};
+   audio.onerror=()=>{onStatus('unavailable');done('failed');};
    signal?.addEventListener('abort',()=>done('ended'),{once:true});
-   audio.play()?.catch(()=>done('failed'));
+   audio.src=narrationUrl(line);
+   let played;
+   try{played=audio.play();}catch(error){played=Promise.reject(error);}
+   played?.then(()=>{if(!settled)onStatus('ok');},error=>{if(settled)return;onStatus(error?.name==='NotAllowedError'?'blocked':'unavailable');done('failed');});
   });
  };
 }

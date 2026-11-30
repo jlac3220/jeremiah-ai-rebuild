@@ -4,7 +4,7 @@ import {OG1_PRACTICE_ITEMS} from '../../core/practice/og1Practice.js';
 import {createPracticeController} from '../../core/practice/practiceController.js';
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
-import {bindMediaSession,createAshSpeaker,createUtteranceListener,practiceSpeechMode,requestWakeLock} from './practiceVoice.js';
+import {bindMediaSession,createAshSpeaker,createUtteranceListener,practiceSpeechMode,primeAudio,requestWakeLock} from './practiceVoice.js';
 
 // Practice with Jeremiah (prototype, behind VITE_PRACTICE_WITH_JEREMIAH).
 // Practice only: it never writes lesson progress or assessment records.
@@ -18,6 +18,41 @@ const STATUS={
  ready:'Ready when you are.',speaking:'Jeremiah is speaking…',listening:'Your turn. Say the verse.',
  paused:'Paused.',stopped:'Practice stopped.',done:'Round complete.',finishing:'Jeremiah is speaking…',
 };
+
+// The visible voice check: every voice problem is shown in plain words with
+// what to do next, instead of failing silently.
+const SPEECH_MODE={
+ 'browser-service':'Speech to words: on (this browser’s speech service).',
+ 'on-device':'Speech to words: on (on this device).',
+ typing:'Speech to words: not available in this browser. Typing is used instead. Chrome or Safari support speaking.',
+};
+const LISTEN_ERROR={
+ 'not-allowed':'The microphone or speech recognition was not allowed. Allow the microphone for this site (browser address bar or Settings), then tap “Try voice again”.',
+ 'service-not-allowed':'This browser’s speech service is turned off. On iPhone or iPad, turn on Dictation (Settings › General › Keyboard), then tap “Try voice again”.',
+ 'audio-capture':'No microphone was found. Connect earbuds with a microphone or use the device’s microphone, then tap “Try voice again”.',
+ network:'The speech service could not be reached. Check the internet connection, then tap “Try voice again”.',
+ 'language-not-supported':'This browser cannot recognise English (US) speech. Please type instead.',
+ unsupported:'This browser cannot turn speech into words. Please type instead.',
+};
+const VOICE_STATUS={
+ ok:'Jeremiah’s voice: playing.',
+ blocked:'Jeremiah’s voice: the browser blocked sound. Check the silent switch and volume, then tap “Start practice” again.',
+ unavailable:'Jeremiah’s voice: no clip was sent for this line, so it is shown on screen. On this test build the practice voice clips are not set up yet.',
+ unsupported:'Jeremiah’s voice: this browser cannot play audio. Lines are shown on screen.',
+};
+
+function VoiceCheck({mode,voice,error,muted,tap}){
+ if(!mode)return null;
+ const problem=Boolean(error)||['blocked','unavailable','unsupported'].includes(voice)||mode==='typing';
+ return <div className={'pwj-check'+(problem?' pwj-check-problem':'')} role="status" aria-label="Voice check">
+  <p className="pwj-check-title">Voice check</p>
+  <ul>
+   <li>{SPEECH_MODE[mode]||SPEECH_MODE.typing}</li>
+   {error&&<li>{tap?'The browser would not start the microphone by itself. Tap “Answer” each time, then speak. If that fails too, allow the microphone for this site.':LISTEN_ERROR[error]||`Listening stopped (${error}). Tap “Try voice again”, or type.`}</li>}
+   <li>{muted?'Jeremiah’s voice: muted.':VOICE_STATUS[voice]||'Jeremiah’s voice: waiting for the first line.'}</li>
+  </ul>
+ </div>;
+}
 
 function ConsentGate({onAccept}){
  const [role,setRole]=useState('');
@@ -46,6 +81,7 @@ export default function PracticeWithJeremiah(){
  const [view,setView]=useState(null);
  const [typed,setTyped]=useState('');
  const [speechMode,setSpeechMode]=useState(null);
+ const [voiceStatus,setVoiceStatus]=useState(null);
  const controllerRef=useRef(null);
  const wakeRef=useRef(null);
  const round=useMemo(()=>selectRound(OG1_PRACTICE_ITEMS,progress,{limit:5}),[progress]);
@@ -53,13 +89,16 @@ export default function PracticeWithJeremiah(){
  const releaseWake=()=>{try{wakeRef.current?.release();}catch{/* ignore */}wakeRef.current=null;};
 
  const start=useCallback(async(forceTyping=false)=>{
+  // Must run synchronously in the tap, before any await: unlocks sound on phones.
+  const player=primeAudio();
   controllerRef.current?.stop();
+  setVoiceStatus(null);
   const mode=forceTyping?'typing':await practiceSpeechMode();
   setSpeechMode(mode);
   let latest=loadProgress(storage());
   const controller=createPracticeController({
    items:selectRound(OG1_PRACTICE_ITEMS,latest,{limit:5}),
-   speak:createAshSpeaker(),
+   speak:createAshSpeaker({player,onStatus:setVoiceStatus}),
    listen:createUtteranceListener({mode}),
    onChange:setView,
    onOutcome:(id,outcome)=>{latest=applyOutcome(latest,id,outcome);saveProgress(storage(),latest);setProgress(latest);},
@@ -87,12 +126,14 @@ export default function PracticeWithJeremiah(){
  const s=view?.state;
  const item=s?.items[s.index];
  const typing=view?.inputMode==='typing';
+ const tap=view?.inputMode==='tap';
  const active=view&&!['done','stopped','ready'].includes(phase);
  const summary=s?summarizeSession(s):null;
 
  return <main className="pwj">
   <Header/>
   {!active&&<section className="pwj-card">
+   {view&&<VoiceCheck mode={speechMode} voice={voiceStatus} error={view.voiceError} muted={s?.muted}/>}
    {phase==='done'&&summary&&<p className="pwj-summary" role="status">You practised {summary.practised} {summary.practised===1?'verse':'verses'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>}
    <p>{round.length?`Next round: ${round.map(i=>i.reference).join(', ')}.`:'Nothing is due right now. Come back later, or practise again anyway.'}</p>
    <div className="pwj-row">
@@ -105,9 +146,11 @@ export default function PracticeWithJeremiah(){
   {active&&item&&<section className="pwj-card pwj-live" aria-live="polite">
    <p className="pwj-progress">Verse {s.index+1} of {s.items.length}</p>
    <h2 className="pwj-ref">{item.reference}{item.excerpt?<span className="pwj-tag"> (lesson excerpt)</span>:null}</h2>
-   <p className={'pwj-status pwj-'+phase} role="status">{typing&&phase==='listening'?'Your turn. Type the verse.':STATUS[phase]}</p>
+   <p className={'pwj-status pwj-'+phase} role="status">{typing&&phase==='listening'?'Your turn. Type the verse.':tap&&phase==='listening'?'Your turn. Tap “Answer”, then say the verse.':STATUS[phase]}</p>
    <ol className="pwj-captions" aria-label="What Jeremiah said">{(view.captions||[]).map((line,i)=><li key={i}>{line}</li>)}</ol>
    {s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff">Check: {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`missing “${d.expected}”`:`extra “${d.given}”`).join('; ')}</p>}
+   {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>c?.listenNow()}>Answer (tap, then speak)</button>}
+   <VoiceCheck mode={speechMode} voice={voiceStatus} error={view.voiceError} muted={s.muted} tap={tap}/>
    {typing&&phase==='listening'&&<form className="pwj-type" onSubmit={e=>{e.preventDefault();if(c?.submitTyped(typed))setTyped('');}}>
     <label htmlFor="pwj-typed">Type the verse from memory</label>
     <textarea id="pwj-typed" rows={3} value={typed} onChange={e=>setTyped(e.target.value)} autoComplete="off" spellCheck={false}/>
@@ -117,7 +160,7 @@ export default function PracticeWithJeremiah(){
     {phase==='paused'?<button type="button" className="pwj-primary" onClick={()=>c?.resume()}>Resume</button>:<button type="button" onClick={()=>c?.pause()}>Pause</button>}
     <button type="button" onClick={()=>s.muted?c?.unmute():c?.mute()} aria-pressed={s.muted}>{s.muted?'Unmute Jeremiah':'Mute Jeremiah'}</button>
     <button type="button" onClick={()=>c?.skip()}>Skip verse</button>
-    {speechMode!=='typing'&&<button type="button" onClick={()=>typing?c?.useVoice():c?.useTyping()}>{typing?'Use voice':'Type instead'}</button>}
+    {speechMode!=='typing'&&<button type="button" onClick={()=>typing?c?.useVoice():c?.useTyping()}>{typing?(view.voiceError?'Try voice again':'Use voice'):'Type instead'}</button>}
     <button type="button" className="pwj-stop" onClick={()=>c?.stop()}>Stop</button>
    </div>
   </section>}

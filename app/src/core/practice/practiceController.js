@@ -2,17 +2,22 @@
 // listen/speak loop runs offline in tests with mocks.
 //   speak(line, {signal}) -> Promise<'ended'|'failed'>   (Ash clip playback)
 //   listen({signal})      -> Promise<{transcript, confidence}|{noSpeech:true}|{error}>
-// A listen error (mic denied, unsupported) switches the session to typing:
-// the learner can always type, and nothing is ever recorded or uploaded by us.
+// A listen error never fails silently: it is published as voiceError for the
+// on-screen voice check. 'not-allowed' first switches to tap-to-answer, because
+// some browsers (iOS Safari) only start the microphone from a tap; any other
+// error, or a second refusal, switches to typing. The learner can always type,
+// and nothing is ever recorded or uploaded by us.
+const TAP_MAY_HELP=new Set(['not-allowed']);
 import {createSession,reduceSession} from './recallSession.js';
 
 export function createPracticeController({items,speak,listen,onChange=()=>{},onOutcome=()=>{},welcome=true}){
  let state=createSession(items,{welcome});
- let inputMode='voice'; // 'voice' | 'typing'
+ let inputMode='voice'; // 'voice' | 'tap' (listen starts from a tap) | 'typing'
+ let voiceError=null;
  let abort=null,running=false,generation=0;
  const shown=[]; // lines shown on screen (text fallback / captions)
 
- const publish=()=>onChange({state,inputMode,captions:shown.slice(-4)});
+ const publish=()=>onChange({state,inputMode,voiceError,captions:shown.slice(-4)});
 
  function dispatch(event){
   const before=state;
@@ -41,16 +46,27 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
      if(generation!==myGeneration)return;
      dispatch({type:'SPOKEN'});
     }else if(turn.kind==='listen'){
-     if(inputMode==='typing')return; // wait for submitTyped()
+     if(inputMode!=='voice')return; // wait for listenNow() or submitTyped()
      abort=new AbortController();
      const heard=await listen({signal:abort.signal});
      if(generation!==myGeneration)return;
-     if(heard?.error){inputMode='typing';publish();return;}
-     if(heard?.noSpeech||!String(heard?.transcript||'').trim())dispatch({type:'NO_SPEECH'});
-     else dispatch({type:'HEARD',transcript:heard.transcript,confidence:heard.confidence,source:'voice'});
+     if(!applyHeard(heard))return;
     }else return;
    }
   }finally{if(generation===myGeneration)running=false;}
+ }
+
+ // Returns false when the session must wait for the learner (tap or typing).
+ function applyHeard(heard){
+  if(heard?.error){
+   voiceError=heard.error;
+   inputMode=inputMode==='voice'&&TAP_MAY_HELP.has(heard.error)?'tap':'typing';
+   publish();return false;
+  }
+  voiceError=null;
+  if(heard?.noSpeech||!String(heard?.transcript||'').trim())dispatch({type:'NO_SPEECH'});
+  else dispatch({type:'HEARD',transcript:heard.transcript,confidence:heard.confidence,source:'voice'});
+  return true;
  }
 
  function interrupt(){generation++;running=false;cancelIo();}
@@ -66,7 +82,22 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
   mute(){dispatch({type:'MUTE'});cancelIo();},
   unmute(){dispatch({type:'UNMUTE'});},
   useTyping(){if(inputMode==='typing')return;interrupt();inputMode='typing';if(state.phase==='paused')dispatch({type:'RESUME'});else publish();void run();},
-  useVoice(){if(inputMode==='voice')return;inputMode='voice';publish();if(state.turn.kind==='listen'){interrupt();void run();}},
+  // Call directly from a click: listen() (and so recognition.start()) runs
+  // synchronously inside the tap, which browsers like iOS Safari require.
+  listenNow(){
+   if(state.turn.kind!=='listen'||inputMode==='typing')return false;
+   interrupt();
+   const myGeneration=generation;running=true;
+   abort=new AbortController();
+   listen({signal:abort.signal}).then(heard=>{
+    if(generation!==myGeneration)return;
+    running=false;
+    if(applyHeard(heard))void run();
+   });
+   return true;
+  },
+  // "Try voice again": also called from a click, so the first listen starts inside the tap.
+  useVoice(){if(inputMode==='voice')return;inputMode='voice';voiceError=null;publish();if(state.turn.kind==='listen'){interrupt();void run();}},
   submitTyped(text){
    if(state.turn.kind!=='listen')return false;
    interrupt();

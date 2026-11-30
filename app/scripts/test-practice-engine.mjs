@@ -10,7 +10,7 @@ import {createSession,reduceSession,MAX_HINT_LEVEL} from '../src/core/practice/r
 import {applyOutcome,emptyProgress,selectRound,loadProgress,saveProgress,STORAGE_KEY} from '../src/core/practice/spacedRepetition.js';
 import {createPracticeController} from '../src/core/practice/practiceController.js';
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../src/core/practice/og1Practice.js';
-import {createUtteranceListener,createAshSpeaker} from '../src/features/practice/practiceVoice.js';
+import {createUtteranceListener,createAshSpeaker,primeAudio} from '../src/features/practice/practiceVoice.js';
 import {isPracticeRoute} from '../src/features/practice/practiceRoute.js';
 import {isAllowedNarrationText} from '../server/narrationHandler.mjs';
 
@@ -171,7 +171,7 @@ await test('hands-free: speak, then listen, alternating with no taps; outcomes r
 await test('microphone failure falls back to typing; muted shows text without audio',async()=>{
  const spoken=[];let captions=[];
  const c=createPracticeController({items:[shema],welcome:false,
-  speak:async l=>{spoken.push(l);return 'ended';},listen:async()=>({error:'not-allowed'}),onChange:v=>{captions=v.captions;}});
+  speak:async l=>{spoken.push(l);return 'ended';},listen:async()=>({error:'audio-capture'}),onChange:v=>{captions=v.captions;}});
  c.start();await settle();
  assert.equal(c.inputMode,'typing');assert.equal(c.state.turn.kind,'listen');
  c.mute();
@@ -179,6 +179,25 @@ await test('microphone failure falls back to typing; muted shows text without au
  assert.equal(c.state.outcomes[shema.id].result,'exact');
  assert.deepEqual(spoken,[promptLine(shema)],'muted lines are not played');
  assert.ok(captions.includes(FIXED_LINES.done),'muted lines are still shown');
+});
+await test('not-allowed: switches to tap-to-answer; listenNow starts listening synchronously; second refusal types',async()=>{
+ const views=[];let calls=0;const results=[{error:'not-allowed'},{transcript:'Hear O Israel the LORD our God is one LORD'}];
+ const c=createPracticeController({items:[shema,{...shema,id:'second'}],welcome:false,speak:async()=>'ended',
+  listen:()=>{calls++;return Promise.resolve(results.shift()||{error:'not-allowed'});},onChange:v=>views.push(v)});
+ c.start();await settle();
+ assert.equal(c.inputMode,'tap');assert.equal(views.at(-1).voiceError,'not-allowed');assert.equal(calls,1);
+ assert.equal(c.listenNow(),true);assert.equal(calls,2,'listen is called inside the tap, before any await');
+ await settle();
+ assert.equal(c.state.outcomes[shema.id].result,'exact');assert.equal(views.at(-1).voiceError,null);
+ assert.equal(c.inputMode,'tap','stays tap-to-answer for the next verse');assert.equal(calls,2,'does not auto-listen in tap mode');
+ c.listenNow();await settle();
+ assert.equal(c.inputMode,'typing');assert.equal(views.at(-1).voiceError,'not-allowed');
+ c.useVoice();assert.equal(c.inputMode,'voice');assert.equal(calls,4,'Try voice again listens inside the tap');
+});
+await test('other recognition errors go straight to typing and are shown',async()=>{
+ let v;const c=createPracticeController({items:[shema],welcome:false,speak:async()=>'ended',listen:async()=>({error:'service-not-allowed'}),onChange:x=>{v=x;}});
+ c.start();await settle();
+ assert.equal(c.inputMode,'typing');assert.equal(v.voiceError,'service-not-allowed');assert.equal(c.listenNow(),false);
 });
 await test('choosing to type while paused resumes in typing mode',async()=>{
  const c=createPracticeController({items:[shema],welcome:false,speak:async()=>'ended',listen:async()=>({noSpeech:true})});
@@ -211,14 +230,24 @@ await test('listener: one utterance, on-device flag, errors and silence mapped',
  assert.deepEqual(await createUtteranceListener({mode:'on-device',Recognition:FakeRec,timeoutMs:5})(),{noSpeech:true});
  assert.deepEqual(await createUtteranceListener({mode:'typing',Recognition:FakeRec})(),{error:'unsupported'});
 });
-await test('speaker: plays the allow-listed narration URL; failure still resolves',async()=>{
- const urls=[];
- class OkAudio{constructor(u){urls.push(u);}play(){queueMicrotask(()=>this.onended());return Promise.resolve();}pause(){}removeAttribute(){}}
- assert.equal(await createAshSpeaker({Audio:OkAudio})(FIXED_LINES.exact),'ended');
- assert.equal(urls[0],'/api/jeremiah/narration?text='+encodeURIComponent(FIXED_LINES.exact));
- class BadAudio{play(){return Promise.reject(new Error('403'));}pause(){}removeAttribute(){}}
- const ac=new AbortController();const p=createAshSpeaker({Audio:BadAudio})('Short.',{signal:ac.signal});ac.abort();
- assert.equal(await p,'ended');
+await test('speaker: plays the allow-listed narration URL on the unlocked element; failures are reported',async()=>{
+ const made=[];
+ class OkAudio{constructor(){made.push(this);}play(){queueMicrotask(()=>this.onended?.());return Promise.resolve();}pause(){}removeAttribute(){this.src=undefined;}}
+ const player=primeAudio(OkAudio);
+ assert.ok(made[0].src.startsWith('data:audio/wav;base64,UklGR'),'Start tap plays a silent WAV to unlock sound');
+ const status=[];const speak=createAshSpeaker({Audio:OkAudio,player,onStatus:x=>status.push(x)});
+ let src;made[0].play=function(){src=this.src;queueMicrotask(()=>this.onended?.());return Promise.resolve();};
+ assert.equal(await speak(FIXED_LINES.exact),'ended');
+ assert.equal(made.length,1,'every clip reuses the element unlocked in the tap');
+ assert.equal(src,'/api/jeremiah/narration?text='+encodeURIComponent(FIXED_LINES.exact));
+ assert.deepEqual(status,['ok']);
+ class Blocked{play(){return Promise.reject(Object.assign(new Error('no gesture'),{name:'NotAllowedError'}));}pause(){}removeAttribute(){}}
+ const s2=[];const ac=new AbortController();const p=createAshSpeaker({Audio:Blocked,onStatus:x=>s2.push(x)})('Short.',{signal:ac.signal});
+ await tick();ac.abort();assert.equal(await p,'failed');assert.deepEqual(s2,['blocked']);
+ class Missing{play(){queueMicrotask(()=>this.onerror());return new Promise(()=>{});}pause(){}removeAttribute(){}}
+ const s3=[];const ac3=new AbortController();const p3=createAshSpeaker({Audio:Missing,onStatus:x=>s3.push(x)})('Short.',{signal:ac3.signal});
+ await tick();ac3.abort();assert.equal(await p3,'failed');assert.deepEqual(s3,['unavailable'],'server refusal (e.g. clips not set up) is visible');
+ assert.equal(primeAudio(undefined),null);
 });
 
 // ---- Gating and separation ----
