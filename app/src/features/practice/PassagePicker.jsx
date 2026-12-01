@@ -80,8 +80,7 @@ export default function PassagePicker({initial,onStart,onCancel,loadChapter=load
   </figure>}
 
   <div className="pwj-actions">
-   <button type="button" className="pwj-primary" disabled={!built?.item} onClick={()=>onStart(built.item,false,{book,chapter,range})}>Start practice</button>
-   <button type="button" className="pwj-quiet" disabled={!built?.item} onClick={()=>onStart(built.item,true,{book,chapter,range})}>Practice by typing</button>
+   <button type="button" className="pwj-primary" disabled={!built?.item} onClick={()=>onStart(built.item,{book,chapter,range})}>Practice with Jeremiah</button>
    <button type="button" className="pwj-link" onClick={onCancel}>Back</button>
   </div>
  </section>;

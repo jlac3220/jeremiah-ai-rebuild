@@ -109,7 +109,18 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
   skip(){interrupt();dispatch({type:'SKIP'});void run();},
   mute(){dispatch({type:'MUTE'});cancelIo();},
   unmute(){dispatch({type:'UNMUTE'});},
-  useTyping(){if(inputMode==='typing')return;interrupt();inputMode='typing';if(state.phase==='paused')dispatch({type:'RESUME'});else publish();void run();},
+  // The learner's keyboard toggle. On a listen turn it cancels the open
+  // microphone (and drops any transcription still in flight: the generation
+  // changes) without submitting or advancing. While Jeremiah is speaking it
+  // only changes how the coming answer is taken: his lines are not restarted.
+  // Typing stays on for later turns until the learner chooses voice.
+  useTyping(){
+   if(inputMode==='typing')return;
+   inputMode='typing';
+   if(state.phase==='paused'){interrupt();dispatch({type:'RESUME'});void run();return;}
+   if(state.turn.kind==='listen')interrupt();
+   publish();
+  },
   // Call directly from a click: listen() (and so recognition.start()) runs
   // synchronously inside the tap, which browsers like iOS Safari require.
   listenNow(){
@@ -118,9 +129,10 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
    return true;
   },
   // "Try voice again": also called from a click, so the first listen starts inside the tap.
+  // While Jeremiah is speaking, the session simply listens when his lines end.
   useVoice(){if(inputMode==='voice')return;inputMode='voice';voiceError=null;publish();if(state.turn.kind==='listen'&&state.phase==='listening')listenInTap();},
   submitTyped(text){
-   if(state.turn.kind!=='listen')return false;
+   if(state.turn.kind!=='listen'||inputMode!=='typing')return false;
    interrupt();
    if(!String(text||'').trim())dispatch({type:'NO_SPEECH'});
    else dispatch({type:'HEARD',transcript:text,source:'typed'});

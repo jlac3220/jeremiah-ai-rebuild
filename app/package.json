@@ -54,7 +54,8 @@
     "test:practice-latency": "node scripts/test-practice-latency.mjs",
     "test:practice-passage": "node scripts/test-practice-passage.mjs",
     "test:mic-spike": "node scripts/test-mic-spike.mjs",
-    "test:practice-transcribe": "node scripts/test-practice-transcribe.mjs"
+    "test:practice-transcribe": "node scripts/test-practice-transcribe.mjs",
+    "test:practice-input": "node scripts/test-practice-input.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",
