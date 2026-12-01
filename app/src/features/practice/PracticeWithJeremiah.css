@@ -129,3 +129,31 @@
 .pwj-diag{margin:.25rem 0 .5rem;font-size:.8rem}
 .pwj-diag pre{white-space:pre-wrap;word-break:break-word;margin:.25rem 0 0;font-size:.75rem;user-select:text}
 .pwj-foot{margin-top:10px}
+
+/* Home: Today's Verse first, then lesson review, standards topics, and your own choice. */
+.pwj-today{position:relative;margin-bottom:16px;padding:24px 20px 18px;border-radius:24px;color:#fff;background:var(--brand-gradient,linear-gradient(125deg,#002366,#003da5 72%,#2155b5));box-shadow:0 18px 40px #00236633;overflow:hidden}
+.pwj-today::after{content:'';position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#ff6a0040,transparent 70%);pointer-events:none}
+.pwj-today .pwj-eyebrow{color:#ffca70}
+.pwj-today h2{margin:6px 0 10px;font:860 1.6rem/1.1 var(--font-display);letter-spacing:-.04em}
+.pwj-today-text{margin:0 0 12px;font:1.22rem/1.6 var(--pwj-scripture)}
+.pwj-today-std{margin:0 0 14px;color:#d7e3ff;font-size:.9rem}
+.pwj-today .pwj-primary{background:var(--brand-flame-gradient,#ff6a00);color:#fff}
+.pwj-today .pwj-link{color:#fff}
+.pwj-path{margin-bottom:14px}
+.pwj-path-lesson{padding:16px 20px}
+.pwj-topics{margin:22px 0 14px}
+.pwj-section-head h2{margin:2px 0 4px;font:840 1.35rem/1.15 var(--font-display);letter-spacing:-.035em}
+.pwj-topic-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pwj-topic{background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:16px;overflow:hidden}
+.pwj .pwj-topic-head{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:10px 14px;border:0;background:none;text-align:left;color:inherit}
+.pwj-topic-id{font:800 .78rem/1 var(--font-body);color:var(--pwj-accent);font-variant-numeric:tabular-nums}
+.pwj-topic-title{font-weight:700;font-size:.97rem;line-height:1.3}
+.pwj-topic-tag{font:750 .68rem/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--pwj-muted);border:1px solid var(--pwj-line);border-radius:999px;padding:5px 8px;white-space:nowrap}
+.pwj-topic-body{padding:0 14px 14px}
+.pwj-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pwj-chips button{min-height:44px;padding:8px 12px;border:1px solid var(--pwj-line);border-radius:999px;background:var(--pwj-accent-soft);font-weight:700;font-size:.92rem}
+.pwj-chips button[aria-pressed=true]{background:var(--pwj-accent);border-color:var(--pwj-accent);color:#fff}
+.pwj-voice-note{margin:8px 0 0;color:var(--pwj-muted);font-size:.88rem}
+.pwj-stage .pwj-voice-note{color:inherit;opacity:.8;text-align:center}
+.pwj-own{margin:18px 0;text-align:center}
+.pwj-own .pwj-quiet{width:100%}

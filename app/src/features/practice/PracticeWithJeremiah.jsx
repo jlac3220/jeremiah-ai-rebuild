@@ -6,6 +6,8 @@ import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
 import PassagePicker from './PassagePicker.jsx';
+import StandardTopics from './StandardTopics.jsx';
+import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo.jsx';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
@@ -142,6 +144,10 @@ export default function PracticeWithJeremiah(){
  const [passage,setPassage]=useState(null);
  const [pickerState,setPickerState]=useState(null);
  const [stage,setStage]=useState(null); // 'thinking' while an answer is turned into words
+ // Today's Verse: from the verified lesson pool, stable for the day.
+ const today=useMemo(()=>todaysVerse(new Date()),[]);
+ const todayTopic=useMemo(()=>today&&topicOfItem(today),[today]);
+ const todayLabel=useMemo(()=>new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}),[]);
 
  const releaseWake=()=>{try{wakeRef.current?.release();}catch{/* ignore */}wakeRef.current=null;};
  const releaseAudioSession=()=>{audioSessionRef.current?.release();audioSessionRef.current=null;};
@@ -234,10 +240,11 @@ export default function PracticeWithJeremiah(){
   const said=captions[captions.length-1];
   return <Shell compact>
    <section className={'pwj-stage pwj-mood-'+mood} aria-live="polite">
-    <p className="pwj-progress">{s.items.length>1?`Verse ${s.index+1} of ${s.items.length}`:item.passage?'Your passage':'Lesson verse'}<span aria-hidden="true">{s.items.map((_,i)=><i key={i} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</span></p>
+    <p className="pwj-progress">{s.items.length>1?`Verse ${s.index+1} of ${s.items.length}`:item===today?'Today’s verse':s.items.length===1&&passage?'Your passage':'Lesson verse'}<span aria-hidden="true">{s.items.map((_,i)=><i key={i} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</span></p>
     <h2 className="pwj-ref">{item.reference}{item.excerpt&&<small> lesson excerpt</small>}</h2>
     <div className="pwj-presence" aria-hidden="true"><span className="pwj-orb"><BrandFlame/></span><span className="pwj-ring"/><span className="pwj-ring pwj-ring-2"/></div>
     <p className="pwj-mood" role="status">{MOOD[mood]}</p>
+    {item.passage&&<p className="pwj-voice-note">For this passage the reference and hints are shown, not spoken.</p>}
     {said&&<blockquote className="pwj-said" aria-label="Jeremiah said">{said}</blockquote>}
     {captions.length>1&&<details className="pwj-earlier"><summary>Earlier lines</summary><ol>{captions.slice(0,-1).map((line,i)=><li key={i}>{line}</li>)}</ol></details>}
     {s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff"><span>Listen for</span> {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`“${d.expected}” (missing)`:`“${d.given}” (extra)`).join(' · ')}</p>}
@@ -263,33 +270,47 @@ export default function PracticeWithJeremiah(){
 
  return <Shell>
   {phase==='done'&&summary&&<section className="pwj-result" role="status">
-   <p className="pwj-eyebrow">{passage?passage.reference:'Round complete'}</p>
+   <p className="pwj-eyebrow">{passage?passage.reference:'Lesson review complete'}</p>
    <h2>{summary.exact===summary.practiced&&summary.practiced>0?'Word for word.':'Well done for practicing.'}</h2>
-   <p>You practiced {summary.practiced} {passage?(summary.practiced===1?'passage':'passages'):(summary.practiced===1?'verse':'verses')}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>
+   <p>You practiced {summary.practiced} {summary.practiced===1?'passage':'passages'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>
   </section>}
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
 
-  <div className="pwj-paths">
-   <article className={'pwj-path'+(passage?'':' is-current')}>
-    <p className="pwj-eyebrow">From your lesson · OG.1</p>
-    <h2>Lesson verses</h2>
-    <p className="pwj-sub">{round.length?round.map(i=>i.reference).join(' · '):'Nothing is due right now. Come back later, or practice again anyway.'}</p>
-    <div className="pwj-actions">
-     <button type="button" className={passage?'pwj-quiet':'pwj-primary'} onClick={()=>{setPassage(null);start(false,null);}} disabled={!round.length}>{!passage&&phase!=='ready'&&view?'Practice again':'Start lesson practice'}</button>
-     <button type="button" className="pwj-link" onClick={()=>{setPassage(null);start(true,null);}} disabled={!round.length}>Practice by typing</button>
-    </div>
-   </article>
+  <article className={'pwj-today'+(passage===today?' is-current':'')} aria-labelledby="pwj-today-title">
+   <p className="pwj-eyebrow">Today’s verse · {todayLabel}</p>
+   <h2 id="pwj-today-title">{today.reference}</h2>
+   <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
+   {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
+   <div className="pwj-actions">
+    <button type="button" className="pwj-primary" onClick={()=>{setPassage(today);start(false,today);}}>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}</button>
+    <button type="button" className="pwj-link" onClick={()=>{setPassage(today);start(true,today);}}>Practice by typing</button>
+   </div>
+  </article>
 
-   <article className={'pwj-path pwj-path-choose'+(passage?' is-current':'')}>
-    <p className="pwj-eyebrow">Your choice · any book of the Bible</p>
-    <h2>{passage?passage.reference:'Choose a passage'}</h2>
-    {passage?<blockquote className="pwj-mini">{passage.kjvText}</blockquote>:<p className="pwj-sub">Pick a book, chapter and verses. Jeremiah says the reference, then listens.</p>}
-    <div className="pwj-actions">
-     {passage&&<button type="button" className="pwj-primary" onClick={()=>start(false,passage)}>Practice this again</button>}
-     {passage&&<button type="button" className="pwj-link" onClick={()=>start(true,passage)}>Practice by typing</button>}
-     <button type="button" className={passage?'pwj-link':'pwj-primary'} onClick={()=>setScreen('picker')}>{passage?'Change passage':'Choose a passage'}</button>
-    </div>
-   </article>
+  {passage&&passage!==today&&<article className="pwj-path is-current">
+   <p className="pwj-eyebrow">Your last passage</p>
+   <h2>{passage.reference}</h2>
+   <blockquote className="pwj-mini">{passage.kjvText}</blockquote>
+   <div className="pwj-actions">
+    <button type="button" className="pwj-quiet" onClick={()=>start(false,passage)}>Practice this again</button>
+    <button type="button" className="pwj-link" onClick={()=>start(true,passage)}>Practice by typing</button>
+   </div>
+  </article>}
+
+  {round.length>0&&<article className="pwj-path pwj-path-lesson">
+   <p className="pwj-eyebrow">From your lesson · OG.1 · due for review</p>
+   <p className="pwj-sub">{round.map(i=>i.reference).join(' · ')}</p>
+   <div className="pwj-actions">
+    <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);start(false,null);}}>Review lesson verses</button>
+    <button type="button" className="pwj-link" onClick={()=>{setPassage(null);start(true,null);}}>By typing</button>
+   </div>
+  </article>}
+
+  <StandardTopics onStart={(chosen,forceTyping)=>{setPassage(chosen);start(forceTyping,chosen);}}/>
+
+  <div className="pwj-own">
+   <button type="button" className="pwj-quiet" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
+   <p className="pwj-sub">Any book, chapter and verses of the KJV.</p>
   </div>
 
   <p className="pwj-note">Keep this screen on and the page open. Jeremiah speaks first, then listens. With earbuds, wait for Jeremiah to finish before you speak.</p>

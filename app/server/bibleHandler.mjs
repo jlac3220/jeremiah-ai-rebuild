@@ -1,5 +1,10 @@
 import {og1Only,og1Chapter} from './pilotCapabilities.mjs';
 import {withPilotService} from './pilotSecurity.mjs';
+import {previewNoLogin} from './practiceTranscribeHandler.mjs';
+// The password-free owner preview (#69) is not lesson-scoped: Practice lets the
+// owner choose any KJV passage there. previewNoLogin can only match the one
+// configured isolated Vercel preview, never production or pilot.jeremiah.app.
+const lessonScoped=req=>og1Only(req)&&!previewNoLogin(req);
 import { BIBLE_BOOKS } from "../src/core/bible/bibleCatalog.js";
 
 const TRANSLATIONS = {
@@ -174,7 +179,7 @@ async function handleBibleApiUnchecked(req, res) {
     const book = String(url.searchParams.get("book") || "");
     const chapter = Number(url.searchParams.get("chapter"));
 
-    if(og1Only(req)&&!og1Chapter(book,chapter,translation)){sendJson(res,403,{error:'Use the Scripture references inside the OG.1 lesson.'});return;}
+    if(lessonScoped(req)&&!og1Chapter(book,chapter,translation)){sendJson(res,403,{error:'Use the Scripture references inside the OG.1 lesson.'});return;}
     const payload = await fetchChapter(translation, book, chapter);
     sendJson(res, 200, payload);
   } catch (error) {
@@ -184,4 +189,4 @@ async function handleBibleApiUnchecked(req, res) {
   }
 }
 
-export async function handleBibleApi(req,res){return og1Only(req)?withPilotService(req,res,'bible',()=>handleBibleApiUnchecked(req,res)):handleBibleApiUnchecked(req,res);}
+export async function handleBibleApi(req,res){return lessonScoped(req)?withPilotService(req,res,'bible',()=>handleBibleApiUnchecked(req,res)):handleBibleApiUnchecked(req,res);}
