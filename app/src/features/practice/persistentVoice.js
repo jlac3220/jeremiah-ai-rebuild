@@ -109,7 +109,8 @@ export function createServerTranscriber({fetcher=globalThis.fetch?.bind(globalTh
 }
 
 // listen() for the practice controller. Grading runs on the raw transcript.
-export function createCaptureListener({capture,transcriber,onDiag=()=>{}}){
+// onStage('thinking') while the answer is being turned into words, then onStage(null): UI only.
+export function createCaptureListener({capture,transcriber,onDiag=()=>{},onStage=()=>{}}){
  let turn=0;
  return async function listen({signal}={}){
   const n=++turn,diag=s=>{try{onDiag('#'+n+' '+s);}catch{/* optional */}};
@@ -120,7 +121,9 @@ export function createCaptureListener({capture,transcriber,onDiag=()=>{}}){
   if(got.error||got.noSpeech){diag('done '+(got.error||'no-speech'));return got.cancelled?{noSpeech:true,cancelled:true}:got;}
   if(signal?.aborted)return {noSpeech:true,cancelled:true};
   diag('transcribe ms='+got.ms+' bytes='+got.blob.size);
-  const out=await transcriber.transcribe(got.blob,{ms:got.ms,mime:got.mime});
+  try{onStage('thinking');}catch{/* optional */}
+  let out;
+  try{out=await transcriber.transcribe(got.blob,{ms:got.ms,mime:got.mime});}finally{try{onStage(null);}catch{/* optional */}}
   if(out.error){diag('done '+out.error+(out.status?' status='+out.status+' reason='+(out.reason||'-'):''));return {error:out.error};}
   const text=out.text.trim();
   diag('done '+(text?'words':'no-speech'));

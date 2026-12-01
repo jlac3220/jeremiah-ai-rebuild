@@ -21,7 +21,8 @@ export const promptLine=item=>item.excerpt?`From ${item.spokenReference}, say th
 export const hintFirstPhraseLine=item=>`It begins: ${item.phrases[0]}`;
 // Hint 2 replays the verse up to and including the first missed phrase.
 export const hintThroughLine=(item,phraseIndex)=>`Listen: ${item.phrases.slice(0,Math.max(1,Math.min(item.phrases.length,phraseIndex+1))).join(' ')}`;
-export const hintFullLine=item=>`${item.excerpt?'Here are the words.':'Here is the whole verse.'} ${item.kjvText}`;
+// A learner-chosen passage of several verses is called a passage; lesson lines are unchanged.
+export const hintFullLine=item=>`${item.excerpt?'Here are the words.':item.passage&&item.verseCount>1?'Here is the whole passage.':'Here is the whole verse.'} ${item.kjvText}`;
 
 export function allPracticeLines(items){
  const lines=new Set(Object.values(FIXED_LINES));

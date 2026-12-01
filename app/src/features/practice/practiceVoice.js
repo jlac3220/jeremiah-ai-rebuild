@@ -48,11 +48,16 @@ export function primeAudio(Audio=globalThis.Audio){
 // onDiag receives clip event names only (play, playing, ended, error), never
 // the line itself. skipClip(): when it returns true the line is shown as text
 // and no audio plays (the ?pv=noclip diagnostic for iPhone).
-export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null,onDiag=()=>{},skipClip=()=>false}={}){
+// textOnly(line): when it returns true and no static clip exists for the line
+// (for example the reference of a learner-chosen passage, which has no approved
+// Ash clip), the line is shown on screen for a reading pause and the server is
+// never asked for it. The voice status is left as it was.
+export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null,onDiag=()=>{},skipClip=()=>false,textOnly=()=>false}={}){
  const urlFor=line=>clipUrls?.get?.(line)||narrationUrl(line);
  const diag=name=>{try{onDiag('clip '+name);}catch{/* optional */}};
  return function speak(line,{signal}={}){
   if(skipClip()){diag('skipped');return wait(readingPause(line),signal).then(()=>'ended');}
+  if(!clipUrls?.get?.(line)&&textOnly(line)){diag('text-only');return wait(readingPause(line),signal).then(()=>'ended');}
   if(!player&&typeof Audio!=='function'){onStatus('unsupported');return wait(readingPause(line),signal).then(()=>'failed');}
   return new Promise(resolve=>{
    const audio=player||new Audio();
