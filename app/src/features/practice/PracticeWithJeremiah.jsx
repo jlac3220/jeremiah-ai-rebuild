@@ -7,6 +7,7 @@ import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
 import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceLines.js';
+import {inProgressEntries,loadLedger,masteredEntries,MASTERY_RULE,recordEvidence,sampleBlindRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import PassagePicker from './PassagePicker.jsx';
 import StandardTopics from './StandardTopics.jsx';
 import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
@@ -127,6 +128,9 @@ export default function PracticeWithJeremiah(){
  const [uploadConsent,setUploadConsent]=useState(readUploadConsent);
  const captureRef=useRef(null);
  const [progress,setProgress]=useState(()=>loadProgress(storage()));
+ const [ledger,setLedger]=useState(()=>loadLedger(storage()));
+ // Blind Test: the round being tested (null for ordinary practice).
+ const [blindRun,setBlindRun]=useState(null);
  const [view,setView]=useState(null);
  const [typed,setTyped]=useState('');
  const [speechMode,setSpeechMode]=useState(null);
@@ -175,13 +179,18 @@ export default function PracticeWithJeremiah(){
 
  // One way in: every session starts with voice. Typing is a choice inside the
  // session (the keyboard toggle), or the fallback when voice cannot work here.
- const start=useCallback(async(chosen=null)=>{
+ // blindItems: a Blind Test round (scored, no aids). Otherwise chosen is one
+ // passage, or null for the lesson review round.
+ const start=useCallback(async(chosen=null,blindItems=null)=>{
+  if(blindItems&&!blindItems.length)return; // nothing mastered: never fall back to another round
+  const blind=Boolean(blindItems?.length);
   // Must run synchronously in the tap, before any await: unlocks sound on phones.
   const player=primeAudio();
   playerRef.current=player;
   stopStudyAudio();
   const previous=controllerRef.current;controllerRef.current=null;previous?.stop();
   const usePersistent=persistent;
+  setBlindRun(blind?blindItems:null);
   setVoiceStatus(null);setDiag([]);setStage(null);setTyped('');setScreen('home');t0Ref.current=Date.now();listenedRef.current=false;
   // The persistent path keeps the spike's exact setup: no audio-session hold.
   if(usePersistent)openMic();else{releaseMic();holdAudioSession();}
@@ -207,8 +216,11 @@ export default function PracticeWithJeremiah(){
   const mode=usePersistent?'persistent':await practiceSpeechMode();
   setSpeechMode(mode);
   let latest=loadProgress(storage());
+  let evidence=loadLedger(storage());
+  const byId=new Map((blind?blindItems:chosen?[chosen]:[]).map(i=>[i.id,i]));
   const controller=createPracticeController({
-   items:chosen?[chosen]:selectRound(OG1_PRACTICE_ITEMS,latest,{limit:5}),
+   items:blind?blindItems:chosen?[chosen]:selectRound(OG1_PRACTICE_ITEMS,latest,{limit:5}),
+   blind,
    speak:createAshSpeaker({player,onStatus:setVoiceStatus,clipUrls,onDiag:addDiag,skipClip:()=>flags.noClip&&listenedRef.current,textOnly:line=>!LESSON_LINES.has(line),onPlayback:setPlayback,cache}),
    listen:usePersistent?createCaptureListener({
     // Delegates to the current capture, which Resume re-opens inside its tap.
@@ -219,11 +231,18 @@ export default function PracticeWithJeremiah(){
     return opts=>listen(opts).then(heard=>{listenedRef.current=true;return heard;});
    })(),
    listenGapMs:LISTEN_GAP_MS,
+   welcome:!blind,
    // A replaced session's last update (its STOP) must not reach the page: it
    // would release the microphone this new session just opened in the tap.
    onChange:v=>{if(controllerRef.current!==controller)return;warmTurn(v);setView(v);},
    // A chosen passage is practice only: it never changes the lesson schedule.
-   onOutcome:(id,outcome)=>{if(chosen)return;latest=applyOutcome(latest,id,outcome);saveProgress(storage(),latest);setProgress(latest);},
+   // Every path records dated mastery evidence (separate store, see
+   // masteryEvidence.js); a Blind Test never changes the lesson schedule.
+   onOutcome:(id,outcome)=>{
+    const it=byId.get(id)||OG1_PRACTICE_ITEMS.find(i=>i.id===id);
+    if(it){evidence=recordEvidence(loadLedger(storage()),it,outcome,{mode:blind?'blind':'practice'});saveLedger(storage(),evidence);setLedger(evidence);}
+    if(chosen||blind)return;latest=applyOutcome(latest,id,outcome);saveProgress(storage(),latest);setProgress(latest);
+   },
   });
   controllerRef.current=controller;
   if(mode==='typing')controller.useTyping();
@@ -313,18 +332,20 @@ export default function PracticeWithJeremiah(){
   // One calm state for the learner: speaking, listening, thinking, or waiting.
   // "Speaking" only once Jeremiah's sound has actually begun; before that a quiet "preparing".
   const studying=phase==='studying';
-  const canStudy=['speaking','listening','paused'].includes(phase);
+  const blind=Boolean(s.blind);
+  const canStudy=!blind&&['speaking','listening','paused'].includes(phase);
   const voiceAvailable=speechMode&&speechMode!=='typing';
   const mood=phase==='paused'?'paused':studying?'studying':phase==='listening'?(stage==='thinking'?'thinking':typing?'typing':tap?'tap':'listening'):s.muted||playback==='text'?'reading':playback==='speaking'?'speaking':'preparing';
   const captions=view.captions||[];
   const said=captions[captions.length-1];
   return <Shell compact>
    <section className={'pwj-stage pwj-mood-'+mood} aria-live="polite">
-    <p className="pwj-progress">{s.items.length>1?`Verse ${s.index+1} of ${s.items.length}`:item===today?'Today’s verse':s.items.length===1&&passage?'Your passage':'Lesson verse'}<span aria-hidden="true">{s.items.map((_,i)=><i key={i} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</span></p>
+    <p className="pwj-progress">{blind?`Blind Test · ${s.index+1} of ${s.items.length}`:s.items.length>1?`Verse ${s.index+1} of ${s.items.length}`:item===today?'Today’s verse':s.items.length===1&&passage?'Your passage':'Lesson verse'}<span aria-hidden="true">{s.items.map((_,i)=><i key={i} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</span></p>
     <h2 className="pwj-ref">{item.reference}{item.excerpt&&<small> lesson excerpt</small>}</h2>
     <div className="pwj-presence" aria-hidden="true"><span className="pwj-orb"><BrandFlame/></span><span className="pwj-ring"/><span className="pwj-ring pwj-ring-2"/></div>
     <p className="pwj-mood" role="status">{MOOD[mood]}</p>
-    {item.passage&&<p className="pwj-voice-note">For this passage the reference and hints are shown, not spoken.</p>}
+    {blind?<p className="pwj-voice-note">{LESSON_LINES.has(promptLine(item))?'Say it from memory. No hints or reading during the test.':'This reference is shown, not spoken. Say it from memory. No hints or reading during the test.'}</p>
+     :item.passage&&<p className="pwj-voice-note">For this passage the reference and hints are shown, not spoken.</p>}
     {canStudy&&<button type="button" className="pwj-study-open" onClick={openStudy}><Icon name="book"/>Read before you try</button>}
     {studying?<section className="pwj-study" aria-labelledby="pwj-study-ref">
      <p className="pwj-eyebrow">Read at your own pace · KJV</p>
@@ -336,7 +357,7 @@ export default function PracticeWithJeremiah(){
     </section>:<>
     {said&&<blockquote className="pwj-said" aria-label="Jeremiah said">{said}</blockquote>}
     {captions.length>1&&<details className="pwj-earlier"><summary>Earlier lines</summary><ol>{captions.slice(0,-1).map((line,i)=><li key={i}>{line}</li>)}</ol></details>}
-    {s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff"><span>Listen for</span> {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`“${d.expected}” (missing)`:`“${d.given}” (extra)`).join(' · ')}</p>}
+    {!blind&&s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff"><span>Listen for</span> {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`“${d.expected}” (missing)`:`“${d.given}” (extra)`).join(' · ')}</p>}
     {voiceProblem&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
     <div className="pwj-answer-area">
      {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>c?.listenNow()}>Tap, then say it</button>}
@@ -366,7 +387,8 @@ export default function PracticeWithJeremiah(){
  }
 
  return <Shell>
-  {phase==='done'&&summary&&<section className="pwj-result" role="status">
+  {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);start(it);}} onAgain={()=>start(null,sampleBlindRound(ledger))} canAgain={masteredEntries(ledger).length>0}/>}
+  {phase==='done'&&summary&&!s?.blind&&<section className="pwj-result" role="status">
    <p className="pwj-eyebrow">{passage?passage.reference:'Lesson review complete'}</p>
    <h2>{summary.exact===summary.practiced&&summary.practiced>0?'Word for word.':'Well done for practicing.'}</h2>
    <p>You practiced {summary.practiced} {summary.practiced===1?'passage':'passages'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>
@@ -382,6 +404,8 @@ export default function PracticeWithJeremiah(){
     <button type="button" className="pwj-primary" onClick={()=>{setPassage(today);start(today);}}>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}</button>
    </div>
   </article>
+
+  <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);start(null,sampleBlindRound(ledger));}}/>
 
   {passage&&passage!==today&&<article className="pwj-path is-current">
    <p className="pwj-eyebrow">Your last passage</p>
@@ -413,6 +437,54 @@ export default function PracticeWithJeremiah(){
    <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
   </footer>
  </Shell>;
+}
+
+const RULE_TEXT=`A passage counts as mastered after you say it word for word, with no hints and without reading it first, on ${MASTERY_RULE.successes} separate days: once, again at least a day later, then again at least 3 days after that.`;
+
+// Blind Test entry on the home screen. Draws only from passages with recorded
+// mastery evidence on this device.
+function BlindTestCard({ledger,onStart}){
+ const mastered=masteredEntries(ledger);
+ const building=inProgressEntries(ledger).length;
+ const review=mastered.filter(e=>e.review).length;
+ const n=Math.min(5,mastered.length);
+ return <article className="pwj-path pwj-blind" aria-labelledby="pwj-blind-title">
+  <p className="pwj-eyebrow">Blind Test · from what you have mastered</p>
+  <h2 id="pwj-blind-title">Blind Test</h2>
+  {mastered.length?<>
+   <p className="pwj-sub">{n} {n===1?'passage':'passages'} at random from your {mastered.length} mastered. You see only the reference: no reading, no hints.{review?` ${review} marked for review.`:''}</p>
+   <div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onStart}>Start Blind Test</button></div>
+  </>:<>
+   <p className="pwj-sub">Nothing mastered yet on this device. {RULE_TEXT}{building?` ${building} ${building===1?'passage is':'passages are'} on the way.`:''}</p>
+  </>}
+  <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
+ </article>;
+}
+
+// After a Blind Test round: results kept apart from aided practice, and the
+// missed passages shown for review (now the test is over).
+function BlindResults({state,onPractice,onAgain,canAgain}){
+ const rows=state.items.map(it=>({it,o:state.outcomes[it.id]}));
+ const answered=rows.filter(r=>r.o&&['exact','learning'].includes(r.o.result));
+ const exact=answered.filter(r=>r.o.result==='exact').length;
+ const missed=rows.filter(r=>r.o?.result==='learning');
+ const other=rows.length-answered.length;
+ return <section className="pwj-result pwj-blind-result" role="status" aria-labelledby="pwj-blind-done">
+  <p className="pwj-eyebrow">Blind Test · from memory, no aids</p>
+  <h2 id="pwj-blind-done">{answered.length&&exact===answered.length?'Word for word, every one.':'Blind Test results'}</h2>
+  <p>{exact} of {answered.length} word for word{other?` · ${other} skipped, not heard clearly or not reached`:''}.</p>
+  <ul className="pwj-blind-list">{rows.map(({it,o})=><li key={it.id}><strong>{it.reference}</strong> {!o?'not reached':o.result==='exact'?'word for word':o.result==='learning'?'missed':o.result==='skipped'?'skipped':'not heard clearly'}</li>)}</ul>
+  {missed.length>0&&<div className="pwj-blind-review">
+   <h3>Review what you missed</h3>
+   <p className="pwj-sub">Still mastered. Each is marked for review until you say it word for word again without help.</p>
+   {missed.map(({it})=><article key={it.id} className="pwj-path">
+    <p className="pwj-eyebrow">{it.reference}</p>
+    <blockquote className="pwj-mini">{it.kjvText}</blockquote>
+    <div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={()=>onPractice(it)}>Practice this</button></div>
+   </article>)}
+  </div>}
+  {canAgain&&<div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onAgain}>New Blind Test</button></div>}
+ </section>;
 }
 
 const MOOD={

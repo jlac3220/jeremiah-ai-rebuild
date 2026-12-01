@@ -180,3 +180,10 @@
 .pwj-study-text{margin:0;padding:14px 16px;border-radius:14px;background:var(--pwj-card);font:1.18rem/1.75 var(--pwj-scripture);color:var(--pwj-ink);max-height:52vh;overflow:auto}
 .pwj .pwj-study-listen{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .pwj-study .pwj-sub{margin:0;font-size:.9rem;text-align:center}
+/* Blind Test */
+.pwj-blind h2{margin:.1em 0 .3em}
+.pwj-fine{color:var(--pwj-muted);font-size:.8rem;margin:.6em 0 0}
+.pwj-blind-list{list-style:none;padding:0;margin:.6em 0;display:grid;gap:6px}
+.pwj-blind-list li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--pwj-line);padding:6px 0;color:var(--pwj-muted)}
+.pwj-blind-list strong{color:inherit;font-weight:600}
+.pwj-blind-review h3{margin:1em 0 .2em;font-size:1.05rem}

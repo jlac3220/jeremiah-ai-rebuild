@@ -26,9 +26,13 @@ const speak=(lines,then)=>({kind:'speak',lines,then});
 const LISTEN=Object.freeze({kind:'listen'});
 const IDLE=Object.freeze({kind:'idle'});
 
-export function createSession(items,{welcome=true}={}){
+// blind: Blind Test. One scored attempt per passage: no hints, no reading
+// first, and a non-exact answer is recorded as 'learning' at once, without
+// any words of the verse being spoken. A recognizer doubt still gets one
+// "say it again", and silence is never a miss.
+export function createSession(items,{welcome=true,blind=false}={}){
  return {phase:'ready',items,index:0,hintLevel:0,clarified:false,silentTurns:0,muted:false,
-  lastCheck:null,outcomes:{},turn:IDLE,welcome,studied:false};
+  lastCheck:null,outcomes:{},turn:IDLE,welcome,studied:false,blind};
 }
 
 const current=s=>s.items[s.index];
@@ -66,12 +70,13 @@ export function reduceSession(s,event){
   const check=checkRecall(item,event.transcript,{source:event.source||'voice',confidence:event.confidence});
   const next={...s,lastCheck:{...check,source:event.source||'voice'},silentTurns:0};
   if(check.status==='empty')return reduceSession(s,{type:'NO_SPEECH'});
-  if(check.status==='exact')return finishItem(next,{result:'exact',hints:s.hintLevel},[FIXED_LINES.exact]);
+  if(check.status==='exact')return finishItem(next,{result:'exact',hints:s.hintLevel,...(s.blind?{blind:true}:{})},[FIXED_LINES.exact]);
   if(check.status==='ambiguous'){
    if(!s.clarified)return {...next,clarified:true,phase:'speaking',turn:speak([FIXED_LINES.clarify],'listen')};
    // Asked once already: never count a recognizer doubt as a mistake.
    return finishItem(next,{result:'unclear',hints:s.hintLevel},[FIXED_LINES.unclear]);
   }
+  if(s.blind)return finishItem(next,{result:'learning',hints:0,blind:true},[FIXED_LINES.moveOn]);
   if(s.hintLevel>=MAX_HINT_LEVEL)return finishItem(next,{result:'learning',hints:s.hintLevel},[FIXED_LINES.moveOn]);
   const hintLevel=s.hintLevel+1;
   const lead=check.status==='close'?FIXED_LINES.close:FIXED_LINES.notYet;
@@ -91,6 +96,7 @@ export function reduceSession(s,event){
   if(s.phase!=='paused')return s;
   return {...s,silentTurns:0,phase:'speaking',turn:speak([promptLine(current(s))],'listen')};
  case 'STUDY':
+  if(s.blind)return s; // no reading during a scored Blind Test
   if(!['speaking','listening','paused'].includes(s.phase))return s;
   return {...s,phase:'studying',studied:true,silentTurns:0,turn:IDLE};
  case 'RECALL':

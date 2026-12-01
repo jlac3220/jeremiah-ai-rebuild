@@ -22,8 +22,8 @@ const pause=(ms,signal)=>new Promise(resolve=>{
 // listenGapMs: a short pause after Jeremiah's clip ends and before the
 // microphone opens on its own, so the phone can finish switching from playing
 // to listening. Not used for a tapped "Answer", which must start in the tap.
-export function createPracticeController({items,speak,listen,onChange=()=>{},onOutcome=()=>{},welcome=true,listenGapMs=0}){
- let state=createSession(items,{welcome});
+export function createPracticeController({items,speak,listen,onChange=()=>{},onOutcome=()=>{},welcome=true,blind=false,listenGapMs=0}){
+ let state=createSession(items,{welcome,blind});
  let inputMode='voice'; // 'voice' | 'tap' (listen starts from a tap) | 'typing'
  let voiceError=null;
  let abort=null,running=false,generation=0;
@@ -123,7 +123,7 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
   },
   // 'Read before you try': cancels any clip or capture (late results are
   // discarded) and shows the verse. Nothing is graded or advanced.
-  study(){if(!['speaking','listening','paused'].includes(state.phase))return false;interrupt();dispatch({type:'STUDY'});return true;},
+  study(){if(state.blind||!['speaking','listening','paused'].includes(state.phase))return false;interrupt();dispatch({type:'STUDY'});return true;},
   // Hides the verse; Jeremiah gives the same reference again, then listens
   // (or waits for typed text).
   recall(){if(state.phase!=='studying')return false;interrupt();dispatch({type:'RECALL'});void run();return true;},
