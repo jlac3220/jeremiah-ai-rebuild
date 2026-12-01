@@ -55,6 +55,23 @@ export function ownerOnly(req,{enforced=pilotEnforced,owner=ownerAuthorized,sess
  return owner(req)||sessionOf(req)?.scope==='verify';
 }
 
+// Password-free owner test (#69 7315509101), ONLY on the isolated preview.
+// Every input is a server-set env value, never a request header: Vercel sets
+// VERCEL_ENV and VERCEL_GIT_COMMIT_REF per deployment, so production (and
+// pilot.jeremiah.app) can never match. The opt-in flag must also be set and
+// the branch must equal the configured one. Who can reach the preview URL is
+// decided by Vercel SSO deployment protection (the owner's Vercel login).
+// The Host comparisons below only narrow further; they grant nothing alone.
+export function previewNoLogin(req,env=process.env){
+ if(env.PRACTICE_TRANSCRIBE_PREVIEW_NO_LOGIN!=='true')return false;
+ if(env.VERCEL!=='1'||env.VERCEL_ENV!=='preview'||env.PILOT_RELEASE_APPROVED==='true')return false;
+ const branch=env.PRACTICE_TRANSCRIBE_PREVIEW_BRANCH;
+ if(!branch||env.VERCEL_GIT_COMMIT_REF!==branch)return false;
+ if(pilotHostname(req))return false;
+ const host=String(req.headers?.host||'').trim().toLowerCase().split(':')[0];
+ return host.endsWith('.vercel.app')&&[env.VERCEL_URL,env.VERCEL_BRANCH_URL].some(h=>h&&h.toLowerCase()===host);
+}
+
 function mediaType(req){const t=String(req.headers?.['content-type']||'').split(';')[0].trim().toLowerCase();return TYPES.has(t)?t:null;}
 
 export async function readAudioBody(req,maxBytes=TRANSCRIBE_LIMITS.maxBytes){
@@ -98,9 +115,23 @@ export function providerReason(e){
 }
 const log=(fields)=>console.info(JSON.stringify({event:'practice_transcribe',...fields}));
 
-export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=redisEval,reserve=reserveProviderCall,request=openAIRequest,isOwner=ownerOnly,hasBudgetContext=providerContextActive,sessionOf=session}={}){
+export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=redisEval,reserve=reserveProviderCall,request=openAIRequest,isOwner=req=>ownerOnly(req)||previewNoLogin(req,env),hasBudgetContext=providerContextActive,sessionOf=session}={}){
+ // Free readiness check (GET): no audio, no provider call. Reaching here
+ // means the shared gate's Redis reservation already succeeded.
+ async function diagnose(req,res){
+  if(!isOwner(req)){sendJson(res,403,{ready:false,reason:'not_owner'});return;}
+  const model=transcribeModel(env);let pricing=true;try{transcriptionReservation(model||'whisper-1',env);}catch{pricing=false;}
+  const checks={enabled:transcribeEnabled(env),model:Boolean(model),apiKey:Boolean(env.OPENAI_API_KEY),pricing,budgetContext:hasBudgetContext(),redis:true};
+  let ledger=null;
+  try{const v=await evalFn("return {redis.call('GET',KEYS[1]) or '0',redis.call('GET',KEYS[2]) or '0'}",[TEST_LEDGER.prefix+'attempts',TEST_LEDGER.prefix+'micros'],[]);if(Array.isArray(v)&&v.length===2)ledger={attempts:Number(v[0]),usd:Number(v[1])/1e6,maxAttempts:TEST_LEDGER.maxAttempts,maxUsd:TEST_LEDGER.maxMicros/1e6};else checks.redis=false;}
+  catch(e){checks.redis=false;checks.redisReason=/^redis_[a-z0-9_]{1,30}$/.test(e?.code||'')?e.code:'usage_storage';}
+  const ready=Object.entries(checks).every(([k,v])=>k==='redisReason'||v===true);
+  log({stage:'diagnose',status:200,ready});
+  sendJson(res,200,{ready,checks,ledger,previewNoLogin:previewNoLogin(req,env)});
+ }
  return async function handle(req,res){
   if(pilotHostname(req)){sendJson(res,404,{error:'Not found.'});return;}
+  if(req.method==='GET'){await diagnose(req,res);return;}
   if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed',reason:'method'});return;}
   if(!transcribeEnabled(env)){sendJson(res,503,{error:'Voice transcription is off.',reason:'disabled',fallback:'tap'});return;}
   if(!isOwner(req)){sendJson(res,403,{error:'Voice transcription is limited to the owner test.',reason:'not_owner',fallback:'tap'});return;}
@@ -144,7 +175,7 @@ const handler=createTranscribeHandler();
 export async function handlePracticeTranscribe(req,res){
  if(pilotHostname(req)){sendJson(res,404,{error:'Not found.'});return;}
  let reached=false,gate='';
- await withPilotService(req,res,'transcribe',()=>{reached=true;return handler(req,res);},{exposeReason:true,onReason:c=>{gate=c;}});
+ await withPilotService(req,res,'transcribe',()=>{reached=true;return handler(req,res);},{exposeReason:true,onReason:c=>{gate=c;},trustedOwner:r=>previewNoLogin(r)});
  // Every outcome is logged, including refusals by the shared pilot gate
  // (401 no owner session, 503 closed/storage), which the handler never sees.
  if(!reached||res.statusCode!==200)log({stage:reached?'handler':'pilot_gate',status:res.statusCode,...(gate?{reason:gate}:{})});

@@ -92,7 +92,11 @@ export function gateClosedReason(req){
 // opts.exposeReason the code is also added to the refusal body. Only the
 // transcribe route (404 on the pilot host) uses these; every other pilot
 // service's responses are unchanged.
-export async function withPilotService(req,res,service,work,{onReason,exposeReason=false}={}){
+// opts.trustedOwner: a server-side predicate (env only, never request data)
+// that stands in for the owner session. Only the transcribe route passes it,
+// for the password-free isolated preview test; the closed/signing and Redis
+// limit gates still apply unchanged.
+export async function withPilotService(req,res,service,work,{onReason,exposeReason=false,trustedOwner}={}){
  let code='';const note=c=>{code=c;try{onReason?.(c);}catch{}};
  const refuse=(status,body)=>sendJson(res,status,exposeReason&&code?{...body,reason:code}:body);
  const {og1Only}=await import('./pilotCapabilities.mjs');
@@ -102,9 +106,10 @@ export async function withPilotService(req,res,service,work,{onReason,exposeReas
  const origin=req.headers?.origin;if(origin){try{if(new URL(origin).host!==req.headers.host){sendJson(res,403,{error:'Same-origin access required.'});return;}}catch{sendJson(res,403,{error:'Same-origin access required.'});return;}}
  const m=mode(req),s=session(req);
  if(!signingReady()||m==='closed'){note(gateClosedReason(req)||'closed');refuse(503,{error:'The pilot is closed while services are verified.'});return;}
- const allowed=authorized(req,m,s);
+ const preview=!authorized(req,m,s)&&m==='verify'&&Boolean(trustedOwner?.(req));
+ const allowed=authorized(req,m,s)||preview;
  if(!allowed){note(s?'session_scope':'no_session');refuse(401,{error:'An active private pilot invitation is required.'});return;}
- const current=s||{id:'00000000-0000-0000-0000-000000000000',scope:'verify'};
+ const current=preview?{id:'00000000-0000-0000-0000-00000000beef',scope:'verify'}:s||{id:'00000000-0000-0000-0000-000000000000',scope:'verify'};
  let reserved=false;
  try{await reserveLimits(service,req,current);reserved=true;return await context.run({service,req,s:current,deadline:Date.now()+45_000},work);}
  catch(error){note(!reserved&&/^[a-z0-9_]{1,40}$/.test(error?.code||'')?error.code:reserved?'service_exception':'gate_error');res.setHeader('Retry-After',error.status===429?'600':'60');refuse(error.status===429?429:503,{error:error.status===429?error.message:'Pilot services are temporarily unavailable. Please retry shortly.'});}

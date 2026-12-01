@@ -6,7 +6,7 @@ import {EventEmitter} from 'node:events';
 import {CAPTURE_DEFAULTS,FRAME_MS,createEndpointer} from '../src/core/practice/voiceEndpointer.js';
 import {DEFAULTS as SPIKE} from '../public/mic-spike/spikeCore.js';
 import {AUDIO_CONSTRAINTS,createWebVoiceCapture,createServerTranscriber,createCaptureListener,persistentMicWanted} from '../src/features/practice/persistentVoice.js';
-import {createTranscribeHandler,TRANSCRIBE_VOCABULARY,TRANSCRIBE_LIMITS,TEST_LEDGER,transcriptionReservation,ownerOnly} from '../server/practiceTranscribeHandler.mjs';
+import {createTranscribeHandler,previewNoLogin,TRANSCRIBE_VOCABULARY,TRANSCRIBE_LIMITS,TEST_LEDGER,transcriptionReservation,ownerOnly} from '../server/practiceTranscribeHandler.mjs';
 import {mp4DurationMs} from '../server/audioDuration.mjs';
 import {openAIRequest} from '../server/openaiService.mjs';
 import {OG1_PRACTICE_LINES,OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
@@ -160,7 +160,7 @@ await test('endpoint: off by default (kill switch) and never on the live pilot h
 });
 await test('endpoint: hard limits on type, length and size, before any paid call',async()=>{
  const {handler,seen}=rig();
- for(const [opts,status] of [[{type:'audio/wav'},415],[{type:'audio/webm'},415],[{ms:'30001'},413],[{ms:'abc'},413],[{bytes:1_000_001},413],[{bytes:10},400],[{method:'GET'},405]]){
+ for(const [opts,status] of [[{type:'audio/wav'},415],[{type:'audio/webm'},415],[{ms:'30001'},413],[{ms:'abc'},413],[{bytes:1_000_001},413],[{bytes:10},400],[{method:'PUT'},405]]){
   const r=res();await handler(req(opts),r);assert.equal(r.statusCode,status,JSON.stringify(opts));
  }
  assert.equal(seen.forms.length,0);assert.equal(seen.reserves.length,0);
@@ -298,6 +298,48 @@ await test('shared pilot gate: transcribe refusals carry a fixed reason code; ot
   for(const l of gateLogs)assert.match(JSON.parse(l).reason,/^[a-z0-9_]+$/);
   for(const l of lines)for(const bad of [SECRET,PW,TOKEN,'gate-sentinel'])assert.ok(!l.includes(bad),'log leaks '+bad);
  }finally{console.info=info;globalThis.fetch=realFetch;for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
+});
+
+await test('password-free preview: only on the configured Vercel preview branch, from server env, never production or the pilot host',()=>{
+ const E={PRACTICE_TRANSCRIBE_PREVIEW_NO_LOGIN:'true',PRACTICE_TRANSCRIBE_PREVIEW_BRANCH:'claude/x',VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'claude/x',VERCEL_URL:'app-abc123.vercel.app',VERCEL_BRANCH_URL:'app-git-claude-x.vercel.app'};
+ const at=host=>({headers:{host}});
+ assert.equal(previewNoLogin(at('app-abc123.vercel.app'),E),true);
+ assert.equal(previewNoLogin(at('APP-GIT-CLAUDE-X.vercel.app:443'),E),true);
+ for(const [patch,why] of [[{PRACTICE_TRANSCRIBE_PREVIEW_NO_LOGIN:'1'},'flag must be exactly true'],[{PRACTICE_TRANSCRIBE_PREVIEW_NO_LOGIN:undefined},'off by default'],
+  [{VERCEL_ENV:'production'},'never production'],[{VERCEL_ENV:'development'},'never dev'],[{VERCEL:undefined},'never off Vercel'],
+  [{VERCEL_GIT_COMMIT_REF:'main'},'other branch'],[{PRACTICE_TRANSCRIBE_PREVIEW_BRANCH:''},'branch required'],[{PRACTICE_TRANSCRIBE_PREVIEW_BRANCH:undefined,VERCEL_GIT_COMMIT_REF:undefined},'both unset'],
+  [{PILOT_RELEASE_APPROVED:'true'},'never with a released pilot']])
+  assert.equal(previewNoLogin(at('app-abc123.vercel.app'),{...E,...patch}),false,why);
+ for(const host of ['pilot.jeremiah.app','jeremiah.app','evil.vercel.app','app-abc123.vercel.app.evil.com',''])assert.equal(previewNoLogin(at(host),E),false,host);
+});
+await test('password-free preview: passes the shared gate only in verify mode; closed, Redis and ledger gates still apply; other services unaffected',async()=>{
+ const {withPilotService}=await import('../server/pilotSecurity.mjs');
+ const saved={...process.env},realFetch=globalThis.fetch;
+ const mk=()=>({headers:{},setHeader(k,v){this.headers[k.toLowerCase()]=v},end(b){this.body=b},writeHead(st){this.statusCode=st}});
+ const rq={method:'POST',headers:{host:'app-abc123.vercel.app'},socket:{remoteAddress:'127.0.0.1'}};
+ const run=async(service,trusted)=>{const r=mk();let reached=false;await withPilotService(rq,r,service,()=>{reached=true;r.statusCode=200;},{trustedOwner:()=>trusted});return {status:r.statusCode,reached};};
+ try{
+  for(const k of Object.keys(process.env))if(/^(PILOT_|UPSTASH_|KV_|PRACTICE_)/.test(k))delete process.env[k];
+  Object.assign(process.env,{PILOT_ACCESS_ENFORCED:'true',PILOT_SESSION_SECRET:'x'.repeat(40),PILOT_ACCESS_MODE:'verify',UPSTASH_REDIS_REST_URL:'https://r.invalid',UPSTASH_REDIS_REST_TOKEN:'t'});
+  globalThis.fetch=async()=>Response.json({result:0});
+  assert.deepEqual(await run('transcribe',true),{status:200,reached:true});
+  assert.deepEqual(await run('transcribe',false),{status:401,reached:false});
+  {const r=mk();let reached=false;await withPilotService(rq,r,'ask',()=>{reached=true;});assert.equal(reached,false,'no predicate: unchanged');assert.equal(r.statusCode,401);}
+  globalThis.fetch=async()=>new Response('',{status:401});assert.deepEqual(await run('transcribe',true),{status:503,reached:false});
+  globalThis.fetch=async()=>Response.json({result:0});
+  delete process.env.PILOT_ACCESS_MODE;assert.deepEqual(await run('transcribe',true),{status:503,reached:false});
+  process.env.PILOT_ACCESS_MODE='invite';process.env.PILOT_RELEASE_APPROVED='true';assert.deepEqual(await run('transcribe',true),{status:401,reached:false},'only verify mode');
+ }finally{globalThis.fetch=realFetch;for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
+});
+await test('GET readiness diagnostic: free (no audio, no provider call), owner only, reports Redis and ledger',async()=>{
+ const get=()=>req({method:'GET'});
+ {const {handler,seen}=rig(ENV,{owner:false});const r=res();await handler(get(),r);assert.equal(r.statusCode,403);assert.equal(seen.evals.length,0);}
+ {const {handler,seen}=rig(ENV);seen.evals.length=0;const h=createTranscribeHandler({env:ENV,isOwner:()=>true,hasBudgetContext:()=>true,evalFn:async()=>['3','74400'],request:async()=>{throw new Error('must not call provider');}});
+  const r=res();await h(get(),r);const b=json(r);assert.equal(r.statusCode,200);assert.equal(b.ready,true);assert.deepEqual(b.ledger,{attempts:3,usd:0.0744,maxAttempts:300,maxUsd:2});}
+ {const h=createTranscribeHandler({env:ENV,isOwner:()=>true,hasBudgetContext:()=>true,evalFn:async()=>{throw Object.assign(new Error('x'),{code:'redis_http_401'});}});
+  const r=res();await h(get(),r);const b=json(r);assert.equal(b.ready,false);assert.equal(b.checks.redis,false);assert.equal(b.checks.redisReason,'redis_http_401');}
+ {const h=createTranscribeHandler({env:{},isOwner:()=>true,hasBudgetContext:()=>false,evalFn:async()=>['0','0']});
+  const r=res();await h(get(),r);const b=json(r);assert.equal(b.ready,false);assert.deepEqual({e:b.checks.enabled,k:b.checks.apiKey,p:b.checks.pricing,c:b.checks.budgetContext},{e:false,k:false,p:false,c:false});assert.doesNotMatch(r.body,/sk-/);}
 });
 
 console.log(`\n${passed} transcription prototype tests passed (offline, no paid calls).`);
