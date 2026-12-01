@@ -18,6 +18,10 @@ import {run as runClipGenerator,clipKey,verify as verifyClips,EXPECTED_LINE_COUN
 import os from 'node:os';
 import {practiceMood,MOOD_LABEL} from '../src/core/practice/practiceMood.js';
 import path from 'node:path';
+import {PASSAGE_LIMITS,PassageError,loadPassage,parsePassageReference,passageItem,findBook} from '../src/core/practice/passagePractice.js';
+import {PRACTICE_STUDIES,TODAYS_VERSE_POOL,todaysVerse,lessonItemFor,topicsFromStudy} from '../src/core/practice/standardsPractice.js';
+import ogStandards from '../src/data/curriculum/og.json' with {type:'json'};
+import nbStandards from '../src/data/curriculum/nb.json' with {type:'json'};
 
 let passed=0;
 const test=async(name,fn)=>{await fn();passed++;console.log('ok -',name);};
@@ -543,6 +547,120 @@ await test('presence mood: display-only mapping from view + latest diag event',(
  const ui=fs.readFileSync(new URL('../src/features/practice/PracticeWithJeremiah.jsx',import.meta.url),'utf8');
  assert.ok(/<details className="pwj-owner">/.test(ui),'diagnostics stay available, collapsed');
  assert.ok(ui.includes('captureRef.current?.finishTurn()')&&ui.includes('c?.listenNow()')&&ui.includes('c?.submitTyped(typed)'),'manual stop, tap and typed fallback kept');
+});
+
+// ---- Learner-chosen and standards-linked Scripture (KJV source only) ----
+// Fixture chapters stand in for the /api/bible/chapter KJV feed (no network).
+const PS23={translation:'kjv',verses:[
+ {verse:1,text:'The LORD is my shepherd; I shall not want.'},
+ {verse:2,text:'He maketh me to lie down in green pastures: he leadeth me beside the still waters.'},
+ {verse:3,text:'He restoreth my soul: he leadeth me in the paths of righteousness for his name’s sake.'},
+]};
+const psalms=findBook('Psalms');
+await test('passage: a single verse is practiced with its exact KJV text',()=>{
+ const item=passageItem({book:psalms,chapter:23,from:1,verses:PS23.verses});
+ assert.equal(item.reference,'Psalm 23:1');
+ assert.equal(item.id,'kjv:Psalm 23:1');
+ assert.equal(item.kjvText,'The LORD is my shepherd; I shall not want.');
+ assert.equal(item.spokenReference,'Psalm chapter twenty three, verse one');
+ assert.deepEqual([...item.phrases],['The LORD is my shepherd;','I shall not want.']);
+ assert.equal(item.excerpt,false);
+ assert.equal(checkRecall(item,'the lord is my shepherd i shall not want').status,'exact');
+});
+await test('passage: a contiguous range joins the source verses verbatim, in order',()=>{
+ const item=passageItem({book:psalms,chapter:23,from:1,to:3,verses:PS23.verses});
+ assert.equal(item.reference,'Psalm 23:1-3');
+ assert.equal(item.kjvText,PS23.verses.map(v=>v.text).join(' '));
+ assert.equal(item.spokenReference,'Psalm chapter twenty three, verses one to three');
+ assert.equal(checkRecall(item,item.kjvText,{source:'typed'}).status,'exact');
+});
+await test('passage: intentional mistakes are caught word for word, never corrected',()=>{
+ const item=passageItem({book:psalms,chapter:23,from:1,to:2,verses:PS23.verses});
+ const changed=checkRecall(item,'The LORD is my shepherd; I shall not want. He maketh me to lie down in green fields: he leadeth me beside the still waters.',{source:'typed'});
+ assert.notEqual(changed.status,'exact');
+ assert.ok(changed.differences.some(d=>d.type==='changed'&&d.expected==='pastures'&&d.given==='fields'));
+ assert.equal(changed.missedPhrase,2,'hint points at the phrase with the mistake');
+ const missing=checkRecall(item,'The LORD is my shepherd; I shall not want.',{source:'typed'});
+ assert.notEqual(missing.status,'exact');
+ assert.ok(missing.differences.some(d=>d.type==='missing'));
+ assert.notEqual(checkRecall(item,'The Lord is my shepherd I shall not want',{source:'typed'}).status,'exact','verse 2 is required too');
+});
+await test('passage: missing or empty verses are refused, never filled in',()=>{
+ assert.throws(()=>passageItem({book:psalms,chapter:23,from:2,to:4,verses:PS23.verses}),e=>e instanceof PassageError&&e.code==='missing'&&/Psalm 23:4/.test(e.message));
+ assert.throws(()=>passageItem({book:psalms,chapter:23,from:1,verses:[{verse:1,text:'  '}]}),e=>e.code==='missing');
+ assert.throws(()=>passageItem({book:psalms,chapter:23,from:1,to:PASSAGE_LIMITS.maxVerses+1,verses:PS23.verses}),e=>e.code==='too-long');
+ const long=Array.from({length:3},(_,i)=>({verse:i+1,text:Array(30).fill('word').join(' ')+'.'}));
+ assert.throws(()=>passageItem({book:psalms,chapter:1,from:1,to:3,verses:long}),e=>e.code==='too-long');
+});
+await test('passage: loads only KJV; source failure and other translations are unavailable',async()=>{
+ const calls=[];
+ const item=await loadPassage({book:psalms,chapter:23,from:1,to:2},{loadChapter:async(...a)=>{calls.push(a);return PS23;}});
+ assert.deepEqual(calls,[['kjv',psalms,23]]);
+ assert.equal(item.kjvText,PS23.verses.slice(0,2).map(v=>v.text).join(' '));
+ await assert.rejects(loadPassage({book:psalms,chapter:23,from:1},{loadChapter:async()=>{throw new Error('offline');}}),e=>e.code==='source-unavailable');
+ await assert.rejects(loadPassage({book:psalms,chapter:23,from:1},{loadChapter:async()=>({...PS23,translation:'web'})}),e=>e.code==='source-unavailable');
+ await assert.rejects(loadPassage({book:psalms,chapter:151,from:1},{loadChapter:async()=>PS23}),e=>e.code==='invalid');
+ await assert.rejects(loadPassage({book:psalms,chapter:23,from:3,to:2},{loadChapter:async()=>PS23}),e=>e.code==='invalid');
+});
+await test('passage: a chosen passage runs the same recall loop; listen never gets the verse words',async()=>{
+ const item=passageItem({book:psalms,chapter:23,from:1,verses:PS23.verses});
+ const said=[],listened=[],outcomes={};
+ const c=createPracticeController({items:[item],welcome:false,speak:async l=>{said.push(l);return 'ended';},
+  listen:async o=>{listened.push(Object.keys(o).sort().join(','));assert.equal(typeof o.expectedWords,'number');return {transcript:'The Lord is my shepherd I shall not want',confidence:.9};},
+  onOutcome:(id,o)=>{outcomes[id]=o;}});
+ c.start();
+ await new Promise(r=>setTimeout(r,20));
+ assert.equal(said[0],'Say Psalm chapter twenty three, verse one.');
+ assert.deepEqual(outcomes,{'kjv:Psalm 23:1':{result:'exact',hints:0}});
+ assert.deepEqual(listened,['expectedWords,signal'],'only a word count and an abort signal');
+ assert.ok(!said.some(l=>l.includes('shepherd')&&l.startsWith('Say')));
+});
+await test('passage references from the standards parse (abbreviations, roman numerals, en dashes)',()=>{
+ assert.equal(parsePassageReference('Gen. 2:15–17').reference,'Genesis 2:15-17');
+ assert.equal(parsePassageReference('I John 1:8–10').reference,'1 John 1:8-10');
+ assert.equal(parsePassageReference('II Cor. 3:17').reference,'2 Corinthians 3:17');
+ assert.equal(parsePassageReference('Ps. 51:1–5').reference,'Psalm 51:1-5');
+ assert.equal(parsePassageReference('Matthew 28:19 — singular "name"').reference,'Matthew 28:19');
+ assert.equal(parsePassageReference('Psalms 151:1'),null);
+ assert.equal(parsePassageReference('Hezekiah 1:1'),null);
+ for(const study of [ogStandards,nbStandards])for(const d of study.domains)for(const s of d.scripture)assert.ok(parsePassageReference(s.reference),s.reference);
+});
+await test('standards topics: titles and passages come only from the OG/NB source data',()=>{
+ assert.deepEqual(PRACTICE_STUDIES.map(s=>s.id),['OG','NB'],'no PS topics: PS is not in the app data');
+ for(const [study,src] of [[PRACTICE_STUDIES[0],ogStandards],[PRACTICE_STUDIES[1],nbStandards]]){
+  assert.equal(study.title,src.title);
+  for(const t of study.topics){
+   const d=src.domains.find(x=>x.id===t.id);
+   assert.ok(d,t.id);assert.equal(t.title,d.title);
+   for(const p of t.passages){
+    assert.ok(d.scripture.some(s=>s.reference===p.sourceReference),p.sourceReference);
+    assert.ok(p.to-p.from+1<=PASSAGE_LIMITS.maxVerses);
+    assert.ok(!('kjvText' in p)&&!('text' in p),'references only; words come from the KJV source');
+   }
+  }
+ }
+ assert.deepEqual(PRACTICE_STUDIES.flatMap(s=>s.topics).filter(t=>t.lesson).map(t=>t.id),['OG.1'],'only an authored lesson is called a lesson');
+ assert.equal(topicsFromStudy({title:'X',domains:[{id:'X.1',title:'T',scripture:[{reference:'Gen. 3:1–24'}]}]}).length,0,'long ranges are not suggested');
+});
+await test("today's verse: verified OG.1 KJV, stable for the day, varies across days",()=>{
+ assert.ok(TODAYS_VERSE_POOL.length>=3);
+ for(const i of TODAYS_VERSE_POOL){assert.ok(OG1_PRACTICE_ITEMS.includes(i));assert.equal(i.excerpt,false);}
+ const morning=todaysVerse(TODAYS_VERSE_POOL,new Date(2026,11,1,0,5)),night=todaysVerse(TODAYS_VERSE_POOL,new Date(2026,11,1,23,55));
+ assert.equal(morning,night);
+ const week=new Set(Array.from({length:TODAYS_VERSE_POOL.length},(_,d)=>todaysVerse(TODAYS_VERSE_POOL,new Date(2026,11,1+d,12)).id));
+ assert.equal(week.size,TODAYS_VERSE_POOL.length,'each pool verse in turn');
+ assert.equal(todaysVerse([]),null);
+ assert.equal(lessonItemFor('Deuteronomy 6:4')?.id,'OG.1.LESSON.18:Deuteronomy 6:4','standard passages reuse the lesson text and clips');
+ assert.equal(lessonItemFor('Isaiah 43:10'),null,'an excerpt never stands in for the whole verse');
+});
+await test('lesson practice unchanged; chosen-passage lines never request narration',()=>{
+ assert.equal(OG1_PRACTICE_LINES.length,EXPECTED_LINE_COUNT);
+ assert.deepEqual(selectRound(OG1_PRACTICE_ITEMS,emptyProgress(),{limit:5}).map(i=>i.reference),OG1_PRACTICE_ITEMS.slice(0,5).map(i=>i.reference));
+ const item=passageItem({book:psalms,chapter:23,from:1,verses:PS23.verses});
+ assert.equal(isAllowedNarrationText(promptLine(item),{JEREMIAH_PRACTICE_NARRATION:'true'}),false);
+ const ui=fs.readFileSync(new URL('../src/features/practice/PracticeWithJeremiah.jsx',import.meta.url),'utf8');
+ assert.ok(ui.includes('skipClip:line=>!CLIP_LINES.has(line)'),'non-lesson lines are shown, not fetched');
+ assert.ok(/start\(false\)/.test(ui)&&ui.includes('selectRound(OG1_PRACTICE_ITEMS,latest,{limit:5})'),'lesson round kept');
 });
 
 console.log(`\n${passed} practice tests passed (offline, mocked voice, no paid calls).`);

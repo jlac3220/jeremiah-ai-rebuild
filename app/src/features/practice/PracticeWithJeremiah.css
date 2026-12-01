@@ -130,3 +130,42 @@
 .pwj-check-problem{border-color:var(--pwj-stop);border-left-width:4px}
 .pwj-diag{margin-top:.5rem;font-size:.8rem}
 .pwj-diag pre{white-space:pre-wrap;word-break:break-word;margin:.25rem 0 0;font-size:.75rem;user-select:text}
+
+/* Home: Today's Verse is the welcome; everything else sits quietly below. */
+.pwj-hero-solo{padding-top:22px}
+.pwj-today .pwj-hero-title{margin:8px 0 4px}
+.pwj-verse{margin:12px 0 0;padding:0 0 0 14px;border-left:2px solid var(--pwj-brass);font:400 clamp(1.25rem,5vw,1.6rem)/1.5 var(--pwj-serif);color:#fff;text-wrap:pretty}
+.pwj-verse-paper{color:var(--pwj-ink);font-size:clamp(1.12rem,4.6vw,1.4rem)}
+.pwj-from{margin:12px 0 0;font-size:.82rem;color:var(--pwj-on-dark-muted)}
+.pwj-more{max-width:640px;margin:0 16px;display:grid;gap:14px}
+@media (min-width:672px){.pwj-more{margin:0 auto}}
+.pwj-panel{background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:18px;padding:18px 18px 16px;box-shadow:0 8px 24px #0e2d430a;min-width:0}
+.pwj-panel h2{margin:4px 0 6px;font:500 1.3rem/1.3 var(--pwj-serif)}
+.pwj-kicker{margin:0;font-size:.7rem;letter-spacing:.18em;font-weight:800;text-transform:uppercase;color:var(--pwj-brass)}
+.pwj-muted{margin:6px 0 0;font-size:.9rem;color:var(--pwj-muted)}
+.pwj-error{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#9b2c1f12;border:1px solid #9b2c1f44;color:var(--pwj-stop);font-size:.95rem}
+.pwj-panel .pwj-round li{color:var(--pwj-accent);border-color:var(--pwj-line)}
+.pwj-panel .pwj-quiet{color:var(--pwj-ink)}
+.pwj-study{margin-top:14px}
+.pwj-study h3{margin:0 0 8px;font:600 1rem/1.3 var(--pwj-serif)}
+.pwj-chips{list-style:none;margin:0 -18px;padding:2px 18px 6px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.pwj-chips li{flex:none;scroll-snap-align:start}
+.pwj .pwj-chips button{min-height:44px;max-width:250px;padding:8px 14px;border-radius:14px;text-align:left;font-size:.85rem;font-weight:500;line-height:1.3;white-space:normal}
+.pwj .pwj-chips button b{color:var(--pwj-brass);font-weight:800;margin-right:4px}
+.pwj .pwj-chips button[aria-expanded=true]{border-color:var(--pwj-brass);background:#bf914c14}
+.pwj-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--pwj-accent);color:var(--pwj-accent-ink);font-size:.68rem;font-weight:700;vertical-align:1px}
+.pwj-passages{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.pwj .pwj-passages button{width:100%;min-height:48px;padding:10px 12px;text-align:left;display:grid;gap:2px;font-weight:400;border-radius:12px}
+.pwj .pwj-passages button[aria-current=true]{border-color:var(--pwj-brass)}
+.pwj-pref{font:600 1rem/1.3 var(--pwj-serif)}
+.pwj-why{font-size:.84rem;line-height:1.4;color:var(--pwj-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pwj-preview{border-color:#bf914c66}
+.pwj .pwj-wide{width:100%}
+.pwj-choose{padding:10px}
+.pwj-picker{padding:8px}
+.pwj-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pwj-fields label{display:grid;gap:4px;font-size:.82rem;font-weight:650;color:var(--pwj-muted);min-width:0}
+.pwj-fields label:first-child{grid-column:1/-1}
+.pwj select{min-height:48px;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--pwj-line);background:var(--pwj-card);color:var(--pwj-ink);font:1rem system-ui,sans-serif}
+.pwj select:focus-visible{outline:3px solid var(--pwj-focus);outline-offset:2px}
+.pwj-aside{width:100%;margin:14px 0 0;font-size:.85rem;color:var(--pwj-on-dark-muted);text-align:left}
