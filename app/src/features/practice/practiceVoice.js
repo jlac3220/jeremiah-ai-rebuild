@@ -47,12 +47,13 @@ export function primeAudio(Audio=globalThis.Audio){
 //   'unavailable' (the server did not send a clip) | 'unsupported'
 // onDiag receives clip event names only (play, playing, ended, error), never
 // the line itself. skipClip(): when it returns true the line is shown as text
-// and no audio plays (the ?pv=noclip diagnostic for iPhone).
+// and no audio plays (the ?pv=noclip diagnostic for iPhone, or a learner-chosen
+// passage line that has no pre-generated clip). It receives the line.
 export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null,onDiag=()=>{},skipClip=()=>false}={}){
  const urlFor=line=>clipUrls?.get?.(line)||narrationUrl(line);
  const diag=name=>{try{onDiag('clip '+name);}catch{/* optional */}};
  return function speak(line,{signal}={}){
-  if(skipClip()){diag('skipped');return wait(readingPause(line),signal).then(()=>'ended');}
+  if(skipClip(line)){diag('skipped');return wait(readingPause(line),signal).then(()=>'ended');}
   if(!player&&typeof Audio!=='function'){onStatus('unsupported');return wait(readingPause(line),signal).then(()=>'failed');}
   return new Promise(resolve=>{
    const audio=player||new Audio();

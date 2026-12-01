@@ -109,3 +109,17 @@ All of these must be **Preview-scoped to this branch only**. The key must be a s
 2. **Speech input:** on-device only, or also browser-service (Apple/Google) for practice. Rec: follow the existing OG.1 preview policy.
 3. **Child testing:** adults only until a written parental-consent process is approved. Rec: yes.
 4. **Excerpts:** practise the lesson's KJV excerpts (for example Isaiah 43:10 and 1 Corinthians 8:4) as excerpts, or only full verses. Rec: keep the excerpts, since they are what OG.1 teaches.
+
+## Home redesign, Today's Verse and chosen Scripture (Dec 1, 2026)
+This is a prototype on top of `13b7003`, in response to #69 comments 7317965365, 7317997523 and 7318071110. The voice baseline is unchanged: the persistent mic, Ash clips, silence endpointing, transcription and budget gates all work as before.
+
+- **Home is Today's Verse.** A hero card has one voice CTA, with "type instead" as a quiet link. The verse rotates by the learner's local calendar day through `DAILY_REFERENCES` (`src/core/practice/dailyVerse.js`). It only uses **whole KJV verses already in the standards** (OG.1 and NB.1 lesson passages; excerpts are excluded), so it needs no network. OG.1 verses keep their lesson ids, so they share the schedule and the existing Ash clips.
+- **Below it:** a classroom entry for the OG.1 spaced-repetition round (unchanged behaviour); topic chips (One True God, Salvation, Repentance, Faith, Prayer, Peace, Strength, Love and obedience) that list references only, **for Jacob's review**; and a secondary "Choose your own Scripture".
+- **Chosen Scripture** (`scripturePassage.js`): one book and chapter, a contiguous range of up to 5 verses and about 60 words, so it fits the 30 s answer cap. Text comes only from the existing Bible Support endpoint (`/api/bible/chapter?translation=kjv`, eBible.org `eng-kjv2006`). If any verse is missing, the passage is reported unavailable and nothing is filled in. Book lookup is strict, unlike `findBibleBook`, which falls back to Genesis.
+- **Live session:** a calm flame "presence" with speaking, listening, thinking and paused states. Thinking is driven by the transcribe trace events only. The screen shows Jeremiah's latest line, a four-button dock, an optional "Finished?" link and typing as a quiet link. The captions history and the Voice check are folded away and open automatically when something fails.
+- **Limits:**
+  - A chosen passage's own prompt and hint lines have no pre-generated Ash clip. They are shown on screen and never sent to the narration endpoint, which has no paid path for free text. Only the fixed lines (welcome and feedback) are spoken.
+  - On deployments where the Bible endpoint is OG.1-scoped (`PILOT_DEPLOYMENT_SCOPE=og1` without an owner or verify session, or the pilot host), passages outside OG.1 return "restricted".
+  - The eBible HTML parser has not been checked against live pages for how it renders "LORD" in small capitals. The recall check ignores case.
+  - The bundled `public/bible/*.json` is **not** used. It has Portuguese book names, "Habakkuk" in Hebrews' position, and spacing artifacts such as "one LORD :".
+- **Tests:** `scripts/test-practice-passages.mjs` (12), now part of `npm run test:practice`.

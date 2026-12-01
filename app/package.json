@@ -49,7 +49,7 @@
     "test:vercel": "node scripts/test-vercel-pilot.mjs",
     "test:pilot-services": "node scripts/test-pilot-service-gates.mjs",
     "test:standalone-pilot": "node scripts/test-standalone-pilot.mjs",
-    "test:practice": "node scripts/test-practice-engine.mjs",
+    "test:practice": "node scripts/test-practice-engine.mjs && node scripts/test-practice-passages.mjs",
     "test:mic-spike": "node scripts/test-mic-spike.mjs",
     "test:practice-transcribe": "node scripts/test-practice-transcribe.mjs"
   },
