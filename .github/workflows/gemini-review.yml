@@ -15,6 +15,15 @@
 #          issue text is passed only as prompt data, never to a shell;
 #          a separate least-privilege job posts one "[Gemini]" comment;
 #          the workflow never adds labels, so it cannot start an AI loop.
+# Screenshots (owner dispatch only, approved in #70 comment 7325681706):
+#          set screenshots_sha (40-hex commit in this repo) plus issue_number.
+#          `source` (contents: read) fetches that commit's app/ as a tarball;
+#          `capture` (NO permissions, NO secrets) builds it and renders a fixed
+#          set of #practice views with Playwright on a local server, all
+#          external requests blocked and empty synthetic storage; PNGs are a
+#          1-day artifact. `review` sends them as inline image parts to the
+#          Gemini REST API via trusted gemini-images.mjs (still no tools, key
+#          only in that step). The label trigger stays text-only.
 name: gemini-review
 
 on:
@@ -34,6 +43,10 @@ on:
         default: ''
       assignment_comment_id:
         description: 'Exact comment ID to answer (blank = newest "[To Gemini]" owner comment)'
+        type: string
+        default: ''
+      screenshots_sha:
+        description: 'Optional: 40-char commit SHA to build and screenshot (#practice) for Gemini (needs issue_number)'
         type: string
         default: ''
 
@@ -62,6 +75,7 @@ jobs:
     outputs:
       number: ${{ steps.ctx.outputs.number }}
       target_id: ${{ steps.ctx.outputs.target_id }}
+      shots_sha: ${{ steps.shots.outputs.sha }}
     steps:
       # No checkout action: its auth cleanup runs `git submodule foreach`, which
       # fails on the historical reference/current-app gitlink (no .gitmodules).
@@ -108,26 +122,133 @@ jobs:
             echo "number=$NUM" >> "$GITHUB_OUTPUT"
             echo "target_id=$target" >> "$GITHUB_OUTPUT"
           fi
+      - name: Validate screenshot commit (dispatch only)
+        id: shots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          NUM: ${{ steps.ctx.outputs.number }}
+          SHOTS: ${{ inputs.screenshots_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "workflow_dispatch" ] || [ -z "${SHOTS:-}" ]; then
+            echo "sha=" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          case "$SHOTS" in *[!0-9a-f]*) echo "screenshots_sha must be lowercase hex"; exit 1;; esac
+          [ "${#SHOTS}" -eq 40 ] || { echo "screenshots_sha must be 40 characters"; exit 1; }
+          [ -n "${NUM:-}" ] || { echo "screenshots_sha needs issue_number"; exit 1; }
+          [ "$(gh api "repos/$REPO/commits/$SHOTS" --jq .sha)" = "$SHOTS" ] || { echo "commit not found"; exit 1; }
+          echo "sha=$SHOTS" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: context
           path: context.txt
           retention-days: 1
 
-  review:
+  # Screenshot mode only. Reads the commit's app/ and the trusted capture
+  # script; runs no code from the commit.
+  source:
     needs: gather
+    if: needs.gather.outputs.shots_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch app source at the commit, and trusted capture script
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.workflow_sha }}
+          SHOTS: ${{ needs.gather.outputs.shots_sha }}
+        run: |
+          set -euo pipefail
+          for s in "$SHA" "$SHOTS"; do
+            case "$s" in *[!0-9a-f]*|'') echo "bad sha"; exit 1;; esac
+            [ "${#s}" -eq 40 ] || { echo "bad sha"; exit 1; }
+          done
+          mkdir -p out/src out/trusted
+          # Tarball (not checkout): no git, no persisted credentials, gitlinks omitted.
+          gh api "repos/$REPO/tarball/$SHOTS" > src.tgz
+          [ "$(stat -c %s src.tgz)" -lt 200000000 ] || { echo "tarball too large"; exit 1; }
+          tar -xzf src.tgz -C out/src --strip-components=1 --wildcards '*/app/*' \
+            --exclude='*/app/node_modules/*' --exclude='*/app/dist/*'
+          [ -f out/src/app/package-lock.json ] || { echo "no app/package-lock.json at $SHOTS"; exit 1; }
+          path=.github/scripts/gemini-capture.mjs
+          meta="$(gh api "repos/$REPO/contents/$path?ref=$SHA")"
+          [ "$(jq -r .type <<<"$meta")" = file ] && [ "$(jq -r .path <<<"$meta")" = "$path" ] || { echo "unexpected path"; exit 1; }
+          jq -r .content <<<"$meta" | base64 -d > out/trusted/gemini-capture.mjs
+          [ "$(git hash-object out/trusted/gemini-capture.mjs)" = "$(jq -r .sha <<<"$meta")" ] || { echo "blob sha mismatch"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: out/
+          retention-days: 1
+
+  # Builds and renders the commit's app. Holds no secrets and no token
+  # permissions, so code from the commit (npm, vite) has nothing to steal;
+  # its only output is images, which the review job treats as data.
+  capture:
+    needs: [gather, source]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source
+          path: work
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright (pinned) for the trusted script
+        run: |
+          set -euo pipefail
+          cd work/trusted
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          npx --no-install playwright install --with-deps chromium
+      - name: Build app at the commit (practice flag, no secrets)
+        env:
+          VITE_PRACTICE_WITH_JEREMIAH: 'true'
+        run: |
+          set -euo pipefail
+          cd work/src/app
+          npm ci --no-audit --no-fund --ignore-scripts
+          npm run build
+      - name: Capture screenshots
+        env:
+          SHOTS: ${{ needs.gather.outputs.shots_sha }}
+        run: node work/trusted/gemini-capture.mjs work/src/app/dist shots "$SHOTS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+          retention-days: 1
+          if-no-files-found: error
+
+  review:
+    needs: [gather, capture]
+    # Runs when capture succeeded, or was skipped (text-only path).
+    if: >-
+      always() && needs.gather.result == 'success' &&
+      (needs.capture.result == 'success' ||
+       (needs.capture.result == 'skipped' && needs.gather.outputs.shots_sha == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read         # no issues/PR write, no GitHub token passed to Gemini
     outputs:
-      summary: ${{ steps.gemini.outputs.summary }}
+      summary: ${{ steps.gemini.outputs.summary || steps.images.outputs.summary }}
+      views: ${{ steps.images.outputs.views }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: context
       - name: Load context
         id: load
+        if: needs.gather.outputs.shots_sha == ''
         run: |
           set -euo pipefail
           delim="CTX_$(openssl rand -hex 16)"   # unguessable, so issue text can't end the block
@@ -139,6 +260,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Run Gemini (no tools)
         id: gemini
+        if: needs.gather.outputs.shots_sha == ''
         uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
@@ -175,9 +297,50 @@ jobs:
             ${{ steps.load.outputs.text }}
             CONTEXT END
 
+      # ---- Screenshot mode ----
+      - name: Fetch trusted image scripts (workflow commit, blob-verified)
+        if: needs.gather.outputs.shots_sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}   # contents: read, this step only
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          case "$SHA" in *[!0-9a-f]*|'') echo "bad sha"; exit 1;; esac
+          [ "${#SHA}" -eq 40 ] || { echo "bad sha"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/trusted"
+          for name in gemini-capture.mjs gemini-images.mjs; do
+            path=.github/scripts/$name
+            meta="$(gh api "repos/$REPO/contents/$path?ref=$SHA")"
+            [ "$(jq -r .type <<<"$meta")" = file ] && [ "$(jq -r .path <<<"$meta")" = "$path" ] || { echo "unexpected path"; exit 1; }
+            jq -r .content <<<"$meta" | base64 -d > "$RUNNER_TEMP/trusted/$name"
+            [ "$(git hash-object "$RUNNER_TEMP/trusted/$name")" = "$(jq -r .sha <<<"$meta")" ] || { echo "blob sha mismatch"; exit 1; }
+          done
+      - uses: actions/download-artifact@v4
+        if: needs.gather.outputs.shots_sha != ''
+        with:
+          name: screenshots
+          path: shots
+      - name: Run Gemini with screenshots (REST, no tools)
+        id: images
+        if: needs.gather.outputs.shots_sha != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          SHOTS_SHA: ${{ needs.gather.outputs.shots_sha }}
+          TARGET_ID: ${{ needs.gather.outputs.target_id }}
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/trusted/gemini-images.mjs" shots
+          delim="OUT_$(openssl rand -hex 16)"
+          {
+            echo "summary<<$delim"; cat summary.md; echo; echo "$delim"
+            echo "views=$(cat views.txt)"
+          } >> "$GITHUB_OUTPUT"
+
   post:
     needs: [gather, review]
-    if: needs.gather.outputs.number != ''
+    if: always() && needs.review.result == 'success' && needs.gather.outputs.number != ''
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -212,6 +375,7 @@ jobs:
           NUM: ${{ needs.gather.outputs.number }}
           TARGET_ID: ${{ needs.gather.outputs.target_id }}
           SUMMARY: ${{ needs.review.outputs.summary }}
+          VIEWS: ${{ needs.review.outputs.views }}
         run: |
           set -euo pipefail
           node "$SCRIPT" validate   # exits 1 on wrong/missing ID; nothing posted

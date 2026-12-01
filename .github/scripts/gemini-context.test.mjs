@@ -152,9 +152,15 @@ test('workflow keeps the ping path, owner gate and no-tools settings', () => {
   assert.match(yml, /"tools": \{ "core": \[\] \}/);
   assert.match(yml, /node "\$SCRIPT" validate/);
   assert.doesNotMatch(yml, /\.\[-12:\]/);
-  // Gemini step gets no GitHub token
+  // Gemini steps get no GitHub token. In screenshot mode the review job's
+  // read-only token appears only in the trusted-script fetch step.
   const review = yml.slice(yml.indexOf('\n  review:'), yml.indexOf('\n  post:'));
-  assert.doesNotMatch(review, /GH_TOKEN|github\.token/);
+  const cli = review.slice(review.indexOf('- name: Run Gemini (no tools)'), review.indexOf('- name: Fetch trusted image scripts'));
+  const images = review.slice(review.indexOf('- name: Run Gemini with screenshots'));
+  assert.ok(cli.length > 100 && images.length > 100);
+  assert.doesNotMatch(cli, /GH_TOKEN|github\.token/);
+  assert.doesNotMatch(images, /GH_TOKEN|github\.token/);
+  assert.doesNotMatch(review.slice(0, review.indexOf('- name: Fetch trusted image scripts')), /GH_TOKEN|github\.token/);
 });
 
 test('workflow: least privilege, no checkout, verified script fetch, unambiguous prompt', () => {
