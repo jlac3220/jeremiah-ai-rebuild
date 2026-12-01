@@ -56,8 +56,7 @@ export default function StandardTopics({onStart,loadChapter=loadKjvChapter}){
        <blockquote>{shown.item.verses?shown.item.verses.map(v=><span key={v.verse}><sup>{v.verse}</sup>{v.text} </span>):shown.item.kjvText}</blockquote>
        {shown.item.passage&&<p className="pwj-voice-note">Jeremiah shows the reference and hints for this passage on screen; he does not speak them yet.</p>}
        <div className="pwj-actions">
-        <button type="button" className="pwj-primary" onClick={()=>onStart(shown.item,false)}>Practice this</button>
-        <button type="button" className="pwj-link" onClick={()=>onStart(shown.item,true)}>Practice by typing</button>
+        <button type="button" className="pwj-primary" onClick={()=>onStart(shown.item)}>Practice this</button>
        </div>
       </figure>}
      </div>}

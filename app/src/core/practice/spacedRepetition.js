@@ -11,7 +11,9 @@ export const emptyProgress=()=>({version:1,items:{}});
 export function applyOutcome(progress,itemId,outcome,now=Date.now()){
  const prev=progress.items[itemId]||{box:0,dueAt:now,attempts:0,exactCount:0};
  let box=prev.box;
- if(outcome.result==='exact')box=Math.min(BOX_INTERVAL_DAYS.length-1,box+(outcome.hints>0?0:1));
+ // Exact after a hint, or after reading the verse first ('Read before you
+ // try'), is aided recall: the box holds. Reading is never a lapse either.
+ if(outcome.result==='exact')box=Math.min(BOX_INTERVAL_DAYS.length-1,box+(outcome.hints>0||outcome.studied?0:1));
  else if(outcome.result==='learning')box=0;
  // 'unclear' and 'skipped' leave the schedule as it was: a recognizer doubt is not a lapse.
  const unchanged=outcome.result==='unclear'||outcome.result==='skipped';

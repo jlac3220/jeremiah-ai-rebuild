@@ -7,7 +7,13 @@
 //             then dispatch SPOKEN. turn.then says what follows.
 //  'listen' - open the microphone for ONE utterance (or accept typed text),
 //             then dispatch HEARD or NO_SPEECH.
-//  'idle'   - nothing to do (not started, paused, stopped or done).
+//  'idle'   - nothing to do (not started, paused, studying, stopped or done).
+// 'Read before you try' (STUDY): the learner may open the verse text at any
+// point of an item. It is study support, never a graded attempt: nothing is
+// checked, the item does not advance, and silence counters reset. The item is
+// marked `studied`, so an exact recall after reading is recorded as aided
+// (outcome.studied) and never as unaided recall. RECALL hides the text and
+// Jeremiah gives the same reference again.
 // Jeremiah always finishes speaking before the microphone opens: Bluetooth
 // earbuds switch to the low-quality call profile while the mic is open.
 import {checkRecall} from './speechAmbiguity.js';
@@ -22,7 +28,7 @@ const IDLE=Object.freeze({kind:'idle'});
 
 export function createSession(items,{welcome=true}={}){
  return {phase:'ready',items,index:0,hintLevel:0,clarified:false,silentTurns:0,muted:false,
-  lastCheck:null,outcomes:{},turn:IDLE,welcome};
+  lastCheck:null,outcomes:{},turn:IDLE,welcome,studied:false};
 }
 
 const current=s=>s.items[s.index];
@@ -34,9 +40,9 @@ function hintLines(item,level,missedPhrase){
 }
 
 function finishItem(s,outcome,lines){
- const outcomes={...s.outcomes,[current(s).id]:outcome};
+ const outcomes={...s.outcomes,[current(s).id]:s.studied?{...outcome,studied:true}:outcome};
  const index=s.index+1;
- const base={...s,outcomes,index,hintLevel:0,clarified:false,silentTurns:0};
+ const base={...s,outcomes,index,hintLevel:0,clarified:false,silentTurns:0,studied:false};
  if(index>=s.items.length)return {...base,phase:'finishing',turn:speak([...lines,FIXED_LINES.done],'end')};
  return {...base,phase:'speaking',turn:speak([...lines,promptLine(s.items[index])],'listen')};
 }
@@ -84,8 +90,14 @@ export function reduceSession(s,event){
  case 'RESUME':
   if(s.phase!=='paused')return s;
   return {...s,silentTurns:0,phase:'speaking',turn:speak([promptLine(current(s))],'listen')};
- case 'SKIP':
+ case 'STUDY':
   if(!['speaking','listening','paused'].includes(s.phase))return s;
+  return {...s,phase:'studying',studied:true,silentTurns:0,turn:IDLE};
+ case 'RECALL':
+  if(s.phase!=='studying')return s;
+  return {...s,silentTurns:0,phase:'speaking',turn:speak([promptLine(current(s))],'listen')};
+ case 'SKIP':
+  if(!['speaking','listening','paused','studying'].includes(s.phase))return s;
   return finishItem(s,{result:'skipped',hints:s.hintLevel},[]);
  case 'STOP':
   return {...s,phase:'stopped',turn:IDLE};

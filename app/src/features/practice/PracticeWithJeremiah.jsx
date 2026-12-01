@@ -1,11 +1,12 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {flushSync} from 'react-dom';
 import './PracticeWithJeremiah.css';
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../../core/practice/og1Practice.js';
 import {createPracticeController} from '../../core/practice/practiceController.js';
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
-import {FIXED_LINES,promptLine} from '../../core/practice/practiceLines.js';
+import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceLines.js';
 import PassagePicker from './PassagePicker.jsx';
 import StandardTopics from './StandardTopics.jsx';
 import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
@@ -138,6 +139,11 @@ export default function PracticeWithJeremiah(){
  const clipsRef=useRef(null);
  const clipCacheRef=useRef(null);
  const [playback,setPlayback]=useState('idle'); // Ash clip: idle | preparing | speaking | text
+ const playerRef=useRef(null);
+ const clipUrlsRef=useRef(null); // resolved Map of static clips, once loaded
+ const studyAbortRef=useRef(null);
+ const typedRef=useRef(null);
+ const [studyAudio,setStudyAudio]=useState('idle');
  const flags=useMemo(()=>practiceFlags(),[]);
  const t0Ref=useRef(0);
  const listenedRef=useRef(false);
@@ -152,6 +158,7 @@ export default function PracticeWithJeremiah(){
  const todayTopic=useMemo(()=>today&&topicOfItem(today),[today]);
  const todayLabel=useMemo(()=>new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}),[]);
 
+ const stopStudyAudio=()=>{studyAbortRef.current?.abort();studyAbortRef.current=null;};
  const releaseWake=()=>{try{wakeRef.current?.release();}catch{/* ignore */}wakeRef.current=null;};
  const releaseAudioSession=()=>{audioSessionRef.current?.release();audioSessionRef.current=null;};
  const releaseMic=()=>{captureRef.current?.close();captureRef.current=null;};
@@ -166,17 +173,22 @@ export default function PracticeWithJeremiah(){
   void captureRef.current.open();
  },[addDiag]);
 
- const start=useCallback(async(forceTyping=false,chosen=null)=>{
+ // One way in: every session starts with voice. Typing is a choice inside the
+ // session (the keyboard toggle), or the fallback when voice cannot work here.
+ const start=useCallback(async(chosen=null)=>{
   // Must run synchronously in the tap, before any await: unlocks sound on phones.
   const player=primeAudio();
-  controllerRef.current?.stop();
-  const usePersistent=persistent&&!forceTyping;
-  setVoiceStatus(null);setDiag([]);setStage(null);setScreen('home');t0Ref.current=Date.now();listenedRef.current=false;
+  playerRef.current=player;
+  stopStudyAudio();
+  const previous=controllerRef.current;controllerRef.current=null;previous?.stop();
+  const usePersistent=persistent;
+  setVoiceStatus(null);setDiag([]);setStage(null);setTyped('');setScreen('home');t0Ref.current=Date.now();listenedRef.current=false;
   // The persistent path keeps the spike's exact setup: no audio-session hold.
-  if(usePersistent)openMic();else{releaseMic();if(!forceTyping)holdAudioSession();}
+  if(usePersistent)openMic();else{releaseMic();holdAudioSession();}
   // Static pre-generated clips, when present (no server or keys needed).
   clipsRef.current||=loadPracticeClipUrls(OG1_PRACTICE_LINES);
   const clipUrls=await clipsRef.current;
+  clipUrlsRef.current=clipUrls;
   // Authored clips are fetched into memory ahead of time: the lines of each
   // turn as soon as it starts, so the next line is ready while one plays.
   clipCacheRef.current||=createClipCache();
@@ -192,7 +204,7 @@ export default function PracticeWithJeremiah(){
   setPlayback('idle');
   // The welcome clip starts loading now, alongside the speech-mode and wake-lock checks.
   if(clipUrls.get(FIXED_LINES.welcome))void cache.load(clipUrls.get(FIXED_LINES.welcome));
-  const mode=forceTyping?'typing':usePersistent?'persistent':await practiceSpeechMode();
+  const mode=usePersistent?'persistent':await practiceSpeechMode();
   setSpeechMode(mode);
   let latest=loadProgress(storage());
   const controller=createPracticeController({
@@ -207,7 +219,9 @@ export default function PracticeWithJeremiah(){
     return opts=>listen(opts).then(heard=>{listenedRef.current=true;return heard;});
    })(),
    listenGapMs:LISTEN_GAP_MS,
-   onChange:v=>{warmTurn(v);setView(v);},
+   // A replaced session's last update (its STOP) must not reach the page: it
+   // would release the microphone this new session just opened in the tap.
+   onChange:v=>{if(controllerRef.current!==controller)return;warmTurn(v);setView(v);},
    // A chosen passage is practice only: it never changes the lesson schedule.
    onOutcome:(id,outcome)=>{if(chosen)return;latest=applyOutcome(latest,id,outcome);saveProgress(storage(),latest);setProgress(latest);},
   });
@@ -228,7 +242,7 @@ export default function PracticeWithJeremiah(){
  },[consent]);
 
  useEffect(()=>{
-  const unbind=bindMediaSession({onPause:()=>controllerRef.current?.pause(),onResume:()=>{if(persistent)openMic();else holdAudioSession();controllerRef.current?.resume();}});
+  const unbind=bindMediaSession({onPause:()=>controllerRef.current?.pause(),onResume:()=>{const ctl=controllerRef.current;if(ctl?.inputMode!=='typing'){if(persistent)openMic();else holdAudioSession();}ctl?.resume();}});
   // Leaving the page stops practice: the microphone never stays open in the background.
   const onHidden=()=>{if(document.hidden){controllerRef.current?.pause();releaseMic();}};
   const onPageHide=()=>releaseMic();
@@ -239,9 +253,14 @@ export default function PracticeWithJeremiah(){
 
  const phase=view?.state.phase||'ready';
  useEffect(()=>{
+  if(phase!=='studying')stopStudyAudio();
   if(['done','stopped'].includes(phase)){releaseWake();releaseAudioSession();releaseMic();}
-  else if(phase==='paused'){releaseAudioSession();releaseMic();}
+  else if(phase==='paused'||phase==='studying'){releaseAudioSession();releaseMic();}
  },[phase]);
+ // While typing, the microphone is never open, including after an automatic
+ // fallback to typing; a "checking your words" state from a dropped recording clears.
+ const inputMode=view?.inputMode;
+ useEffect(()=>{if(inputMode==='typing'){releaseMic();setStage(null);}},[inputMode]);
 
  const saveConsent=(key,set)=>c=>{try{storage()?.setItem(key,JSON.stringify(c));}catch{/* optional */}set(c);};
  if(!consent)return <Shell><ConsentGate onAccept={saveConsent(CONSENT_KEY,setConsent)}/></Shell>;
@@ -257,14 +276,46 @@ export default function PracticeWithJeremiah(){
  const voiceProblem=view&&voiceProblemText({voice:voiceStatus,error:view.voiceError,tap});
  const check=<VoiceCheck mode={speechMode} voice={voiceStatus} error={view?.voiceError} muted={s?.muted} tap={tap} diag={diag} session={sessionType} flags={flags.label}/>;
 
+ // Keyboard toggle (in the answer area). Both run inside the tap: the text
+ // field is rendered and focused at once so phones raise the keyboard, and
+ // voice re-opens the microphone before anything is awaited.
+ const toTyping=()=>{
+  flushSync(()=>{setStage(null);c?.useTyping();});
+  releaseMic();
+  try{typedRef.current?.focus();}catch{/* optional */}
+ };
+ const toVoice=()=>{
+  if(speechMode==='persistent')openMic();else holdAudioSession();
+  c?.useVoice();
+ };
+ // 'Read before you try'.
+ const openStudy=()=>{setStage(null);c?.study();};
+ const closeStudy=()=>{
+  stopStudyAudio();
+  if(view?.inputMode!=='typing'){if(speechMode==='persistent')openMic();else holdAudioSession();}
+  c?.recall();
+ };
+ const studyClip=item&&clipUrlsRef.current?.get?.(hintFullLine(item));
+ const playStudy=()=>{
+  if(!studyClip)return;
+  stopStudyAudio();
+  const ac=new AbortController();studyAbortRef.current=ac;
+  // Only the existing recorded clip: no narration request, no new audio.
+  const say=createAshSpeaker({player:playerRef.current,clipUrls:clipUrlsRef.current,cache:clipCacheRef.current,textOnly:()=>true,onPlayback:p=>setStudyAudio(p==='idle'?'idle':'playing'),onDiag:addDiag});
+  void say(hintFullLine(item),{signal:ac.signal});
+ };
+
  if(screen==='picker'&&!active)return <Shell>
-  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,forceTyping,picked)=>{setPassage(chosen);setPickerState(picked);start(forceTyping,chosen);}}/>
+  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,picked)=>{setPassage(chosen);setPickerState(picked);start(chosen);}}/>
  </Shell>;
 
  if(active&&item){
   // One calm state for the learner: speaking, listening, thinking, or waiting.
   // "Speaking" only once Jeremiah's sound has actually begun; before that a quiet "preparing".
-  const mood=phase==='paused'?'paused':phase==='listening'?(stage==='thinking'?'thinking':typing?'typing':tap?'tap':'listening'):s.muted||playback==='text'?'reading':playback==='speaking'?'speaking':'preparing';
+  const studying=phase==='studying';
+  const canStudy=['speaking','listening','paused'].includes(phase);
+  const voiceAvailable=speechMode&&speechMode!=='typing';
+  const mood=phase==='paused'?'paused':studying?'studying':phase==='listening'?(stage==='thinking'?'thinking':typing?'typing':tap?'tap':'listening'):s.muted||playback==='text'?'reading':playback==='speaking'?'speaking':'preparing';
   const captions=view.captions||[];
   const said=captions[captions.length-1];
   return <Shell compact>
@@ -274,23 +325,40 @@ export default function PracticeWithJeremiah(){
     <div className="pwj-presence" aria-hidden="true"><span className="pwj-orb"><BrandFlame/></span><span className="pwj-ring"/><span className="pwj-ring pwj-ring-2"/></div>
     <p className="pwj-mood" role="status">{MOOD[mood]}</p>
     {item.passage&&<p className="pwj-voice-note">For this passage the reference and hints are shown, not spoken.</p>}
+    {canStudy&&<button type="button" className="pwj-study-open" onClick={openStudy}><Icon name="book"/>Read before you try</button>}
+    {studying?<section className="pwj-study" aria-labelledby="pwj-study-ref">
+     <p className="pwj-eyebrow">Read at your own pace · KJV</p>
+     <h3 id="pwj-study-ref">{item.reference}{item.excerpt&&<small> lesson excerpt</small>}</h3>
+     <blockquote className="pwj-study-text">{item.kjvText}</blockquote>
+     {studyClip&&<button type="button" className="pwj-quiet pwj-study-listen" onClick={studyAudio==='playing'?()=>{stopStudyAudio();setStudyAudio('idle');}:playStudy} aria-pressed={studyAudio==='playing'}><Icon name={studyAudio==='playing'?'stop':'sound'}/>{studyAudio==='playing'?'Stop listening':'Listen to Jeremiah read it'}</button>}
+     <button type="button" className="pwj-primary" onClick={closeStudy}>Hide the verse and try</button>
+     <p className="pwj-sub">Reading first is fine. It is not counted as a missed try.</p>
+    </section>:<>
     {said&&<blockquote className="pwj-said" aria-label="Jeremiah said">{said}</blockquote>}
     {captions.length>1&&<details className="pwj-earlier"><summary>Earlier lines</summary><ol>{captions.slice(0,-1).map((line,i)=><li key={i}>{line}</li>)}</ol></details>}
     {s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff"><span>Listen for</span> {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`“${d.expected}” (missing)`:`“${d.given}” (extra)`).join(' · ')}</p>}
     {voiceProblem&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
-    {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>c?.listenNow()}>Tap, then say it</button>}
-    {typing&&phase==='listening'&&<form className="pwj-type" onSubmit={e=>{e.preventDefault();if(c?.submitTyped(typed))setTyped('');}}>
-     <label htmlFor="pwj-typed">Type it from memory</label>
-     <textarea id="pwj-typed" rows={4} value={typed} onChange={e=>setTyped(e.target.value)} autoComplete="off" spellCheck={false}/>
-     <button type="submit" className="pwj-primary">Check</button>
-    </form>}
-    {speechMode==='persistent'&&!typing&&!tap&&phase==='listening'&&stage!=='thinking'&&<button type="button" className="pwj-link pwj-finished" onClick={()=>captureRef.current?.finishTurn()}>Finished speaking</button>}
+    <div className="pwj-answer-area">
+     {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>c?.listenNow()}>Tap, then say it</button>}
+     {typing&&phase!=='paused'&&<form className="pwj-type" onSubmit={e=>{e.preventDefault();if(c?.submitTyped(typed))setTyped('');}}>
+      <label htmlFor="pwj-typed">{phase==='listening'?'Type it from memory':'Type it from memory when Jeremiah finishes'}</label>
+      <textarea id="pwj-typed" ref={typedRef} rows={4} value={typed} onChange={e=>setTyped(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="sentences" spellCheck={false} enterKeyHint="done"/>
+      <div className="pwj-type-row">
+       <button type="submit" className="pwj-primary" disabled={phase!=='listening'}>Check</button>
+       {voiceAvailable&&<button type="button" className="pwj-mode-toggle" onClick={toVoice} aria-label="Answer by voice instead"><Icon name="mic"/>{view.voiceError?'Try voice again':'Use voice'}</button>}
+      </div>
+     </form>}
+     {!typing&&<div className="pwj-voice-row">
+      {speechMode==='persistent'&&!tap&&phase==='listening'&&stage!=='thinking'&&<button type="button" className="pwj-link pwj-finished" onClick={()=>captureRef.current?.finishTurn()}>Finished speaking</button>}
+      <button type="button" className="pwj-mode-toggle" onClick={toTyping} aria-label="Type your answer instead"><Icon name="keys"/>Type instead</button>
+     </div>}
+    </div>
+    </>}
    </section>
    <nav className="pwj-dock" aria-label="Practice controls">
     {phase==='paused'?<button type="button" className="pwj-dock-main" onClick={()=>{if(view?.inputMode!=='typing'){if(speechMode==='persistent')openMic();else holdAudioSession();}c?.resume();}}><Icon name="play"/>Resume</button>:<button type="button" className="pwj-dock-main" onClick={()=>c?.pause()}><Icon name="pause"/>Pause</button>}
     <button type="button" onClick={()=>c?.skip()}><Icon name="skip"/>Skip</button>
     <button type="button" onClick={()=>s.muted?c?.unmute():c?.mute()} aria-pressed={s.muted}><Icon name={s.muted?'muted':'sound'}/>{s.muted?'Unmute':'Mute'}</button>
-    {speechMode!=='typing'&&<button type="button" onClick={()=>typing?c?.useVoice():c?.useTyping()}><Icon name={typing?'mic':'keys'}/>{typing?(view.voiceError?'Try voice':'Voice'):'Type'}</button>}
     <button type="button" className="pwj-dock-stop" onClick={()=>c?.stop()}><Icon name="stop"/>Stop</button>
    </nav>
    {check}
@@ -311,8 +379,7 @@ export default function PracticeWithJeremiah(){
    <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
    {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
    <div className="pwj-actions">
-    <button type="button" className="pwj-primary" onClick={()=>{setPassage(today);start(false,today);}}>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}</button>
-    <button type="button" className="pwj-link" onClick={()=>{setPassage(today);start(true,today);}}>Practice by typing</button>
+    <button type="button" className="pwj-primary" onClick={()=>{setPassage(today);start(today);}}>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}</button>
    </div>
   </article>
 
@@ -321,8 +388,7 @@ export default function PracticeWithJeremiah(){
    <h2>{passage.reference}</h2>
    <blockquote className="pwj-mini">{passage.kjvText}</blockquote>
    <div className="pwj-actions">
-    <button type="button" className="pwj-quiet" onClick={()=>start(false,passage)}>Practice this again</button>
-    <button type="button" className="pwj-link" onClick={()=>start(true,passage)}>Practice by typing</button>
+    <button type="button" className="pwj-quiet" onClick={()=>start(passage)}>Practice this again</button>
    </div>
   </article>}
 
@@ -330,19 +396,18 @@ export default function PracticeWithJeremiah(){
    <p className="pwj-eyebrow">From your lesson · OG.1 · due for review</p>
    <p className="pwj-sub">{round.map(i=>i.reference).join(' · ')}</p>
    <div className="pwj-actions">
-    <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);start(false,null);}}>Review lesson verses</button>
-    <button type="button" className="pwj-link" onClick={()=>{setPassage(null);start(true,null);}}>By typing</button>
+    <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);start(null);}}>Review lesson verses</button>
    </div>
   </article>}
 
-  <StandardTopics onStart={(chosen,forceTyping)=>{setPassage(chosen);start(forceTyping,chosen);}}/>
+  <StandardTopics onStart={chosen=>{setPassage(chosen);start(chosen);}}/>
 
   <div className="pwj-own">
    <button type="button" className="pwj-quiet" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
    <p className="pwj-sub">Any book, chapter and verses of the KJV.</p>
   </div>
 
-  <p className="pwj-note">Keep this screen on and the page open. Jeremiah speaks first, then listens. With earbuds, wait for Jeremiah to finish before you speak.</p>
+  <p className="pwj-note">Keep this screen on and the page open. Jeremiah speaks first, then listens. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
   {view&&check}
   <footer className="pwj-foot">
    <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
@@ -352,7 +417,7 @@ export default function PracticeWithJeremiah(){
 
 const MOOD={
  speaking:'Jeremiah is speaking',preparing:'Jeremiah is about to speak…',reading:'Jeremiah’s words are on screen',listening:'Your turn — say it',thinking:'Checking your words…',
- typing:'Your turn — type it',tap:'Your turn — tap, then speak',paused:'Paused',
+ typing:'Your turn — type it',tap:'Your turn — tap, then speak',paused:'Paused',studying:'Read before you try',
 };
 
 // A short, plain sentence when voice needs the learner's help. Details stay in the voice check.
@@ -367,6 +432,7 @@ const ICONS={
  sound:'M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7',muted:'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6',
  mic:'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
  keys:'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8',stop:'M7 7h10v10H7z',
+ book:'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7',
 };
 function Icon({name}){
  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d={ICONS[name]}/></svg>;

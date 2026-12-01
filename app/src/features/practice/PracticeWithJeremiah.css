@@ -161,3 +161,22 @@
 .pwj-stage .pwj-voice-note{color:inherit;opacity:.8;text-align:center}
 .pwj-own{margin:18px 0;text-align:center}
 .pwj-own .pwj-quiet{width:100%}
+
+/* One answer area: voice by default, a quiet keyboard toggle, the same field
+   for typed answers and for the fallback when voice cannot work. */
+.pwj-answer-area{margin-top:12px}
+.pwj-voice-row,.pwj-type-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px}
+.pwj-type-row{justify-content:space-between;margin-top:10px}
+.pwj .pwj-mode-toggle{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid var(--pwj-line);border-radius:999px;background:var(--pwj-accent-soft);color:var(--pwj-accent);font-weight:700;font-size:.95rem}
+.pwj .pwj-mode-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj .pwj-primary:disabled{opacity:.55}
+
+/* Read before you try: optional study support, never a graded step. */
+.pwj .pwj-study-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:4px auto 0;padding:6px 12px;border:0;background:none;color:var(--pwj-accent);font-weight:700;font-size:.95rem;text-decoration:underline;text-underline-offset:3px}
+.pwj .pwj-study-open svg,.pwj .pwj-study-listen svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj-study{margin-top:12px;padding:18px 16px;border-radius:20px;background:var(--pwj-accent-soft);border:1px solid var(--pwj-line);text-align:left;display:grid;gap:12px}
+.pwj-study h3{margin:0;font:840 1.25rem/1.2 var(--font-display);letter-spacing:-.03em}
+.pwj-study h3 small{font:600 .8rem/1 var(--font-body);color:var(--pwj-muted)}
+.pwj-study-text{margin:0;padding:14px 16px;border-radius:14px;background:var(--pwj-card);font:1.18rem/1.75 var(--pwj-scripture);color:var(--pwj-ink);max-height:52vh;overflow:auto}
+.pwj .pwj-study-listen{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.pwj-study .pwj-sub{margin:0;font-size:.9rem;text-align:center}

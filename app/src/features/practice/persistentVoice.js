@@ -124,6 +124,9 @@ export function createCaptureListener({capture,transcriber,onDiag=()=>{},onStage
   try{onStage('thinking');}catch{/* optional */}
   let out;
   try{out=await transcriber.transcribe(got.blob,{ms:got.ms,mime:got.mime});}finally{try{onStage(null);}catch{/* optional */}}
+  // The learner switched to typing, opened the verse, paused or stopped while
+  // the words were on their way: the late result is dropped, never graded.
+  if(signal?.aborted){diag('done stale-dropped');return {noSpeech:true,cancelled:true};}
   if(out.error){diag('done '+out.error+(out.status?' status='+out.status+' reason='+(out.reason||'-'):''));return {error:out.error};}
   const text=out.text.trim();
   diag('done '+(text?'words':'no-speech'));

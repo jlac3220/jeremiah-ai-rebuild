@@ -109,7 +109,24 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
   skip(){interrupt();dispatch({type:'SKIP'});void run();},
   mute(){dispatch({type:'MUTE'});cancelIo();},
   unmute(){dispatch({type:'UNMUTE'});},
-  useTyping(){if(inputMode==='typing')return;interrupt();inputMode='typing';if(state.phase==='paused')dispatch({type:'RESUME'});else publish();void run();},
+  // Switching to typing never submits, grades or advances. During Jeremiah's
+  // line the line keeps playing and the session simply waits for typed text
+  // at the next listen turn; during a listen turn the open recording or
+  // recognition is cancelled and its late result is discarded (generation).
+  // Typing stays on for later turns until the learner chooses voice.
+  useTyping(){
+   if(inputMode==='typing')return;
+   inputMode='typing';
+   if(state.phase==='paused'){interrupt();dispatch({type:'RESUME'});void run();return;} // choosing to type is choosing to go on
+   if(state.turn.kind==='listen'){interrupt();voiceError=null;}
+   publish();
+  },
+  // 'Read before you try': cancels any clip or capture (late results are
+  // discarded) and shows the verse. Nothing is graded or advanced.
+  study(){if(!['speaking','listening','paused'].includes(state.phase))return false;interrupt();dispatch({type:'STUDY'});return true;},
+  // Hides the verse; Jeremiah gives the same reference again, then listens
+  // (or waits for typed text).
+  recall(){if(state.phase!=='studying')return false;interrupt();dispatch({type:'RECALL'});void run();return true;},
   // Call directly from a click: listen() (and so recognition.start()) runs
   // synchronously inside the tap, which browsers like iOS Safari require.
   listenNow(){
@@ -118,9 +135,10 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
    return true;
   },
   // "Try voice again": also called from a click, so the first listen starts inside the tap.
+  // During Jeremiah's line the running loop listens when the line ends.
   useVoice(){if(inputMode==='voice')return;inputMode='voice';voiceError=null;publish();if(state.turn.kind==='listen'&&state.phase==='listening')listenInTap();},
   submitTyped(text){
-   if(state.turn.kind!=='listen')return false;
+   if(state.turn.kind!=='listen'||state.phase!=='listening')return false;
    interrupt();
    if(!String(text||'').trim())dispatch({type:'NO_SPEECH'});
    else dispatch({type:'HEARD',transcript:text,source:'typed'});
