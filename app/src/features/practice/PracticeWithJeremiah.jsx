@@ -13,6 +13,7 @@ import StandardTopics from './StandardTopics.jsx';
 import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo.jsx';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
+import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
 
 // Pause between the end of a clip and opening the microphone on its own.
@@ -68,6 +69,7 @@ const VOICE_STATUS={
 };
 
 function VoiceCheck({mode,voice,error,muted,tap,diag=[],session,flags}){
+ const micText=error==='not-allowed'&&mode==='persistent'?'The microphone was not allowed, so Jeremiah will not ask again by himself. '+micHelp()+' Or type instead.':null;
  if(!mode)return null;
  const problem=Boolean(error)||['blocked','unavailable','unsupported'].includes(voice)||mode==='typing';
  // Collapsed by default: owner diagnostics stay one tap away, out of the learner's way.
@@ -75,7 +77,7 @@ function VoiceCheck({mode,voice,error,muted,tap,diag=[],session,flags}){
   <summary className="pwj-check-title">Voice check{problem?' · needs attention':''}</summary>
   <ul>
    <li>{SPEECH_MODE[mode]||SPEECH_MODE.typing}</li>
-   {error&&<li>{tap?'The browser would not start the microphone by itself. Tap “Answer” each time, then speak. If that fails too, allow the microphone for this site.':LISTEN_ERROR[error]||`Listening stopped (${error}). Tap “Try voice again”, or type.`}</li>}
+   {error&&<li>{micText||(tap?'The browser would not start the microphone by itself. Tap “Answer” each time, then speak. If that fails too, allow the microphone for this site.':LISTEN_ERROR[error]||`Listening stopped (${error}). Tap “Try voice again”, or type.`)}</li>}
    <li>{muted?'Jeremiah’s voice: muted.':VOICE_STATUS[voice]||'Jeremiah’s voice: waiting for the first line.'}</li>
   </ul>
   {diag.length>0&&<details className="pwj-diag"><summary>Technical details (event names and timings only, no words)</summary>
@@ -126,7 +128,8 @@ export default function PracticeWithJeremiah(){
  const [consent,setConsent]=useState(readConsent);
  const persistent=useMemo(()=>persistentMicWanted(),[]);
  const [uploadConsent,setUploadConsent]=useState(readUploadConsent);
- const captureRef=useRef(null);
+ const micPermRef=useRef('unknown');
+ const micRef=useRef(null);
  const [progress,setProgress]=useState(()=>loadProgress(storage()));
  const [ledger,setLedger]=useState(()=>loadLedger(storage()));
  // Blind Test: the round being tested (null for ordinary practice).
@@ -165,17 +168,19 @@ export default function PracticeWithJeremiah(){
  const stopStudyAudio=()=>{studyAbortRef.current?.abort();studyAbortRef.current=null;};
  const releaseWake=()=>{try{wakeRef.current?.release();}catch{/* ignore */}wakeRef.current=null;};
  const releaseAudioSession=()=>{audioSessionRef.current?.release();audioSessionRef.current=null;};
- const releaseMic=()=>{captureRef.current?.close();captureRef.current=null;};
+ // See micSession.js: one stream per session, suspended (no audio) while not
+ // listening, released on leaving; the browser is asked only from a voice tap.
+ const mic=()=>micRef.current||=createMicSession({createCapture:()=>createWebVoiceCapture({onDiag:line=>addDiagRef.current(line)}),permissionState:()=>micPermRef.current,onDiag:line=>addDiagRef.current(line)});
+ const releaseMic=()=>micRef.current?.release();
+ const suspendMic=()=>micRef.current?.suspend();
  const holdAudioSession=()=>{if(practiceFlags().sessionOff)return;if(!audioSessionRef.current){audioSessionRef.current=holdPracticeAudioSession();setSessionType(audioSessionRef.current.type);}};
  // Every line carries @ms since Start, so clip and listening events share one timeline.
  const addDiag=useCallback(line=>{const at=Date.now()-t0Ref.current;setDiag(list=>[...list,`${line} @${at}`].slice(-DIAG_LINES));},[]);
+ const addDiagRef=useRef(addDiag);
 
- // Opens the persistent microphone. Call synchronously inside a tap.
- const openMic=useCallback(()=>{
-  releaseMic();
-  captureRef.current=createWebVoiceCapture({onDiag:addDiag});
-  void captureRef.current.open();
- },[addDiag]);
+ // Opens (or re-enables) the persistent microphone. Call synchronously inside
+ // a tap. retry: an explicit Start or "Try voice again" may re-ask after a denial.
+ const openMic=useCallback((opts)=>{mic().acquire(opts);},[]);
 
  // One way in: every session starts with voice. Typing is a choice inside the
  // session (the keyboard toggle), or the fallback when voice cannot work here.
@@ -193,7 +198,7 @@ export default function PracticeWithJeremiah(){
   setBlindRun(blind?blindItems:null);
   setVoiceStatus(null);setDiag([]);setStage(null);setTyped('');setScreen('home');t0Ref.current=Date.now();listenedRef.current=false;
   // The persistent path keeps the spike's exact setup: no audio-session hold.
-  if(usePersistent)openMic();else{releaseMic();holdAudioSession();}
+  if(usePersistent)openMic({retry:true});else{releaseMic();holdAudioSession();}
   // Static pre-generated clips, when present (no server or keys needed).
   clipsRef.current||=loadPracticeClipUrls(OG1_PRACTICE_LINES);
   const clipUrls=await clipsRef.current;
@@ -224,7 +229,7 @@ export default function PracticeWithJeremiah(){
    speak:createAshSpeaker({player,onStatus:setVoiceStatus,clipUrls,onDiag:addDiag,skipClip:()=>flags.noClip&&listenedRef.current,textOnly:line=>!LESSON_LINES.has(line),onPlayback:setPlayback,cache}),
    listen:usePersistent?createCaptureListener({
     // Delegates to the current capture, which Resume re-opens inside its tap.
-    capture:{open:()=>captureRef.current?captureRef.current.open():Promise.resolve({error:'not-capturing'}),recordTurn:o=>captureRef.current?captureRef.current.recordTurn(o):Promise.resolve({error:'not-capturing'})},
+    capture:{open:()=>micRef.current?.capture?micRef.current.capture.open():Promise.resolve({error:'not-capturing'}),recordTurn:o=>micRef.current?.capture?micRef.current.capture.recordTurn(o):Promise.resolve({error:'not-capturing'})},
     transcriber:createServerTranscriber(),onDiag:addDiag,onStage:setStage,
    }):(()=>{
     const listen=createUtteranceListener({mode,onDiag:addDiag,sessionType:()=>{try{return navigator.audioSession?.type||null;}catch{return null;}}});
@@ -260,6 +265,10 @@ export default function PracticeWithJeremiah(){
   void clipsRef.current.then(urls=>{const u=urls.get(FIXED_LINES.welcome);if(u)void cache.load(u);});
  },[consent]);
 
+ // Reads the browser's microphone permission (never prompts) so a blocked
+ // microphone is not requested again; nothing stored here counts as permission.
+ useEffect(()=>watchMicPermission(state=>{micPermRef.current=state;}),[]);
+
  useEffect(()=>{
   const unbind=bindMediaSession({onPause:()=>controllerRef.current?.pause(),onResume:()=>{const ctl=controllerRef.current;if(ctl?.inputMode!=='typing'){if(persistent)openMic();else holdAudioSession();}ctl?.resume();}});
   // Leaving the page stops practice: the microphone never stays open in the background.
@@ -274,12 +283,12 @@ export default function PracticeWithJeremiah(){
  useEffect(()=>{
   if(phase!=='studying')stopStudyAudio();
   if(['done','stopped'].includes(phase)){releaseWake();releaseAudioSession();releaseMic();}
-  else if(phase==='paused'||phase==='studying'){releaseAudioSession();releaseMic();}
+  else if(phase==='paused'||phase==='studying'){releaseAudioSession();suspendMic();}
  },[phase]);
  // While typing, the microphone is never open, including after an automatic
  // fallback to typing; a "checking your words" state from a dropped recording clears.
  const inputMode=view?.inputMode;
- useEffect(()=>{if(inputMode==='typing'){releaseMic();setStage(null);}},[inputMode]);
+ useEffect(()=>{if(inputMode==='typing'){suspendMic();setStage(null);}},[inputMode]);
 
  const saveConsent=(key,set)=>c=>{try{storage()?.setItem(key,JSON.stringify(c));}catch{/* optional */}set(c);};
  if(!consent)return <Shell><ConsentGate onAccept={saveConsent(CONSENT_KEY,setConsent)}/></Shell>;
@@ -300,11 +309,11 @@ export default function PracticeWithJeremiah(){
  // voice re-opens the microphone before anything is awaited.
  const toTyping=()=>{
   flushSync(()=>{setStage(null);c?.useTyping();});
-  releaseMic();
+  suspendMic();
   try{typedRef.current?.focus();}catch{/* optional */}
  };
  const toVoice=()=>{
-  if(speechMode==='persistent')openMic();else holdAudioSession();
+  if(speechMode==='persistent')openMic({retry:true});else holdAudioSession();
   c?.useVoice();
  };
  // 'Read before you try'.
@@ -360,7 +369,7 @@ export default function PracticeWithJeremiah(){
     {!blind&&s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff"><span>Listen for</span> {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`“${d.expected}” (missing)`:`“${d.given}” (extra)`).join(' · ')}</p>}
     {voiceProblem&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
     <div className="pwj-answer-area">
-     {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>c?.listenNow()}>Tap, then say it</button>}
+     {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>{if(speechMode==='persistent')openMic();c?.listenNow();}}>Tap, then say it</button>}
      {typing&&phase!=='paused'&&<form className="pwj-type" onSubmit={e=>{e.preventDefault();if(c?.submitTyped(typed))setTyped('');}}>
       <label htmlFor="pwj-typed">{phase==='listening'?'Type it from memory':'Type it from memory when Jeremiah finishes'}</label>
       <textarea id="pwj-typed" ref={typedRef} rows={4} value={typed} onChange={e=>setTyped(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="sentences" spellCheck={false} enterKeyHint="done"/>
@@ -370,7 +379,7 @@ export default function PracticeWithJeremiah(){
       </div>
      </form>}
      {!typing&&<div className="pwj-voice-row">
-      {speechMode==='persistent'&&!tap&&phase==='listening'&&stage!=='thinking'&&<button type="button" className="pwj-link pwj-finished" onClick={()=>captureRef.current?.finishTurn()}>Finished speaking</button>}
+      {speechMode==='persistent'&&!tap&&phase==='listening'&&stage!=='thinking'&&<button type="button" className="pwj-link pwj-finished" onClick={()=>micRef.current?.capture?.finishTurn()}>Finished speaking</button>}
       <button type="button" className="pwj-mode-toggle" onClick={toTyping} aria-label="Type your answer instead"><Icon name="keys"/>Type instead</button>
      </div>}
     </div>

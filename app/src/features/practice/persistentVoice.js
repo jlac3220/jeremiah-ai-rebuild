@@ -25,19 +25,26 @@ export function createWebVoiceCapture({
  options={},onDiag=()=>{},
 }={}){
  const o={...CAPTURE_DEFAULTS,...options};
- let ctx=null,stream=null,analyser=null,buf=null,closed=false,currentEp=null,opening=null;
+ let ctx=null,stream=null,analyser=null,buf=null,closed=false,currentEp=null,opening=null,result=null;
+ const setEnabled=on=>{try{stream?.getAudioTracks().forEach(t=>{t.enabled=on;});}catch{/* ignore */}};
  const diag=s=>{try{onDiag(s);}catch{/* optional */}};
  const level=()=>{analyser.getFloatTimeDomainData(buf);return toDb(rmsOf(buf));};
  return {
   get isOpen(){return Boolean(stream)&&!closed;},
+  get isClosed(){return closed;},
+  // The open() outcome once settled ({ok} or {error}); null while asking.
+  get result(){return result;},
+  // True while the one authorized stream can still be used for a turn.
+  get isLive(){return !closed&&Boolean(stream)&&stream.getAudioTracks().some(t=>t.readyState==='live');},
   open(){
    if(opening)return opening;
+   if(closed)return Promise.resolve({error:'cancelled'});
    if(!mediaDevices?.getUserMedia||!AudioContextClass||!MediaRecorderClass)return Promise.resolve({error:'unsupported'});
    try{ctx=new AudioContextClass();}catch{return Promise.resolve({error:'unsupported'});}
    const resumed=ctx.resume?.().catch(()=>{});
    opening=(async()=>{
     try{stream=await mediaDevices.getUserMedia({audio:{...AUDIO_CONSTRAINTS}});}
-    catch(e){diag('mic open failed '+(e?.name||''));return {error:e?.name==='NotAllowedError'?'not-allowed':'audio-capture'};}
+    catch(e){diag('mic open failed '+(e?.name||''));try{if(ctx.state!=='closed')ctx.close();}catch{/* ignore */}return {error:e?.name==='NotAllowedError'?'not-allowed':'audio-capture'};}
     await resumed;await ctx.resume?.().catch(()=>{});
     if(closed){stream.getTracks().forEach(t=>t.stop());return {error:'cancelled'};}
     const tr=stream.getAudioTracks()[0];
@@ -46,13 +53,14 @@ export function createWebVoiceCapture({
     analyser=ctx.createAnalyser();analyser.fftSize=2048;buf=new Float32Array(analyser.fftSize);src.connect(analyser);
     diag('mic open ctx='+ctx.state);
     return {ok:true};
-   })();
+   })().then(r=>{result=r;return r;});
    return opening;
   },
   async recordTurn({signal}={}){
    if(!stream||closed)return {error:'not-capturing'};
    const tr=stream.getAudioTracks()[0];
    if(!tr||tr.readyState!=='live')return {error:'not-capturing'};
+   setEnabled(true); // a turn always captures, even after suspend()
    const ep=createEndpointer(o);currentEp=ep;
    let rec,chunks=[];
    try{rec=new MediaRecorderClass(stream);rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};rec.start();}
@@ -77,6 +85,12 @@ export function createWebVoiceCapture({
    if(stats.end==='no-speech'||stats.speechMs<o.minSpeechMs)return {noSpeech:true};
    return {blob,mime,ms:Math.min(stats.durMs,o.maxMs),end:stats.end,speechMs:stats.speechMs};
   },
+  // Pause, 'Read before you try' and typing: the same stream stays authorized
+  // but its track is disabled, so no audio is captured and browsers turn the
+  // capture indicator off. wake() (inside a tap) enables it again without a
+  // new getUserMedia call, so the browser has no reason to ask again.
+  suspend(){if(closed)return;currentEp?.finish('released');setEnabled(false);diag('mic suspended');},
+  wake(){if(closed)return;setEnabled(true);diag('mic resumed');},
   // The learner's "Done speaking" tap.
   finishTurn(){currentEp?.finish('done-tap');},
   close(){
