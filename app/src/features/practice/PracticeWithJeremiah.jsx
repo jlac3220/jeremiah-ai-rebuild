@@ -14,6 +14,7 @@ import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js'
 import {BrandFlame} from '../../shared/brand/BrandLogo.jsx';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
+import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from './micSetup.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
 
 // Pause between the end of a clip and opening the microphone on its own.
@@ -129,6 +130,14 @@ export default function PracticeWithJeremiah(){
  const persistent=useMemo(()=>persistentMicWanted(),[]);
  const [uploadConsent,setUploadConsent]=useState(readUploadConsent);
  const micPermRef=useRef('unknown');
+ const [micPerm,setMicPerm]=useState('unknown');
+ // First-use microphone setup (micSetup.js): completion and voice/typing
+ // preference only, never treated as browser permission.
+ const [micSetup,setMicSetupState]=useState(()=>readMicSetup(storage()));
+ const micSetupRef=useRef(micSetup);micSetupRef.current=micSetup;
+ // The session waiting behind the setup card ({chosen,blindItems}), or {help:true}.
+ const [setupFor,setSetupFor]=useState(null);
+ const platform=useMemo(()=>micPlatform(),[]);
  const micRef=useRef(null);
  const [progress,setProgress]=useState(()=>loadProgress(storage()));
  const [ledger,setLedger]=useState(()=>loadLedger(storage()));
@@ -186,8 +195,10 @@ export default function PracticeWithJeremiah(){
  // session (the keyboard toggle), or the fallback when voice cannot work here.
  // blindItems: a Blind Test round (scored, no aids). Otherwise chosen is one
  // passage, or null for the lesson review round.
- const start=useCallback(async(chosen=null,blindItems=null)=>{
+ // opts.typing: start with the keyboard (setup choice); otherwise the saved preference.
+ const start=useCallback(async(chosen=null,blindItems=null,opts={})=>{
   if(blindItems&&!blindItems.length)return; // nothing mastered: never fall back to another round
+  const preferTyping=opts.typing??micSetupRef.current?.prefer==='typing';
   const blind=Boolean(blindItems?.length);
   // Must run synchronously in the tap, before any await: unlocks sound on phones.
   const player=primeAudio();
@@ -198,7 +209,8 @@ export default function PracticeWithJeremiah(){
   setBlindRun(blind?blindItems:null);
   setVoiceStatus(null);setDiag([]);setStage(null);setTyped('');setScreen('home');t0Ref.current=Date.now();listenedRef.current=false;
   // The persistent path keeps the spike's exact setup: no audio-session hold.
-  if(usePersistent)openMic({retry:true});else{releaseMic();holdAudioSession();}
+  // Typing first: the microphone is not requested until the learner taps "Use voice".
+  if(usePersistent){if(!preferTyping)openMic({retry:true});}else{releaseMic();if(!preferTyping)holdAudioSession();}
   // Static pre-generated clips, when present (no server or keys needed).
   clipsRef.current||=loadPracticeClipUrls(OG1_PRACTICE_LINES);
   const clipUrls=await clipsRef.current;
@@ -250,7 +262,7 @@ export default function PracticeWithJeremiah(){
    },
   });
   controllerRef.current=controller;
-  if(mode==='typing')controller.useTyping();
+  if(mode==='typing'||preferTyping)controller.useTyping();
   wakeRef.current=await requestWakeLock();
   controller.start();
  },[addDiag,flags,openMic,persistent]);
@@ -267,7 +279,22 @@ export default function PracticeWithJeremiah(){
 
  // Reads the browser's microphone permission (never prompts) so a blocked
  // microphone is not requested again; nothing stored here counts as permission.
- useEffect(()=>watchMicPermission(state=>{micPermRef.current=state;}),[]);
+ useEffect(()=>watchMicPermission(state=>{micPermRef.current=state;setMicPerm(state);}),[]);
+
+ // Every home-screen start goes through here: the first time (and only until
+ // setup is completed), the setup card is shown instead of asking at once.
+ const begin=(chosen=null,blindItems=null)=>{
+  if(blindItems&&!blindItems.length)return;
+  if(needsMicSetup({setup:micSetupRef.current,permission:micPermRef.current})){setSetupFor({chosen,blindItems});return;}
+  void start(chosen,blindItems);
+ };
+ // Inside the tap: saving first, then start() opens the microphone before any await,
+ // so the browser's own prompt appears once, from this tap.
+ const finishSetup=prefer=>{
+  const pending=setupFor;
+  setMicSetupState(saveMicSetup(storage(),prefer));setSetupFor(null);
+  if(pending&&!pending.help)void start(pending.chosen,pending.blindItems,{typing:prefer==='typing'});
+ };
 
  useEffect(()=>{
   const unbind=bindMediaSession({onPause:()=>controllerRef.current?.pause(),onResume:()=>{const ctl=controllerRef.current;if(ctl?.inputMode!=='typing'){if(persistent)openMic();else holdAudioSession();}ctl?.resume();}});
@@ -333,8 +360,12 @@ export default function PracticeWithJeremiah(){
   void say(hintFullLine(item),{signal:ac.signal});
  };
 
+ if(setupFor&&!active)return <Shell>
+  <MicSetup copy={micSetupCopy({platform,permission:micPerm})} permission={micPerm} help={Boolean(setupFor.help)} current={micSetup?.prefer||null} onVoice={()=>finishSetup('voice')} onTyping={()=>finishSetup('typing')} onBack={()=>setSetupFor(null)}/>
+ </Shell>;
+
  if(screen==='picker'&&!active)return <Shell>
-  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,picked)=>{setPassage(chosen);setPickerState(picked);start(chosen);}}/>
+  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,picked)=>{setPassage(chosen);setPickerState(picked);begin(chosen);}}/>
  </Shell>;
 
  if(active&&item){
@@ -396,7 +427,7 @@ export default function PracticeWithJeremiah(){
  }
 
  return <Shell>
-  {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);start(it);}} onAgain={()=>start(null,sampleBlindRound(ledger))} canAgain={masteredEntries(ledger).length>0}/>}
+  {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);begin(it);}} onAgain={()=>begin(null,sampleBlindRound(ledger))} canAgain={masteredEntries(ledger).length>0}/>}
   {phase==='done'&&summary&&!s?.blind&&<section className="pwj-result" role="status">
    <p className="pwj-eyebrow">{passage?passage.reference:'Lesson review complete'}</p>
    <h2>{summary.exact===summary.practiced&&summary.practiced>0?'Word for word.':'Well done for practicing.'}</h2>
@@ -410,18 +441,18 @@ export default function PracticeWithJeremiah(){
    <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
    {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
    <div className="pwj-actions">
-    <button type="button" className="pwj-primary" onClick={()=>{setPassage(today);start(today);}}>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}</button>
+    <button type="button" className="pwj-primary" onClick={()=>{setPassage(today);begin(today);}}>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}</button>
    </div>
   </article>
 
-  <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);start(null,sampleBlindRound(ledger));}}/>
+  <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);begin(null,sampleBlindRound(ledger));}}/>
 
   {passage&&passage!==today&&<article className="pwj-path is-current">
    <p className="pwj-eyebrow">Your last passage</p>
    <h2>{passage.reference}</h2>
    <blockquote className="pwj-mini">{passage.kjvText}</blockquote>
    <div className="pwj-actions">
-    <button type="button" className="pwj-quiet" onClick={()=>start(passage)}>Practice this again</button>
+    <button type="button" className="pwj-quiet" onClick={()=>begin(passage)}>Practice this again</button>
    </div>
   </article>}
 
@@ -429,11 +460,11 @@ export default function PracticeWithJeremiah(){
    <p className="pwj-eyebrow">From your lesson · OG.1 · due for review</p>
    <p className="pwj-sub">{round.map(i=>i.reference).join(' · ')}</p>
    <div className="pwj-actions">
-    <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);start(null);}}>Review lesson verses</button>
+    <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);begin(null);}}>Review lesson verses</button>
    </div>
   </article>}
 
-  <StandardTopics onStart={chosen=>{setPassage(chosen);start(chosen);}}/>
+  <StandardTopics onStart={chosen=>{setPassage(chosen);begin(chosen);}}/>
 
   <div className="pwj-own">
    <button type="button" className="pwj-quiet" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
@@ -443,6 +474,7 @@ export default function PracticeWithJeremiah(){
   <p className="pwj-note">Keep this screen on and the page open. Jeremiah speaks first, then listens. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
   {view&&check}
   <footer className="pwj-foot">
+   <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
    <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
   </footer>
  </Shell>;
@@ -493,6 +525,33 @@ function BlindResults({state,onPractice,onAgain,canAgain}){
    </article>)}
   </div>}
   {canAgain&&<div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onAgain}>New Blind Test</button></div>}
+ </section>;
+}
+
+// First-use microphone setup: a card inside practice, shown before the first
+// session (or from 'Microphone setup and help'). Only the Enable tap leads to
+// the browser's own prompt; nothing here is a permission control.
+function MicSetup({copy,permission,help,current,onVoice,onTyping,onBack}){
+ const status=permission==='granted'?'Your browser reports the microphone is allowed for this site.':permission==='denied'?null:permission==='prompt'?'Your browser has not been asked yet for this site.':null;
+ return <section className="pwj-card pwj-mic-setup" aria-labelledby="pwj-mic-title">
+  <p className="pwj-eyebrow">{help?'Microphone':'Before your first practice'}</p>
+  <h2 id="pwj-mic-title">{help?'Microphone setup and help':'Set up your microphone'}</h2>
+  <p>{copy.why}</p>
+  {copy.blocked&&<p className="pwj-notice" role="alert">{copy.blocked}</p>}
+  {copy.embedded&&<p className="pwj-notice">{copy.embedded}</p>}
+  {status&&<p className="pwj-sub">{status}</p>}
+  <p className="pwj-sub">{copy.first}</p>
+  <div className="pwj-actions">
+   <button type="button" className="pwj-primary" onClick={onVoice}><Icon name="mic"/>{help?(current==='voice'?'Voice is on':'Use voice'):'Enable microphone'}</button>
+   <button type="button" className="pwj-quiet" onClick={onTyping}><Icon name="keys"/>{help?(current==='typing'?'Typing is on':'Type my answers'):'Type instead'}</button>
+  </div>
+  <p className="pwj-sub">{copy.typing}</p>
+  <details className="pwj-mic-steps" open={permission==='denied'||undefined}>
+   <summary>{copy.repeatTitle}</summary>
+   <ol>{copy.steps.map(t=><li key={t}>{t}</li>)}</ol>
+   <p className="pwj-sub">Jeremiah cannot change this setting for you, and no browser promises to remember it forever.</p>
+  </details>
+  <div className="pwj-actions"><button type="button" className="pwj-link" onClick={onBack}>Back</button></div>
  </section>;
 }
 

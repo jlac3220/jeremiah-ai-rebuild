@@ -187,3 +187,10 @@
 .pwj-blind-list li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--pwj-line);padding:6px 0;color:var(--pwj-muted)}
 .pwj-blind-list strong{color:inherit;font-weight:600}
 .pwj-blind-review h3{margin:1em 0 .2em;font-size:1.05rem}
+/* First-use microphone setup (micSetup.js) */
+.pwj-mic-setup .pwj-actions button svg{width:18px;height:18px;margin-right:6px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj-mic-steps{margin:12px 0;padding:10px 14px;border-radius:14px;background:var(--pwj-soft,#f3f6fc)}
+.pwj-mic-steps summary{cursor:pointer;font-weight:700}
+.pwj-mic-steps ol{margin:8px 0 6px;padding-left:20px}
+.pwj-mic-steps li{margin:4px 0}
+@media (prefers-color-scheme:dark){.pwj-mic-steps{background:#1b2333}}
