@@ -404,7 +404,7 @@ function ChoosePassage({onPreview,onClose}){
   const b=BIBLE_BOOKS.find(x=>String(x.bookId)===nextBookId);
   if(!b||!nextChapter)return;
   setVerses('loading');
-  loadBibleChapter('kjv',b,Number(nextChapter)).then(d=>{if(id===seq.current)setVerses(d.verses);},()=>{if(id===seq.current)setVerses({error:'The KJV text could not be loaded right now. Check the connection and try again.'});});
+  loadBibleChapter('kjv',b,Number(nextChapter)).then(d=>{if(id===seq.current)setVerses(d.verses);},()=>{if(id===seq.current)setVerses({error:'The KJV text for this passage can’t be loaded on this build right now (the connection, or a build that serves only lesson chapters). Lesson verses still work.'});});
  };
  const list=Array.isArray(verses)?verses:[];
  const end=to||from;

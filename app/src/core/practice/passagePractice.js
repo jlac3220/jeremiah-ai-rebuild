@@ -74,7 +74,7 @@ export async function loadPassage({book,chapter,from,to=from},{loadChapter=loadB
   throw new PassageError('invalid','Choose a book, a chapter and the verses to practice.');
  let data;
  try{data=await loadChapter('kjv',book,chapter);}
- catch{throw new PassageError('source-unavailable','The KJV text could not be loaded right now. Check the connection and try again.');}
+ catch{throw new PassageError('source-unavailable','The KJV text for this passage can’t be loaded on this build right now (the connection, or a build that serves only lesson chapters). Lesson verses still work.');}
  if(String(data?.translation||'').toLowerCase()!=='kjv')throw new PassageError('source-unavailable','Only the King James Version can be practiced here.');
  return passageItem({book,chapter,from,to,verses:data.verses});
 }
