@@ -117,7 +117,7 @@ export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=re
   if(ms>TRANSCRIBE_LIMITS.maxVerifiedMs){log({status:413,bytes:audio.length,ms,model,category:'too_long'});sendJson(res,413,{error:'Recording is too long.',reason:'too_long'});return;}
   let cost;
   try{cost=transcriptionReservation(model,env);await reservePracticeCaps(env,sessionOf(req)?.id||'owner',evalFn);}
-  catch(e){const reason=e.code==='pricing_not_configured'||e.code==='caps_misconfigured'||e.code==='cap'?e.code:'usage_storage';log({status:e.status===429?429:503,bytes:audio.length,ms,model,category:reason});sendJson(res,e.status===429?429:503,{error:e.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is not configured.',reason,fallback:'tap'});return;}
+  catch(e){const reason=e.code==='pricing_not_configured'||e.code==='caps_misconfigured'||e.code==='cap'||/^redis_[a-z0-9_]{1,30}$/.test(e.code||'')?e.code:'usage_storage';log({status:e.status===429?429:503,bytes:audio.length,ms,model,category:reason});sendJson(res,e.status===429?429:503,{error:e.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is not configured.',reason,fallback:'tap'});return;}
   const form=new FormData();
   form.append('model',model);
   form.append('language','en');
@@ -143,9 +143,9 @@ export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=re
 const handler=createTranscribeHandler();
 export async function handlePracticeTranscribe(req,res){
  if(pilotHostname(req)){sendJson(res,404,{error:'Not found.'});return;}
- let reached=false;
- await withPilotService(req,res,'transcribe',()=>{reached=true;return handler(req,res);});
+ let reached=false,gate='';
+ await withPilotService(req,res,'transcribe',()=>{reached=true;return handler(req,res);},{exposeReason:true,onReason:c=>{gate=c;}});
  // Every outcome is logged, including refusals by the shared pilot gate
  // (401 no owner session, 503 closed/storage), which the handler never sees.
- if(!reached||res.statusCode!==200)log({stage:reached?'handler':'pilot_gate',status:res.statusCode});
+ if(!reached||res.statusCode!==200)log({stage:reached?'handler':'pilot_gate',status:res.statusCode,...(gate?{reason:gate}:{})});
 }

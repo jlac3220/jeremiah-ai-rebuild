@@ -258,4 +258,46 @@ await test('no audio persistence: the handler never touches disk or Blob storage
  for(const bad of ['node:fs','writeFile','@vercel/blob','put('])assert.ok(!src.includes(bad),bad);
 });
 
+await test('shared pilot gate: transcribe refusals carry a fixed reason code; other services unchanged; no secrets',async()=>{
+ const {withPilotService}=await import('../server/pilotSecurity.mjs');
+ const {handlePracticeTranscribe}=await import('../server/practiceTranscribeHandler.mjs');
+ const saved={...process.env},realFetch=globalThis.fetch,info=console.info,lines=[];
+ const SECRET='gate-sentinel-signing-secret-0123456789abcdef',PW='gate-sentinel-owner-password-0123456789abcd',TOKEN='gate-sentinel-redis-token';
+ const mk=()=>({headers:{},setHeader(k,v){this.headers[k.toLowerCase()]=v},end(b){this.body=b},writeHead(st,h){this.statusCode=st;for(const [k,v] of Object.entries(h||{}))this.setHeader(k,v)}});
+ const req=(auth=true)=>({method:'POST',url:'/api/practice/transcribe',headers:{host:'preview.vercel.app',...(auth?{authorization:'Basic '+Buffer.from('owner:'+PW).toString('base64')}:{})},socket:{remoteAddress:'127.0.0.1'}});
+ const run=async(fn,auth=true)=>{const r=mk();await fn(req(auth),r);return {status:r.statusCode,body:JSON.parse(r.body||'{}')};};
+ const transcribe=(rq,r)=>handlePracticeTranscribe(rq,r);
+ try{
+  console.info=l=>lines.push(String(l));
+  for(const k of Object.keys(process.env))if(/^(PILOT_|UPSTASH_|KV_|PRACTICE_)/.test(k))delete process.env[k];
+  Object.assign(process.env,{PILOT_ACCESS_ENFORCED:'true',PILOT_OWNER_PASSWORD:PW});
+  const expect=async(code,status=503)=>{const out=await run(transcribe);assert.equal(out.status,status,code);assert.equal(out.body.reason,code);assert.match(out.body.reason,/^[a-z0-9_]+$/);return out;};
+  await expect('signing_missing');
+  process.env.PILOT_SESSION_SECRET='short';await expect('signing_short');
+  process.env.PILOT_SESSION_SECRET=SECRET;await expect('mode_unset');
+  process.env.PILOT_ACCESS_MODE='verify ';await expect('mode_invalid');
+  process.env.PILOT_ACCESS_MODE='invite';await expect('mode_not_released');
+  process.env.PILOT_ACCESS_MODE='verify';
+  {const out=await run(transcribe,false);assert.equal(out.status,401);assert.equal(out.body.reason,'no_session');}
+  await expect('redis_config');
+  process.env.UPSTASH_REDIS_REST_TOKEN=TOKEN;process.env.UPSTASH_REDIS_REST_URL='redis://default@host:6379';await expect('redis_url_not_https');
+  process.env.UPSTASH_REDIS_REST_URL='https://redis.invalid';
+  globalThis.fetch=async()=>new Response('{"error":"'+TOKEN+'"}',{status:401});await expect('redis_http_401');
+  globalThis.fetch=async()=>{throw Object.assign(new Error(TOKEN),{name:'TimeoutError'});};await expect('redis_timeout');
+  globalThis.fetch=async()=>{throw new TypeError('fetch failed '+TOKEN);};await expect('redis_network');
+  globalThis.fetch=async()=>new Response('not json');await expect('redis_response');
+  globalThis.fetch=async()=>Response.json({error:'ERR '+TOKEN});await expect('redis_error');
+  globalThis.fetch=async()=>Response.json({result:0});process.env.PILOT_MAX_DAILY_SERVICE_REQUESTS='abc';await expect('limits_config');
+  delete process.env.PILOT_MAX_DAILY_SERVICE_REQUESTS;globalThis.fetch=async()=>Response.json({result:1});await expect('gate_limit',429);
+  // Past the gate, the handler's own reason is unchanged (transcription off).
+  globalThis.fetch=async()=>Response.json({result:0});{const out=await run(transcribe);assert.equal(out.body.reason,'disabled');}
+  // Other pilot services: same status and body as before, no reason field.
+  delete process.env.PILOT_ACCESS_MODE;{const out=await run((rq,r)=>withPilotService(rq,r,'ask',()=>{throw new Error('must not run')}));assert.equal(out.status,503);assert.deepEqual(out.body,{error:'The pilot is closed while services are verified.'});}
+  process.env.PILOT_ACCESS_MODE='verify';globalThis.fetch=async()=>new Response('',{status:500});{const out=await run((rq,r)=>withPilotService(rq,r,'ask',()=>{throw new Error('must not run')}));assert.equal(out.status,503);assert.equal(out.body.reason,undefined);}
+  const gateLogs=lines.filter(l=>l.includes('"pilot_gate"'));assert.ok(gateLogs.length>=14);
+  for(const l of gateLogs)assert.match(JSON.parse(l).reason,/^[a-z0-9_]+$/);
+  for(const l of lines)for(const bad of [SECRET,PW,TOKEN,'gate-sentinel'])assert.ok(!l.includes(bad),'log leaks '+bad);
+ }finally{console.info=info;globalThis.fetch=realFetch;for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
+});
+
 console.log(`\n${passed} transcription prototype tests passed (offline, no paid calls).`);
