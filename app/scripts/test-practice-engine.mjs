@@ -513,7 +513,7 @@ await test('speaker: clip play/playing/ended reach the trace (no words); skipCli
  let skip=false;
  const speak=createAshSpeaker({player:new A(),onDiag:x=>diag.push(x),skipClip:()=>skip});
  assert.equal(await speak(FIXED_LINES.exact),'ended');
- assert.deepEqual(diag,['clip play','clip playing','clip ended']);
+ assert.deepEqual(diag.map(d=>d.replace(/ \+\d+ms$/,'')),['clip play src=net','clip playing','clip ended']);
  skip=true;const ac=new AbortController();const p=speak(FIXED_LINES.exact,{signal:ac.signal});await tick();ac.abort();
  assert.equal(await p,'ended');assert.equal(plays,1,'no audio when the clip is skipped');assert.equal(diag.at(-1),'clip skipped');
  assert.ok(!diag.join(' ').includes('Israel'));

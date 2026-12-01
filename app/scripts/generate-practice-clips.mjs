@@ -16,7 +16,7 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {NARRATOR} from '../server/narrationHandler.mjs';
 import {OG1_PRACTICE_LINES} from '../src/core/practice/og1Practice.js';
-import {PRACTICE_MANIFEST_SCHEMA} from '../src/core/practice/practiceClips.js';
+import {PRACTICE_MANIFEST_SCHEMA,SAME_SOUND_CLIPS} from '../src/core/practice/practiceClips.js';
 
 export const EXPECTED_LINE_COUNT=116;
 export const HARD_REQUEST_CAP=150;
@@ -51,11 +51,13 @@ export async function plan({lines=OG1_PRACTICE_LINES,outDir=DEFAULT_OUT_DIR}={})
  const manifest=await readJson(path.join(outDir,'manifest.json'));
  const recorded=new Map((manifest?.schema===PRACTICE_MANIFEST_SCHEMA&&Array.isArray(manifest.clips)?manifest.clips:[]).map(c=>[c.text,c]));
  const done=[],todo=[];
- for(const text of lines){
+ for(const line of lines){
+  // A same-sounding recorded spelling counts as done (SAME_SOUND_CLIPS): never regenerate it.
+  const text=!recorded.has(line)&&recorded.has(SAME_SOUND_CLIPS[line])?SAME_SOUND_CLIPS[line]:line;
   const file=clipKey(text)+'.mp3';
   const prior=recorded.get(text);
   const ok=prior?.file===file?await clipOk(outDir,file,prior.sha256):null;
-  (ok?done:todo).push({text,file,...(ok||{})});
+  (ok?done:todo).push({text,line,file,...(ok||{})});
  }
  return {done,todo};
 }
@@ -78,9 +80,11 @@ export async function verify({lines=OG1_PRACTICE_LINES,outDir=DEFAULT_OUT_DIR}={
  const clips=Array.isArray(manifest.clips)?manifest.clips:[];
  const texts=clips.map(c=>c.text);
  if(new Set(texts).size!==texts.length)problems.push('duplicate lines in manifest');
- const allowed=new Set(lines);
+ // A line may be served by a same-sounding recorded spelling (SAME_SOUND_CLIPS).
+ const recordedAs=l=>texts.includes(l)?l:SAME_SOUND_CLIPS[l];
+ const allowed=new Set(lines.map(recordedAs).filter(Boolean));
  for(const t of texts)if(!allowed.has(t))problems.push('line not in allowlist: '+JSON.stringify(t).slice(0,80));
- for(const l of lines)if(!texts.includes(l))problems.push('missing clip: '+JSON.stringify(l).slice(0,80));
+ for(const l of lines)if(!texts.includes(recordedAs(l)))problems.push('missing clip: '+JSON.stringify(l).slice(0,80));
  if(manifest.count!==clips.length)problems.push('count does not match clips');
  for(const c of clips){
   if(c.file!==clipKey(c.text)+'.mp3'){problems.push('wrong file name for '+JSON.stringify(c.text).slice(0,60));continue;}
@@ -127,7 +131,7 @@ export async function run(argv=process.argv.slice(2),{env=process.env,fetcher=gl
  if(!apiKey)throw new Error('OPENAI_API_KEY is not set. Nothing was generated.');
  if(todo.length>HARD_REQUEST_CAP)throw new Error('Refusing: more than '+HARD_REQUEST_CAP+' requests planned.');
  await mkdir(outDir,{recursive:true});
- const entries=new Map(done.map(d=>[d.text,d]));
+ const entries=new Map(done.map(d=>[d.line,d]));
  let made=0;
  const save=()=>writeAtomic(path.join(outDir,'manifest.json'),JSON.stringify(buildManifest(lines.filter(l=>entries.has(l)).map(l=>entries.get(l))),null,1)+'\n');
  try{
@@ -135,7 +139,7 @@ export async function run(argv=process.argv.slice(2),{env=process.env,fetcher=gl
    const bytes=await requestClip(item.text,{apiKey,fetcher});
    made++;
    await writeAtomic(path.join(outDir,item.file),bytes);
-   entries.set(item.text,{...item,bytes:bytes.length,sha256:sha256(bytes)});
+   entries.set(item.line,{...item,bytes:bytes.length,sha256:sha256(bytes)});
    log(`[${made}/${todo.length}] ${item.file}`);
   }
  }finally{

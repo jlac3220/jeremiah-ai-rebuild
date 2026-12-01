@@ -45,40 +45,69 @@ export function primeAudio(Audio=globalThis.Audio){
 // onStatus reports what happened to Jeremiah's voice, for the visible voice check:
 //   'ok' (a clip played) | 'blocked' (the browser refused to play sound)
 //   'unavailable' (the server did not send a clip) | 'unsupported'
-// onDiag receives clip event names only (play, playing, ended, error), never
-// the line itself. skipClip(): when it returns true the line is shown as text
+// onPlayback reports what the learner should see, per line:
+//   'preparing' a clip was asked for but no sound has started yet
+//   'speaking'  the media clock is moving (currentTime > 0): sound has begun
+//   'text'      the line is shown on screen with no audio (reading pause)
+//   'idle'      the line is over (ended, failed, or paused/stopped)
+// onDiag receives clip event names and timings only (play, playing, audible,
+// ended, error), never the line itself. Timings are ms since speak() was called:
+//   'clip play src=mem|net', 'clip playing +Nms', 'clip audible +Nms', 'clip ended +Nms'
+// skipClip(): when it returns true the line is shown as text
 // and no audio plays (the ?pv=noclip diagnostic for iPhone).
 // textOnly(line): when it returns true and no static clip exists for the line
 // (for example the reference of a learner-chosen passage, which has no approved
 // Ash clip), the line is shown on screen for a reading pause and the server is
 // never asked for it. The voice status is left as it was.
-export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null,onDiag=()=>{},skipClip=()=>false,textOnly=()=>false}={}){
+// cache: optional createClipCache(); a line whose static clip is in flight is
+// awaited (it is the same bytes the network would send), then played from memory.
+export function createAshSpeaker({Audio=globalThis.Audio,player=null,onStatus=()=>{},clipUrls=null,onDiag=()=>{},skipClip=()=>false,textOnly=()=>false,onPlayback=()=>{},cache=null,now=()=>Date.now()}={}){
  const urlFor=line=>clipUrls?.get?.(line)||narrationUrl(line);
  const diag=name=>{try{onDiag('clip '+name);}catch{/* optional */}};
+ const show=state=>{try{onPlayback(state);}catch{/* optional */}};
+ const reading=(line,signal,result)=>{show('text');return wait(readingPause(line),signal).then(()=>{show('idle');return result;});};
+ async function sourceFor(line,signal){
+  const url=urlFor(line);
+  if(!cache||!clipUrls?.get?.(line))return {src:url,from:'net'};
+  const mem=cache.peek(url)||(await cache.load(url));
+  if(signal?.aborted)return null;
+  return mem?{src:mem,from:'mem'}:{src:url,from:'net'};
+ }
  return function speak(line,{signal}={}){
-  if(skipClip()){diag('skipped');return wait(readingPause(line),signal).then(()=>'ended');}
-  if(!clipUrls?.get?.(line)&&textOnly(line)){diag('text-only');return wait(readingPause(line),signal).then(()=>'ended');}
-  if(!player&&typeof Audio!=='function'){onStatus('unsupported');return wait(readingPause(line),signal).then(()=>'failed');}
+  if(skipClip()){diag('skipped');return reading(line,signal,'ended');}
+  if(!clipUrls?.get?.(line)&&textOnly(line)){diag('text-only');return reading(line,signal,'ended');}
+  if(!player&&typeof Audio!=='function'){onStatus('unsupported');return reading(line,signal,'failed');}
+  const t0=now();
+  const since=()=>'+'+Math.max(0,now()-t0)+'ms';
+  show('preparing');
   return new Promise(resolve=>{
    const audio=player||new Audio();
-   let settled=false;
+   let settled=false,audible=false;
    const done=result=>{
     if(settled)return;settled=true;
-    audio.onended=audio.onerror=audio.onplaying=null;
+    audio.onended=audio.onerror=audio.onplaying=audio.ontimeupdate=null;
     try{audio.pause();audio.removeAttribute('src');audio.load?.();}catch{/* already released */}
+    show('idle');
     if(result==='failed'&&!signal?.aborted)wait(readingPause(line),signal).then(()=>resolve('failed'));
     else resolve(result);
    };
-   audio.onended=()=>{diag('ended');onStatus('ok');done('ended');};
-   audio.onerror=()=>{diag('error');onStatus('unavailable');done('failed');};
-   audio.onplaying=()=>{if(!settled)diag('playing');};
+   const sounding=()=>{if(settled||audible)return;audible=true;diag('audible '+since());show('speaking');};
    signal?.addEventListener('abort',()=>done('ended'),{once:true});
-   try{audio.volume=1;}catch{/* read-only on iOS */}
-   audio.src=urlFor(line);
-   let played;
-   diag('play');
-   try{played=audio.play();}catch(error){played=Promise.reject(error);}
-   played?.then(()=>{if(!settled)onStatus('ok');},error=>{if(settled)return;onStatus(error?.name==='NotAllowedError'?'blocked':'unavailable');done('failed');});
+   sourceFor(line,signal).then(source=>{
+    if(settled||!source)return;
+    audio.onended=()=>{diag('ended '+since());onStatus('ok');done('ended');};
+    audio.onerror=()=>{diag('error '+since());onStatus('unavailable');done('failed');};
+    audio.onplaying=()=>{if(!settled)diag('playing '+since());};
+    // 'playing' can fire before any sound on iOS; the media clock moving is the
+    // first reliable sign the learner can hear Jeremiah.
+    audio.ontimeupdate=()=>{if(Number(audio.currentTime)>0)sounding();};
+    try{audio.volume=1;}catch{/* read-only on iOS */}
+    audio.src=source.src;
+    let played;
+    diag('play src='+source.from+' '+since());
+    try{played=audio.play();}catch(error){played=Promise.reject(error);}
+    played?.then(()=>{if(!settled)onStatus('ok');},error=>{if(settled)return;onStatus(error?.name==='NotAllowedError'?'blocked':'unavailable');done('failed');});
+   });
   });
  };
 }

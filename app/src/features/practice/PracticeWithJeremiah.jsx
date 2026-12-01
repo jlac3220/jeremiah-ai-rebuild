@@ -4,7 +4,8 @@ import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../../core/practice/og1Prac
 import {createPracticeController} from '../../core/practice/practiceController.js';
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
-import {loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
+import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
+import {FIXED_LINES,promptLine} from '../../core/practice/practiceLines.js';
 import PassagePicker from './PassagePicker.jsx';
 import StandardTopics from './StandardTopics.jsx';
 import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
@@ -135,6 +136,8 @@ export default function PracticeWithJeremiah(){
  const controllerRef=useRef(null);
  const wakeRef=useRef(null);
  const clipsRef=useRef(null);
+ const clipCacheRef=useRef(null);
+ const [playback,setPlayback]=useState('idle'); // Ash clip: idle | preparing | speaking | text
  const flags=useMemo(()=>practiceFlags(),[]);
  const t0Ref=useRef(0);
  const listenedRef=useRef(false);
@@ -174,12 +177,27 @@ export default function PracticeWithJeremiah(){
   // Static pre-generated clips, when present (no server or keys needed).
   clipsRef.current||=loadPracticeClipUrls(OG1_PRACTICE_LINES);
   const clipUrls=await clipsRef.current;
+  // Authored clips are fetched into memory ahead of time: the lines of each
+  // turn as soon as it starts, so the next line is ready while one plays.
+  clipCacheRef.current||=createClipCache();
+  const cache=clipCacheRef.current;
+  // While the learner answers, the likely replies (feedback, then the next
+  // reference) load too. Only authored static clips; at most a handful.
+  const likelyReplies=st=>{const next=st.items[st.index+1];return [FIXED_LINES.exact,FIXED_LINES.close,FIXED_LINES.notYet,FIXED_LINES.noSpeech,next?promptLine(next):FIXED_LINES.done];};
+  const warmTurn=v=>{
+   const st=v?.state,t=st?.turn;if(!t||st.muted)return;
+   const lines=t.kind==='speak'?t.lines:t.kind==='listen'?likelyReplies(st):[];
+   if(lines.length)void cache.warm(lines.map(l=>clipUrls.get(l)).filter(Boolean));
+  };
+  setPlayback('idle');
+  // The welcome clip starts loading now, alongside the speech-mode and wake-lock checks.
+  if(clipUrls.get(FIXED_LINES.welcome))void cache.load(clipUrls.get(FIXED_LINES.welcome));
   const mode=forceTyping?'typing':usePersistent?'persistent':await practiceSpeechMode();
   setSpeechMode(mode);
   let latest=loadProgress(storage());
   const controller=createPracticeController({
    items:chosen?[chosen]:selectRound(OG1_PRACTICE_ITEMS,latest,{limit:5}),
-   speak:createAshSpeaker({player,onStatus:setVoiceStatus,clipUrls,onDiag:addDiag,skipClip:()=>flags.noClip&&listenedRef.current,textOnly:line=>!LESSON_LINES.has(line)}),
+   speak:createAshSpeaker({player,onStatus:setVoiceStatus,clipUrls,onDiag:addDiag,skipClip:()=>flags.noClip&&listenedRef.current,textOnly:line=>!LESSON_LINES.has(line),onPlayback:setPlayback,cache}),
    listen:usePersistent?createCaptureListener({
     // Delegates to the current capture, which Resume re-opens inside its tap.
     capture:{open:()=>captureRef.current?captureRef.current.open():Promise.resolve({error:'not-capturing'}),recordTurn:o=>captureRef.current?captureRef.current.recordTurn(o):Promise.resolve({error:'not-capturing'})},
@@ -189,7 +207,7 @@ export default function PracticeWithJeremiah(){
     return opts=>listen(opts).then(heard=>{listenedRef.current=true;return heard;});
    })(),
    listenGapMs:LISTEN_GAP_MS,
-   onChange:setView,
+   onChange:v=>{warmTurn(v);setView(v);},
    // A chosen passage is practice only: it never changes the lesson schedule.
    onOutcome:(id,outcome)=>{if(chosen)return;latest=applyOutcome(latest,id,outcome);saveProgress(storage(),latest);setProgress(latest);},
   });
@@ -199,6 +217,16 @@ export default function PracticeWithJeremiah(){
   controller.start();
  },[addDiag,flags,openMic,persistent]);
 
+ // While the home screen is open, the clip list and Jeremiah's welcome clip
+ // load in the background (static files only), so Start begins without a wait.
+ useEffect(()=>{
+  if(!consent)return;
+  clipsRef.current||=loadPracticeClipUrls(OG1_PRACTICE_LINES);
+  clipCacheRef.current||=createClipCache();
+  const cache=clipCacheRef.current;
+  void clipsRef.current.then(urls=>{const u=urls.get(FIXED_LINES.welcome);if(u)void cache.load(u);});
+ },[consent]);
+
  useEffect(()=>{
   const unbind=bindMediaSession({onPause:()=>controllerRef.current?.pause(),onResume:()=>{if(persistent)openMic();else holdAudioSession();controllerRef.current?.resume();}});
   // Leaving the page stops practice: the microphone never stays open in the background.
@@ -206,7 +234,7 @@ export default function PracticeWithJeremiah(){
   const onPageHide=()=>releaseMic();
   document.addEventListener('visibilitychange',onHidden);
   window.addEventListener('pagehide',onPageHide);
-  return ()=>{unbind();document.removeEventListener('visibilitychange',onHidden);window.removeEventListener('pagehide',onPageHide);controllerRef.current?.stop();releaseWake();releaseAudioSession();releaseMic();};
+  return ()=>{unbind();document.removeEventListener('visibilitychange',onHidden);window.removeEventListener('pagehide',onPageHide);controllerRef.current?.stop();releaseWake();releaseAudioSession();releaseMic();clipCacheRef.current?.clear();clipCacheRef.current=null;};
  },[]);
 
  const phase=view?.state.phase||'ready';
@@ -235,7 +263,8 @@ export default function PracticeWithJeremiah(){
 
  if(active&&item){
   // One calm state for the learner: speaking, listening, thinking, or waiting.
-  const mood=phase==='paused'?'paused':phase==='listening'?(stage==='thinking'?'thinking':typing?'typing':tap?'tap':'listening'):'speaking';
+  // "Speaking" only once Jeremiah's sound has actually begun; before that a quiet "preparing".
+  const mood=phase==='paused'?'paused':phase==='listening'?(stage==='thinking'?'thinking':typing?'typing':tap?'tap':'listening'):s.muted||playback==='text'?'reading':playback==='speaking'?'speaking':'preparing';
   const captions=view.captions||[];
   const said=captions[captions.length-1];
   return <Shell compact>
@@ -322,7 +351,7 @@ export default function PracticeWithJeremiah(){
 }
 
 const MOOD={
- speaking:'Jeremiah is speaking',listening:'Your turn — say it',thinking:'Checking your words…',
+ speaking:'Jeremiah is speaking',preparing:'Jeremiah is about to speak…',reading:'Jeremiah’s words are on screen',listening:'Your turn — say it',thinking:'Checking your words…',
  typing:'Your turn — type it',tap:'Your turn — tap, then speak',paused:'Paused',
 };
 
