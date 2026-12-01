@@ -79,9 +79,14 @@ await test('transcriber sends ONLY the audio and its length (no verse, reference
  assert.deepEqual(Object.keys(calls[0].init.headers).sort(),['Content-Type','X-Recording-Ms']);
  assert.equal(calls[0].init.body,blob);
  const fail=createServerTranscriber({fetcher:async()=>new Response('{}',{status:503})});
- assert.deepEqual(await fail.transcribe(blob,{ms:1}),{error:'transcribe-unavailable'});
+ assert.deepEqual(await fail.transcribe(blob,{ms:1}),{error:'transcribe-unavailable',status:503,reason:'-'});
  const limit=createServerTranscriber({fetcher:async()=>new Response('{}',{status:429})});
- assert.deepEqual(await limit.transcribe(blob,{ms:1}),{error:'transcribe-limit'});
+ assert.deepEqual(await limit.transcribe(blob,{ms:1}),{error:'transcribe-limit',status:429,reason:'-'});
+ // The trace carries only the status and a fixed safe code; anything else becomes '-'.
+ const why=createServerTranscriber({fetcher:async()=>new Response(JSON.stringify({reason:'not_owner'}),{status:403})});
+ assert.deepEqual(await why.transcribe(blob,{ms:1}),{error:'transcribe-unavailable',status:403,reason:'not_owner'});
+ const junk=createServerTranscriber({fetcher:async()=>new Response(JSON.stringify({reason:'sk-abc DEF key'}),{status:503})});
+ assert.equal((await junk.transcribe(blob,{ms:1})).reason,'-');
 });
 await test('listen(): raw transcript reaches the controller unchanged; errors are surfaced',async()=>{
  const capture={open:async()=>({ok:true}),recordTurn:async()=>({blob:new Blob([new Uint8Array(2000)]),mime:'audio/mp4',ms:3000})};
@@ -90,6 +95,10 @@ await test('listen(): raw transcript reaches the controller unchanged; errors ar
  assert.deepEqual(await listen(),{transcript:raw});
  const bad=createCaptureListener({capture,transcriber:{transcribe:async()=>({error:'transcribe-unavailable'})}});
  assert.deepEqual(await bad(),{error:'transcribe-unavailable'});
+ const lines=[];
+ const traced=createCaptureListener({capture,transcriber:{transcribe:async()=>({error:'transcribe-unavailable',status:401,reason:'-'})},onDiag:l=>lines.push(l)});
+ await traced();
+ assert.ok(lines.includes('#1 done transcribe-unavailable status=401 reason=-'),lines.join('|'));
 });
 await test('doctrinal guardrail: a wrong recitation is graded wrong, not corrected toward KJV',async()=>{
  const shema=OG1_PRACTICE_ITEMS.find(i=>/Deuteronomy 6:4/.test(i.reference));assert.ok(shema);
@@ -168,6 +177,22 @@ await test('owner only: participants, unauthenticated and non-enforced deploymen
  assert.equal(ownerOnly({},{enforced:yes,owner:no,sessionOf:()=>null}),false);
  assert.equal(ownerOnly({},{enforced:yes,owner:no,sessionOf:()=>({scope:'verify'})}),true);
  assert.equal(ownerOnly({},{enforced:yes,owner:yes,sessionOf:()=>null}),true);
+});
+await test('every refusal carries a fixed, safe reason code for the client trace',async()=>{
+ const cases=[[rig({}),{},'disabled'],[rig(ENV,{owner:false}),{},'not_owner'],[rig(ENV,{context:false}),{},'missing_budget_context'],
+  [rig({...ENV,OPENAI_API_KEY:''}),{},'missing_api_key'],[rig({...ENV,PILOT_MODEL_PRICING_JSON:''}),{},'pricing_not_configured'],
+  [rig(),{type:'audio/webm'},'type'],[rig(),{bytes:5000},'duration_unverified'],[rig(ENV,{capHit:1}),{},'cap']];
+ const info=console.info;console.info=()=>{};
+ try{for(const [{handler},opts,reason] of cases){const r=res();await handler(req(opts),r);assert.equal(json(r).reason,reason);assert.match(reason,/^[a-z0-9_]{1,40}$/);}}
+ finally{console.info=info;}
+ const warn=console.warn;console.warn=()=>{};console.info=()=>{};
+ try{
+  const fake=status=>async()=>new Response('{"error":{"code":"invalid_api_key","message":"sk-secret"}}',{status});
+  for(const [status,reason] of [[401,'provider_authentication'],[400,'provider_request_rejected']]){
+   const {handler}=rig(ENV,{request:(url,opts,meta)=>openAIRequest(url,opts,{...meta,fetcher:fake(status),sleep:async()=>{}})});
+   const r=res();await handler(req(),r);assert.equal(r.statusCode,503);assert.equal(json(r).reason,reason);assert.doesNotMatch(r.body,/sk-/);
+  }
+ }finally{console.warn=warn;console.info=info;}
 });
 await test('duration is read from the MP4 itself, not the header (fragmented Safari-style and plain)',async()=>{
  for(const ms of [800,4000,29_500])assert.ok(Math.abs(mp4DurationMs(mp4(ms))-ms)<=25,'fragmented '+ms);

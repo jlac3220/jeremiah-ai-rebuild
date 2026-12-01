@@ -86,28 +86,38 @@ export async function reserveLedger(env,costMicros,evalFn){
  if(rejected)throw fail(429,'test_ceiling');
 }
 
+// Safe, fixed reason codes only: never provider bodies, keys, audio or words.
+export function providerReason(e){
+ if(e?.code==='test_ceiling'||e?.code==='cap')return e.code;
+ if(e?.status===429)return 'budget_limit';
+ // openAIRequest's fixed categories: authentication, permission, model_unavailable,
+ // quota_or_rate_limit, provider_unavailable, request_rejected, network_or_timeout.
+ if(e?.name==='OpenAIServiceError'&&/^[a-z_]{1,40}$/.test(String(e.code)))return 'provider_'+e.code;
+ if(String(e?.message)==='Usage storage unavailable')return 'usage_storage';
+ return 'failed';
+}
 const log=(fields)=>console.info(JSON.stringify({event:'practice_transcribe',...fields}));
 
 export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=redisEval,reserve=reserveProviderCall,request=openAIRequest,isOwner=ownerOnly,hasBudgetContext=providerContextActive,sessionOf=session}={}){
  return async function handle(req,res){
   if(pilotHostname(req)){sendJson(res,404,{error:'Not found.'});return;}
-  if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed'});return;}
-  if(!transcribeEnabled(env)){sendJson(res,503,{error:'Voice transcription is off.',fallback:'tap'});return;}
-  if(!isOwner(req)){sendJson(res,403,{error:'Voice transcription is limited to the owner test.',fallback:'tap'});return;}
+  if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed',reason:'method'});return;}
+  if(!transcribeEnabled(env)){sendJson(res,503,{error:'Voice transcription is off.',reason:'disabled',fallback:'tap'});return;}
+  if(!isOwner(req)){sendJson(res,403,{error:'Voice transcription is limited to the owner test.',reason:'not_owner',fallback:'tap'});return;}
   const model=transcribeModel(env);
-  if(!model||!env.OPENAI_API_KEY||!hasBudgetContext()){sendJson(res,503,{error:'Voice transcription is not configured.',fallback:'tap'});return;}
+  {const missing=!model?'model':!env.OPENAI_API_KEY?'api_key':!hasBudgetContext()?'budget_context':'';if(missing){sendJson(res,503,{error:'Voice transcription is not configured.',reason:'missing_'+missing,fallback:'tap'});return;}}
   const type=mediaType(req),claimed=Number(req.headers?.['x-recording-ms']);
-  if(!type){sendJson(res,415,{error:'Unsupported recording type.',fallback:'tap'});return;}
-  if(!Number.isFinite(claimed)||claimed<=0||claimed>TRANSCRIBE_LIMITS.maxMs){sendJson(res,413,{error:'Recording is too long.'});return;}
+  if(!type){sendJson(res,415,{error:'Unsupported recording type.',reason:'type',fallback:'tap'});return;}
+  if(!Number.isFinite(claimed)||claimed<=0||claimed>TRANSCRIBE_LIMITS.maxMs){sendJson(res,413,{error:'Recording is too long.',reason:'claimed_ms'});return;}
   let audio;
-  try{audio=await readAudioBody(req);}catch(e){sendJson(res,e.status===413?413:400,{error:e.status===413?'Recording is too large.':'Could not read the recording.'});return;}
-  if(audio.length<TRANSCRIBE_LIMITS.minBytes){sendJson(res,400,{error:'Recording is empty.'});return;}
+  try{audio=await readAudioBody(req);}catch(e){sendJson(res,e.status===413?413:400,{error:e.status===413?'Recording is too large.':'Could not read the recording.',reason:e.status===413?'too_large':'body_read'});return;}
+  if(audio.length<TRANSCRIBE_LIMITS.minBytes){sendJson(res,400,{error:'Recording is empty.',reason:'empty'});return;}
   const ms=mp4DurationMs(audio);
-  if(!ms){log({status:422,bytes:audio.length,model,category:'duration_unverified'});sendJson(res,422,{error:'Could not verify the recording length.',fallback:'tap'});return;}
-  if(ms>TRANSCRIBE_LIMITS.maxVerifiedMs){log({status:413,bytes:audio.length,ms,model});sendJson(res,413,{error:'Recording is too long.'});return;}
+  if(!ms){log({status:422,bytes:audio.length,model,category:'duration_unverified'});sendJson(res,422,{error:'Could not verify the recording length.',reason:'duration_unverified',fallback:'tap'});return;}
+  if(ms>TRANSCRIBE_LIMITS.maxVerifiedMs){log({status:413,bytes:audio.length,ms,model,category:'too_long'});sendJson(res,413,{error:'Recording is too long.',reason:'too_long'});return;}
   let cost;
   try{cost=transcriptionReservation(model,env);await reservePracticeCaps(env,sessionOf(req)?.id||'owner',evalFn);}
-  catch(e){log({status:e.status===429?429:503,bytes:audio.length,ms,model});sendJson(res,e.status===429?429:503,{error:e.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is not configured.',fallback:'tap'});return;}
+  catch(e){const reason=e.code==='pricing_not_configured'||e.code==='caps_misconfigured'||e.code==='cap'?e.code:'usage_storage';log({status:e.status===429?429:503,bytes:audio.length,ms,model,category:reason});sendJson(res,e.status===429?429:503,{error:e.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is not configured.',reason,fallback:'tap'});return;}
   const form=new FormData();
   form.append('model',model);
   form.append('language','en');
@@ -123,8 +133,9 @@ export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=re
    log({status:200,bytes:audio.length,ms,model});
    sendJson(res,200,{text});
   }catch(e){
-   log({status:e?.status===429?429:503,bytes:audio.length,ms,model,category:e?.code||'failed'});
-   sendJson(res,e?.status===429?429:503,{error:e?.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is temporarily unavailable. Tap Answer or type.',fallback:'tap'});
+   const reason=providerReason(e);
+   log({status:e?.status===429?429:503,bytes:audio.length,ms,model,category:reason});
+   sendJson(res,e?.status===429?429:503,{error:e?.status===429?'Voice transcription limit reached. Tap Answer or type.':'Voice transcription is temporarily unavailable. Tap Answer or type.',reason,fallback:'tap'});
   }finally{audio=null;}
  };
 }
@@ -132,5 +143,9 @@ export function createTranscribeHandler({env=process.env,fetcher=fetch,evalFn=re
 const handler=createTranscribeHandler();
 export async function handlePracticeTranscribe(req,res){
  if(pilotHostname(req)){sendJson(res,404,{error:'Not found.'});return;}
- return withPilotService(req,res,'transcribe',()=>handler(req,res));
+ let reached=false;
+ await withPilotService(req,res,'transcribe',()=>{reached=true;return handler(req,res);});
+ // Every outcome is logged, including refusals by the shared pilot gate
+ // (401 no owner session, 503 closed/storage), which the handler never sees.
+ if(!reached||res.statusCode!==200)log({stage:reached?'handler':'pilot_gate',status:res.statusCode});
 }

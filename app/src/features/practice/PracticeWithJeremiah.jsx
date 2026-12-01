@@ -227,7 +227,7 @@ export default function PracticeWithJeremiah(){
    <p className={'pwj-status pwj-'+phase} role="status">{typing&&phase==='listening'?'Your turn. Type the verse.':tap&&phase==='listening'?'Your turn. Tap “Answer”, then say the verse.':STATUS[phase]}</p>
    <ol className="pwj-captions" aria-label="What Jeremiah said">{(view.captions||[]).map((line,i)=><li key={i}>{line}</li>)}</ol>
    {s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff">Check: {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`missing “${d.expected}”`:`extra “${d.given}”`).join('; ')}</p>}
-   {speechMode==='persistent'&&!typing&&!tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>captureRef.current?.finishTurn()}>Done speaking</button>}
+   {speechMode==='persistent'&&!typing&&!tap&&phase==='listening'&&<button type="button" className="pwj-link" onClick={()=>captureRef.current?.finishTurn()}>Finished? Tap here (optional)</button>}
    {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>c?.listenNow()}>Answer (tap, then speak)</button>}
    <VoiceCheck mode={speechMode} voice={voiceStatus} error={view.voiceError} muted={s.muted} tap={tap} diag={diag} session={sessionType} flags={flags.label}/>
    {typing&&phase==='listening'&&<form className="pwj-type" onSubmit={e=>{e.preventDefault();if(c?.submitTyped(typed))setTyped('');}}>

@@ -98,8 +98,10 @@ export function createServerTranscriber({fetcher=globalThis.fetch?.bind(globalTh
    let res;
    try{res=await fetcher(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':mime||blob.type||'audio/mp4','X-Recording-Ms':String(Math.round(ms||0))},body:blob});}
    catch{return {error:'network'};}
-   if(res.status===429)return {error:'transcribe-limit'};
-   if(!res.ok)return {error:'transcribe-unavailable'};
+   // Status and the server's fixed reason code go into the trace (no words, no secrets).
+   const why=async()=>{try{const r=(await res.json())?.reason;return typeof r==='string'&&/^[a-z0-9_]{1,40}$/.test(r)?r:'-';}catch{return '-';}};
+   if(res.status===429)return {error:'transcribe-limit',status:429,reason:await why()};
+   if(!res.ok)return {error:'transcribe-unavailable',status:res.status,reason:await why()};
    try{const data=await res.json();return typeof data?.text==='string'?{text:data.text}:{error:'transcribe-unavailable'};}
    catch{return {error:'transcribe-unavailable'};}
   },
@@ -119,7 +121,7 @@ export function createCaptureListener({capture,transcriber,onDiag=()=>{}}){
   if(signal?.aborted)return {noSpeech:true,cancelled:true};
   diag('transcribe ms='+got.ms+' bytes='+got.blob.size);
   const out=await transcriber.transcribe(got.blob,{ms:got.ms,mime:got.mime});
-  if(out.error){diag('done '+out.error);return {error:out.error};}
+  if(out.error){diag('done '+out.error+(out.status?' status='+out.status+' reason='+(out.reason||'-'):''));return {error:out.error};}
   const text=out.text.trim();
   diag('done '+(text?'words':'no-speech'));
   return text?{transcript:text}:{noSpeech:true};
