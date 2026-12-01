@@ -16,6 +16,7 @@ import {isAllowedNarrationText} from '../server/narrationHandler.mjs';
 import {clipUrlsFromManifest,loadPracticeClipUrls,PRACTICE_MANIFEST_SCHEMA} from '../src/core/practice/practiceClips.js';
 import {run as runClipGenerator,clipKey,verify as verifyClips,EXPECTED_LINE_COUNT} from './generate-practice-clips.mjs';
 import os from 'node:os';
+import {practiceMood,MOOD_LABEL} from '../src/core/practice/practiceMood.js';
 import path from 'node:path';
 
 let passed=0;
@@ -524,6 +525,24 @@ await test('diagnostic URL flags: ?pv=noclip|as-off|both, anything else is defau
  assert.deepEqual(practiceFlags('?pv=both'),{noClip:true,sessionOff:true,label:'both'});
  assert.deepEqual(practiceFlags(''),{noClip:false,sessionOff:false,label:'default'});
  assert.deepEqual(practiceFlags('?pv=<script>'),{noClip:false,sessionOff:false,label:'default'});
+});
+
+await test('presence mood: display-only mapping from view + latest diag event',()=>{
+ assert.equal(practiceMood({phase:'speaking'}),'speaking');
+ assert.equal(practiceMood({phase:'finishing'}),'speaking');
+ assert.equal(practiceMood({phase:'listening',inputMode:'voice',lastDiag:'#2 listen @900'}),'listening');
+ assert.equal(practiceMood({phase:'listening',inputMode:'voice',lastDiag:'#2 transcribe ms=3100 bytes=9000 @4200'}),'thinking');
+ assert.equal(practiceMood({phase:'listening',inputMode:'voice',lastDiag:'#12 transcribe ms=1 bytes=1 @1'}),'thinking');
+ assert.equal(practiceMood({phase:'listening',inputMode:'voice',lastDiag:'clip transcribe'}),'listening');
+ assert.equal(practiceMood({phase:'listening',inputMode:'tap',lastDiag:'#2 transcribe'}),'tap');
+ assert.equal(practiceMood({phase:'listening',inputMode:'typing'}),'typing');
+ assert.equal(practiceMood({phase:'paused'}),'paused');
+ assert.equal(practiceMood({phase:'done'}),'done');
+ assert.equal(practiceMood({}),'rest');
+ for(const k of ['speaking','listening','thinking','tap','typing','paused','done','rest'])assert.ok(MOOD_LABEL[k]&&!/practis/i.test(MOOD_LABEL[k]));
+ const ui=fs.readFileSync(new URL('../src/features/practice/PracticeWithJeremiah.jsx',import.meta.url),'utf8');
+ assert.ok(/<details className="pwj-owner">/.test(ui),'diagnostics stay available, collapsed');
+ assert.ok(ui.includes('captureRef.current?.finishTurn()')&&ui.includes('c?.listenNow()')&&ui.includes('c?.submitTyped(typed)'),'manual stop, tap and typed fallback kept');
 });
 
 console.log(`\n${passed} practice tests passed (offline, mocked voice, no paid calls).`);

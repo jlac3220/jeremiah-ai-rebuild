@@ -5,6 +5,7 @@ import {createPracticeController} from '../../core/practice/practiceController.j
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
+import {MOOD_LABEL,practiceMood} from '../../core/practice/practiceMood.js';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
 
@@ -71,6 +72,16 @@ function VoiceCheck({mode,voice,error,muted,tap,diag=[],session,flags}){
    <pre>{['flags: '+(flags||'default'),'audio session: '+(session||'not available'),...diag].join('\n')}</pre>
   </details>}
  </div>;
+}
+
+// The one plain-words message shown in the main view when voice needs the
+// learner's attention; everything else lives in the owner diagnostics panel.
+function voiceProblem({mode,voice,error,tap}){
+ if(!mode)return null;
+ if(error)return tap?'The browser would not start the microphone by itself. Tap “Answer” each time, then speak. If that fails too, allow the microphone for this site.':LISTEN_ERROR[error]||`Listening stopped (${error}). Tap “Try voice again”, or type.`;
+ if(['blocked','unavailable','unsupported'].includes(voice))return VOICE_STATUS[voice];
+ if(mode==='typing')return SPEECH_MODE.typing;
+ return null;
 }
 
 function UploadConsentGate({onAccept}){
@@ -208,48 +219,87 @@ export default function PracticeWithJeremiah(){
  const active=view&&!['done','stopped','ready'].includes(phase);
  const summary=s?summarizeSession(s):null;
 
- return <main className="pwj">
-  <Header/>
-  {!active&&<section className="pwj-card">
-   {view&&<VoiceCheck mode={speechMode} voice={voiceStatus} error={view.voiceError} muted={s?.muted} diag={diag} session={sessionType} flags={flags.label}/>}
-   {phase==='done'&&summary&&<p className="pwj-summary" role="status">You practiced {summary.practiced} {summary.practiced===1?'verse':'verses'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>}
-   <p>{round.length?`Next round: ${round.map(i=>i.reference).join(', ')}.`:'Nothing is due right now. Come back later, or practice again anyway.'}</p>
-   <div className="pwj-row">
-    <button type="button" className="pwj-primary" onClick={()=>start(false)} disabled={!round.length}>{phase==='ready'?'Start practice':'Practice again'}</button>
-    <button type="button" onClick={()=>start(true)} disabled={!round.length}>Practice by typing</button>
+ const mood=practiceMood({phase,inputMode:view?.inputMode,lastDiag:diag[diag.length-1]});
+ const problem=voiceProblem({mode:speechMode,voice:voiceStatus,error:view?.voiceError,tap});
+ const captions=view?.captions||[];
+ const spoken=captions[captions.length-1];
+ const earlier=captions.slice(0,-1);
+ const ownerDiag=view&&<details className="pwj-owner">
+  <summary>Voice check and owner diagnostics</summary>
+  <VoiceCheck mode={speechMode} voice={voiceStatus} error={view.voiceError} muted={s?.muted} tap={tap} diag={diag} session={sessionType} flags={flags.label}/>
+ </details>;
+
+ return <main className={'pwj'+(active?' pwj-is-live':'')}>
+  <Header live={active} onStop={active?()=>c?.stop():null}/>
+  {!active&&<section className="pwj-hero">
+   <div className="pwj-hero-art" aria-hidden="true"/>
+   <div className="pwj-hero-body">
+    {phase==='done'&&summary?<>
+     <p className="pwj-eyebrow">Round complete</p>
+     <p className="pwj-summary" role="status">You practiced {summary.practiced} {summary.practiced===1?'verse':'verses'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>
+    </>:<>
+     <p className="pwj-eyebrow">{phase==='stopped'?'Practice stopped':'Scripture memory · KJV'}</p>
+     <h2 className="pwj-hero-title">Say it with Jeremiah, word for word.</h2>
+     <p className="pwj-hero-lede">Jeremiah says a reference. When he stops, say the verse from memory, word for word.</p>
+    </>}
+    {round.length?<ol className="pwj-round" aria-label="Next round">{round.map(i=><li key={i.id}>{i.reference}</li>)}</ol>:<p className="pwj-hero-lede">Nothing is due right now. Come back later, or practice again anyway.</p>}
+    <div className="pwj-row">
+     <button type="button" className="pwj-primary" onClick={()=>start(false)} disabled={!round.length}>{phase==='ready'?'Begin with Jeremiah':'Practice again'}</button>
+     <button type="button" className="pwj-quiet" onClick={()=>start(true)} disabled={!round.length}>Practice by typing</button>
+    </div>
+    <p className="pwj-note">Keep this screen on. Jeremiah speaks first, then listens. With earbuds, wait for him to finish before you speak.</p>
    </div>
-   <p className="pwj-note">Keep this screen on and the page open. Jeremiah speaks first, then listens. If you use earbuds, wait for Jeremiah to finish before you speak.</p>
   </section>}
 
-  {active&&item&&<section className="pwj-card pwj-live" aria-live="polite">
-   <p className="pwj-progress">Verse {s.index+1} of {s.items.length}</p>
-   <h2 className="pwj-ref">{item.reference}{item.excerpt?<span className="pwj-tag"> (lesson excerpt)</span>:null}</h2>
-   <p className={'pwj-status pwj-'+phase} role="status">{typing&&phase==='listening'?'Your turn. Type the verse.':tap&&phase==='listening'?'Your turn. Tap “Answer”, then say the verse.':STATUS[phase]}</p>
-   <ol className="pwj-captions" aria-label="What Jeremiah said">{(view.captions||[]).map((line,i)=><li key={i}>{line}</li>)}</ol>
-   {s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff">Check: {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`missing “${d.expected}”`:`extra “${d.given}”`).join('; ')}</p>}
-   {speechMode==='persistent'&&!typing&&!tap&&phase==='listening'&&<button type="button" className="pwj-link" onClick={()=>captureRef.current?.finishTurn()}>Finished? Tap here (optional)</button>}
+  {active&&item&&<section className={'pwj-stage pwj-mood-'+mood} aria-label="Practice with Jeremiah">
+   <div className="pwj-stage-top">
+    <p className="pwj-ref">{item.reference}{item.excerpt?<span className="pwj-tag"> · lesson excerpt</span>:null}</p>
+    <ol className="pwj-steps" aria-label={`Verse ${s.index+1} of ${s.items.length}`}>{s.items.map((it,i)=><li key={it.id} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</ol>
+   </div>
+
+   <div className="pwj-presence" aria-hidden="true">
+    <span className="pwj-ring pwj-ring-a"/><span className="pwj-ring pwj-ring-b"/><span className="pwj-arc"/>
+    <span className="pwj-mono">J</span>
+   </div>
+   <p className="pwj-mood" role="status" aria-live="polite">{s.muted&&mood==='speaking'?'Jeremiah (muted)':MOOD_LABEL[mood]}</p>
+
+   <figure className="pwj-voice">
+    {earlier.length>0&&<p className="pwj-earlier">{earlier[earlier.length-1]}</p>}
+    {spoken&&<blockquote className="pwj-spoken" key={captions.length}>{spoken}</blockquote>}
+    <figcaption className="pwj-sr">What Jeremiah said</figcaption>
+   </figure>
+   <ol className="pwj-sr" aria-label="What Jeremiah said">{captions.map((line,i)=><li key={i}>{line}</li>)}</ol>
+
+   {s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff"><span>Check</span> {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`missing “${d.expected}”`:`extra “${d.given}”`).join('; ')}</p>}
+   {problem&&<p className="pwj-notice" role="alert">{problem}</p>}
+
    {tap&&phase==='listening'&&<button type="button" className="pwj-primary pwj-answer" onClick={()=>c?.listenNow()}>Answer (tap, then speak)</button>}
-   <VoiceCheck mode={speechMode} voice={voiceStatus} error={view.voiceError} muted={s.muted} tap={tap} diag={diag} session={sessionType} flags={flags.label}/>
    {typing&&phase==='listening'&&<form className="pwj-type" onSubmit={e=>{e.preventDefault();if(c?.submitTyped(typed))setTyped('');}}>
     <label htmlFor="pwj-typed">Type the verse from memory</label>
     <textarea id="pwj-typed" rows={3} value={typed} onChange={e=>setTyped(e.target.value)} autoComplete="off" spellCheck={false}/>
     <button type="submit" className="pwj-primary">Check</button>
    </form>}
-   <div className="pwj-controls">
+   {speechMode==='persistent'&&!typing&&!tap&&phase==='listening'&&<button type="button" className="pwj-link pwj-finished" onClick={()=>captureRef.current?.finishTurn()}>Finished? Tap here (optional)</button>}
+
+   <div className="pwj-dock" role="group" aria-label="Practice controls">
     {phase==='paused'?<button type="button" className="pwj-primary" onClick={()=>{if(view?.inputMode!=='typing'){if(speechMode==='persistent')openMic();else holdAudioSession();}c?.resume();}}>Resume</button>:<button type="button" onClick={()=>c?.pause()}>Pause</button>}
-    <button type="button" onClick={()=>s.muted?c?.unmute():c?.mute()} aria-pressed={s.muted}>{s.muted?'Unmute Jeremiah':'Mute Jeremiah'}</button>
-    <button type="button" onClick={()=>c?.skip()}>Skip verse</button>
-    {speechMode!=='typing'&&<button type="button" onClick={()=>typing?c?.useVoice():c?.useTyping()}>{typing?(view.voiceError?'Try voice again':'Use voice'):'Type instead'}</button>}
-    <button type="button" className="pwj-stop" onClick={()=>c?.stop()}>Stop</button>
+    <button type="button" onClick={()=>s.muted?c?.unmute():c?.mute()} aria-pressed={s.muted}>{s.muted?'Unmute':'Mute'}<span className="pwj-sr"> Jeremiah</span></button>
+    <button type="button" onClick={()=>c?.skip()}>Skip<span className="pwj-sr"> verse</span></button>
+    {speechMode!=='typing'&&<button type="button" onClick={()=>typing?c?.useVoice():c?.useTyping()}>{typing?(view.voiceError?'Try voice again':'Use voice'):'Type'}<span className="pwj-sr">{typing?'':' instead'}</span></button>}
    </div>
   </section>}
 
   <footer className="pwj-foot">
+   {ownerDiag}
    <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear practice progress on this device</button>
   </footer>
  </main>;
 }
 
-function Header(){
- return <header className="pwj-head"><p className="pwj-kicker">Prototype</p><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word (KJV).</p></header>;
+function Header({live=false,onStop=null}){
+ return <header className="pwj-head">
+  <div className="pwj-brand"><span className="pwj-monogram" aria-hidden="true">J</span><span>JEREMIAH<small>Practice · Prototype</small></span></div>
+  {onStop?<button type="button" className="pwj-stop" onClick={onStop}>Stop</button>:null}
+  {!live&&<h1 className="pwj-title">Practice with Jeremiah</h1>}
+ </header>;
 }
