@@ -53,6 +53,8 @@ jobs:
         run: npm run test:og1-answer-guidance
       - name: OG.1 assessment integrity (misconceptions, evidence IDs, paired fixtures)
         run: npm run test:og1-assessment-integrity
+      - name: Practice with Jeremiah engine (offline)
+        run: npm run test:practice
 
       - name: Validate grouped lesson coverage and assessment
         run: npm run test:grouped
@@ -77,6 +79,33 @@ jobs:
 
       - name: Verify standalone OG.1 scope
         run: npm run test:standalone-pilot
+
+      - name: Validate practice-home
+        run: npm run test:practice-home
+
+      - name: Validate practice-latency
+        run: npm run test:practice-latency
+
+      - name: Validate practice-input
+        run: npm run test:practice-input
+
+      - name: Validate blind-test
+        run: npm run test:blind-test
+
+      - name: Validate practice-passage
+        run: npm run test:practice-passage
+
+      - name: Validate mic-spike
+        run: npm run test:mic-spike
+
+      - name: Validate practice-transcribe
+        run: npm run test:practice-transcribe
+
+      - name: Validate practice-mic
+        run: npm run test:practice-mic
+
+      - name: Validate practice-mic-setup
+        run: npm run test:practice-mic-setup
 
       - name: Build app
         run: npm run build
