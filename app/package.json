@@ -58,7 +58,8 @@
     "test:mic-spike": "node scripts/test-mic-spike.mjs",
     "test:practice-transcribe": "node scripts/test-practice-transcribe.mjs",
     "test:practice-mic": "node scripts/test-practice-mic.mjs",
-    "test:practice-mic-setup": "node scripts/test-practice-mic-setup.mjs"
+    "test:practice-mic-setup": "node scripts/test-practice-mic-setup.mjs",
+    "test:og1-assessment-integrity": "node scripts/test-og1-assessment-integrity.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",
