@@ -1,0 +1,112 @@
+name: Jeremiah Codex Practice signature home
+on:
+  push:
+    branches: [infra/codex-practice-signature-home]
+    paths: ['.github/workflows/codex-practice-signature-home.yml']
+permissions: {}
+concurrency:
+  group: jeremiah-codex-practice-signature-home
+  cancel-in-progress: false
+jobs:
+  start:
+    if: github.actor == github.repository_owner && github.run_attempt == 1 && github.event.created == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: Report actual start
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: gh issue comment 81 --repo "$REPO" --body "[Codex workflow] STARTED — Practice home signature design, run $RUN_ID. Isolated branch; no merge or production release."
+  develop:
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      patch: ${{ steps.validate.outputs.patch }}
+    steps:
+      - name: Fetch pinned source without legacy submodule traversal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/$REPO"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 origin cc65540e9ceaf70180b6fe5e9f3612fae8e5ce49
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = cc65540e9ceaf70180b6fe5e9f3612fae8e5ce49
+          test -z "$(git config --local --get-regexp 'http\..*extraheader' || true)"
+          unset auth GH_TOKEN
+      - name: Implement Practice home design
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec
+        with:
+          openai-api-key: ${{ secrets.CODEX_OPENAI_API_KEY }}
+          permission-profile: ":workspace"
+          safety-strategy: drop-sudo
+          effort: medium
+          prompt: >
+            Implement the owner-approved Jeremiah Practice HOME signature design, at exact checked-out PR 86 head.
+            Only edit app/src/features/practice/PracticeWithJeremiah.jsx and PracticeWithJeremiah.css.
+            Scope edits strictly to home markup and home-scoped styles; do not edit active sessions, shared Shell behavior,
+            voice orb, capture, scoring, consent, ledger, Blind Test logic, or other features. Claude owns voice parity separately.
+            Owner principles: clean, bold, simple, understandable, defining. Preserve exact BrandFlame artwork.
+            Reference: deep blue gradient, white rounded surfaces, pale blue inset, bold navy headings,
+            warm gold accents and large serif KJV. Today Scripture and clear primary voice-first practice action first;
+            Blind Test next, distinguish locked/unlocked accurately, secondary review and topics/custom Scripture below,
+            secondary utilities unobtrusive. Mobile 390px, accessible touch targets, wider layouts, existing theme and contrast.
+            Keep all existing actions, conditional states, copy semantics and active-session behavior; no fake mastery or voice states.
+            Do not add dependencies, use network, access secrets, invoke application APIs, commit, push, or deploy.
+            Run available offline Practice home/engine/input and Blind Test tests. Leave a concise reviewable working-tree diff.
+      - name: Validate isolated correction
+        id: validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only HEAD)"
+          test -n "$changed"
+          while IFS= read -r file; do
+            case "$file" in
+              app/src/features/practice/PracticeWithJeremiah.jsx|app/src/features/practice/PracticeWithJeremiah.css) ;;
+              *) echo "Out-of-scope file: $file"; exit 1 ;;
+            esac
+          done <<< "$changed"
+          test -z "$(git ls-files --others --exclude-standard)"
+          git diff --check HEAD
+          (cd app && npm run test:practice-home && npm run test:practice && npm run test:practice-input && npm run test:blind-test)
+          git diff --no-ext-diff HEAD -- app/src/features/practice/PracticeWithJeremiah.jsx app/src/features/practice/PracticeWithJeremiah.css > "$RUNNER_TEMP/codex.patch"
+          test "$(wc -c < "$RUNNER_TEMP/codex.patch")" -lt 26000
+          echo "patch=$(base64 -w0 "$RUNNER_TEMP/codex.patch")" >> "$GITHUB_OUTPUT"
+  report:
+    needs: [start, develop]
+    if: always() && needs.start.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: Report result without executing model output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RESULT: ${{ needs.develop.result }}
+          PATCH: ${{ needs.develop.outputs.patch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RESULT" = success ] && [ -n "$PATCH" ]; then
+            printf '[Codex workflow] COMPLETED — Practice home patch and offline tests passed, run %s. Patch for independent review (base64, not applied):\n\n' "$RUN_ID" > "$RUNNER_TEMP/report"
+            printf '%s\n' "$PATCH" >> "$RUNNER_TEMP/report"
+          else
+            printf '[Codex workflow] BLOCKED — run %s; development job %s. Inspect job logs. No patch applied.\n' "$RUN_ID" "$RESULT" > "$RUNNER_TEMP/report"
+          fi
+          gh issue comment 81 --repo "$REPO" --body-file "$RUNNER_TEMP/report"
