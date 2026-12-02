@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {shouldResumeAfterEnd} from '../../shared/voice/turnTaking.js';
 
 // Voice capture policy (owner direction, Nov 29 2026): voice-first, typing
 // always available, no new paid service and no new transfer of audio off the
@@ -162,7 +163,11 @@ const countWords=text=>String(text||'').trim().split(/\s+/).filter(Boolean).leng
 // same-sound word that still depends on words not yet heard held back.
 const asIs=raw=>({text:raw,changes:[]});
 const liveAsIs=(finalText,pending)=>({committed:finalText,live:pending,held:false});
-export default function useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize=asIs,normalizeLive=liveAsIs}){
+// `turn` (optional, Jeremiah Communication Engine turn policy, e.g.
+// DISCUSSION_TURN): when set, a recognizer the browser ends on its own during
+// a pause is resumed so the answer continues, and the learner ends the turn
+// with Done/Stop. Without it (default), behaviour is unchanged.
+export default function useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize=asIs,normalizeLive=liveAsIs,turn=null}){
  const [mode,setMode]=useState('detecting');
  const [status,setStatus]=useState('idle');
  const [interim,setInterim]=useState('');
@@ -200,6 +205,12 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
  const normalizeLiveRef=useRef(normalizeLive);
  useEffect(()=>{normalizeLiveRef.current=normalizeLive||liveAsIs;},[normalizeLive]);
  const disabledRef=useRef(disabled);
+ const turnRef=useRef(turn);
+ useEffect(()=>{turnRef.current=turn||null;},[turn]);
+ const lastWordsRef=useRef(0);
+ const turnStartRef=useRef(0);
+ const resumesRef=useRef(0);
+ const [resumes,setResumes]=useState(0);
  useEffect(()=>{draftRef.current=value||'';},[value]);
  useEffect(()=>{onChangeRef.current=onChange;},[onChange]);
  useEffect(()=>{onTakeRef.current=onTake;},[onTake]);
@@ -243,9 +254,13 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   return ()=>document.removeEventListener('visibilitychange',onHide);
  },[stop]);
 
- const begin=useCallback((Recognition,mode,base=draftRef.current,retry=true)=>{
+ // resume=true continues the same answer after the browser ended recognition
+ // during a pause (turn policy only): no reset of the timer, no readiness
+ // watchdog, status stays 'listening'.
+ const begin=useCallback((Recognition,mode,base=draftRef.current,retry=true,resume=false)=>{
   if(disabledRef.current||recognitionRef.current)return false;
-  setIssue(null);setInterim('');setHeld(false);setElapsed(0);
+  setIssue(null);setInterim('');setHeld(false);
+  if(!resume){setElapsed(0);turnStartRef.current=Date.now();lastWordsRef.current=Date.now();resumesRef.current=0;setResumes(0);}
   failedRef.current=false;
   // A fresh attempt clears the box at once so old words are never mistaken for new ones.
   if(restoreRef.current!==null&&draftRef.current!==base)commit(base);
@@ -258,13 +273,14 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   const markReady=()=>{
    if(ready||recognitionRef.current!==recognition)return;
    ready=true;clearReady();setNotReady(false);setStatus(previous=>previous==='starting'?'listening':previous);
-   const readyAt=Date.now();
+   const readyAt=resume?turnStartRef.current:Date.now();
    if(timerRef.current)clearInterval(timerRef.current);
    timerRef.current=setInterval(()=>{const ms=Date.now()-readyAt;setElapsed(Math.floor(ms/1000));if(ms>=MAX_RECORDING_MS)stop();},500);
   };
   recognition.onstart=()=>{
    if(recognitionRef.current!==recognition)return;
    clearReady();
+   if(resume){markReady();return;}
    readyRef.current=setTimeout(()=>{
     readyRef.current=null;
     if(ready||stoppedRef.current||recognitionRef.current!==recognition)return;
@@ -282,6 +298,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
    if(recognitionRef.current!==recognition)return;
    markReady();
    const session=transcriptFromResults(event.results);
+   if(session.finalText!==sessionRef.current.finalText||session.pending!==sessionRef.current.pending)lastWordsRef.current=Date.now();
    const limit=limitRef.current;
    if(limit!==null){
     // After Stop: keep revisions of the words already shown, drop new ones.
@@ -313,6 +330,26 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
    const {finalText,pending}=sessionRef.current;
    const heardText=[finalText,pending].filter(Boolean).join(' ');
    const tidied=heardText?normalizeRef.current(heardText,{sentenceStart:startsSentence(baseRef.current)}):{text:'',changes:[]};
+   // Turn policy: the browser ended recognition during a pause, not the
+   // learner. Keep the words heard so far and keep listening to the same answer.
+   if(shouldResumeAfterEnd({policy:turnRef.current,stopped:stoppedRef.current,failed:failedRef.current,ready,disabled:disabledRef.current,
+    hidden:typeof document!=='undefined'&&document.visibilityState==='hidden',quietMs:Date.now()-lastWordsRef.current,resumes:resumesRef.current,
+    recordingMs:Date.now()-turnStartRef.current,maxRecordingMs:MAX_RECORDING_MS})){
+    const continued=heardText?joinDictation(baseRef.current,tidied.text):baseRef.current;
+    if(heardText){
+     restoreRef.current=null;// this attempt has words now; a later failure keeps them
+     if(continued!==draftRef.current)commit(continued);
+     onTakeRef.current?.({id:startedAt,before:baseRef.current,after:continued,heard:heardText,shown:tidied.text,changes:tidied.changes,seconds:Math.round((Date.now()-startedAt)/1000),mode});
+    }
+    sessionRef.current={finalText:'',pending:''};limitRef.current=null;
+    if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}
+    recognitionRef.current=null;resumesRef.current++;setResumes(resumesRef.current);
+    if(beginRef.current?.(Recognition,mode,continued,false,true))return;
+    // Could not continue: finish as an ordinary end with the words kept.
+    setStatus(heardText||draftRef.current.trim()?'reviewing':'idle');
+    const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
+    return;
+   }
    // A fresh attempt that failed (error, interruption) or heard nothing gives
    // the previous answer back, and is not recorded as a take.
    const fresh=restoreRef.current!==null;
@@ -332,7 +369,9 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
    // Ended before audio ever started, with no error: say so instead of
    // silently returning to idle (first-tap failure on iPhone).
    if(!ready&&!heard&&!stoppedRef.current)setNotReady(true);
-   setStatus(previous=>['listening','starting','processing'].includes(previous)&&heard?'reviewing':'idle');
+   // A resumed turn may end on a silent segment; earlier segments' words still need review.
+   const reviewable=heard||Boolean(turnRef.current&&resumesRef.current>0&&draftRef.current.trim());
+   setStatus(previous=>['listening','starting','processing'].includes(previous)&&reviewable?'reviewing':'idle');
    recognitionRef.current=null;
    const waiting=flushRef.current;flushRef.current=[];waiting.forEach(fn=>fn());
   };
@@ -340,8 +379,8 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   recognition.onend=()=>finish(recognition);
   recognitionRef.current=recognition;stoppedRef.current=false;
   if(retry)retriedRef.current=false;
-  setNotReady(false);setStatus('starting');
-  try{recognition.start();}catch{recognitionRef.current=null;setStatus('idle');restorePrevious();setIssue('failed');return false;}
+  setNotReady(false);setStatus(resume?'listening':'starting');
+  try{recognition.start();}catch{recognitionRef.current=null;if(resume)return false;setStatus('idle');restorePrevious();setIssue('failed');return false;}
   return true;
  },[clearTimer,clearReady,commit,stop,setIssue,restorePrevious]);
  useEffect(()=>{beginRef.current=begin;},[begin]);
@@ -388,7 +427,7 @@ export default function useSpeechDictation({value,onChange,disabled,onTake,onIss
   if(await blocked())return 'blocked';
   return begin(recognitionClass(),'on-device',base)||'blocked';
  },[mode,start,begin,blocked]);
- return {mode,startOrProbe,status,listening:['listening','starting','processing'].includes(status),ready:status==='listening',askingPermission:status==='permission',notReady,interim,held,recovered,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
+ return {mode,startOrProbe,status,turn:turn||null,resumes,listening:['listening','starting','processing'].includes(status),ready:status==='listening',askingPermission:status==='permission',notReady,interim,held,recovered,elapsed,issue,error:issue?MIC_ISSUE_MESSAGES[issue]:'',
   reportIssue:setIssue,clearIssue:()=>setIssue(null),clearNotReady:()=>setNotReady(false),start,stop,stopAndFlush,redetect,
   isRecording:()=>Boolean(recognitionRef.current),dismissReview:()=>setStatus('idle'),
   // Replace the answer immediately (remove/retry a take) so a new take starts from it.

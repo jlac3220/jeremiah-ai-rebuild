@@ -6,9 +6,14 @@ import OG1VoiceReview,{OG1VoiceConfirm} from './OG1VoiceReview';
 import {loadTakes,saveTakes} from './voiceTranscriptReview';
 import {normalizeLiveTranscript,normalizeSpokenTranscript} from '../../core/classroom/transcriptNormalization';
 import useSpeechDictation,{microphoneCapability} from './useSpeechDictation';
+import OG1MicSetupCard from './OG1MicSetupCard';
+import {classroomMicSetup,discussionVoiceEnabled,usesDiscussionVoice} from './classroomVoicePolicy';
+import {DISCUSSION_TURN} from '../../shared/voice/turnTaking.js';
+import {needsMicSetup,watchMicPermission} from '../../shared/voice/micPermission.js';
 import './OG1ResponseWorkspace.css';
 
 const INPUT_MODE_KEY='og1.voice.inputMode';
+const localStore=()=>{try{return localStorage;}catch{return null;}};
 
 export function OG1TeacherFeedback({feedback,move,onReadBible}) {
  if(!feedback)return null;
@@ -53,7 +58,19 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  const referenceText=[move.prompt,...(move.scripture||[]).map(s=>s?.text)].filter(Boolean).join(' ');
  const normalize=useCallback((raw,options)=>normalizeSpokenTranscript(raw,{...options,referenceText}),[referenceText]);
  const normalizeLive=useCallback((finalText,pending,options)=>normalizeLiveTranscript(finalText,pending,{...options,referenceText}),[referenceText]);
- const speech=useSpeechDictation({value,onChange,disabled,onTake,onIssue,normalize,normalizeLive});
+ // Jeremiah Communication Engine discussion prototype: preview builds with
+ // ?discussionVoice=1 only, discussion moves only (never exact recall).
+ const [discussion]=useState(()=>usesDiscussionVoice(move,discussionVoiceEnabled()));
+ const speech=useSpeechDictation({value,onChange,disabled,onTake,onIssue,turn:discussion?DISCUSSION_TURN:null,normalize,normalizeLive});
+ const [micPerm,setMicPerm]=useState('unknown');
+ useEffect(()=>discussion?watchMicPermission(setMicPerm):undefined,[discussion]);
+ const [setupOpen,setSetupOpen]=useState(false);
+ // First tap only: show the setup card instead of asking the browser.
+ const beforeSpeak=discussion?()=>{
+  if(speech.listening)return false;
+  if(!needsMicSetup({setup:classroomMicSetup.read(localStore()),permission:micPerm}))return false;
+  setSetupOpen(true);return true;
+ }:undefined;
  // Voice or typing, remembered for this tab. A microphone failure switches to
  // typing and focuses the box (a phone keyboard may still need a tap).
  const [inputMode,setInputModeState]=useState(()=>{try{return sessionStorage.getItem(INPUT_MODE_KEY)==='type'?'type':'voice';}catch{return 'voice';}});
@@ -107,7 +124,11 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
     {recall&&<div className="og2-recall-note"><LessonIcon name="context"/><span>Memory recall and explanation are separate. Review the KJV after checking your attempt.</span></div>}
    </div>
    <div className="og2-writing-desk">
-    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>{setBoxRequested(false);setInputMode('voice');}} onRevealBox={()=>setBoxRequested(true)}/>
+    <OG1VoiceResponse speech={speech} value={value} disabled={disabled} textareaId={id+'-response'} inputMode={effectiveInput} noVoice={noVoice} onChooseType={chooseType} onChooseVoice={()=>{setBoxRequested(false);setInputMode('voice');}} onRevealBox={()=>setBoxRequested(true)} discussion={discussion} beforeSpeak={beforeSpeak}/>
+    {setupOpen&&!disabled&&<OG1MicSetupCard permission={micPerm}
+     onVoice={()=>{classroomMicSetup.save(localStore(),'voice');setSetupOpen(false);speech.start();}}
+     onTyping={()=>{classroomMicSetup.save(localStore(),'typing');setSetupOpen(false);chooseType();}}
+     onCancel={()=>setSetupOpen(false)}/>}
     {showBox&&<>
     <div className="og2-writing-meta"><label htmlFor={id+'-response'}>{label}</label>{usedSupport&&!recall&&<span>Supported attempt</span>}</div>
     <textarea id={id+'-response'} aria-describedby={recall?id+'-prompt':id+'-prompt '+id+'-guidance'} value={value||''} disabled={disabled} readOnly={speech.listening} onChange={event=>onChange(event.target.value)} rows={recall?4:6}

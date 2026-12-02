@@ -113,3 +113,13 @@
 .og2-voice-confirm .og2-voice-review-actions button{border-color:#1c344d}
 .og2-voice-confirm-yes{background:#1c344d!important;color:#fff!important}
 @media(max-width:380px){.og2-voice-status{min-height:3em;display:grid;align-items:center}}
+/* Communication Engine discussion prototype (preview flag ?discussionVoice=1). */
+.og2-voice-done{min-height:44px;margin-top:4px;padding:8px 22px;border:0;border-radius:999px;background:var(--og-ink,#1c344d);color:#fff;font:700 .95rem var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-done:focus-visible{outline:3px solid var(--mic-gold,#e2a83a);outline-offset:2px}
+.og2-mic-setup{display:grid;gap:8px;margin:10px 0 0;padding:16px;border:1px solid #c9d3e6;border-radius:16px;background:#f7f9fd;color:#263e59;font:450 .92rem/1.5 var(--font-body)}
+.og2-mic-setup h3{margin:0;color:var(--og-ink,#1c344d);font:700 1.05rem/1.3 var(--font-body)}
+.og2-mic-setup p{margin:0}
+.og2-mic-setup .og2-mic-setup-later{justify-self:start;padding-left:0}
+.og2-mic-setup-blocked{color:#8a2a1c}
+.og2-mic-setup-note{color:var(--voice-quiet,#5b6b80)}
+.og2-mic-setup .og2-mic-setup-enable{background:var(--og-ink,#1c344d);color:#fff;border-color:transparent}

@@ -51,23 +51,6 @@ export function createMicSession({createCapture,permissionState=()=>'unknown',se
  };
 }
 
-// Short, platform-specific help after the microphone was not allowed.
-export function micHelp({ua=globalThis.navigator?.userAgent||'',standalone=Boolean(globalThis.navigator?.standalone)||Boolean(globalThis.matchMedia?.('(display-mode: standalone)')?.matches),touchMac=(globalThis.navigator?.maxTouchPoints||0)>1&&/Macintosh/.test(ua)}={}){
- const ios=/iPhone|iPad|iPod/.test(ua)||touchMac;
- if(ios&&standalone)return 'On iPhone or iPad: open Settings › Safari › Microphone and choose Allow (or Ask), then come back and tap “Try voice again”. A Home Screen app may ask again after it is reopened.';
- if(ios)return 'On iPhone or iPad: tap “aA” in the address bar › Website Settings › Microphone › Allow, then tap “Try voice again”.';
- if(/Android/.test(ua))return 'On Android: tap the icon left of the web address › Permissions › Microphone › Allow, then tap “Try voice again”.';
- return 'Click the icon left of the web address, set Microphone to Allow, then click “Try voice again”.';
-}
-
-// Keeps the browser's microphone permission state current where the
-// Permissions API supports it (never prompts). Returns an unsubscribe function.
-export function watchMicPermission(onState,{permissions=globalThis.navigator?.permissions}={}){
- let status=null,stopped=false;
- const update=()=>{if(!stopped&&status)onState(status.state);};
- try{
-  if(typeof permissions?.query!=='function')return ()=>{};
-  permissions.query({name:'microphone'}).then(s=>{status=s;update();try{s.addEventListener?.('change',update);}catch{/* optional */}}).catch(()=>{});
- }catch{/* unsupported */}
- return ()=>{stopped=true;try{status?.removeEventListener?.('change',update);}catch{/* optional */}};
-}
+// micHelp and watchMicPermission now live in the Jeremiah Communication Engine
+// (shared/voice/micPermission.js) so Classroom uses the same rules.
+export {micHelp,watchMicPermission} from '../../shared/voice/micPermission.js';

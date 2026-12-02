@@ -107,5 +107,8 @@ jobs:
       - name: Validate practice-mic-setup
         run: npm run test:practice-mic-setup
 
+      - name: Validate communication-engine
+        run: npm run test:communication-engine
+
       - name: Build app
         run: npm run build
