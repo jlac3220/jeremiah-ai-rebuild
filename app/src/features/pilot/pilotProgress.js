@@ -1,3 +1,4 @@
+import {classroomTestActive} from '../../core/classroom/classroomTestEntry.js';
 const ID_KEY='jeremiah-og1-anonymous-participant-id';
 const PROFILE_KEY='jeremiah-og1-participant-profile';
 // One random ID per browser, never an email, device fingerprint or account.
@@ -13,7 +14,8 @@ function profile(){
 }
 const sent=new Set();
 export function recordPilotMilestone(event,chapter=0){
- if(typeof window==='undefined'||!['pilot.jeremiah.app','localhost','127.0.0.1'].includes(window.location.hostname))return;
+ // Preview test runs (?classroomTest=1) are never pilot activity.
+ if(typeof window==='undefined'||classroomTestActive()||!['pilot.jeremiah.app','localhost','127.0.0.1'].includes(window.location.hostname))return;
  if(!['started','chapter','assessment','completed'].includes(event)||!Number.isInteger(chapter)||chapter<0||chapter>5)return;
  const id=participantId();if(!id)return;
  const key=id+':'+event+':'+chapter;

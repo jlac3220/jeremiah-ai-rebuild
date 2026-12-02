@@ -1,7 +1,11 @@
+import { learningStoragePrefix } from "./classroomTestEntry.js";
+
 const STORAGE_PREFIX = "jeremiah-learning-state";
 
+// A preview test tab (?classroomTest=1) keeps its progress in its own
+// namespace; real learners always use the unchanged key.
 function keyFor(standardId, presetId) {
-  return `${STORAGE_PREFIX}:${standardId}:${presetId}`;
+  return `${learningStoragePrefix(STORAGE_PREFIX)}:${standardId}:${presetId}`;
 }
 
 export function getInstructionalMove(content, moveId) {
