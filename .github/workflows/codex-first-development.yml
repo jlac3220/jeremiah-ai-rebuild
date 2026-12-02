@@ -30,10 +30,22 @@ jobs:
     outputs:
       patch: ${{ steps.validate.outputs.patch }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: f6dc51d4c5be4d0e3d80a2d786b88a71e80afab6
-          persist-credentials: false
+      - name: Fetch pinned source without legacy submodule traversal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/$REPO"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-recurse-submodules --depth=1 origin f6dc51d4c5be4d0e3d80a2d786b88a71e80afab6
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = f6dc51d4c5be4d0e3d80a2d786b88a71e80afab6
+          test -z "$(git config --local --get-regexp 'http\..*extraheader' || true)"
+          unset auth GH_TOKEN
       - name: Correct offline fixture
         uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec
         with:
