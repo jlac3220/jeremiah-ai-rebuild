@@ -20,7 +20,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-        run: gh issue comment 85 --repo "$REPO" --body "[Codex workflow] STARTED — independent Communication Engine review, run $RUN_ID."
+        run: gh api -X POST "repos/$REPO/issues/81/comments" -f body="[Codex workflow] STARTED — independent PR #85 Communication Engine review, run $RUN_ID." >/dev/null
   review:
     needs: start
     runs-on: ubuntu-latest
@@ -72,7 +72,6 @@ jobs:
     timeout-minutes: 2
     permissions:
       issues: write
-      pull-requests: write
     steps:
       - name: Post review as data
         env:
@@ -88,4 +87,4 @@ jobs:
           else
             printf '[Codex workflow] BLOCKED — independent review run %s, job %s.\n' "$RUN_ID" "$RESULT" > "$RUNNER_TEMP/report"
           fi
-          gh issue comment 85 --repo "$REPO" --body-file "$RUNNER_TEMP/report"
+          gh api -X POST "repos/$REPO/issues/81/comments" -F body=@"$RUNNER_TEMP/report" >/dev/null
