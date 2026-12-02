@@ -4,6 +4,7 @@ import {
  PILOT_DEVICE_OPTIONS,PILOT_ROLE_OPTIONS,PILOT_FUTURE_OPTIONS,newPilotSurveyDraft
 } from '../../data/og1PilotSurvey.js';
 import './OG1PilotSurvey.css';
+import {classroomTestActive} from '../../core/classroom/classroomTestEntry.js';
 
 const DRAFT_KEY='jeremiah-og1-pilot-survey-draft';
 const PROFILE_KEY='jeremiah-og1-participant-profile';
@@ -38,6 +39,7 @@ function Field({name,label,value,onChange,placeholder,maxLength=1100}){
 }
 
 export default function OG1PilotSurvey({onDone,completed=true,standalone=false}){
+ const [testRun]=useState(()=>classroomTestActive());
  const [draft,setDraft]=useState(readDraft);
  const [step,setStep]=useState(0);
  const [sending,setSending]=useState(false);
@@ -58,6 +60,8 @@ export default function OG1PilotSurvey({onDone,completed=true,standalone=false})
  function goBack(){setError('');setStep(i=>Math.max(0,i-1));window.scrollTo({top:0,behavior:'auto'});}
  async function submit(){
   if(sending)return;
+  // Preview test runs never send feedback to the pilot.
+  if(testRun){setError('Classroom test mode: feedback is not sent from test runs.');return;}
   if(!draft.overall){setStep(0);setError('Please rate the overall experience before submitting.');return;}
   setSending(true);setError('');
   try{
@@ -85,7 +89,7 @@ export default function OG1PilotSurvey({onDone,completed=true,standalone=false})
   <div className="ogsurvey-actions"><button type="button" className="ogsurvey-primary" onClick={onDone}>{standalone?'Return to welcome':'Return to Jeremiah'} →</button><button type="button" className="ogsurvey-secondary" onClick={startAgain}>Share additional feedback</button></div>
  </section></div>;
  return <div className="ogsurvey-page"><div className="ogsurvey-shell">
-  <header className="ogsurvey-heading"><span>JEREMIAH · PILOT EVALUATION</span><h1>Help us build a better lesson.</h1><p>You've experienced Jeremiah. Now evaluate it as a learner—not as an examiner. Tell us what felt excellent, what slowed you down, and what we should improve. Positive and critical feedback are equally valuable.</p><div className="ogsurvey-privacy">Anonymous by default · No name or email required · Your lesson responses and score are not sent</div></header>
+  <header className="ogsurvey-heading"><span>JEREMIAH · PILOT EVALUATION</span><h1>Help us build a better lesson.</h1><p>You've experienced Jeremiah. Now evaluate it as a learner—not as an examiner. Tell us what felt excellent, what slowed you down, and what we should improve. Positive and critical feedback are equally valuable.</p><div className="ogsurvey-privacy">Anonymous by default · No name or email required · Your lesson responses and score are not sent</div>{testRun&&<p className="ogsurvey-privacy" role="note" data-classroom-test-survey>Classroom test mode: this survey is for review only. Nothing is sent to the pilot.</p>}</header>
   <div className="ogsurvey-progress"><span>PART {step+1} OF 3</span><div aria-label={'Survey step '+(step+1)+' of 3'}>{[0,1,2].map(i=><span className={i<=step?'is-active':''} key={i}/>)}</div><strong>{['Your impression','The details','What to improve'][step]}</strong></div>
   {step===0&&<section className="ogsurvey-section" aria-labelledby="ogsurvey-overall-title">
    <div className="ogsurvey-section-heading"><span>01 · YOUR IMPRESSION</span><h2 id="ogsurvey-overall-title">How was the overall experience?</h2><p>Consider both the teaching and how the application delivered it.</p></div>

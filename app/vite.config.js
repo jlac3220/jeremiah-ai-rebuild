@@ -45,8 +45,19 @@ export default defineConfig(({ mode }) => {
   const browserSpeechByDefault =
     env.VITE_OG1_BROWSER_SPEECH === "true" || env.VERCEL_ENV === "preview";
 
+  // Direct Classroom test entry (?classroomTest=1#lesson) exists only in Vercel
+  // preview builds of the full app, or a local VITE_CLASSROOM_TEST_ENTRY=true
+  // opt-in. Never in production or in the standalone pilot build.
+  const classroomTestEntry =
+    env.VERCEL_ENV !== "production" &&
+    env.VITE_OG1_EVALUATION !== "true" &&
+    (env.VERCEL_ENV === "preview" || env.VITE_CLASSROOM_TEST_ENTRY === "true");
+
   return {
-    define: { __OG1_BROWSER_SPEECH_DEFAULT__: JSON.stringify(browserSpeechByDefault) },
+    define: {
+      __OG1_BROWSER_SPEECH_DEFAULT__: JSON.stringify(browserSpeechByDefault),
+      __CLASSROOM_TEST_ENTRY__: JSON.stringify(classroomTestEntry),
+    },
     plugins: [react(), jeremiahApiPlugin()],
   };
 });

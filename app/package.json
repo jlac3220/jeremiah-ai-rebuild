@@ -61,7 +61,9 @@
     "test:practice-mic-setup": "node scripts/test-practice-mic-setup.mjs",
     "test:og1-assessment-integrity": "node scripts/test-og1-assessment-integrity.mjs",
     "test:communication-engine": "node scripts/test-communication-engine.mjs",
-    "verify:discussion-voice-browser": "node scripts/verify-discussion-voice-browser.cjs"
+    "verify:discussion-voice-browser": "node scripts/verify-discussion-voice-browser.cjs",
+    "test:classroom-test-entry": "node scripts/test-classroom-test-entry.mjs",
+    "verify:classroom-test-entry-browser": "node scripts/verify-classroom-test-entry-browser.cjs"
   },
   "dependencies": {
     "react": "^19.2.4",
