@@ -59,7 +59,9 @@
     "test:practice-transcribe": "node scripts/test-practice-transcribe.mjs",
     "test:practice-mic": "node scripts/test-practice-mic.mjs",
     "test:practice-mic-setup": "node scripts/test-practice-mic-setup.mjs",
-    "test:og1-assessment-integrity": "node scripts/test-og1-assessment-integrity.mjs"
+    "test:og1-assessment-integrity": "node scripts/test-og1-assessment-integrity.mjs",
+    "test:communication-engine": "node scripts/test-communication-engine.mjs",
+    "verify:discussion-voice-browser": "node scripts/verify-discussion-voice-browser.cjs"
   },
   "dependencies": {
     "react": "^19.2.4",

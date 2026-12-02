@@ -11,7 +11,10 @@ const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0
 // lives in OG1ResponseWorkspace so submitting can finish recording first.
 // Voice-first, never voice-only: "I'd rather type" is always visible, and
 // switching either way keeps the answer (the textarea is the single source).
-export default function OG1VoiceResponse({speech,value,disabled,textareaId,inputMode='voice',noVoice=false,onChooseType,onChooseVoice,onRevealBox}){
+// discussion: Communication Engine discussion turn (preview flag). Adds a
+// manual Done and says that pausing will not end the answer. beforeSpeak():
+// return true to handle the tap (first-use setup card) instead of starting.
+export default function OG1VoiceResponse({speech,value,disabled,textareaId,inputMode='voice',noVoice=false,onChooseType,onChooseVoice,onRevealBox,discussion=false,beforeSpeak}){
  const [keyboardTip,setKeyboardTip]=useState(false);
  const native=['on-device','browser-service'].includes(speech.mode);
  const maybeNative=native||speech.mode==='on-device-unknown';
@@ -20,6 +23,7 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,input
  async function speak(){
   if(speech.listening){speech.stop();return;}
   speech.clearNotReady?.();
+  if(beforeSpeak?.())return;
   stopReadAloud();
   // A failed start reports its own reason (denied, missing, busy…).
   if(native){await speech.start();return;}
@@ -50,7 +54,7 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,input
  const statusText={
   permission:'Allow the microphone when your browser asks.',
   starting:'Getting the microphone ready…',
-  listening:`Listening · ${clock(speech.elapsed)}`,
+  listening:discussion?`Listening · ${clock(speech.elapsed)} · Pause to think any time, then tap Done`:`Listening · ${clock(speech.elapsed)}`,
   processing:'Finishing your words…',
   reviewing:'Check your words below, then submit.',
   idle:keyboardTip&&!native?'Tap the microphone key on your keyboard, or type.':maybeNative?(hasText?'Tap to add more':'Tap to answer'):'Tap, then use your keyboard’s microphone'
@@ -66,6 +70,7 @@ export default function OG1VoiceResponse({speech,value,disabled,textareaId,input
    {/* One reserved line for live words or a hint, so the transcript box below never jumps. */}
    <p className={speech.notReady&&!speech.listening?'og2-voice-hint':'og2-voice-interim'} aria-hidden={speech.notReady&&!speech.listening?undefined:'true'}>{speech.notReady&&!speech.listening?NOT_READY_MESSAGE:<>{tail(speech.interim)}{speech.listening&&speech.held&&<span className="og2-voice-processing">{speech.interim?' …':'…'}</span>}</>}</p>
    {speech.error&&<p className="og2-voice-error" role="alert">{speech.error}</p>}
+   {discussion&&state==='listening'&&<button type="button" className="og2-voice-done" onClick={()=>speech.stop()}>Done</button>}
   </div>
   <div className="og2-voice-links">
    <button type="button" className="og2-voice-switch" onClick={()=>onChooseType?.()} disabled={disabled}>I’d rather type</button>
