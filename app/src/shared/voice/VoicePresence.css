@@ -1,0 +1,25 @@
+/* Jeremiah voice presence (VB-02/VB-03, board #87). Single source for the
+   flame orb and its state motion, shared by Practice and Classroom. Values are
+   Practice's owner-praised reference, moved here unchanged: 132px presence,
+   84px orb, 42px flame; speaking = 1.8s wave (second ring .9s later);
+   listening/tap = warm 2.6s breathe; thinking = 1.1s spin; preparing = faint
+   still ring; paused/typing = quiet orb. Practice colours come from its own
+   tokens where present (--pwj-accent, --pwj-warm, light and dark). */
+.jv-presence{--jv-accent:var(--pwj-accent,#003da5);--jv-warm:var(--pwj-warm,#ff6a00);position:relative;width:132px;height:132px;margin:22px auto 6px;display:grid;place-items:center}
+.jv-orb{position:relative;z-index:1;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--brand-gradient,#003da5);box-shadow:0 10px 30px #003da540}
+.jv-orb .brand-flame{width:42px;height:42px}
+.jv-ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--jv-accent);opacity:0}
+.jv-presence[data-mood=speaking] .jv-ring{animation:jv-wave 1.8s ease-out infinite}
+.jv-presence[data-mood=speaking] .jv-ring-2{animation-delay:.9s}
+.jv-presence[data-mood=listening] .jv-ring,.jv-presence[data-mood=tap] .jv-ring{border-color:var(--jv-warm);animation:jv-breathe 2.6s ease-in-out infinite}
+.jv-presence[data-mood=listening] .jv-ring-2,.jv-presence[data-mood=tap] .jv-ring-2{display:none}
+.jv-presence[data-mood=thinking] .jv-ring{opacity:.9;border-color:var(--jv-accent) transparent transparent;animation:jv-spin 1.1s linear infinite}
+.jv-presence[data-mood=thinking] .jv-ring-2{display:none}
+/* Preparing: a faint, still ring until the sound (or microphone) actually begins. */
+.jv-presence[data-mood=preparing] .jv-ring{opacity:.35}
+.jv-presence[data-mood=preparing] .jv-ring-2,.jv-presence[data-mood=reading] .jv-ring-2,.jv-presence[data-mood=review] .jv-ring-2{display:none}
+.jv-presence[data-mood=paused] .jv-orb,.jv-presence[data-mood=typing] .jv-orb,.jv-presence[data-mood=error] .jv-orb{filter:saturate(.4);opacity:.75}
+@keyframes jv-wave{0%{transform:scale(.62);opacity:.7}100%{transform:scale(1.05);opacity:0}}
+@keyframes jv-breathe{0%,100%{transform:scale(.72);opacity:.35}50%{transform:scale(.95);opacity:.9}}
+@keyframes jv-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.jv-ring{animation:none!important;opacity:.6;transform:scale(.85)}}

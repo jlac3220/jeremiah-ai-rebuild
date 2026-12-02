@@ -98,7 +98,13 @@ await test('test runs record no pilot milestones and send no survey',async()=>{
  win.location.hostname='jeremiah-git-branch.vercel.app';
 });
 await test('vite exposes the entry only to preview builds of the full app',async()=>{
- const cfg=src('vite.config.js');
+ // The gate lives in buildFlags.mjs (shared with the discussion-voice gate) and is wired in vite.config.js.
+ const cfg=src('vite.config.js')+'\n'+src('buildFlags.mjs');
+ assert.match(cfg,/buildFlags\(env\)/);
+ const {buildFlags}=await import('../buildFlags.mjs');
+ assert.equal(buildFlags({VERCEL_ENV:'preview'}).classroomTestEntry,true);
+ assert.equal(buildFlags({VERCEL_ENV:'production',VITE_CLASSROOM_TEST_ENTRY:'true'}).classroomTestEntry,false);
+ assert.equal(buildFlags({VERCEL_ENV:'preview',VITE_OG1_EVALUATION:'true'}).classroomTestEntry,false);
  assert.match(cfg,/env\.VERCEL_ENV !== "production" &&\s*env\.VITE_OG1_EVALUATION !== "true" &&\s*\(env\.VERCEL_ENV === "preview" \|\| env\.VITE_CLASSROOM_TEST_ENTRY === "true"\)/);
  assert.match(cfg,/__CLASSROOM_TEST_ENTRY__: JSON\.stringify\(classroomTestEntry\)/);
  assert.match(src('src/app/AppShell.jsx'),/applyClassroomTestEntry\(route\)/);

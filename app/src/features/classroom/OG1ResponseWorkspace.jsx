@@ -7,9 +7,9 @@ import {loadTakes,saveTakes} from './voiceTranscriptReview';
 import {normalizeLiveTranscript,normalizeSpokenTranscript} from '../../core/classroom/transcriptNormalization';
 import useSpeechDictation,{microphoneCapability} from './useSpeechDictation';
 import OG1MicSetupCard from './OG1MicSetupCard';
-import {classroomMicSetup,discussionVoiceEnabled,usesDiscussionVoice} from './classroomVoicePolicy';
+import {classroomMicSetup,discussionVoiceEnabled,shouldOfferMicSetup,usesDiscussionVoice} from './classroomVoicePolicy';
 import {DISCUSSION_TURN} from '../../shared/voice/turnTaking.js';
-import {needsMicSetup,watchMicPermission} from '../../shared/voice/micPermission.js';
+import {watchMicPermission} from '../../shared/voice/micPermission.js';
 import './OG1ResponseWorkspace.css';
 
 const INPUT_MODE_KEY='og1.voice.inputMode';
@@ -67,8 +67,7 @@ export default function OG1ResponseWorkspace({move,value,onChange,disabled,feedb
  const [setupOpen,setSetupOpen]=useState(false);
  // First tap only: show the setup card instead of asking the browser.
  const beforeSpeak=discussion?()=>{
-  if(speech.listening)return false;
-  if(!needsMicSetup({setup:classroomMicSetup.read(localStore()),permission:micPerm}))return false;
+  if(!shouldOfferMicSetup({discussion,mode:speech.mode,listening:speech.listening,setup:classroomMicSetup.read(localStore()),permission:micPerm}))return false;
   setSetupOpen(true);return true;
  }:undefined;
  // Voice or typing, remembered for this tab. A microphone failure switches to

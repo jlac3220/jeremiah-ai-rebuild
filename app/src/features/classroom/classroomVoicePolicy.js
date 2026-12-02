@@ -1,20 +1,23 @@
 // Classroom consumer policy for the Jeremiah Communication Engine
 // (owner approval #70 7351593099, option A in #81 7351073609).
 // Preview-only, flag-gated discussion-answer prototype:
-//  - Only in builds where browser speech is already on by default (preview);
-//    production ignores the flag entirely.
+//  - Only in builds with the independent discussion-voice preview gate
+//    (buildFlags.mjs: Vercel preview, never production or the pilot build);
+//    production ignores the flag entirely, even with browser speech enabled.
 //  - Only with ?discussionVoice=1 (kept for this tab; ?discussionVoice=0 clears).
 //  - Only for discussion (explanation) moves; exact KJV recall is unchanged.
 // Browser speech only: no audio is recorded or uploaded by Jeremiah, and no
 // /api/practice/* endpoint (server transcription) is ever used by Classroom.
 // Grading is unchanged: the learner's words go to the lesson's own Check.
-import {createSetupMemory} from '../../shared/voice/micPermission.js';
-import {BROWSER_SPEECH_BY_DEFAULT} from './useSpeechDictation.js';
+import {createSetupMemory,needsMicSetup} from '../../shared/voice/micPermission.js';
+// Set at build time in vite.config.js; undefined under plain Node (tests).
+// eslint-disable-next-line no-undef
+export const DISCUSSION_VOICE_PREVIEW_BUILD=typeof __DISCUSSION_VOICE_PREVIEW__!=='undefined'&&__DISCUSSION_VOICE_PREVIEW__===true;
 
 export const DISCUSSION_VOICE_PARAM='discussionVoice';
 export const DISCUSSION_VOICE_SESSION_KEY='jeremiah.classroom.discussion-voice';
 
-export function discussionVoiceEnabled({search=typeof window==='undefined'?'':window.location.search,session=typeof sessionStorage==='undefined'?null:sessionStorage,previewBuild=BROWSER_SPEECH_BY_DEFAULT}={}){
+export function discussionVoiceEnabled({search=typeof window==='undefined'?'':window.location.search,session=typeof sessionStorage==='undefined'?null:sessionStorage,previewBuild=DISCUSSION_VOICE_PREVIEW_BUILD}={}){
  if(!previewBuild)return false;
  let param=null;
  try{param=new URLSearchParams(search).get(DISCUSSION_VOICE_PARAM);}catch{/* ignore */}
@@ -31,6 +34,15 @@ export const usesDiscussionVoice=(move,enabled)=>Boolean(enabled)&&move?.assessm
 // Practice still sees why Classroom listens, once.
 export const CLASSROOM_MIC_SETUP_KEY='jeremiah.classroom.mic-setup.v1';
 export const classroomMicSetup=createSetupMemory(CLASSROOM_MIC_SETUP_KEY);
+// The first-use card only where the browser's own recognizer will actually
+// start from "Enable microphone". Keyboard dictation (and an unresolved
+// on-device probe) keeps its existing first-tap behaviour: the keyboard hint
+// and textarea focus (Codex #81 7358541243, finding 7).
+export function shouldOfferMicSetup({discussion,mode,listening=false,setup=null,permission='unknown'}){
+ if(!discussion||listening)return false;
+ if(!['on-device','browser-service'].includes(mode))return false;
+ return needsMicSetup({setup,permission});
+}
 
 // Classroom wording. Practice's copy is about word-for-word recall; this is
 // about explaining in the learner's own words.

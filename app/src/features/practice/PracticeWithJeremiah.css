@@ -81,25 +81,8 @@
 .pwj-progress i.is-done{background:var(--pwj-accent)}.pwj-progress i.is-now{background:var(--pwj-warm)}
 .pwj-ref{margin:6px 0 0;font:870 clamp(1.7rem,7vw,2.3rem)/1.1 var(--font-display);letter-spacing:-.045em}
 .pwj-ref small{display:block;font:700 .8rem/1.4 var(--font-body);letter-spacing:0;color:var(--pwj-muted)}
-.pwj-presence{position:relative;width:132px;height:132px;margin:22px auto 6px;display:grid;place-items:center}
-.pwj-orb{position:relative;z-index:1;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--brand-gradient,#003da5);box-shadow:0 10px 30px #003da540}
-.pwj-orb .brand-flame{width:42px;height:42px}
-.pwj-ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--pwj-accent);opacity:0}
-.pwj-mood-speaking .pwj-ring{animation:pwj-wave 1.8s ease-out infinite}
-.pwj-mood-speaking .pwj-ring-2{animation-delay:.9s}
-.pwj-mood-listening .pwj-ring,.pwj-mood-tap .pwj-ring{border-color:var(--pwj-warm);animation:pwj-breathe 2.6s ease-in-out infinite}
-.pwj-mood-listening .pwj-ring-2,.pwj-mood-tap .pwj-ring-2{display:none}
-.pwj-mood-thinking .pwj-ring{opacity:.9;border-color:var(--pwj-accent) transparent transparent;animation:pwj-spin 1.1s linear infinite}
-.pwj-mood-thinking .pwj-ring-2{display:none}
-/* Preparing: a faint, still ring until Jeremiah's sound actually begins. */
-.pwj-mood-preparing .pwj-ring{opacity:.35}
-.pwj-mood-preparing .pwj-ring-2,.pwj-mood-reading .pwj-ring-2{display:none}
-.pwj-mood-preparing .pwj-mood,.pwj-mood-reading .pwj-mood{opacity:.8}
-.pwj-mood-paused .pwj-orb,.pwj-mood-typing .pwj-orb{filter:saturate(.4);opacity:.75}
-@keyframes pwj-wave{0%{transform:scale(.62);opacity:.7}100%{transform:scale(1.05);opacity:0}}
-@keyframes pwj-breathe{0%,100%{transform:scale(.72);opacity:.35}50%{transform:scale(.95);opacity:.9}}
-@keyframes pwj-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.pwj-ring{animation:none!important;opacity:.6;transform:scale(.85)}}
+/* The flame presence (orb, rings, state motion) is the shared VoicePresence:
+ src/shared/voice/VoicePresence.css (values moved there unchanged). */
 .pwj-mood{margin:6px 0 0;font:800 1.15rem/1.3 var(--font-display);color:var(--pwj-accent)}
 .pwj-mood-listening .pwj-mood,.pwj-mood-tap .pwj-mood{color:var(--pwj-warm)}
 @media (prefers-color-scheme:light){.pwj-mood-listening .pwj-mood,.pwj-mood-tap .pwj-mood{color:#b84a00}}

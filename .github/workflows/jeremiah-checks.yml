@@ -109,6 +109,8 @@ jobs:
 
       - name: Validate communication-engine
         run: npm run test:communication-engine
+      - name: Validate voice-lifecycle
+        run: npm run test:voice-lifecycle
       - name: Validate classroom-test-entry
         run: npm run test:classroom-test-entry
 

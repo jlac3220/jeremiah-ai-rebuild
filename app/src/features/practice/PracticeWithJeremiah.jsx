@@ -11,6 +11,7 @@ import {inProgressEntries,loadLedger,masteredEntries,MASTERY_RULE,recordEvidence
 import PassagePicker from './PassagePicker.jsx';
 import StandardTopics from './StandardTopics.jsx';
 import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
+import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {BrandFlame} from '../../shared/brand/BrandLogo.jsx';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
@@ -382,7 +383,7 @@ export default function PracticeWithJeremiah(){
    <section className={'pwj-stage pwj-mood-'+mood} aria-live="polite">
     <p className="pwj-progress">{blind?`Blind Test · ${s.index+1} of ${s.items.length}`:s.items.length>1?`Verse ${s.index+1} of ${s.items.length}`:item===today?'Today’s verse':s.items.length===1&&passage?'Your passage':'Lesson verse'}<span aria-hidden="true">{s.items.map((_,i)=><i key={i} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</span></p>
     <h2 className="pwj-ref">{item.reference}{item.excerpt&&<small> lesson excerpt</small>}</h2>
-    <div className="pwj-presence" aria-hidden="true"><span className="pwj-orb"><BrandFlame/></span><span className="pwj-ring"/><span className="pwj-ring pwj-ring-2"/></div>
+    <VoicePresence mood={mood}/>
     <p className="pwj-mood" role="status">{MOOD[mood]}</p>
     {blind?<p className="pwj-voice-note">{LESSON_LINES.has(promptLine(item))?'Say it from memory. No hints or reading during the test.':'This reference is shown, not spoken. Say it from memory. No hints or reading during the test.'}</p>
      :item.passage&&<p className="pwj-voice-note">For this passage the reference and hints are shown, not spoken.</p>}
