@@ -435,48 +435,58 @@ export default function PracticeWithJeremiah(){
   </section>}
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
 
-  <article className={'pwj-today'+(passage===today?' is-current':'')} aria-labelledby="pwj-today-title">
-   <p className="pwj-eyebrow">Today’s verse · {todayLabel}</p>
-   <h2 id="pwj-today-title">{today.reference}</h2>
-   <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
-   {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
-   <div className="pwj-actions">
-    <button type="button" className="pwj-primary" onClick={()=>{setPassage(today);begin(today);}}>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}</button>
+  <div className="pwj-home">
+   <article className="pwj-today" aria-labelledby="pwj-today-title">
+    <div className="pwj-today-card">
+     <p className="pwj-eyebrow">Today’s verse · {todayLabel}</p>
+     <h2 id="pwj-today-title">{today.reference}</h2>
+     <div className="pwj-today-scripture">
+      <span className="pwj-kjv">KJV</span>
+      <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
+     </div>
+     {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
+    </div>
+    <button type="button" className="pwj-primary pwj-today-start" onClick={()=>{setPassage(today);begin(today);}}>
+     <Icon name="mic"/>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}
+    </button>
+    <p className="pwj-today-cue">Jeremiah speaks first, then listens.</p>
+   </article>
+
+   <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);begin(null,sampleBlindRound(ledger));}}/>
+
+   <div className="pwj-home-review">
+    {passage&&passage!==today&&<article className="pwj-path is-current">
+     <p className="pwj-eyebrow">Your last passage</p>
+     <h2>{passage.reference}</h2>
+     <blockquote className="pwj-mini">{passage.kjvText}</blockquote>
+     <div className="pwj-actions">
+      <button type="button" className="pwj-quiet" onClick={()=>begin(passage)}>Practice this again</button>
+     </div>
+    </article>}
+
+    {round.length>0&&<article className="pwj-path pwj-path-lesson">
+     <p className="pwj-eyebrow">From your lesson · OG.1 · due for review</p>
+     <p className="pwj-sub">{round.map(i=>i.reference).join(' · ')}</p>
+     <div className="pwj-actions">
+      <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);begin(null);}}>Review lesson verses</button>
+     </div>
+    </article>}
    </div>
-  </article>
 
-  <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);begin(null,sampleBlindRound(ledger));}}/>
+   <StandardTopics onStart={chosen=>{setPassage(chosen);begin(chosen);}}/>
 
-  {passage&&passage!==today&&<article className="pwj-path is-current">
-   <p className="pwj-eyebrow">Your last passage</p>
-   <h2>{passage.reference}</h2>
-   <blockquote className="pwj-mini">{passage.kjvText}</blockquote>
-   <div className="pwj-actions">
-    <button type="button" className="pwj-quiet" onClick={()=>begin(passage)}>Practice this again</button>
+   <div className="pwj-own">
+    <button type="button" className="pwj-quiet" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
+    <p className="pwj-sub">Any book, chapter and verses of the KJV.</p>
    </div>
-  </article>}
 
-  {round.length>0&&<article className="pwj-path pwj-path-lesson">
-   <p className="pwj-eyebrow">From your lesson · OG.1 · due for review</p>
-   <p className="pwj-sub">{round.map(i=>i.reference).join(' · ')}</p>
-   <div className="pwj-actions">
-    <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);begin(null);}}>Review lesson verses</button>
-   </div>
-  </article>}
-
-  <StandardTopics onStart={chosen=>{setPassage(chosen);begin(chosen);}}/>
-
-  <div className="pwj-own">
-   <button type="button" className="pwj-quiet" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
-   <p className="pwj-sub">Any book, chapter and verses of the KJV.</p>
+   <footer className="pwj-foot">
+    <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
+    {view&&check}
+    <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
+    <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
+   </footer>
   </div>
-
-  <p className="pwj-note">Keep this screen on and the page open. Jeremiah speaks first, then listens. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
-  {view&&check}
-  <footer className="pwj-foot">
-   <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
-   <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
-  </footer>
  </Shell>;
 }
 
@@ -490,8 +500,10 @@ function BlindTestCard({ledger,onStart}){
  const review=mastered.filter(e=>e.review).length;
  const n=Math.min(5,mastered.length);
  return <article className="pwj-path pwj-blind" aria-labelledby="pwj-blind-title">
-  <p className="pwj-eyebrow">Blind Test · from what you have mastered</p>
-  <h2 id="pwj-blind-title">Blind Test</h2>
+  <div className="pwj-blind-head">
+   <h2 id="pwj-blind-title">Blind Test</h2>
+   <span className="pwj-blind-status" data-unlocked={mastered.length>0}>{mastered.length?'Unlocked':'Locked'}</span>
+  </div>
   {mastered.length?<>
    <p className="pwj-sub">{n} {n===1?'passage':'passages'} at random from your {mastered.length} mastered. You see only the reference: no reading, no hints.{review?` ${review} marked for review.`:''}</p>
    <div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onStart}>Start Blind Test</button></div>

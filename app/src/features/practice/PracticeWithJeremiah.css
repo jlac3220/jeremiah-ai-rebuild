@@ -132,20 +132,57 @@
 .pwj-check-problem{border-left:4px solid var(--pwj-warm)}
 .pwj-diag{margin:.25rem 0 .5rem;font-size:.8rem}
 .pwj-diag pre{white-space:pre-wrap;word-break:break-word;margin:.25rem 0 0;font-size:.75rem;user-select:text}
-.pwj-foot{margin-top:10px}
-
-/* Home: Today's Verse first, then lesson review, standards topics, and your own choice. */
-.pwj-today{position:relative;margin-bottom:16px;padding:24px 20px 18px;border-radius:24px;color:#fff;background:var(--brand-gradient,linear-gradient(125deg,#002366,#003da5 72%,#2155b5));box-shadow:0 18px 40px #00236633;overflow:hidden}
-.pwj-today::after{content:'';position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#ff6a0040,transparent 70%);pointer-events:none}
-.pwj-today .pwj-eyebrow{color:#ffca70}
-.pwj-today h2{margin:6px 0 10px;font:860 1.6rem/1.1 var(--font-display);letter-spacing:-.04em}
-.pwj-today-text{margin:0 0 12px;font:1.22rem/1.6 var(--pwj-scripture)}
-.pwj-today-std{margin:0 0 14px;color:#d7e3ff;font-size:.9rem}
-.pwj-today .pwj-primary{background:var(--brand-flame-gradient,#ff6a00);color:#fff}
-.pwj-today .pwj-link{color:#fff}
 .pwj-path{margin-bottom:14px}
-.pwj-path-lesson{padding:16px 20px}
-.pwj-topics{margin:22px 0 14px}
+
+/* Practice home */
+.pwj-home{display:grid;gap:16px}
+.pwj-home .pwj-today{
+ display:grid;gap:10px;padding:clamp(12px,3.5vw,22px);border-radius:26px;
+ background:linear-gradient(145deg,#102e64,#071a3c);box-shadow:0 14px 30px #00236626;
+}
+.pwj-home .pwj-today-card{padding:clamp(16px,4vw,24px);border-radius:18px;background:var(--pwj-card)}
+.pwj-home .pwj-today h2{
+ margin:4px 0 12px;font:860 clamp(1.65rem,6vw,2.45rem)/1.08 var(--font-display);letter-spacing:-.04em;
+}
+.pwj-home .pwj-today-scripture{
+ padding:12px clamp(14px,3vw,20px);border-inline-start:3px solid #dc9a37;
+ border-radius:12px;background:var(--pwj-accent-soft);
+}
+.pwj-home .pwj-today-text{margin:4px 0 0;font:clamp(1.35rem,4vw,1.85rem)/1.4 var(--pwj-scripture)}
+.pwj-home .pwj-today-std{margin:10px 0 0;color:var(--pwj-muted);font-size:.85rem}
+.pwj-home .pwj-today-start{
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;
+ background:#ffc96b;color:#142b50;
+}
+.pwj-home .pwj-today-start:hover{background:#ffda97}
+.pwj-home .pwj-today-start:focus-visible{outline-color:#fff}
+.pwj-home .pwj-today-start svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pwj-home .pwj-today-cue{margin:0;color:#d6e2ff;text-align:center;font-size:.88rem}
+
+.pwj-home .pwj-path{margin:0}
+.pwj-home .pwj-blind-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pwj-home .pwj-blind-head h2{margin:0}
+.pwj-home .pwj-blind-status{
+ padding:4px 10px;border-radius:999px;background:var(--pwj-accent-soft);color:var(--pwj-muted);
+ font-size:.8rem;font-weight:750;
+}
+.pwj-home .pwj-blind-status[data-unlocked=true]{background:#ffe1a6;color:#573600}
+.pwj-home .pwj-blind .pwj-quiet{background:var(--pwj-accent-soft);color:var(--pwj-accent)}
+.pwj-home .pwj-path .pwj-sub{margin:8px 0 0}
+.pwj-home .pwj-home-review{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:16px}
+.pwj-home .pwj-home-review:empty{display:none}
+.pwj-home .pwj-topics,.pwj-home .pwj-own{
+ min-width:0;padding:clamp(14px,4vw,20px);border:1px solid var(--pwj-line);
+ border-radius:22px;background:var(--pwj-card);box-shadow:var(--pwj-shadow);
+}
+.pwj-home .pwj-own{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.pwj-home .pwj-own .pwj-sub{margin:0}
+.pwj-home .pwj-foot{padding:0 4px}
+.pwj-home .pwj-foot .pwj-note{margin:0 0 4px;font-size:.88rem}
+.pwj-home .pwj-foot .pwj-link{display:block;color:var(--pwj-muted);font-size:.88rem;text-align:left}
+.pwj-home .pwj-foot .pwj-check-title{min-height:44px}
+@media (prefers-color-scheme:dark){.pwj-home .pwj-chips button[aria-pressed=true]{color:#0b1628}}
+
 .pwj-section-head h2{margin:2px 0 4px;font:840 1.35rem/1.15 var(--font-display);letter-spacing:-.035em}
 .pwj-topic-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .pwj-topic{background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:16px;overflow:hidden}
@@ -159,8 +196,6 @@
 .pwj-chips button[aria-pressed=true]{background:var(--pwj-accent);border-color:var(--pwj-accent);color:#fff}
 .pwj-voice-note{margin:8px 0 0;color:var(--pwj-muted);font-size:.88rem}
 .pwj-stage .pwj-voice-note{color:inherit;opacity:.8;text-align:center}
-.pwj-own{margin:18px 0;text-align:center}
-.pwj-own .pwj-quiet{width:100%}
 
 /* One answer area: voice by default, a quiet keyboard toggle, the same field
    for typed answers and for the fallback when voice cannot work. */
