@@ -26,6 +26,9 @@ function jeremiahApiPlugin() {
       server.middlewares.use("/api/pilot/feedback", (req, res) => {
         void handlePilotFeedback(req, res);
       });
+      server.middlewares.use("/api/practice/transcribe", (req, res) => {
+        void import("./server/practiceTranscribeHandler.mjs").then(m=>m.handlePracticeTranscribe(req, res));
+      });
       server.middlewares.use("/api/bible/chapter", (req, res) => {
         void handleBibleApi(req, res);
       });

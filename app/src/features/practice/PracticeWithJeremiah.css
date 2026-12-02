@@ -1,0 +1,196 @@
+/* Practice with Jeremiah: Jeremiah app brand (navy gradient, flame accent,
+   Inter display type) from src/theme/jeremiahAppBrand.css. Presentation only. */
+.pwj{--pwj-bg:var(--brand-page-gradient,#f4f7fc);--pwj-card:#fff;--pwj-ink:var(--j-ink,#142b50);--pwj-muted:#5b6b84;
+ --pwj-accent:var(--j-blue,#003da5);--pwj-accent-soft:#edf3ff;--pwj-line:var(--j-line,#dfe7f2);--pwj-stop:#b3261e;--pwj-warm:#ff6a00;
+ --pwj-shadow:0 12px 34px #142b500f;--pwj-scripture:Georgia,"Iowan Old Style","Times New Roman",serif;
+ min-height:100vh;background:var(--pwj-bg);color:var(--pwj-ink);font:1.06rem/1.55 var(--font-body,Inter,system-ui,sans-serif);padding-bottom:40px}
+@media (prefers-color-scheme:dark){.pwj{--pwj-bg:#0b1628;--pwj-card:#13223a;--pwj-ink:#eef3fb;--pwj-muted:#a9b6cc;--pwj-accent:#8fb3ff;--pwj-accent-soft:#1b2f52;--pwj-line:#263a5c;--pwj-stop:#ff8a80;--pwj-shadow:none}}
+.pwj *{box-sizing:border-box}
+
+/* Header: the same navy brand gradient as the home hero. */
+.pwj-head{background:var(--brand-gradient,linear-gradient(125deg,#002366,#003da5 72%,#2155b5));color:#fff;padding:14px 16px 26px;border-radius:0 0 26px 26px}
+.pwj-compact .pwj-head{padding-bottom:14px}
+.pwj-head-bar{display:flex;align-items:center;justify-content:space-between;max-width:640px;margin:0 auto}
+.pwj-head .brand-logo{color:#fff}
+.pwj-pill{font:800 .68rem/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:#ffca70;border:1px solid #ffffff40;border-radius:999px;padding:6px 10px}
+.pwj-head h1{max-width:640px;margin:22px auto 4px;font:860 clamp(1.9rem,7vw,2.6rem)/1.05 var(--font-display,Inter,sans-serif);letter-spacing:-.045em}
+.pwj-head p{max-width:640px;margin:0 auto;color:#d6e2ff}
+.pwj-body{max-width:640px;margin:0 auto;padding:18px 16px 0}
+
+/* Shared pieces */
+.pwj-eyebrow{margin:0;color:var(--pwj-accent);font:850 .72rem/1.5 var(--font-body);letter-spacing:.1em;text-transform:uppercase}
+.pwj-sub,.pwj-note{color:var(--pwj-muted);font-size:.97rem}
+.pwj-note{margin:18px 4px 8px}
+.pwj button{font:inherit;cursor:pointer;color:inherit}
+.pwj button:disabled{opacity:.45;cursor:not-allowed}
+.pwj button:focus-visible,.pwj textarea:focus-visible,.pwj summary:focus-visible{outline:3px solid var(--pwj-warm);outline-offset:2px}
+.pwj .pwj-primary{min-height:52px;padding:12px 22px;border:0;border-radius:14px;background:var(--pwj-accent);color:#fff;font-weight:780}
+@media (prefers-color-scheme:dark){.pwj .pwj-primary{color:#0b1628}}
+.pwj .pwj-quiet{min-height:52px;padding:12px 18px;border:1px solid var(--pwj-line);border-radius:14px;background:var(--pwj-card);font-weight:700}
+.pwj .pwj-link{min-height:44px;padding:8px 4px;border:0;background:none;color:var(--pwj-accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pwj-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.pwj-notice{margin:12px 0;padding:12px 14px;border-radius:14px;background:#fff4e5;color:#5c3200;border-left:4px solid var(--pwj-warm);font-size:.97rem}
+@media (prefers-color-scheme:dark){.pwj-notice{background:#3a2610;color:#ffe0b8}}
+
+/* Consent cards */
+.pwj-card{background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:22px;padding:20px;box-shadow:var(--pwj-shadow)}
+.pwj-card h2{margin:0 0 8px;font:820 1.4rem/1.2 var(--font-display);letter-spacing:-.03em}
+.pwj-facts{padding-left:1.2em}.pwj-facts li{margin:.4em 0}
+.pwj-roles{border:0;padding:0;margin:16px 0}.pwj-roles legend{font-weight:700;margin-bottom:8px}
+.pwj-roles label,.pwj-agree{display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+.pwj input[type=radio],.pwj input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:3px;accent-color:var(--pwj-accent)}
+
+/* Home: two ways in */
+.pwj-paths{display:grid;gap:14px}
+.pwj-path{position:relative;background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:22px;padding:20px;box-shadow:var(--pwj-shadow);overflow:hidden}
+.pwj-path.is-current::before{content:'';position:absolute;inset:0 auto 0 0;width:4px;background:var(--brand-flame-gradient,#ff6a00)}
+.pwj-path h2,.pwj-result h2{margin:4px 0 6px;font:840 1.45rem/1.15 var(--font-display);letter-spacing:-.035em}
+.pwj-mini{margin:8px 0 0;font:1.02rem/1.6 var(--pwj-scripture);color:var(--pwj-ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pwj-result{margin-bottom:14px;padding:20px;border-radius:22px;background:var(--pwj-accent-soft);border:1px solid var(--pwj-line)}
+.pwj-result p:last-child{margin:0}
+
+/* Passage picker */
+.pwj-picker-head h2{margin:2px 0 4px;font:860 1.6rem/1.1 var(--font-display);letter-spacing:-.04em}
+.pwj-steps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px}
+.pwj-step{background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:20px;padding:14px 16px}
+.pwj-step-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pwj-step-title h3{margin:0;font:800 1.05rem/1.2 var(--font-display)}
+.pwj-step-n{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pwj-accent);color:#fff;font:800 .8rem/1 var(--font-body)}
+.pwj-step.is-done .pwj-step-n{background:var(--brand-flame-gradient,#ff6a00)}
+.pwj .pwj-chip-change{margin-left:auto;min-height:40px;padding:6px 12px;border:1px solid var(--pwj-line);border-radius:999px;background:var(--pwj-accent-soft);font-weight:700;font-size:.92rem}
+.pwj-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:12px 0;padding:4px;border-radius:14px;background:var(--pwj-accent-soft)}
+.pwj-seg button{min-height:44px;border:0;border-radius:11px;background:none;font-weight:700}
+.pwj-seg button[aria-pressed=true]{background:var(--pwj-card);box-shadow:0 2px 8px #142b5014;color:var(--pwj-accent)}
+.pwj-books{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.pwj-books button{min-height:48px;padding:8px 10px;border:1px solid var(--pwj-line);border-radius:12px;background:var(--pwj-card);text-align:left;font-weight:650;font-size:.95rem}
+.pwj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;margin-top:10px}
+.pwj-grid button{min-height:48px;border:1px solid var(--pwj-line);border-radius:12px;background:var(--pwj-card);font-weight:700;font-variant-numeric:tabular-nums}
+.pwj-grid button.is-on{background:var(--pwj-accent);border-color:var(--pwj-accent);color:#fff}
+.pwj-preview{margin:16px 0 0;padding:20px;border-radius:22px;background:var(--pwj-card);border:1px solid var(--pwj-line);box-shadow:var(--pwj-shadow)}
+.pwj-preview figcaption{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pwj-preview figcaption strong{font:840 1.3rem/1.2 var(--font-display);letter-spacing:-.03em}
+.pwj-kjv{margin-left:auto;font:800 .7rem/1 var(--font-body);letter-spacing:.1em;color:var(--pwj-muted)}
+.pwj-preview blockquote{margin:12px 0 0;font:1.14rem/1.7 var(--pwj-scripture)}
+.pwj-preview sup{margin-right:3px;color:var(--pwj-accent);font:800 .68rem/1 var(--font-body)}
+
+/* Live practice: Jeremiah's presence is the centre of the screen. */
+.pwj-stage{text-align:center;background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:26px;padding:20px 18px 22px;box-shadow:var(--pwj-shadow)}
+.pwj-progress{display:flex;justify-content:center;align-items:center;gap:10px;margin:0;color:var(--pwj-muted);font:700 .85rem/1.4 var(--font-body)}
+.pwj-progress span{display:inline-flex;gap:4px}
+.pwj-progress i{width:7px;height:7px;border-radius:50%;background:var(--pwj-line)}
+.pwj-progress i.is-done{background:var(--pwj-accent)}.pwj-progress i.is-now{background:var(--pwj-warm)}
+.pwj-ref{margin:6px 0 0;font:870 clamp(1.7rem,7vw,2.3rem)/1.1 var(--font-display);letter-spacing:-.045em}
+.pwj-ref small{display:block;font:700 .8rem/1.4 var(--font-body);letter-spacing:0;color:var(--pwj-muted)}
+.pwj-presence{position:relative;width:132px;height:132px;margin:22px auto 6px;display:grid;place-items:center}
+.pwj-orb{position:relative;z-index:1;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--brand-gradient,#003da5);box-shadow:0 10px 30px #003da540}
+.pwj-orb .brand-flame{width:42px;height:42px}
+.pwj-ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--pwj-accent);opacity:0}
+.pwj-mood-speaking .pwj-ring{animation:pwj-wave 1.8s ease-out infinite}
+.pwj-mood-speaking .pwj-ring-2{animation-delay:.9s}
+.pwj-mood-listening .pwj-ring,.pwj-mood-tap .pwj-ring{border-color:var(--pwj-warm);animation:pwj-breathe 2.6s ease-in-out infinite}
+.pwj-mood-listening .pwj-ring-2,.pwj-mood-tap .pwj-ring-2{display:none}
+.pwj-mood-thinking .pwj-ring{opacity:.9;border-color:var(--pwj-accent) transparent transparent;animation:pwj-spin 1.1s linear infinite}
+.pwj-mood-thinking .pwj-ring-2{display:none}
+/* Preparing: a faint, still ring until Jeremiah's sound actually begins. */
+.pwj-mood-preparing .pwj-ring{opacity:.35}
+.pwj-mood-preparing .pwj-ring-2,.pwj-mood-reading .pwj-ring-2{display:none}
+.pwj-mood-preparing .pwj-mood,.pwj-mood-reading .pwj-mood{opacity:.8}
+.pwj-mood-paused .pwj-orb,.pwj-mood-typing .pwj-orb{filter:saturate(.4);opacity:.75}
+@keyframes pwj-wave{0%{transform:scale(.62);opacity:.7}100%{transform:scale(1.05);opacity:0}}
+@keyframes pwj-breathe{0%,100%{transform:scale(.72);opacity:.35}50%{transform:scale(.95);opacity:.9}}
+@keyframes pwj-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pwj-ring{animation:none!important;opacity:.6;transform:scale(.85)}}
+.pwj-mood{margin:6px 0 0;font:800 1.15rem/1.3 var(--font-display);color:var(--pwj-accent)}
+.pwj-mood-listening .pwj-mood,.pwj-mood-tap .pwj-mood{color:var(--pwj-warm)}
+@media (prefers-color-scheme:light){.pwj-mood-listening .pwj-mood,.pwj-mood-tap .pwj-mood{color:#b84a00}}
+.pwj-said{margin:14px auto 0;max-width:34ch;font:1.2rem/1.6 var(--pwj-scripture);color:var(--pwj-ink)}
+.pwj-earlier{margin-top:10px;color:var(--pwj-muted);font-size:.92rem}
+.pwj-earlier summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
+.pwj-earlier ol{list-style:none;padding:0;margin:4px 0 0;text-align:left}
+.pwj-earlier li{padding:4px 0;border-top:1px solid var(--pwj-line)}
+.pwj-diff{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:var(--pwj-accent-soft);font-size:.95rem}
+.pwj-diff span{display:block;font:800 .7rem/1.6 var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--pwj-accent)}
+.pwj .pwj-answer{width:100%;margin-top:14px}
+.pwj .pwj-finished{margin-top:10px;font-weight:600;color:var(--pwj-muted)}
+.pwj-type{display:grid;gap:8px;margin-top:14px;text-align:left}
+.pwj-type label{font-weight:700}
+.pwj-type textarea{width:100%;font:1.08rem/1.55 var(--pwj-scripture);padding:12px;border-radius:14px;border:1px solid var(--pwj-line);background:var(--pwj-card);color:var(--pwj-ink)}
+
+/* Control dock: quiet, thumb-reachable, always the same order. */
+.pwj-dock{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px;margin-top:12px;padding:6px;border-radius:20px;background:var(--pwj-card);border:1px solid var(--pwj-line)}
+.pwj-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;border:0;border-radius:14px;background:none;font-size:.78rem;font-weight:700;color:var(--pwj-muted)}
+.pwj-dock svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj-dock .pwj-dock-main{background:var(--pwj-accent-soft);color:var(--pwj-accent)}
+.pwj-dock .pwj-dock-main svg{fill:currentColor;stroke:none}
+.pwj-dock button[aria-pressed=true]{color:var(--pwj-accent)}
+.pwj-dock .pwj-dock-stop{color:var(--pwj-stop)}
+
+/* Owner voice check: collapsed, one tap away. */
+.pwj-check{margin:14px 0 0;padding:6px 14px;border:1px solid var(--pwj-line);border-radius:14px;font-size:.9rem;color:var(--pwj-muted);background:var(--pwj-card)}
+.pwj-check-title{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700;color:var(--pwj-muted)}
+.pwj-check ul{margin:4px 0 8px;padding-left:1.1em}.pwj-check li{margin:.2em 0}
+.pwj-check-problem{border-left:4px solid var(--pwj-warm)}
+.pwj-diag{margin:.25rem 0 .5rem;font-size:.8rem}
+.pwj-diag pre{white-space:pre-wrap;word-break:break-word;margin:.25rem 0 0;font-size:.75rem;user-select:text}
+.pwj-foot{margin-top:10px}
+
+/* Home: Today's Verse first, then lesson review, standards topics, and your own choice. */
+.pwj-today{position:relative;margin-bottom:16px;padding:24px 20px 18px;border-radius:24px;color:#fff;background:var(--brand-gradient,linear-gradient(125deg,#002366,#003da5 72%,#2155b5));box-shadow:0 18px 40px #00236633;overflow:hidden}
+.pwj-today::after{content:'';position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#ff6a0040,transparent 70%);pointer-events:none}
+.pwj-today .pwj-eyebrow{color:#ffca70}
+.pwj-today h2{margin:6px 0 10px;font:860 1.6rem/1.1 var(--font-display);letter-spacing:-.04em}
+.pwj-today-text{margin:0 0 12px;font:1.22rem/1.6 var(--pwj-scripture)}
+.pwj-today-std{margin:0 0 14px;color:#d7e3ff;font-size:.9rem}
+.pwj-today .pwj-primary{background:var(--brand-flame-gradient,#ff6a00);color:#fff}
+.pwj-today .pwj-link{color:#fff}
+.pwj-path{margin-bottom:14px}
+.pwj-path-lesson{padding:16px 20px}
+.pwj-topics{margin:22px 0 14px}
+.pwj-section-head h2{margin:2px 0 4px;font:840 1.35rem/1.15 var(--font-display);letter-spacing:-.035em}
+.pwj-topic-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pwj-topic{background:var(--pwj-card);border:1px solid var(--pwj-line);border-radius:16px;overflow:hidden}
+.pwj .pwj-topic-head{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:10px 14px;border:0;background:none;text-align:left;color:inherit}
+.pwj-topic-id{font:800 .78rem/1 var(--font-body);color:var(--pwj-accent);font-variant-numeric:tabular-nums}
+.pwj-topic-title{font-weight:700;font-size:.97rem;line-height:1.3}
+.pwj-topic-tag{font:750 .68rem/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--pwj-muted);border:1px solid var(--pwj-line);border-radius:999px;padding:5px 8px;white-space:nowrap}
+.pwj-topic-body{padding:0 14px 14px}
+.pwj-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pwj-chips button{min-height:44px;padding:8px 12px;border:1px solid var(--pwj-line);border-radius:999px;background:var(--pwj-accent-soft);font-weight:700;font-size:.92rem}
+.pwj-chips button[aria-pressed=true]{background:var(--pwj-accent);border-color:var(--pwj-accent);color:#fff}
+.pwj-voice-note{margin:8px 0 0;color:var(--pwj-muted);font-size:.88rem}
+.pwj-stage .pwj-voice-note{color:inherit;opacity:.8;text-align:center}
+.pwj-own{margin:18px 0;text-align:center}
+.pwj-own .pwj-quiet{width:100%}
+
+/* One answer area: voice by default, a quiet keyboard toggle, the same field
+   for typed answers and for the fallback when voice cannot work. */
+.pwj-answer-area{margin-top:12px}
+.pwj-voice-row,.pwj-type-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px}
+.pwj-type-row{justify-content:space-between;margin-top:10px}
+.pwj .pwj-mode-toggle{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid var(--pwj-line);border-radius:999px;background:var(--pwj-accent-soft);color:var(--pwj-accent);font-weight:700;font-size:.95rem}
+.pwj .pwj-mode-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj .pwj-primary:disabled{opacity:.55}
+
+/* Read before you try: optional study support, never a graded step. */
+.pwj .pwj-study-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:4px auto 0;padding:6px 12px;border:0;background:none;color:var(--pwj-accent);font-weight:700;font-size:.95rem;text-decoration:underline;text-underline-offset:3px}
+.pwj .pwj-study-open svg,.pwj .pwj-study-listen svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj-study{margin-top:12px;padding:18px 16px;border-radius:20px;background:var(--pwj-accent-soft);border:1px solid var(--pwj-line);text-align:left;display:grid;gap:12px}
+.pwj-study h3{margin:0;font:840 1.25rem/1.2 var(--font-display);letter-spacing:-.03em}
+.pwj-study h3 small{font:600 .8rem/1 var(--font-body);color:var(--pwj-muted)}
+.pwj-study-text{margin:0;padding:14px 16px;border-radius:14px;background:var(--pwj-card);font:1.18rem/1.75 var(--pwj-scripture);color:var(--pwj-ink);max-height:52vh;overflow:auto}
+.pwj .pwj-study-listen{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.pwj-study .pwj-sub{margin:0;font-size:.9rem;text-align:center}
+/* Blind Test */
+.pwj-blind h2{margin:.1em 0 .3em}
+.pwj-fine{color:var(--pwj-muted);font-size:.8rem;margin:.6em 0 0}
+.pwj-blind-list{list-style:none;padding:0;margin:.6em 0;display:grid;gap:6px}
+.pwj-blind-list li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--pwj-line);padding:6px 0;color:var(--pwj-muted)}
+.pwj-blind-list strong{color:inherit;font-weight:600}
+.pwj-blind-review h3{margin:1em 0 .2em;font-size:1.05rem}
+/* First-use microphone setup (micSetup.js) */
+.pwj-mic-setup .pwj-actions button svg{width:18px;height:18px;margin-right:6px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj-mic-steps{margin:12px 0;padding:10px 14px;border-radius:14px;background:var(--pwj-soft,#f3f6fc)}
+.pwj-mic-steps summary{cursor:pointer;font-weight:700}
+.pwj-mic-steps ol{margin:8px 0 6px;padding-left:20px}
+.pwj-mic-steps li{margin:4px 0}
+@media (prefers-color-scheme:dark){.pwj-mic-steps{background:#1b2333}}

@@ -1,4 +1,5 @@
 import {og1Only} from './server/pilotCapabilities.mjs';
+import {handlePracticeTranscribe} from "./server/practiceTranscribeHandler.mjs";
 import {handlePilotVerification} from './server/pilotVerificationHandler.mjs';
 import {handlePilotAccess} from './server/pilotSecurity.mjs';
 import {handlePilotReport} from './server/pilotReportHandler.mjs';
@@ -71,6 +72,8 @@ const server = http.createServer(async (req, res) => {
     await handlePilotFeedback(req, res);
     return;
   }
+
+  if(url.pathname==="/api/practice/transcribe"){await handlePracticeTranscribe(req,res);return;}
 
   if (url.pathname === "/api/bible/chapter") {
     await handleBibleApi(req, res);
