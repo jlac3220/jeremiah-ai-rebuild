@@ -107,7 +107,7 @@ test('UI contract: setup card only after a tap, Done is manual, Check still subm
  assert.match(ws,/const \[setupOpen,setSetupOpen\]=useState\(false\)/,'never shown on load');
  assert.match(ui,/if\(beforeSpeak\?\.\(\)\)return;\s*stopReadAloud\(\);/,'setup check runs inside the Speak tap, before anything starts');
  assert.match(ws,/onVoice=\{\(\)=>\{classroomMicSetup\.save\(localStore\(\),'voice'\);setSetupOpen\(false\);speech\.start\(\);\}\}/,'browser prompt only from Enable microphone');
- assert.match(ui,/discussion&&state==='listening'&&<button type="button" className="og2-voice-done" onClick=\{\(\)=>speech\.stop\(\)\}>Done<\/button>/);
+ assert.match(ui,/discussion&&\['listening','resuming'\]\.includes\(state\)&&<button type="button" className="og2-voice-done" onClick=\{\(\)=>speech\.stop\(\)\}>Done<\/button>/,'Done stays available while a paused answer reconnects');
  assert.match(ws,/function intercept\(event\)/,'Check interception (confirm exact words) retained');
  assert.match(ws,/turn:discussion\?DISCUSSION_TURN:null/);
  assert.doesNotMatch(ws+ui,/teacherCore|evaluateTeachingChoice/,'workspace never grades');
