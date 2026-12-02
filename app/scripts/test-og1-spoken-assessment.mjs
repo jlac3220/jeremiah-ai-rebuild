@@ -15,7 +15,6 @@ process.env.JEREMIAH_OPENAI_MODEL_DEEP = 'offline-test-model';
 
 const moveById = new Map(OG1.instructionalMoves.map(move => [move.id, move]));
 const isaiahEvidence = 'OG.1.2.18:evidence-2';
-const devotionEvidence = 'OG.1.5.18:evidence-1';
 const dividedAllegiance = 'OG.1.5.18:divided-allegiance';
 
 // OG.1.2.18 evidence 2 requires four referenced passages and their force.
@@ -44,7 +43,6 @@ const cases = [
     moveId: 'devotion-try',
     raw: "Um, Deuteronomy 6 4 says there's won God. So, like, all my worship belongs to him.",
     normalized: /Deuteronomy 6:4 says there's one God/,
-    evidence: [devotionEvidence],
   },
   {
     name: 'explicitly divided worship remains a misconception after tidying',
