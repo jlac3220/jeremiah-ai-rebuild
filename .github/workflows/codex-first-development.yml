@@ -1,0 +1,86 @@
+name: Jeremiah Codex first development
+on:
+  push:
+    branches: [infra/codex-first-development]
+    paths: ['.github/workflows/codex-first-development.yml']
+permissions: {}
+concurrency:
+  group: jeremiah-codex-first-development
+  cancel-in-progress: false
+jobs:
+  start:
+    if: github.actor == github.repository_owner && github.run_attempt == 1 && github.event.created == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: Report actual start
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: gh issue comment 81 --repo "$REPO" --body "[Codex workflow] STARTED — bounded grading fixture correction, run $RUN_ID. Isolated branch; no merge or production release."
+  develop:
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      patch: ${{ steps.validate.outputs.patch }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: f6dc51d4c5be4d0e3d80a2d786b88a71e80afab6
+          persist-credentials: false
+      - name: Correct offline fixture
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec
+        with:
+          openai-api-key: ${{ secrets.CODEX_OPENAI_API_KEY }}
+          permission-profile: ":workspace"
+          safety-strategy: drop-sudo
+          effort: low
+          prompt: >
+            Correct only app/scripts/test-og1-spoken-assessment.mjs at the checked-out commit.
+            The spoken homophone case does not state Deuteronomy 6:5 love command and should not award OG.1.5.18 evidence-1.
+            Preserve the spoken answer and normalization assertion; remove the incorrect evidence award and any resulting unused constant.
+            Run node --test app/scripts/test-og1-spoken-assessment.mjs.
+            Do not change any other file, install dependencies, access secrets, use network,
+            invoke live grading, commit, push, or deploy. Leave a working-tree diff and report actual results.
+      - name: Validate isolated correction
+        id: validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only HEAD)" = "app/scripts/test-og1-spoken-assessment.mjs"
+          test -z "$(git ls-files --others --exclude-standard)"
+          node --test app/scripts/test-og1-spoken-assessment.mjs
+          git diff --no-ext-diff HEAD -- app/scripts/test-og1-spoken-assessment.mjs > "$RUNNER_TEMP/codex.patch"
+          test "$(wc -c < "$RUNNER_TEMP/codex.patch")" -lt 6000
+          echo "patch=$(base64 -w0 "$RUNNER_TEMP/codex.patch")" >> "$GITHUB_OUTPUT"
+  report:
+    needs: [start, develop]
+    if: always() && needs.start.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: Report result without executing model output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RESULT: ${{ needs.develop.result }}
+          PATCH: ${{ needs.develop.outputs.patch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RESULT" = success ] && [ -n "$PATCH" ]; then
+            printf '[Codex workflow] COMPLETED — offline correction and tests passed, run %s. Patch for independent review (base64, not applied):\n\n' "$RUN_ID" > "$RUNNER_TEMP/report"
+            printf '%s\n' "$PATCH" >> "$RUNNER_TEMP/report"
+          else
+            printf '[Codex workflow] BLOCKED — run %s; development job %s. Inspect job logs. No patch applied.\n' "$RUN_ID" "$RESULT" > "$RUNNER_TEMP/report"
+          fi
+          gh issue comment 81 --repo "$REPO" --body-file "$RUNNER_TEMP/report"
