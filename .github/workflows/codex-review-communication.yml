@@ -20,7 +20,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-        run: gh api -X POST "repos/$REPO/issues/81/comments" -f body="[Codex workflow] STARTED — independent PR #85 Communication Engine review, run $RUN_ID." >/dev/null
+        run: |
+          gh api -X POST "repos/$REPO/issues/81/comments" -f body="[Codex workflow] STARTED — independent PR #85 Communication Engine review, run $RUN_ID." >/dev/null
   review:
     needs: start
     runs-on: ubuntu-latest
