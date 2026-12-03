@@ -3,8 +3,9 @@
 //
 // Locks, in order; each fails CLOSED:
 //  1. voicePreviewGate: off -> 404 for every request (route looks absent);
-//  2. owner only (Basic owner credentials or the owner `verify` session;
-//     there is NO password-free path, owner #81 7384207221) -> 403;
+//  2. owner only (Basic owner credentials, the owner `verify` session, or a
+//     server-verified owner passkey session, #81 7391842487; never
+//     deployment protection alone) -> 403;
 //  3. readiness: a trusted owner-only, adult, US preview context from
 //     server config (JEREMIAH_LIVE_PREVIEW_LOCALE=US; never request data),
 //     safety accepted (owner-reviewed scripts AND the committed

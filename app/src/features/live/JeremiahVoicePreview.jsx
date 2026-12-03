@@ -3,6 +3,7 @@ import BrandLogo from '../../shared/brand/BrandLogo.jsx';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {createVoicePreviewClient,latencySummary} from './voicePreviewClient.js';
 import {createTurnDetector,rms} from './handsFree.js';
+import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
 import './JeremiahLiveMock.css';
 
 // "Talk with Jeremiah": owner-only, adult spoken conversation (assignments
@@ -89,10 +90,25 @@ export default function JeremiahVoicePreview(){
   if(e.type==='error'){setError(REASONS[e.reason]||'Something went wrong ('+e.reason+').');if(phaseRef.current!=='listening')go('ready');}
   if(e.type==='ended')go('ended');
  }
+ // Password-free owner check (passkey); shown only where the server offers it.
+ const [owner,setOwner]=useState(null);
+ const [ownerBusy,setOwnerBusy]=useState(false);
+ const passkey=useRef(null);
+ function refresh(){
+  return Promise.all([passkey.current.status().catch(()=>({available:false})),client.current.status()])
+   .then(([o,s])=>{setOwner(o);setStatus(s);go(s.status===200&&s.available?'idle':'unavailable');}).catch(()=>go('unavailable'));
+ }
+ async function ownerStep(kind){
+  setOwnerBusy(true);setError('');
+  try{await (kind==='enroll'?passkey.current.enroll():passkey.current.verify());await refresh();}
+  catch(e){setError(e?.name==='NotAllowedError'?'Passkey check was cancelled.':'Passkey check failed ('+(e?.reason||e?.name||'error')+').');}
+  finally{setOwnerBusy(false);}
+ }
  useEffect(()=>{
   player.current=browserPlayer();
   client.current=createVoicePreviewClient({player:player.current,emit});
-  client.current.status().then(s=>{setStatus(s);go(s.status===200&&s.available?'idle':'unavailable');}).catch(()=>go('unavailable'));
+  passkey.current=createOwnerPasskeyClient();
+  refresh();
   return ()=>{stopListening();client.current?.end();};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
@@ -161,8 +177,15 @@ export default function JeremiahVoicePreview(){
    {phase==='checking'&&<p className="jl-hint" role="status">Checking whether the preview is switched on…</p>}
    {phase==='unavailable'&&<section className="jl-card" aria-labelledby="jv-off">
     <p className="jl-eyebrow">Not available</p>
-    <h2 id="jv-off">The voice preview is off</h2>
-    {status?.blockers?.length?<ul>{status.blockers.map(b=><li key={b}>{BLOCKERS[b]||b}</li>)}</ul>:<p className="jl-hint">This deployment does not serve the voice preview.</p>}
+    <h2 id="jv-off">{owner?.available&&!owner.verified?"Owner check needed":"The voice preview is off"}</h2>
+    {status?.blockers?.length?<ul>{status.blockers.map(b=><li key={b}>{BLOCKERS[b]||b}</li>)}</ul>:owner?.available&&!owner.verified?<p className="jl-hint">Only the owner can talk here. Confirm it’s you with this device’s passkey (Face ID, Touch ID or device PIN). No password.</p>:<p className="jl-hint">This deployment does not serve the voice preview.</p>}
+    {owner?.available&&!owner.verified&&<div className="jl-controls">
+     {!passkeySupported()?<p className="jl-hint">This browser can’t use passkeys. Use Safari or a current Chrome.</p>
+      :owner.enrolled?<button type="button" className="jl-primary" disabled={ownerBusy} onClick={()=>ownerStep('verify')}>Verify it’s you (passkey)</button>
+      :owner.enrollOpen?<button type="button" className="jl-primary" disabled={ownerBusy} onClick={()=>ownerStep('enroll')}>Set up owner passkey on this device</button>
+      :<p className="jl-hint">Owner passkey setup is closed.</p>}
+    </div>}
+    {error&&phase==='unavailable'&&<p className="jl-hint" role="alert">{error}</p>}
     {status?.ledger&&<p className="jl-hint">Trial spend so far: ${status.ledger.usd.toFixed(2)} of ${status.caps?.usd?.toFixed(2)} ({status.ledger.attempts} provider calls).</p>}
    </section>}
    {phase!=='checking'&&phase!=='unavailable'&&<section className={'jl-stage jl-phase-'+phase} aria-label="Conversation">

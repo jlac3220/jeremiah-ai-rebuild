@@ -43,6 +43,9 @@ const VIEWPORTS=[['390px',{width:390,height:844}],['desktop',{width:1280,height:
   const seen={turns:[],other:[],tokens:[]};
   await ctx.route(/\/api\//,async r=>{
    const req=r.request(),u=new URL(req.url());
+   // Owner passkey status: this owner is already verified (the passkey flow
+   // itself is covered by verify-owner-passkey-browser.cjs).
+   if(u.pathname==='/api/jeremiah/owner-passkey'&&req.method()==='GET')return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({available:true,enrolled:true,enrollOpen:false,verified:true})});
    if(u.pathname!=='/api/jeremiah/live-voice'){seen.other.push(u.pathname);return r.fulfill({status:503,contentType:'application/json',body:'{}'});}
    const action=u.searchParams.get('action');
    if(action==='status')return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,available:true,blockers:[],ledger:{usd:0,attempts:0},caps:{usd:3,attempts:600},acceptance:{mode:'owner-private-test',independentSafetyAcceptance:false,ownerPrivateTest:{approvalRef:'#81 7390674693',expiresAt:'2026-12-10T20:00:00Z'}}})});

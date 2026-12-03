@@ -76,6 +76,8 @@ jobs:
 
       - name: Verify private pilot service gates
         run: npm run test:pilot-services
+      - name: Owner passkey (password-free owner identity for the voice preview)
+        run: npm run test:owner-passkey
 
       - name: Verify standalone OG.1 scope
         run: npm run test:standalone-pilot
