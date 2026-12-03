@@ -4,7 +4,7 @@ on:
     types: [completed]
 permissions:
   actions: read
-  issues: write
+  pull-requests: write
 concurrency:
   group: agent-failure-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
   cancel-in-progress: false
@@ -20,7 +20,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Post a timestamped failure receipt to issue 69
+      - name: Post a timestamped failure receipt to PR 118
         shell: bash
         run: |
           set -euo pipefail
@@ -42,7 +42,7 @@ jobs:
           conclusion="$(jq -r '.workflow_run.conclusion' "$GITHUB_EVENT_PATH")"
           ended="$(jq -r '.workflow_run.updated_at' "$GITHUB_EVENT_PATH")"
           marker="<!-- agent-failure:$run_id:$attempt -->"
-          existing="$(gh api --paginate "repos/$GH_REPO/issues/69/comments?per_page=100" \
+          existing="$(gh api --paginate "repos/$GH_REPO/issues/118/comments?per_page=100" \
             --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
           if [[ "$existing" == *"$marker"* ]]; then exit 0; fi
 
@@ -58,4 +58,4 @@ jobs:
           fi
           printf '[Workflow] %s run %s at %s.\n\n%s\n\n%s/%s/actions/runs/%s/attempts/%s\n\n%s\n' \
             "$agent" "$conclusion" "$ended" "$reason" "$GITHUB_SERVER_URL" "$GH_REPO" "$run_id" "$attempt" "$marker" \
-            | gh issue comment 69 --body-file -
+            | gh pr comment 118 --body-file -
