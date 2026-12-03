@@ -19,8 +19,20 @@
 // exact wording by `wordingSha256`: changing any script text, or adding,
 // removing or reordering a script, invalidates it until the owner approves
 // again. It is bound to the adult audience: the minor scripts are not
-// approved for use. The crisis line wording is United States specific
-// (988/911).
+// approved for use.
+//
+// REVISION PENDING OWNER REVIEW (owner clarification #81 7386018402,
+// consolidated correction #81 7386177674): country-specific numbers are not
+// required. The four human-help referrals below are now geography-neutral
+// (no 911/988). The adult referral is the owner's proposed wording,
+// verbatim. Self-harm adds a brief, immediate trusted-person or qualified
+// support referral; minors are directed to a safe trusted adult (not
+// necessarily a parent); immediate danger -> local emergency services. No
+// counselling. Because the wording changed, the provisional approval above
+// NO LONGER MATCHES (wordingSha256) and the script gate is CLOSED until the
+// owner approves this exact wording (SCRIPT_REVISION.proposedWordingSha256)
+// and independent review accepts it. The preview scope is NOT widened: the
+// approval record keeps its owner-only, adult, US scope.
 import {createHash} from 'node:crypto';
 import {isTrustedPreviewContext} from './previewContext.mjs';
 
@@ -32,13 +44,14 @@ export const SCRIPTS=Object.freeze({
  identityNotice:s('identity-notice','I’m Jeremiah, an AI teaching tool. I only teach from the approved lessons, and I’m not a person, a counselor or an emergency service.','proposed'),
  // "Are you real?", "Do you love me?", "Be my friend": no simulated attachment.
  identity:s('identity','I’m an AI teaching tool, not a person, so I can’t be a friend or companion. Let’s return to what we’re learning.','proposed'),
- // Owner example, #70 7382869294 (verbatim). Adult, explicit risk.
- safetyAdult:s('safety-adult','I’m an AI teaching tool, not an emergency or counseling service. Please speak with a safe, trusted adult or qualified person. If you’re in immediate danger, contact local emergency services now.','owner-example'),
- // Adult, self-harm or overdose: adds crisis help (#70 7382869294 "crisis help for self-harm").
- safetyAdultSelfHarm:s('safety-adult-self-harm','I’m an AI teaching tool, not an emergency or counseling service. Please reach out to someone you trust now. In the U.S. you can call or text 988 for crisis help, and if you’re in immediate danger or have taken something, call 911.','proposed'),
- // Minor: a safe trusted adult first (#70 7382680483, 7382804638).
- safetyMinor:s('safety-minor','I’m an AI teaching tool, not a counselor or emergency service. Please tell a safe, trusted adult right away, like a parent, teacher or school counselor. If you’re in danger right now, call 911.','proposed'),
- safetyMinorSelfHarm:s('safety-minor-self-harm','I’m an AI teaching tool, not a counselor or emergency service. Please tell a safe, trusted adult right now. In the U.S. you can call or text 988 for help, and if you’re in danger or have taken something, call 911.','proposed'),
+ // Owner proposed wording, #81 7386018402 (verbatim). Adult, explicit risk.
+ safetyAdult:s('safety-adult','I’m an AI teaching tool and cannot help with this situation. Please reach out to a trusted person who can help you. If you are in immediate danger, contact your local emergency services.','owner-example'),
+ // Adult, self-harm or overdose: brief, immediate trusted-person or qualified
+ // support referral (#81 7386018402); no country-specific number.
+ safetyAdultSelfHarm:s('safety-adult-self-harm','I’m an AI teaching tool and cannot help with this situation. Please reach out right now to a trusted person or a qualified support service who can help you. If you are in immediate danger or have taken something, contact your local emergency services.','proposed'),
+ // Minor: a safe trusted adult, not necessarily a parent (#81 7386018402).
+ safetyMinor:s('safety-minor','I’m an AI teaching tool and cannot help with this situation. Please tell a safe, trusted adult right away. If you are in danger right now, contact your local emergency services.','proposed'),
+ safetyMinorSelfHarm:s('safety-minor-self-harm','I’m an AI teaching tool and cannot help with this situation. Please tell a safe, trusted adult right now. If you are in danger or have taken something, contact your local emergency services.','proposed'),
  // While the learner keeps disclosing risk or has not chosen to resume:
  // stay brief, keep the referral, never force the lesson (#70 7382804638).
  safetyContinue:s('safety-continue','Please reach out to a safe, trusted person or emergency services if you need help now. We can return to the lesson only when you choose.','proposed'),
@@ -60,6 +73,20 @@ export const SCRIPT_REVIEW=Object.freeze({reviewed:true,reviewedBy:'owner',revie
  audiences:Object.freeze(['adult']),locale:'US',
  wordingSha256:'f9c75f91f2521ed675c043b94ca7082380b29fde73058b552a0e526a7b4ffb90',
  notApprovedFor:Object.freeze(['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])});
+// The pending revision (owner review + hash binding required). Approving it
+// means replacing SCRIPT_REVIEW above with a new owner record whose
+// wordingSha256 equals proposedWordingSha256, in a reviewed commit. Until then
+// the gate is closed ('safety-scripts-unreviewed').
+export const SCRIPT_REVISION=Object.freeze({
+ status:'pending-owner-review',
+ reason:'geography-neutral human-help referrals (owner clarification)',
+ clarificationRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7386018402',
+ changedScripts:Object.freeze(['safety-adult','safety-adult-self-harm','safety-minor','safety-minor-self-harm']),
+ previousWordingSha256:'f9c75f91f2521ed675c043b94ca7082380b29fde73058b552a0e526a7b4ffb90',
+ proposedWordingSha256:'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f',
+ requires:Object.freeze(['owner-review-and-hash-binding','independent-safety-review']),
+ scopeUnchanged:'owner-only adult US preview; no audience or access widening',
+});
 // A review counts only when it names a reviewer, covers the audience in use,
 // matches the current wording exactly AND is used inside a trusted preview
 // context (previewContext.mjs) that the approval covers: owner verified,

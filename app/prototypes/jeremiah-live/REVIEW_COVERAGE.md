@@ -47,3 +47,7 @@ Each slice is reviewed alone, so these checks need code from more than one PR:
 - No paid call was made.
 - No acceptance record was written.
 - No merge, deploy, settings or variable change was made.
+
+## Consolidated corrections slice (#81 7386177674)
+
+This draft is stacked on #103 `42424d3`. It fixes the Codex #96, #97 and #99 findings and carries the geography-neutral script revision. `CORRECTIONS.md` maps each finding to its source and tests. Review it as one pinned run against its own head. Its diff is limited to `prototypes/jeremiah-live/` and the `test:live-voice` script line in `package.json`.

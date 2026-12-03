@@ -26,6 +26,11 @@ export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,
  if(!corpus||typeof corpus.retrieve!=='function')blockers.push('no-pinned-corpus');
  if(typeof generate!=='function')blockers.push('no-teacher');
  if(typeof moderate!=='function')blockers.push('no-moderation');
+ // Every path built here can reach PAID providers (Live relay, voice
+ // preview): the speculative teacher call is never allowed, whatever the
+ // caller passes (Codex #97 7385937288 finding 5). Only the offline latency
+ // study (latency/controlledTurn.mjs) builds an authorizer with it on.
+ config={...(config||{}),parallelInputModeration:false};
  const sessions=new Map();
  const timing={...(clock?{clock}:{}),...(setTimer&&clearTimer?{setTimer,clearTimer}:{})};
  // Live is an adult owner trial (#70 7382680483): the audience is pinned to

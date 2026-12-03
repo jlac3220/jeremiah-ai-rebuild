@@ -1,6 +1,6 @@
 // Orchestrates the owner-approved real-provider run (#81 7383626537).
 // Requires a context from authorizePaidBench(); see realHarness.mjs.
-import {createRealProviders} from './realHarness.mjs';
+import {createRealProviders,PaidBenchRefused} from './realHarness.mjs';
 import {createControlledSession,VARIANTS} from './controlledTurn.mjs';
 import {SCENARIOS} from './mockProviders.mjs';
 import {summarize,totalMs,stageDurations,STAGES,SOURCE} from './stages.mjs';
@@ -8,7 +8,9 @@ import {FIXED_TEXTS} from '../safety/scripts.mjs';
 import {liveCorpus} from '../safety/testSafetyDouble.mjs';
 
 export const REAL_PLAN=Object.freeze({
- variants:['baseline','allSafe'],
+ // allSafe is NOT run against paid providers: its speculative teacher call
+ // would send questions before input moderation clears (Codex #97 finding 5).
+ variants:['baseline','allSafeSequential'],
  scenarios:{short:{sessions:5,turns:4},complex:{sessions:5,turns:4},redirect:{sessions:3,turns:5},interrupted:{sessions:5,turns:1}},
 });
 // PCM16 WAV: duration of the spoken part (last frame above an energy floor).
@@ -24,22 +26,27 @@ export function wavSpeech(bytes){
 }
 
 export async function runRealBenchmark({ctx,fetcher,time,plan=REAL_PLAN,log=()=>{}}){
+ for(const v of plan.variants){
+  if(!VARIANTS[v])throw new PaidBenchRefused(['unknown-variant:'+v]);
+  if(VARIANTS[v].parallelInputModeration)throw new PaidBenchRefused(['speculative-teacher-prohibited:'+v]);
+ }
  const corpus=liveCorpus();
  // Prompt-audio fixtures (synthetic adult prompts, kept in memory only).
+ // Synthesized through the same gated providers (expiry, reservation).
  const fixtures={};
+ const providers=createRealProviders({ctx,fetcher,time,fixtures});
  for(const [name,sc] of Object.entries(SCENARIOS)){
   if(!plan.scenarios[name])continue;
-  const wav=await synthWav(ctx,fetcher,sc.transcript);
+  const wav=await providers.synthFixture(sc.transcript);
   fixtures[name]={wav,...wavSpeech(wav)};
  }
- const providers=createRealProviders({ctx,fetcher,time,fixtures});
  if(plan.variants.some(v=>VARIANTS[v].scriptAudioCache))await providers.prerender([...FIXED_TEXTS]);
  const records=[];
  for(const variantName of plan.variants)for(const [name,{sessions,turns}] of Object.entries(plan.scenarios)){
   for(let s=0;s<sessions;s++){
    const session=createControlledSession({providers:{...providers,scriptCache:null},time,variant:VARIANTS[variantName],corpus,source:SOURCE.REAL,sessionId:'real-bench-'+variantName+'-'+name+'-'+s});
    for(let t=0;t<turns;t++){
-    ctx.ledger.turn();
+    await ctx.ledger.turn();
     const sc=SCENARIOS[name];
     const r=await session.runTurn({...sc,name,speechMs:fixtures[name].speechMs},{variantName});
     // Keep timings and the decision only; the transcript is not retained.
@@ -56,10 +63,4 @@ export async function runRealBenchmark({ctx,fetcher,time,plan=REAL_PLAN,log=()=>
  }
  return {rows,records,ledger:ctx.ledger.state(),notes:['endpoint = emulated client VAD hangover','audioOnset = first TTS bytes on the server; device onset not measured']};
 }
-async function synthWav(ctx,fetcher,text){
- const a=ctx.approval;
- await ctx.ledger.reserve(a.pricing.ttsUsdPerMinute*Math.max(0.1,text.length/12/60)*1.5+1e-6,'fixture');
- const res=await fetcher('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{Authorization:'Bearer '+ctx.apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:a.models.tts,voice:a.voice,input:text,response_format:'wav'})});
- if(!res.ok)throw new Error('fixture synthesis failed: HTTP '+res.status);
- return new Uint8Array(await res.arrayBuffer());
-}
+

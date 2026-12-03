@@ -107,7 +107,10 @@ export function createVoicePipeline({corpus,transcribe,speak,generate,moderate,r
   async turn({sessionId,state,turnId,audio,type,stream=null}){
    if(blockers.length)throw Object.assign(new Error('blocked'),{code:'blocked',blockers});
    const stages=createStageClock(clock);
-   const transcript=await transcribe({audio,type});
+   // A failure here happens before any decision: the route may release the
+   // session's progression claim (voiceRouteHandler.mjs).
+   let transcript;
+   try{transcript=await transcribe({audio,type});}catch(e){throw Object.assign(e instanceof Error?e:new Error('transcribe_failed'),{beforeDecision:true});}
    stages.mark('transcriptFinal');
    const safety=instrumented(stages);
    const authorizer=safety.restoreSession(sessionId,state);
