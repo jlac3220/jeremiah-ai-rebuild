@@ -16,6 +16,7 @@ import {
   getBibleReaderIntent,
 } from "../../core/bible/bibleReaderIntent";
 import "./BibleSupportPage.css";
+import "./BibleRedesign.css";
 
 const LAST_LOCATION_KEY = "jeremiah-bible-reader-last";
 
@@ -273,19 +274,41 @@ export default function BibleSupportPage({ onNavigate }) {
         </div>
       </header>
 
+      <div className="bv-layout">
+      <nav className="bv-side" aria-label={`Chapters of ${currentBook.name}`}>
+        <span className="bv-side-eyebrow">
+          {currentBook.testament === "OT" ? "Old Testament" : "New Testament"}
+        </span>
+        <button type="button" className="bv-side-book" onClick={() => setShowBookPicker(true)}>
+          <strong>{currentBook.name}</strong>
+          <small>{currentBook.chapters} {currentBook.chapters === 1 ? "chapter" : "chapters"} · Change book</small>
+        </button>
+        <div className="bv-side-grid">
+          {Array.from({ length: currentBook.chapters }, (_, index) => index + 1).map((number) => (
+            <button
+              type="button"
+              key={number}
+              className={number === chapter ? "is-current" : ""}
+              aria-current={number === chapter ? "page" : undefined}
+              aria-label={`${currentBook.name} ${number}`}
+              onClick={() => selectChapter(number)}
+            >
+              {number}
+            </button>
+          ))}
+        </div>
+      </nav>
       <main className="br-shell">
-        <section className="br-version-strip">
-          <button type="button" onClick={() => setShowTranslationPicker(true)}>
+        <section className="br-controls bv-controls" aria-label="Bible location">
+          <button
+            type="button"
+            className="bv-version"
+            onClick={() => setShowTranslationPicker(true)}
+            aria-label={`Translation: ${activeTranslation.name}. Change translation`}
+          >
             <span>{activeTranslation.shortName}</span>
-            <div>
-              <strong>{activeTranslation.name}</strong>
-              <small>{activeTranslation.year} · {activeTranslation.license}</small>
-            </div>
-            <i>Change</i>
+            <small>{activeTranslation.year}</small>
           </button>
-        </section>
-
-        <section className="br-controls" aria-label="Bible location">
           <button type="button" onClick={() => setShowBookPicker(true)}>
             <small>Book</small>
             <strong>{currentBook.name}</strong>
@@ -302,16 +325,21 @@ export default function BibleSupportPage({ onNavigate }) {
           </button>
         </section>
 
-        <section className="br-heading">
-          <span>{currentBook.testament === "OT" ? "Old Testament" : "New Testament"}</span>
-          <h1>{currentBook.name} {chapter}</h1>
+        <section className="br-heading bv-heading">
+          <span>
+            {currentBook.testament === "OT" ? "Old Testament" : "New Testament"}
+            <i aria-hidden="true"> · </i>
+            {activeTranslation.name}
+          </span>
+          <h1>{currentBook.name} <em>{chapter}</em></h1>
           <small>{activeTranslation.shortName}</small>
         </section>
 
         {error && (
-          <div className="br-error">
-            <strong>Scripture did not load.</strong>
-            <p>{error}</p>
+          <div className="br-error bv-error" role="alert">
+            <span className="bv-error-mark" aria-hidden="true">!</span>
+            <strong>This chapter did not load.</strong>
+            <p>{error} Your place is kept; try again when the connection returns.</p>
             <button type="button" onClick={() => setReloadKey((value) => value + 1)}>
               Try again
             </button>
@@ -373,6 +401,7 @@ export default function BibleSupportPage({ onNavigate }) {
           </button>
         </nav>
       </main>
+      </div>
 
       {hasSheetOpen && (
         <button
