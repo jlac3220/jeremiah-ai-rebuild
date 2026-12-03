@@ -7,3 +7,8 @@ export const LIVE_MOCK_PREVIEW_BUILD=typeof __LIVE_MOCK_PREVIEW__!=='undefined'&
 export function isLiveMockRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
  return enabled===true&&String(hash).replace(/^#\/?/,'')==='live-mock';
 }
+// Owner voice preview (assignment #81 7383683310): same preview-build-only
+// flag; the server route itself stays 404 unless the owner opts in.
+export function isLiveVoiceRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
+ return enabled===true&&String(hash).replace(/^#\/?/,'')==='live-voice';
+}

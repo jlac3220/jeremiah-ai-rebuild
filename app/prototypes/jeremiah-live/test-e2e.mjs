@@ -283,7 +283,11 @@ test('dormancy: no module reads env keys, global fetch/WebSocket, or the pilot K
   assert.doesNotMatch(c,/process\.env|OPENAI_API_KEY|globalThis|new WebSocket|pilotSecurity|jeremiah-pilot-v1/,f);
  }
  const api=fs.readdirSync(new URL('../../api/',import.meta.url),{recursive:true}).map(String);
- assert.ok(!api.some(p=>/live/i.test(p)),'no Live route under app/api');
+ // The WebRTC broker is never mounted. The only Live route is the gated
+ // owner voice preview (#81 7383683310), which must not reach the broker.
+ assert.deepEqual(api.filter(p=>/live/i.test(p)).map(p=>p.replace(/\\/g,'/')),['jeremiah/live-voice.mjs'],'only the gated voice preview route under app/api');
+ const voice=fs.readFileSync(new URL('../../server/liveVoiceHandler.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(voice,/liveHost|brokerCore|liveRouteHandler|providerClient|sideband/,'voice preview never mounts the WebRTC broker');
  assert.doesNotMatch(fs.readFileSync(new URL('../../vercel.json',import.meta.url),'utf8'),/jeremiah-live/);
 });
 

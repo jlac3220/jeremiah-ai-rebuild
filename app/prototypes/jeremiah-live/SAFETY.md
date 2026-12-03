@@ -79,6 +79,8 @@ Nothing found in the documentation lets the server hold or approve the model's a
 - Fixed scripts can be pre-rendered and play immediately.
 - The transcription, moderation, teacher and TTS adapters are paid calls. **None is built or authorized here.** Each needs owner approval.
 
+**Update (#81 7383683310):** the controlled path's adapters, gated owner-only route and preview screen are now built, but not active. See `VOICE_PREVIEW.md`.
+
 ## Other Jeremiah surfaces
 
 The owner applied these rules to all surfaces. This PR does **not** change Ask Jeremiah, Practice or Classroom, to avoid disrupting the live pilot.
