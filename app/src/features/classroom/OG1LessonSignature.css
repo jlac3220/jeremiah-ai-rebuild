@@ -1,0 +1,267 @@
+/* Lesson signature presentation (lesson visual flow; owner #70 7358817616,
+   Gemini blueprint #87 7358839126, owner 9/10 Practice reference 7379857692).
+   Preview-gated (lessonSignature.js): applies only under .ogp-signature.
+   Presentation only. It reuses the existing brand tokens from
+   src/theme/jeremiahAppBrand.css (deep-to-rich blue gradient, three-stop
+   flame, blended cool page) rather than inventing another palette.
+   Roles:
+   - Blue gradient: the lesson's frame (one continuous header).
+   - Flame: progress and "you are here" only (coverage, current chapter,
+     the accent on Scripture and on the current moment). Never a large CTA.
+   - White, softly rounded surfaces with subtle depth: what the learner reads
+     and answers. Scripture (KJV) is always serif with a reference eyebrow.
+   Specificity: per-scene :has() rules elsewhere reach (0,4,0); the S prefix
+   below is (0,3,0) so hero rules are (0,5,0). */
+
+.ogp-page.ogp-stage2.ogp-signature{
+ --ogs-ink:var(--j-ink,#142b50);
+ --ogs-muted:#52657e;
+ --ogs-blue:#003da5;
+ --ogs-blue-deep:#002366;
+ --ogs-line:#dfe7f2;
+ --ogs-soft:#edf3ff;
+ --ogs-card:#fff;
+ --ogs-shadow:0 12px 34px #142b500f;
+ --ogs-shadow-lift:0 18px 44px #0023661c;
+ --ogs-radius:22px;
+ --ogs-scripture:Georgia,"Iowan Old Style","Times New Roman",serif;
+ --ogs-frame:linear-gradient(125deg,#002366,#003da5 72%,#2155b5);
+ --ogs-flame:linear-gradient(100deg,#ffb400,#ff6a00 55%,#e02121);
+ --ogs-flame-v:linear-gradient(180deg,#ffb400,#ff6a00 55%,#e02121);
+ --og-accent:#003da5;
+ /* Blended, not blocked: a cool page with a faint warmth under the header. */
+ background:
+  radial-gradient(120% 420px at 85% 0,#ff6a000d,transparent 60%),
+  radial-gradient(90% 520px at 0 120px,#003da50d,transparent 65%),
+  linear-gradient(180deg,#f8fafc,#f1f5f9 65%,#e9eef4);
+ background-attachment:scroll;
+ color:var(--ogs-ink);
+}
+
+/* ---------- Shared shell: one continuous header ---------- */
+.ogp-signature .ogs-hero{
+ position:relative;isolation:isolate;
+ background:var(--ogs-frame);
+ color:#fff;
+ border-radius:0 0 28px 28px;
+ box-shadow:0 18px 40px #00236624;
+ padding-bottom:18px;
+}
+/* Quiet flame warmth inside the frame; it never covers controls. */
+.ogp-signature .ogs-hero::after{
+ content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+ background:radial-gradient(340px 240px at calc(100% - 40px) 100%,#ff6a0033,transparent 70%);
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-toolbar{
+ position:relative;background:transparent;border-bottom:0;box-shadow:none;
+ padding-top:max(10px,env(safe-area-inset-top));
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-toolbar-brand small{color:#c9d8f6}
+.ogp-signature .ogs-hero-body{
+ width:min(100%,1060px);margin:0 auto;padding:4px 34px 0;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-compact-header{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px 32px;
+ border:0;margin:0;padding:6px 0 0;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-compact-eyebrow{
+ display:block;margin:0 0 6px;color:#ffca70;
+ font:850 .72rem/1.4 var(--font-body,Inter,system-ui,sans-serif);letter-spacing:.14em;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-compact-heading h1{
+ color:#fff;margin:0;
+ font:860 clamp(1.7rem,3.6vw,2.6rem)/1.08 var(--font-display,Inter,system-ui,sans-serif);
+ letter-spacing:-.045em;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline{
+ display:grid;grid-template-columns:auto auto;align-items:center;gap:8px 16px;
+ flex:none;width:auto;max-width:none;min-width:0;margin:0;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-caption{
+ grid-column:1 / -1;display:flex;justify-content:flex-start;gap:10px;margin:0;
+ color:#c9d8f6;white-space:normal;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-caption span{font:800 .64rem/1.3 var(--font-body);letter-spacing:.12em}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-caption strong{
+ color:#fff;max-width:none;text-align:left;font:650 .8rem/1.35 var(--font-body);letter-spacing:0;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline ol{
+ grid-column:1;grid-row:2;width:200px;max-width:none;margin:0;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline li:not(:last-child)::after{background:#ffffff38}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline li.is-complete:not(:last-child)::after{background:#ffffffb8}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-node{
+ width:30px;height:30px;border:1px solid #ffffff4d;background:#ffffff14;color:#e3ecff;font:750 .72rem/1 var(--font-body);
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline .is-complete .ogp-mini-node{
+ background:#fff;border-color:#fff;color:var(--ogs-blue-deep);
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline .is-current .ogp-mini-node{
+ background:var(--ogs-flame);border:0;color:#fff;box-shadow:0 0 0 4px #ff8a1f33,0 6px 16px #e0212140;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .og2-map-toggle{
+ grid-column:2;grid-row:2;justify-self:start;
+ min-height:40px;padding:8px 14px;border:1px solid #ffffff38;border-radius:999px;
+ background:#ffffff14;color:#fff;font:700 .78rem/1.2 var(--font-body);
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .og2-map-toggle:hover{background:#ffffff26;color:#fff}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero button:focus-visible{outline:3px solid #ffca70;outline-offset:3px}
+
+/* Truthful coverage in the signature flame (same value as before). */
+.ogp-signature .ogs-coverage{
+ width:min(100%,1060px);margin:0 auto;padding:16px 34px 0;
+ display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;
+}
+.ogp-signature .ogs-coverage-label{color:#c9d8f6;font:750 .7rem/1.3 var(--font-body);letter-spacing:.06em;white-space:nowrap}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-progress{
+ height:6px;border-radius:999px;background:#ffffff26;overflow:hidden;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-progress>span{
+ display:block;height:100%;border-radius:999px;background:var(--ogs-flame);
+ box-shadow:0 0 12px #ff8a1f66;
+}
+
+/* ---------- Content column and rhythm ---------- */
+.ogp-page.ogp-stage2.ogp-signature .ogp-shell{padding-top:26px}
+.ogp-page.ogp-stage2.ogp-signature .ogp-stage{padding-top:14px}
+.ogp-page.ogp-stage2.ogp-signature .ogp-stage:focus{outline:none}
+/* The moment's eyebrow carries a short flame mark: "you are here". */
+.ogp-page.ogp-stage2.ogp-signature .ogp-verb{color:var(--ogs-blue);font:850 .72rem/1.4 var(--font-body);letter-spacing:.13em}
+.ogp-page.ogp-stage2.ogp-signature .ogp-verb-dash{width:26px;height:4px;border-radius:4px;background:var(--ogs-flame)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-stage>h1,.ogp-page.ogp-stage2.ogp-signature .ogp-finish>h1{
+ color:var(--ogs-ink);font:860 clamp(1.9rem,4vw,3.1rem)/1.08 var(--font-display,Inter,system-ui,sans-serif);letter-spacing:-.045em;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogp-prompt{color:var(--ogs-muted);font-size:1.02rem;line-height:1.65;max-width:720px}
+
+/* Primary action: the quiet blue of the frame, rounded like Practice. */
+.ogp-page.ogp-stage2.ogp-signature .ogp-action{
+ min-height:52px;padding:13px 24px;border:0;border-radius:14px;
+ background:var(--ogs-frame);color:#fff;font:780 .95rem/1.35 var(--font-body);
+ box-shadow:0 10px 24px #003da52e;
+}
+.ogp-page.ogp-stage2.ogp-signature .ogp-action:not(:disabled):hover{background:linear-gradient(125deg,#001b4f,#00338c 72%,#1b4aa3);box-shadow:0 12px 28px #003da538}
+.ogp-page.ogp-stage2.ogp-signature .ogp-action:disabled{opacity:.55;box-shadow:none}
+.ogp-page.ogp-stage2.ogp-signature .ogp-controls{border-top:1px solid var(--ogs-line)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-back{color:var(--ogs-blue)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-link,.ogp-page.ogp-stage2.ogp-signature .og2-teacher button{color:var(--ogs-blue)}
+
+/* ---------- KJV Scripture surfaces ----------
+   On the page: white surface, serif KJV, blue reference eyebrow, flame rule.
+   Over imagery: the image keeps its scene; text stays serif and light. */
+.ogp-page.ogp-stage2.ogp-signature .ogp-stage--read .ogp-scripture-scene{
+ background:var(--ogs-card);border:1px solid var(--ogs-line);border-radius:26px;box-shadow:var(--ogs-shadow-lift);color:var(--ogs-ink);
+}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-content{position:relative}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-content::before{
+ content:'';position:absolute;left:0;top:clamp(30px,4vw,54px);bottom:clamp(30px,4vw,54px);width:4px;border-radius:0 4px 4px 0;background:var(--ogs-flame-v);
+}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-index{color:var(--ogs-blue);font:850 .74rem/1.4 var(--font-body);letter-spacing:.13em}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-scene .ogp-verse{color:var(--ogs-ink);font-family:var(--ogs-scripture);font-weight:500}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-commentary{color:var(--ogs-muted);border-left-color:#bcd0ee}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-footer{border-top-color:var(--ogs-line)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-scene .ogp-link{color:var(--ogs-blue)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-scripture-ornament{border-color:var(--ogs-line)}
+
+/* Isaiah evidence: collected testimony on white, KJV serif, flame on the active one. */
+.ogp-page.ogp-stage2.ogp-signature .og2-evidence-board{border-radius:var(--ogs-radius);overflow:hidden;border:1px solid var(--ogs-line);background:var(--ogs-card);box-shadow:var(--ogs-shadow)}
+.ogp-page.ogp-stage2.ogp-signature .og2-evidence-board li{background:var(--ogs-card);border-top-color:var(--ogs-line);border-left:4px solid transparent}
+.ogp-page.ogp-stage2.ogp-signature .og2-evidence-board li[data-active=true]{border-image:var(--ogs-flame-v) 1;border-left-width:4px;border-left-style:solid;border-top:0;border-right:0;border-bottom:0;background:#fffdf9}
+.ogp-page.ogp-stage2.ogp-signature .og2-evidence-board li>span{color:var(--ogs-muted)}
+.ogp-page.ogp-stage2.ogp-signature .og2-evidence-board li>strong{color:var(--ogs-blue)}
+.ogp-page.ogp-stage2.ogp-signature .og2-evidence-board blockquote,
+.ogp-page.ogp-stage2.ogp-signature .og2-retained-trail blockquote{font-family:var(--ogs-scripture);color:var(--ogs-ink)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-witness-timeline button{border-radius:16px;border-color:var(--ogs-line);background:var(--ogs-card);box-shadow:var(--ogs-shadow)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-witness-timeline button[aria-pressed=true]{border-color:var(--ogs-blue);background:var(--ogs-soft);box-shadow:0 0 0 3px #003da51f}
+.ogp-page.ogp-stage2.ogp-signature .ogp-witness-timeline button[aria-pressed=true] .ogp-witness-number{background:var(--ogs-flame);color:#fff;border-color:transparent}
+.ogp-page.ogp-stage2.ogp-signature .ogp-evidence-close{background:var(--ogs-soft);border:1px solid var(--ogs-line);border-radius:var(--ogs-radius)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-evidence-close>strong{color:var(--ogs-blue)}
+
+/* Continuity thread: Scripture over imagery stays a scene, in the frame's blue. */
+.ogp-page.ogp-stage2.ogp-signature .ogp-trail-quote{background:var(--ogs-frame);border:0;border-radius:26px;box-shadow:var(--ogs-shadow-lift)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-trail-quote blockquote{font-family:var(--ogs-scripture)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-trail-quote>span{color:#ffca70}
+.ogp-page.ogp-stage2.ogp-signature .ogp-trail-track button{border-radius:16px;box-shadow:var(--ogs-shadow)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-trail-track button[aria-pressed=true]{box-shadow:0 0 0 3px #003da533,var(--ogs-shadow)}
+.ogp-page.ogp-stage2.ogp-signature .og2-retained-trail li{background:var(--ogs-card);border:1px solid var(--ogs-line);border-radius:16px}
+
+/* Opening witnesses and Shema encounter: image scenes keep their art; the
+   interaction surface joins the white-card family. */
+.ogp-page.ogp-stage2.ogp-signature .og1-opening,
+.ogp-page.ogp-stage2.ogp-signature .shema-signature,
+.ogp-page.ogp-stage2.ogp-signature .ogp-encounter{border-radius:26px;box-shadow:var(--ogs-shadow-lift);border-color:var(--ogs-line)}
+.ogp-page.ogp-stage2.ogp-signature .og1-opening-scripture blockquote{font-family:var(--ogs-scripture)}
+.ogp-page.ogp-stage2.ogp-signature .og1-opening-choices button[aria-pressed=true]{border-color:var(--ogs-blue);box-shadow:0 0 0 3px #003da51f}
+.ogp-page.ogp-stage2.ogp-signature .og1-opening-establishes{border-left:4px solid;border-image:var(--ogs-flame-v) 1}
+
+/* ---------- Answering: discussion, recall, choices ---------- */
+.ogp-page.ogp-stage2.ogp-signature .og2-workspace-heading>span,
+.ogp-page.ogp-stage2.ogp-signature .og2-task-label{color:var(--ogs-blue);letter-spacing:.13em;font-weight:850}
+.ogp-page.ogp-stage2.ogp-signature .og2-workspace-heading h2{color:var(--ogs-ink);font-weight:860;letter-spacing:-.045em}
+.ogp-page.ogp-stage2.ogp-signature .og2-task-brief{border-top:4px solid;border-image:var(--ogs-flame) 1}
+.ogp-page.ogp-stage2.ogp-signature .og2-writing-desk{border-radius:26px;border-color:var(--ogs-line);box-shadow:var(--ogs-shadow-lift)}
+.ogp-page.ogp-stage2.ogp-signature .og2-writing-desk textarea{border-radius:14px;background:#fbfcff}
+.ogp-page.ogp-stage2.ogp-signature .ogp-options button,
+.ogp-page.ogp-stage2.ogp-signature .la-reasoning fieldset button,
+.ogp-page.ogp-stage2.ogp-signature .la-verdicts button{border-radius:16px;border-color:var(--ogs-line);background:var(--ogs-card);color:var(--ogs-ink);box-shadow:0 4px 14px #142b500a}
+.ogp-page.ogp-stage2.ogp-signature .ogp-options button[aria-pressed=true],
+.ogp-page.ogp-stage2.ogp-signature .la-reasoning fieldset button[aria-pressed=true],
+.ogp-page.ogp-stage2.ogp-signature .la-verdicts button[aria-pressed=true]{background:var(--ogs-soft);border-color:var(--ogs-blue);color:var(--ogs-blue-deep);box-shadow:0 0 0 3px #003da51f}
+.ogp-page.ogp-stage2.ogp-signature .la-reasoning fieldset{border-radius:var(--ogs-radius);border-color:var(--ogs-line);background:var(--ogs-card);box-shadow:var(--ogs-shadow)}
+/* The question sits inside its card rather than across the card's border. */
+.ogp-page.ogp-stage2.ogp-signature .la-reasoning legend{float:left;width:100%;padding:0;margin:0 0 14px;color:var(--ogs-ink)}
+.ogp-page.ogp-stage2.ogp-signature .la-reasoning legend+*{clear:both}
+
+/* ---------- Feedback: docked, explicit and reassuring ----------
+   "Reconsider" is guidance, not an alarm: warm, not red. Text is unchanged. */
+.ogp-page.ogp-stage2.ogp-signature .la-correct{border-color:#9ebdf0;background:var(--ogs-soft);color:#0b3a8c;border-radius:16px}
+.ogp-page.ogp-stage2.ogp-signature .la-rethink{border-color:#f3c48a;border-left:4px solid #ff6a00;background:#fff7ec;color:#6b3400;border-radius:16px}
+.ogp-page.ogp-stage2.ogp-signature .og2-teacher{
+ margin-top:22px;padding:20px 22px;border:1px solid var(--ogs-line);border-top:4px solid;border-image:none;
+ border-top-color:var(--ogs-blue);border-radius:var(--ogs-radius);background:var(--ogs-card);box-shadow:var(--ogs-shadow);
+}
+.ogp-page.ogp-stage2.ogp-signature .og2-teacher-mark{background:var(--ogs-frame)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-feedback{border-radius:16px;background:var(--ogs-soft);border:1px solid var(--ogs-line);padding:14px 16px}
+.ogp-page.ogp-stage2.ogp-signature .ogp-error{border-radius:14px;background:#fff7ec;border-left:4px solid #ff6a00;color:#6b3400;padding:12px 14px}
+
+/* ---------- Climax scenes and assessment: one frame, not competing blocks ---------- */
+.ogp-page.ogp-stage2.ogp-signature .og1-identity-hero,
+.ogp-page.ogp-stage2.ogp-signature .og1-return-heading,
+.ogp-page.ogp-stage2.ogp-signature .og1-synthesis-head,
+.ogp-page.ogp-stage2.ogp-signature .ogp-doctrine-summary>header,
+.ogp-page.ogp-stage2.ogp-signature .og1-exam-intro{background:var(--ogs-frame);box-shadow:var(--ogs-shadow-lift)}
+.ogp-page.ogp-stage2.ogp-signature .og1-exam-intro{position:relative;overflow:hidden;border-radius:26px}
+.ogp-page.ogp-stage2.ogp-signature .og1-exam-intro::after{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--ogs-flame)}
+.ogp-page.ogp-stage2.ogp-signature .og1-exam-intro>span{color:#ffca70}
+.ogp-page.ogp-stage2.ogp-signature .og1-exam-intro h1{font-family:var(--font-display,Inter,system-ui,sans-serif);font-weight:860;letter-spacing:-.045em}
+.ogp-page.ogp-stage2.ogp-signature .ogp-compare-columns section,
+.ogp-page.ogp-stage2.ogp-signature .og1-return-verses section,
+.ogp-page.ogp-stage2.ogp-signature .ogp-doctrine-summary-grid article{border-radius:var(--ogs-radius);box-shadow:var(--ogs-shadow)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-depth-report{border-radius:26px;box-shadow:var(--ogs-shadow-lift)}
+.ogp-page.ogp-stage2.ogp-signature .ogp-understanding-eyebrow{color:var(--ogs-blue)}
+
+/* Arrival: a short, calm settle; none with reduced motion. */
+.ogp-page.ogp-stage2.ogp-signature .ogp-stage{animation:ogs-arrive .38s cubic-bezier(.2,.7,.3,1) both}
+@keyframes ogs-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+@media(max-width:700px){
+ .ogp-signature .ogs-hero{border-radius:0 0 24px 24px;padding-bottom:14px}
+ .ogp-signature .ogs-hero-body{padding:0 16px}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-compact-header{grid-template-columns:1fr;gap:10px}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-compact-heading h1{font-size:clamp(1.55rem,7vw,2rem)}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline{grid-template-columns:minmax(0,1fr) auto;width:100%}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-timeline ol{width:100%;max-width:190px}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-node{width:26px;height:26px;font-size:.66rem}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .og2-map-toggle{justify-self:end;padding:7px 12px;font-size:.74rem}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-mini-caption{flex-wrap:wrap;gap:2px 8px}
+ .ogp-signature .ogs-coverage{padding:12px 16px 0;gap:10px}
+ .ogp-signature .ogs-coverage-label{font-size:.66rem}
+ .ogp-page.ogp-stage2.ogp-signature .ogp-shell{padding-top:18px}
+ .ogp-page.ogp-stage2.ogp-signature .ogp-stage>h1{font-size:clamp(1.65rem,7.2vw,2.3rem)}
+ .ogp-page.ogp-stage2.ogp-signature .ogp-stage--read .ogp-scripture-scene{border-radius:22px}
+ .ogp-page.ogp-stage2.ogp-signature .ogp-scripture-content::before{top:27px;bottom:30px}
+ .ogp-page.ogp-stage2.ogp-signature .og2-writing-desk{border-radius:22px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ogp-page.ogp-stage2.ogp-signature .ogp-stage{animation:none}
+ .ogp-page.ogp-stage2.ogp-signature .ogs-hero .ogp-progress>span{transition:none}
+}
