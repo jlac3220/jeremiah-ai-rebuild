@@ -16,13 +16,13 @@ export function reduceLiveEvent(state,event){
 export function createLiveConnection({getMicrophone,createPeer,waitForIce,exchangeOffer,attachAudio,hangup,onState=()=>{},setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id),trialMs=300000}){
  if(![getMicrophone,createPeer,waitForIce,exchangeOffer,attachAudio,hangup].every(x=>typeof x==="function"))throw new Error("Missing trusted transport adapters");
  if(!Number.isInteger(trialMs)||trialMs<1000||trialMs>300000)throw new Error("Invalid local trial limit");
- let state=initialLiveState(),peer=null,mic=null,channel=null,handle=null,disposed=false,closing=false,started=false,deadline=null,finalTimer=null,closingRemote=false,detachAudio=()=>{};
+ let state=initialLiveState(),peer=null,mic=null,channel=null,handle=null,disposed=false,closing=false,started=false,startInvoked=false,deadline=null,readyTimer=null,finalTimer=null,closingRemote=false,detachAudio=()=>{};
  const publish=next=>{state=next;onState({...state});};
  const releaseMic=()=>{for(const track of mic?.getTracks?.()||[]){try{track.stop()}catch{}}mic=null;};
  const requestHangup=()=>{if(handle&&!closingRemote&&!state.finalUsageConfirmed){closingRemote=true;Promise.resolve().then(()=>hangup(handle)).catch(()=>{});}};
  function dispose(reason){
   if(disposed){requestHangup();return;}
-  disposed=true;closing=true;clearTimer(deadline);clearTimer(finalTimer);releaseMic();
+  disposed=true;closing=true;clearTimer(deadline);clearTimer(readyTimer);clearTimer(finalTimer);releaseMic();
   try{detachAudio()}catch{}try{channel?.close()}catch{}try{peer?.close()}catch{}
   if(state.phase!=="ended")publish({...state,phase:"ended",reason,finalUsageConfirmed:false});
   requestHangup();
@@ -37,14 +37,16 @@ export function createLiveConnection({getMicrophone,createPeer,waitForIce,exchan
   dispose(reason);
  }
  async function start(){
-  if(started||peer||disposed)throw new Error("Connection is single use");
+  if(startInvoked||disposed)throw new Error("Connection is single use");
+  startInvoked=true;
   // Local cap is not a server-enforced spending limit. The injected exchange
   // must independently authenticate and reserve/expire the remote session.
   deadline=setTimer(()=>end("trial-expired"),trialMs);
+  readyTimer=setTimer(()=>dispose("startup-timeout"),20000);
   try{
    const captured=await getMicrophone();
    if(disposed||closing){for(const t of captured.getTracks())t.stop();return;}
-   mic=captured;peer=createPeer();
+   mic=captured;if(!mic.getAudioTracks().length)throw new Error("No microphone track");peer=createPeer();
    for(const track of mic.getAudioTracks())peer.addTrack(track,mic);
    peer.addEventListener("track",event=>{if(!disposed&&!closing&&event.track.kind==="audio"){try{detachAudio()}catch{}detachAudio=attachAudio(event.track)||(()=>{});}});
    peer.addEventListener("connectionstatechange",()=>{if(["failed","closed","disconnected"].includes(peer.connectionState)&&!disposed)dispose("connection-lost");});
@@ -53,7 +55,7 @@ export function createLiveConnection({getMicrophone,createPeer,waitForIce,exchan
    channel.addEventListener("message",({data})=>{
     if(disposed)return;
     let event;try{event=JSON.parse(data)}catch{return;}
-    if(event.type==="session.started"){if(closing)return;started=true;}
+    if(event.type==="session.started"){if(closing)return;started=true;clearTimer(readyTimer);}
     const next=reduceLiveEvent(state,event);if(next!==state)publish(next);
     if(event.type==="session.closed")dispose("provider-closed");
    });
