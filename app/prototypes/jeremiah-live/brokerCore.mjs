@@ -1,0 +1,196 @@
+// Jeremiah Live session broker core (issue #91, assignment #81 7381987874).
+// SERVER ONLY. No HTTP route imports this file, and it holds no key: every
+// dependency (authoriser, durable store, provider client, teacher) is
+// injected. The defaults fail closed:
+//  - `enabled` is false unless the caller passes true;
+//  - the provider protocol must be verified (protocol.mjs; currently false);
+//  - the store must declare itself durable and atomic, and implement every method;
+//  - only an authenticated adult owner may open, use or end a session;
+//  - spend is reserved up front at the worst-case ACTIVE rate, atomically,
+//    before any provider call; uncertain starts and failed hangups keep the
+//    reservation until provider-confirmed usage reconciles it; no automatic retry.
+// Delegation reuses the standards-backed Ask Jeremiah service through a
+// bounded adapter (teacherDelegation.mjs). It never grades, scores, changes
+// progress or answers during assessed recall.
+import {buildLiveOffer} from './sessionOffer.mjs';
+import {LIVE_PROTOCOL} from './protocol.mjs';
+
+export const BROKER_DEFAULTS=Object.freeze({
+ enabled:false,
+ maxSessionSeconds:300,
+ maxConcurrentPerOwner:1,
+ maxConcurrentGlobal:1,
+ activeCentsPerMinute:5,   // $0.05/min active (issue #91)
+ standbyCentsPerMinute:2,  // $0.02/min standby
+ backendAllowanceCents:10, // backend/delegation charges are billed separately
+ providerTimeoutMs:15000,
+ hangupTimeoutMs:8000,
+ delegationTimeoutMs:12000,
+ maxDelegationsPerSession:12,
+ maxQuestionChars:600,
+});
+export const STORE_METHODS=Object.freeze(['reserve','get','activate','close','markUncertain','settle','listExpired','recordDelegation']);
+export const TEACHER_UNAVAILABLE="The teaching service isn't available right now, so I can't answer that yet. Let's come back to it.";
+const ASSESSED=new Set(['assessed-recall','assessment','exam','recall']);
+
+export function reservationCents(cfg){
+ return Math.ceil(cfg.maxSessionSeconds/60*cfg.activeCentsPerMinute)+cfg.backendAllowanceCents;
+}
+// Settles from provider-confirmed usage only (never from a client timer).
+export function settledCents(usage,cfg){
+ const ok=v=>Number.isFinite(v)&&v>=0;
+ if(!usage||!ok(usage.activeSeconds)||!ok(usage.standbySeconds)||(usage.backendCents!==undefined&&!ok(usage.backendCents)))return null;
+ return Math.ceil(usage.activeSeconds/60*cfg.activeCentsPerMinute+usage.standbySeconds/60*cfg.standbyCentsPerMinute+(usage.backendCents||0));
+}
+const fail=(status,reason)=>({ok:false,status,reason});
+function withTimeout(promise,ms,setTimer,clearTimer){
+ let id;
+ return Promise.race([Promise.resolve(promise).finally(()=>clearTimer(id)),new Promise((_,reject)=>{id=setTimer(()=>reject(Object.assign(new Error('timeout'),{code:'timeout'})),ms);})]);
+}
+const isAssessed=context=>Boolean(context&&(context.assessed===true||ASSESSED.has(String(context.mode||'').toLowerCase())));
+
+export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=()=>Date.now(),config={},protocol=LIVE_PROTOCOL,setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id),log=()=>{}}={}){
+ const cfg=Object.freeze({...BROKER_DEFAULTS,...config});
+ // Why the broker cannot open a session right now. An empty list is required.
+ function blockers(){
+  const out=[];
+  if(cfg.enabled!==true)out.push('disabled');
+  if(protocol?.verified!==true)out.push('protocol-unverified');
+  if(typeof authorize!=='function')out.push('no-authorizer');
+  if(!store||store.durable!==true||store.atomic!==true||!STORE_METHODS.every(m=>typeof store[m]==='function'))out.push('store-not-durable-atomic');
+  if(typeof provider?.createSession!=='function'||typeof provider?.hangup!=='function')out.push('no-provider');
+  if(typeof teacher?.ask!=='function')out.push('no-teacher');
+  if(typeof newRef!=='function')out.push('no-ref-generator');
+  if(!(Number.isInteger(cfg.maxSessionSeconds)&&cfg.maxSessionSeconds>=30&&cfg.maxSessionSeconds<=300))out.push('invalid-session-limit');
+  return out;
+ }
+ const closeReady=()=>typeof authorize==='function'&&store&&STORE_METHODS.every(m=>typeof store[m]==='function')&&typeof provider?.hangup==='function';
+ async function principalOf(request){
+  try{
+   const p=await authorize(request);
+   return p&&p.owner===true&&p.adult===true&&typeof p.principalId==='string'&&p.principalId?p.principalId:null;
+  }catch{return null;}
+ }
+ async function ownedRecord(request,sessionRef){
+  const principalId=await principalOf(request);
+  if(!principalId)return {error:fail(403,'owner-only')};
+  if(typeof sessionRef!=='string'||!sessionRef)return {error:fail(404,'unknown-session')};
+  let rec;try{rec=await store.get(sessionRef);}catch{return {error:fail(503,'store-unavailable')};}
+  // Someone else's session is reported exactly like a missing one.
+  if(!rec||rec.principalId!==principalId)return {error:fail(404,'unknown-session')};
+  return {rec,principalId};
+ }
+ async function providerHangup(rec,reason){
+  if(!rec.providerSessionId){await store.close(rec.ref,{reason,at:clock()});return true;}
+  try{
+   await withTimeout(provider.hangup(rec.providerSessionId),cfg.hangupTimeoutMs,setTimer,clearTimer);
+   await store.close(rec.ref,{reason,at:clock()});
+   return true;
+  }catch{
+   // Unknown whether the provider stopped billing: keep the reservation and
+   // let the watchdog retry; never report this as a clean close.
+   try{await store.markUncertain(rec.ref,{reason:'hangup-failed:'+reason,at:clock()});}catch{}
+   log('live.hangup.failed',{ref:rec.ref,reason});
+   return false;
+  }
+ }
+
+ async function openSession({request,sdp,context}={}){
+  const blocked=blockers();
+  if(blocked.length)return {...fail(503,'live-unavailable'),blockers:blocked};
+  const principalId=await principalOf(request);
+  if(!principalId)return fail(403,'owner-only');
+  if(isAssessed(context))return fail(409,'assessment-active');
+  let offer;try{offer=buildLiveOffer(sdp);}catch{return fail(400,'invalid-offer');}
+  const ref=newRef();
+  if(typeof ref!=='string'||ref.length<16)return fail(503,'live-unavailable');
+  const now=clock(),expiresAt=now+cfg.maxSessionSeconds*1000,cents=reservationCents(cfg);
+  let reservation;
+  try{reservation=await store.reserve({ref,principalId,cents,now,expiresAt,maxConcurrentPerOwner:cfg.maxConcurrentPerOwner,maxConcurrentGlobal:cfg.maxConcurrentGlobal});}
+  catch{return fail(503,'store-unavailable');}
+  if(!reservation?.ok)return fail(reservation?.reason==='budget-exhausted'?402:429,reservation?.reason==='budget-exhausted'?'budget-exhausted':'concurrency-limit');
+  const creating=Promise.resolve().then(()=>provider.createSession(offer));
+  let created;
+  try{created=await withTimeout(creating,cfg.providerTimeoutMs,setTimer,clearTimer);}
+  catch(error){
+   // The provider may still have created the session: keep the reservation,
+   // hang up anything that arrives late, never retry automatically.
+   creating.then(late=>{if(late?.providerSessionId)Promise.resolve().then(()=>provider.hangup(late.providerSessionId)).catch(()=>{});},()=>{});
+   try{await store.markUncertain(ref,{reason:error?.code==='timeout'?'start-timeout':'start-failed',at:clock()});}catch{}
+   return fail(502,'provider-start-uncertain');
+  }
+  if(typeof created?.providerSessionId!=='string'||!created.providerSessionId||typeof created?.sdp!=='string'||!created.sdp){
+   if(created?.providerSessionId)Promise.resolve().then(()=>provider.hangup(created.providerSessionId)).catch(()=>{});
+   try{await store.markUncertain(ref,{reason:'start-invalid',at:clock()});}catch{}
+   return fail(502,'provider-start-uncertain');
+  }
+  try{await store.activate(ref,{providerSessionId:created.providerSessionId,at:clock()});}
+  catch{
+   await providerHangup({ref,providerSessionId:created.providerSessionId},'activation-failed');
+   return fail(503,'store-unavailable');
+  }
+  // The browser receives only the opaque server reference and the SDP answer.
+  return {ok:true,status:201,sessionRef:ref,sdp:created.sdp,expiresAt};
+ }
+
+ async function hangup({request,sessionRef,reason='user-ended'}={}){
+  if(!closeReady())return fail(503,'live-unavailable');
+  const {rec,error}=await ownedRecord(request,sessionRef);
+  if(error)return error;
+  if(!['starting','active','uncertain'].includes(rec.state))return {ok:true,status:200,state:rec.state};
+  return await providerHangup(rec,String(reason).slice(0,40))?{ok:true,status:200,state:'closed'}:fail(502,'hangup-unconfirmed');
+ }
+
+ // Server-internal: called with provider-confirmed usage only.
+ async function reconcile({sessionRef,usage}={}){
+  if(!closeReady())return fail(503,'live-unavailable');
+  const cents=settledCents(usage,cfg);
+  if(cents===null)return fail(400,'unconfirmed-usage');
+  let rec;try{rec=await store.get(sessionRef);}catch{return fail(503,'store-unavailable');}
+  if(!rec)return fail(404,'unknown-session');
+  if(rec.state==='settled')return {ok:true,status:200,state:'settled',cents:rec.settledCents};
+  if(['starting','active'].includes(rec.state))return fail(409,'session-still-open');
+  await store.settle(sessionRef,{cents,usage:{activeSeconds:usage.activeSeconds,standbySeconds:usage.standbySeconds,backendCents:usage.backendCents||0},overrun:cents>rec.reservedCents,at:clock()});
+  return {ok:true,status:200,state:'settled',cents,overrun:cents>rec.reservedCents};
+ }
+
+ // Expiry watchdog: hang up every session past its server-side deadline and
+ // retry uncertain ones. Safe to run repeatedly.
+ async function sweepExpired(){
+  if(!closeReady())return fail(503,'live-unavailable');
+  let due;try{due=await store.listExpired(clock());}catch{return fail(503,'store-unavailable');}
+  let closed=0,uncertain=0;
+  for(const rec of due||[])(await providerHangup(rec,'expired'))?closed++:uncertain++;
+  return {ok:true,status:200,closed,uncertain};
+ }
+
+ async function delegate({request,sessionRef,question,history,context}={}){
+  const blocked=blockers();
+  if(blocked.length)return {...fail(503,'live-unavailable'),blockers:blocked};
+  const {rec,error}=await ownedRecord(request,sessionRef);
+  if(error)return error;
+  if(rec.state!=='active'||clock()>=rec.expiresAt)return fail(409,'session-not-active');
+  if(isAssessed(context))return fail(409,'assessment-active');
+  const q=typeof question==='string'?question.trim():'';
+  if(!q||q.length>cfg.maxQuestionChars)return fail(400,'invalid-question');
+  let allowed;try{allowed=await store.recordDelegation(sessionRef,{max:cfg.maxDelegationsPerSession});}catch{return fail(503,'store-unavailable');}
+  if(!allowed)return fail(429,'delegation-limit');
+  const turns=Array.isArray(history)?history.slice(-6).filter(t=>['user','assistant'].includes(t?.role)&&typeof t.text==='string').map(t=>({role:t.role,text:t.text.slice(0,600)})):[];
+  let raw;
+  try{raw=await withTimeout(Promise.resolve().then(()=>teacher.ask({question:q,history:turns})),cfg.delegationTimeoutMs,setTimer,clearTimer);}
+  catch{return {ok:true,status:200,result:{status:'unavailable',answer:TEACHER_UNAVAILABLE,sources:[]}};}
+  return {ok:true,status:200,result:sanitizeTeacherResult(raw)};
+ }
+
+ return Object.freeze({openSession,hangup,reconcile,sweepExpired,delegate,blockers,config:cfg});
+}
+
+// Only the teaching answer crosses back to the voice session: no verdicts,
+// scores, progress, mastery or navigation, whatever the service returns.
+export function sanitizeTeacherResult(raw){
+ if(raw?.status!=='answered'||typeof raw.answer!=='string'||!raw.answer.trim())
+  return {status:raw?.status==='not_covered'?'not_covered':'unavailable',answer:raw?.status==='not_covered'&&typeof raw.answer==='string'?raw.answer.slice(0,400):TEACHER_UNAVAILABLE,sources:[]};
+ const sources=(Array.isArray(raw.sources)?raw.sources:[]).filter(s=>typeof s?.id==='string').slice(0,3).map(s=>({id:s.id,title:String(s.title||'').slice(0,160)}));
+ if(!sources.length)return {status:'unavailable',answer:TEACHER_UNAVAILABLE,sources:[]};
+ return {status:'answered',answer:raw.answer.replace(/<[^>]*>/g,'').slice(0,1600),sources};
+}

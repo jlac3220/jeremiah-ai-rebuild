@@ -46,4 +46,9 @@ const running=race.c.start();await entered;race.c.end();resolveOffer({sessionRef
 assert.deepEqual(race.hung,['late-session']);
 const final=fixture();await final.c.start();final.emit({type:'session.started'});final.c.end();final.timers.find(t=>t.ms===3000).fn();await Promise.resolve();await Promise.resolve();
 assert.equal(final.c.getState().finalUsageConfirmed,false);assert.deepEqual(final.hung,['mock']);
+// Trial expiry during a graceful close keeps why the session ended (Claude, #81 7381987874).
+const expiry=fixture();await expiry.c.start();expiry.emit({type:'session.started'});
+expiry.timers.find(t=>t.ms===300000).fn();assert.equal(expiry.c.getState().reason,'trial-expired');assert.equal(expiry.c.getState().phase,'closing');
+expiry.timers.find(t=>t.ms===3000).fn();await Promise.resolve();await Promise.resolve();
+assert.equal(expiry.c.getState().reason,'trial-expired');assert.equal(expiry.c.getState().closeIssue,'finalization-unconfirmed');assert.deepEqual(expiry.hung,['mock']);
 console.log('Jeremiah Live offline contract and transport lifecycle checks passed');
