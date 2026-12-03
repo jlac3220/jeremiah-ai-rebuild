@@ -63,6 +63,8 @@
     "test:narration-assets": "node scripts/test-narration-assets.mjs",
     "verify:lesson-signature-browser": "node scripts/verify-lesson-signature-browser.cjs",
     "capture:lesson-visual": "node scripts/capture-lesson-visual.cjs",
+    "capture:lesson-scenes": "node scripts/capture-lesson-scenes.cjs",
+    "compose:before-after": "node scripts/compose-before-after.cjs",
     "test:practice-home": "node scripts/test-practice-home.mjs",
     "test:practice-latency": "node scripts/test-practice-latency.mjs",
     "test:practice-input": "node scripts/test-practice-input.mjs",
