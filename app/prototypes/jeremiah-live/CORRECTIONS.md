@@ -124,7 +124,7 @@ All tests are offline. Run them from `app/`. `test-durable.mjs` (part of `npm ru
 - Minors are directed to a safe trusted adult, not necessarily a parent.
 - Immediate danger goes to local emergency services. There is no counselling.
 
-**Fail closed:** the provisional approval is hash-bound to the previous wording (`f9c75f91…`), so the script gate is now **closed** (`safety-scripts-unreviewed`).
+**Fail closed:** the provisional approval was hash-bound to the previous wording (`f9c75f91…`), so the script gate closed (`safety-scripts-unreviewed`) until a new owner record. **Update:** the owner approved the revised wording (#81 7387108258); `SCRIPT_REVIEW` is now bound to `acb9ef65…3fc2f` for the owner-only adult US private preview (stacked draft on #104). Minor rollout remains unapproved.
 - `SCRIPT_REVISION.proposedWordingSha256 = acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f` names the exact new wording.
 - The owner approves by committing a new `SCRIPT_REVIEW` with that hash.
 - Independent review is still required.

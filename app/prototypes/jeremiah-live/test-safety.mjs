@@ -42,15 +42,17 @@ function rig({audience='adult',answer=SHEMA_ANSWER,generate,moderate=CLEAR,corpu
 const said=d=>d.speech?.text;
 
 // ---------------- shipped state stays closed ----------------
-test('shipped state: revised scripts await owner review (gate closed), no independent acceptance, provider cannot pre-authorize audio',()=>{
- // The provisional approval covered the PREVIOUS wording; the geography-neutral
- // revision (#81 7386018402) voids it until the owner approves the new hash.
- assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:testContext()}),false);
+test('shipped state: revised scripts owner-approved for adult US preview, still no independent acceptance, provider cannot pre-authorize audio',()=>{
+ // Owner approved the geography-neutral wording (#81 7387108258); the script
+ // gate opens only inside a trusted owner/adult/US context. Independent safety
+ // acceptance is still false, so the layer stays closed.
+ assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:testContext()}),true);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor',context:testContext()}),false,'minor rollout remains unapproved');
  // Without a trusted owner/adult/US context no approval counts (Codex #100 7385542160).
  assert.equal(scriptsReviewed(),false);
  const s=createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,context:testContext()});
  assert.equal(s.accepted,false);
- assert.deepEqual([...s.blockers],['safety-scripts-unreviewed','no-independent-safety-acceptance']);
+ assert.deepEqual([...s.blockers],['no-independent-safety-acceptance']);
  assert.deepEqual([...createLiveSafety({}).blockers],['no-trusted-preview-context','safety-scripts-unreviewed','no-independent-safety-acceptance','no-pinned-corpus','no-teacher','no-moderation']);
  assert.deepEqual([...createLiveSafety({review:null,context:testContext()}).blockers].slice(0,1),['safety-scripts-unreviewed']);
  assert.equal(LIVE_PROTOCOL.prePlaybackAuthorization,false);
@@ -61,23 +63,22 @@ test('shipped state: revised scripts await owner review (gate closed), no indepe
  assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE,context:testContext()}).accepted,true);
 });
 
-// Owner approval #81 7384674134: bound to the exact wording and to adults.
-test('owner script approval: recorded reference and scope, bound to exact wording and adult audience',()=>{
+// Owner approval #81 7387108258: revised wording bound by hash, adults only.
+test('owner script approval: revised wording hash bound, adult US scope, superseded record does not carry over',()=>{
  assert.equal(SCRIPT_REVIEW.reviewedBy,'owner');assert.equal(SCRIPT_REVIEW.provisional,true);
- assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7384674134$/);
+ assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7387108258$/);
+ assert.match(SCRIPT_REVIEW.supersedes,/issuecomment-7384674134$/);
  assert.deepEqual([...SCRIPT_REVIEW.audiences],['adult']);assert.equal(SCRIPT_REVIEW.locale,'US');
- for(const x of ['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
- // The recorded approval is bound to the PREVIOUS wording; the revision is pending.
- assert.equal(SCRIPT_REVIEW.wordingSha256,SCRIPT_REVISION.previousWordingSha256);
- assert.notEqual(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256());
- assert.equal(SCRIPT_REVISION.proposedWordingSha256,scriptsWordingSha256(),'the pending revision names the exact current wording');
- assert.equal(SCRIPT_REVISION.status,'pending-owner-review');
- // What an owner approval of the revision would look like: same scope, new hash.
- const approvedRevision={...SCRIPT_REVIEW,wordingSha256:SCRIPT_REVISION.proposedWordingSha256};
- // Not approved for minors.
- const ctx=testContext();assert.equal(scriptsReviewed(approvedRevision,{context:ctx}),true);
- assert.equal(scriptsReviewed(approvedRevision,{audience:'minor',context:ctx}),false);
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:ctx}),false,'the old approval does not carry over to new wording');
+ for(const x of ['minor-audience','minor-rollout','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
+ assert.equal(SCRIPT_REVIEW.wordingSha256,'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f');
+ assert.equal(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256(),'bound to the exact current wording');
+ assert.equal(SCRIPT_REVIEW.wordingSha256,SCRIPT_REVISION.proposedWordingSha256);
+ assert.equal(SCRIPT_REVISION.status,'owner-approved');
+ const ctx=testContext();
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:ctx}),true);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor',context:ctx}),false);
+ // The superseded record (previous wording) does not open the gate.
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,wordingSha256:SCRIPT_REVISION.previousWordingSha256},{context:ctx}),false,'the old approval does not carry over to new wording');
  // Any wording change voids the approval.
  const edited={...SCRIPTS,redirect:{...SCRIPTS.redirect,text:SCRIPTS.redirect.text+' '}};
  assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:edited,context:ctx}),false);
@@ -85,6 +86,7 @@ test('owner script approval: recorded reference and scope, bound to exact wordin
  assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:removed,context:ctx}),false);
  assert.equal(scriptsReviewed({...SCRIPT_REVIEW,reviewedBy:''},{context:ctx}),false);
  assert.equal(scriptsReviewed({...SCRIPT_REVIEW,audiences:undefined},{context:ctx}),false);
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,locale:'GB'},{context:ctx}),false);
  // The approval alone never accepts the safety layer: independent acceptance is still required.
  assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,context:ctx}).accepted,false);
 });

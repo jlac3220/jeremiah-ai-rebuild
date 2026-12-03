@@ -163,13 +163,13 @@ test('route: non-owner gets 403 and nothing runs',async()=>{
 });
 
 // ---------------- release locks ----------------
-test('shipped state: revised scripts pending owner review, no independent acceptance and no paid approval refuse every session, with zero provider calls',async()=>{
+test('shipped state: owner-approved revised scripts, but no independent acceptance and no paid approval refuse every session, with zero provider calls',async()=>{
  assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);
  const r=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE});
  const s=await r.call({method:'GET',action:'status'});
  assert.equal(s.status,200);assert.equal(s.json.available,false);
- // The geography-neutral revision (#81 7386018402) voids the old wording approval until the owner approves the new hash.
- assert.ok(s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
+ // The owner approved the revised wording (#81 7387108258), so the script gate is open in the trusted adult US context; independent acceptance still keeps it closed.
+ assert.ok(!s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
  const u=rig({review:{reviewed:false},acceptance:VOICE_SAFETY_ACCEPTANCE});
  assert.ok((await u.call({method:'GET',action:'status'})).json.blockers.includes('safety-scripts-unreviewed'));
  assert.equal(VOICE_PAID_APPROVAL.approved,false);assert.equal(VOICE_PAID_APPROVAL.voiceVerified,false);

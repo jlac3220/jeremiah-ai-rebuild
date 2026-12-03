@@ -33,7 +33,7 @@ Each turn goes through one server-side pipeline, `safety/turnAuthorizer.mjs`. No
 
 - The redirect and the adult referral are the owner's wording, verbatim.
 - The other scripts were proposed by Claude.
-- `SCRIPT_REVIEW` records the owner's **provisional approval** (#81 7384674134) of the current wording for the owner-only, adult, US voice preview only. It is bound to the exact wording by `wordingSha256` and to the adult audience, so any text change or a minor audience voids it. It is not approval of a minor or public rollout, not the independent safety acceptance, not provider verification and not activation. 988/911 are US-only.
+- `SCRIPT_REVIEW` records the owner's **approval** (#81 7387108258) of the current geography-neutral wording (hash `acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f`) for the owner-only, adult, US private preview only. It supersedes the provisional approval of the previous wording (#81 7384674134). It is bound to the exact wording by `wordingSha256` and to the adult audience, so any text change or a minor audience voids it. It is not approval of a minor or public rollout, not the independent safety acceptance, not provider verification and not activation. The referrals no longer name 911/988.
 - **The approval only counts inside a trusted preview context** (`safety/previewContext.mjs`, Codex finding #100 7385542160). The script gate (`scriptsReviewed`) and the safety lock (`createLiveSafety`) both fail closed unless the context is all of these:
   - **owner:** minted by the route only after the owner check passes (Basic owner credentials or the owner `verify` session);
   - **adult:** the audience is pinned to adult by the server, never read from the learner;
@@ -99,7 +99,7 @@ The safety modules have no Live dependency, so the same authorizer can sit in fr
 
 ## Before any release (none of these is authorized here)
 
-1. Owner review of the exact script wording and locale. **Done provisionally** for the owner-only adult US preview (#81 7384674134); it must be repeated for minors, other locales or any wording change.
+1. Owner review of the exact script wording and locale. **Done** for the owner-only adult US preview (#81 7387108258, revised geography-neutral wording; supersedes 7384674134); it must be repeated for minors, other locales or any wording change.
 2. An independent safety acceptance (Codex) across these cases: adult and child scope, explicit risk, ordinary biblical mentions, repeated disclosures, audio interruptions, adversarial audio, and a real model's classification quality.
 3. Owner approval of the controlled speech path and its paid adapters, or documentary and live proof that the provider can pre-authorize audio.
 4. Children: nothing is published for minors, and there is no release to children until that independent acceptance is done.
