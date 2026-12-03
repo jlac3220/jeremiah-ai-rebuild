@@ -82,6 +82,21 @@ const TEST='jeremiah-learning-state:classroom-test:OG.1.LESSON.18:direct',REAL='
  assert.equal(await page.locator('.og2-voice .jv-presence').count(),1,'discussion presence');
  ok('recall and discussion keep the shared VoicePresence');
 
+ // 5b. Scene interiors (#81 7380992141): legacy accents retired in the
+ //     signature only; the classic presentation keeps them (side-by-side).
+ {const read=()=>page.evaluate(()=>{const cs=s=>{const e=document.querySelector(s);return e?getComputedStyle(e):null;};
+   const scene=cs('.shema-practice-scene'),opt=cs('.shema-practice-options button');
+   return {scene:scene&&scene.backgroundImage,option:opt&&opt.borderTopLeftRadius,overflow:document.documentElement.scrollWidth-window.innerWidth};});
+  await at(page,'shema-guide');const s1=await read();
+  await at(page,'shema-guide','&lessonVisual=0');const c1=await read();
+  await at(page,'shema-guide','&lessonVisual=1');
+  assert.match(s1.scene,/rgb\(0, 35, 102\)/,'phrase practice uses the frame gradient');
+  assert.doesNotMatch(c1.scene,/rgb\(0, 35, 102\)/,'classic keeps its own scene colour');
+  assert.equal(s1.option,'16px');assert.equal(s1.overflow,0);
+  await at(page,'shema-show');for(let i=0;i<7;i++){await page.locator('.ogp-controls .ogp-action').first().click();await page.waitForTimeout(120);}
+  const limit=await page.evaluate(()=>{const e=document.querySelector('.og1-inquiry-limit');return e&&getComputedStyle(e).borderImageSource;});
+  assert.match(limit||'',/gradient/,'teaching-note rule is the flame, not legacy amber');
+  ok('scene interiors: phrase practice in the frame blue, rounded choices, flame teaching notes; classic unchanged; no overflow');}
  // 6. Reduced motion: no stage animation.
  await page.emulateMedia({reducedMotion:'reduce'});await at(page,'isaiah-show','&lessonVisual=1');
  assert.equal(await page.locator('.ogp-stage').evaluate(e=>getComputedStyle(e).animationName),'none');
