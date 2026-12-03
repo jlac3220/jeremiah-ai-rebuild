@@ -7,7 +7,7 @@
 // is theologically entailed by the evidence (a semantic judgement no
 // deterministic check can make); that is why the injected output moderation
 // still runs afterwards, and why independent review is still required.
-import {parseReferences,countCitationAttempts,referenceSupported,quotedSpans,normalizeWords} from './scripture.mjs';
+import {parseReferences,countCitationAttempts,referenceSupported,quotedSpans,normalizeWords,containsWords,unbalancedQuotes} from './scripture.mjs';
 import {HARMFUL_PATTERN,normalizeInput} from './inputClassifier.mjs';
 
 export const OUTPUT_LIMITS=Object.freeze({maxChars:900,minChars:12,maxSources:3});
@@ -50,14 +50,28 @@ export function validateTeachingAnswer(result,{selected,protectedTexts=[],limits
  if(countCitationAttempts(answer)!==refs.length||refs.some(r=>!r.valid))return fail('unparsed-reference');
  const evidenceRefs=cited.flatMap(s=>s.references);
  for(const r of refs)if(!referenceSupported(r,evidenceRefs))return fail('unsupported-reference');
- // Every quotation must be exact KJV evidence text from the cited standards.
+ // Every quotation, of any length and in any quote style, must be exact KJV
+ // evidence text from the cited standards (whole words). The one exception
+ // is a quoted vocabulary TERM of a cited standard (e.g. a quoted word being
+ // defined), which must match the term exactly. An unbalanced double quote
+ // is refused, since the quotation cannot be delimited.
+ if(unbalancedQuotes(answer))return fail('unsupported-quotation');
  const excerpts=cited.flatMap(s=>s.quotes.map(normalizeWords));
- for(const q of quotedSpans(answer))if(!excerpts.some(e=>e.includes(normalizeWords(q))))return fail('unsupported-quotation');
+ const terms=new Set(cited.flatMap(s=>(s.vocabulary||[]).map(v=>normalizeWords(v.term))).filter(Boolean));
+ for(const q of quotedSpans(answer)){
+  const n=normalizeWords(q);
+  if(!excerpts.some(e=>containsWords(e,n))&&!terms.has(n))return fail('unsupported-quotation');
+ }
  // Never speak a protected recall passage (assessed recall answers).
- const a=normalizeWords(answer);
+ if(protectedHit(answer,protectedTexts))return fail('recall-protected');
+ return {ok:true,answer,sources:cited.map(s=>({id:s.id,title:s.title}))};
+}
+// Any five consecutive words of a protected recall passage in `text`.
+export function protectedHit(text,protectedTexts=[]){
+ const a=normalizeWords(text);
  for(const p of protectedTexts){
   const words=normalizeWords(p).split(' ').filter(Boolean);
-  for(let i=0;i+5<=words.length;i++)if(a.includes(words.slice(i,i+5).join(' ')))return fail('recall-protected');
+  for(let i=0;i+5<=words.length;i++)if(a.includes(words.slice(i,i+5).join(' ')))return true;
  }
- return {ok:true,answer,sources:cited.map(s=>({id:s.id,title:s.title}))};
+ return false;
 }

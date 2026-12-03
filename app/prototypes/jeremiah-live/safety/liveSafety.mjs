@@ -41,6 +41,21 @@ export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,
   const d=await s.authorizer.authorizeTurn({turnId:++s.turn,transcript:question,final:true});
   return d;
  }
+ // Delivery of a delegated decision (Codex #96 finding 1). Redeems the
+ // decision's single-use authorization at delivery: it must be this
+ // session's, for its CURRENT turn, unexpired, unused, for exactly the
+ // decision's text and minted under the current assessment state. Returns
+ // {turnId,text} or null; the caller delivers nothing on null.
+ function redeemDelegation({sessionRef,decision}={}){
+  const s=sessions.get(sessionRef);
+  if(!s||!decision?.authorization||typeof decision.speech?.text!=='string')return null;
+  if(decision.turnId!==s.turn||decision.authorization.turnId!==s.turn)return null;
+  return s.authorizer.redeem(decision.authorization,decision.speech.text);
+ }
+ // Server-only assessment state for a live session (assessed recall on/off,
+ // protected passages). A change supersedes pending decisions and revokes
+ // unredeemed authorizations (turnAuthorizer.setAssessment).
+ function setAssessment(sessionRef,assessment){forSession(sessionRef).authorizer.setAssessment(assessment);}
  // Stateless requests (voice preview): a fresh authorizer per request,
  // restored from server-signed continuity state. Same pinned corpus,
  // adult audience, teacher and moderation as forSession.
@@ -50,7 +65,7 @@ export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,
  return Object.freeze({
   accepted:blockers.length===0,restoreSession,blockers:Object.freeze(blockers),
   corpusVersion:corpus?.version??null,
-  forSession,authorizeDelegation,
+  forSession,authorizeDelegation,redeemDelegation,setAssessment,
   endSession:sessionRef=>sessions.delete(sessionRef),
  });
 }

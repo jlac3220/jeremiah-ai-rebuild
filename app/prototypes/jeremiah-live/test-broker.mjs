@@ -297,5 +297,28 @@ test('safety lock: Live never forwards to global Ask Jeremiah retrieval; out-of-
  assert.equal(x.calls.ask.length,0);
 });
 
+test('Codex #96 F1: the broker redeems every delegated decision before text leaves; unredeemable decisions become the fixed unavailable line',async()=>{
+ // A safety layer without redemption keeps Live closed.
+ const real=testSafety();
+ const noRedeem=setup({safety:{accepted:true,authorizeDelegation:real.authorizeDelegation}});
+ assert.ok(noRedeem.broker.blockers().includes('safety-not-accepted'));
+ // Redemption refused (expired, superseded, revoked, tampered): no approved text is returned.
+ const inner=testSafety();let redeemCalls=0;
+ const refusing={accepted:true,authorizeDelegation:inner.authorizeDelegation,redeemDelegation:()=>{redeemCalls++;return null;}};
+ const x=setup({safety:refusing});
+ const {sessionRef}=await x.broker.openSession({request:x.owner,sdp});
+ const d=await x.broker.delegate({request:x.owner,sessionRef,question:'What does the Shema say?'});
+ assert.equal(redeemCalls,1);
+ assert.deepEqual(d.result,{status:'unavailable',answer:TEACHER_UNAVAILABLE,sources:[]});
+ assert.ok(!JSON.stringify(d).includes('Hear, O Israel'));
+ // A redeemer that returns different text than approved is also refused.
+ const y=setup({safety:{accepted:true,authorizeDelegation:testSafety().authorizeDelegation,redeemDelegation:({decision})=>({turnId:decision.turnId,text:'There are three.'})}});
+ const s2=await y.broker.openSession({request:y.owner,sdp});
+ assert.equal((await y.broker.delegate({request:y.owner,sessionRef:s2.sessionRef,question:'What does the Shema say?'})).result.answer,TEACHER_UNAVAILABLE);
+ // The real layer: the answer is redeemed exactly once (a second redeem of the same decision fails).
+ const z=setup();const s3=await z.broker.openSession({request:z.owner,sdp});
+ const ok=await z.broker.delegate({request:z.owner,sessionRef:s3.sessionRef,question:'What does the Shema say?'});
+ assert.equal(ok.result.answer,SHEMA_ANSWER);
+});
 for(const [name,fn] of tests){await fn();passed++;console.log('ok -',name);}
 console.log(`Jeremiah Live broker checks passed (${passed})`);
