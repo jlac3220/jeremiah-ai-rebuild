@@ -75,7 +75,7 @@ Nothing found in the documentation lets the server hold or approve the model's a
 
 - This gives up true full-duplex generation.
 - Barge-in still works: the speech channel stops audio and discards the pending answer.
-- Each teaching turn adds transcription, two moderation calls, the teacher call and TTS. Expect roughly **2–6 s** per teaching turn.
+- Each teaching turn adds transcription, two moderation calls, the teacher call and TTS. Expect roughly **2–6 s** per teaching turn. Stage-by-stage modelling, the measured gate overhead (<0.5 ms warm p95) and the safe optimizations are in `LATENCY.md` (#81 7383626537); real provider timings need the bounded paid run described there.
 - Fixed scripts can be pre-rendered and play immediately.
 - The transcription, moderation, teacher and TTS adapters are paid calls. **None is built or authorized here.** Each needs owner approval.
 
