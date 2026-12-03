@@ -15,6 +15,7 @@ import {LIVE_CORPUS_MANIFEST} from './safety/liveCorpusManifest.mjs';
 import {classifyInput} from './safety/inputClassifier.mjs';
 import {validateTeachingAnswer} from './safety/outputValidator.mjs';
 import {SCRIPTS,SCRIPT_REVIEW,SCRIPT_REVISION,scriptsReviewed,scriptsWordingSha256,safetyScriptFor,FIXED_TEXTS} from './safety/scripts.mjs';
+import {singleQuoteScan} from './safety/scripture.mjs';
 import {createTurnAuthorizer} from './safety/turnAuthorizer.mjs';
 import {createSpeechChannel} from './safety/speechChannel.mjs';
 import {createLiveSafety} from './safety/liveSafety.mjs';
@@ -503,6 +504,43 @@ test('Codex #96 F5: short and single-quoted attributed quotations are checked; n
   "The LORD's command in Deuteronomy 6:4 is that there is one God.",       // apostrophe is not a quote
  ];
  for(const a of accepted)assert.equal(v(a).ok,true,a+' -> '+v(a).check);
+});
+// Codex #104 7387216202 finding 4: an apostrophe inside a single-quoted
+// passage must not hide the passage from the KJV check; ambiguous single
+// quotes fail closed.
+test('Codex #104 F4: single-quoted passages with apostrophes are checked; ambiguous single quotes fail closed',()=>{
+ const sel=liveCorpus().retrieve('What does the Shema say?',{audience:'adult'});
+ const v=answer=>validateTeachingAnswer({status:'answered',answer,standardIds:['OG.1.1.18']},{selected:sel});
+ const refused=[
+  // Fabricated wording that the old patterns skipped because of the apostrophe.
+  "Deuteronomy 6:4 says, 'The LORD's three persons are one God.'",
+  'Deuteronomy 6:4 says, ‘The LORD’s three persons are one God.’',
+  "Deuteronomy 6:4 says, 'The LORD’s three persons are one God.'",          // mixed straight/curly
+  'Deuteronomy 6:4 says, ’The LORD’s persons are three.’',                  // right-quote used as opener
+  // Plural possessive cannot end a quotation early to hide a fabricated tail.
+  "Deuteronomy 6:4 says, 'Hear, O Israel: the prophets' God is three LORDS.'",
+  // Ambiguous or unterminated single quotes.
+  "Deuteronomy 6:4 says, 'Hear, O Israel: The LORD our God is one LORD.",   // unterminated
+  "Deuteronomy 6:4 says ' The LORD our God is three LORDS '.",              // spaced marks
+  "Deuteronomy 6:4 says, 'Hear, 'O Israel' the LORD is three.'",            // nested single quotes
+  "Deuteronomy 6:4 says the LORD is three LORDS.' Amen.",                   // stray closer
+  'Deuteronomy 6:4 says the LORD‘s persons are three.',                     // left quote inside a word
+ ];
+ for(const a of refused){const r=v(a);assert.equal(r.ok,false,a);assert.equal(r.check,'unsupported-quotation',a);}
+ const accepted=[
+  "Deuteronomy 6:4 says, 'Hear, O Israel: The LORD our God is one LORD.'",
+  'Deuteronomy 6:4 says, ‘Hear, O Israel: The LORD our God is one LORD.’',
+  "The LORD's command in Deuteronomy 6:4 is that there is one God.",       // possessive outside quotes
+  'The LORD’s command in Deuteronomy 6:4 is that there is one God.',        // curly possessive
+  "Deuteronomy 6:4 teaches that the LORD is 'one LORD', and he doesn't change.", // contraction after a quote
+  "Deuteronomy 6:4 calls him 'one LORD' and 'our God'.",                    // two spans
+ ];
+ for(const a of accepted)assert.equal(v(a).ok,true,a+' -> '+v(a).check);
+ // Parser-level: every reading of an s' inside a quotation is checked.
+ assert.deepEqual(singleQuoteScan("He said 'the prophets' words are lies'.").spans,['the prophets',"the prophets' words are lies"]);
+ assert.deepEqual(singleQuoteScan("Deuteronomy 6:4 says, 'The LORD's word.'"),{spans:["The LORD's word."],ambiguous:false});
+ for(const t of ["'tis so","a ' b","said 'x","x' y"])assert.equal(singleQuoteScan(t).ambiguous,true,t);
+ for(const t of ["Jesus' disciples","don't","the LORD’s house"])assert.deepEqual(singleQuoteScan(t),{spans:[],ambiguous:false},t);
 });
 test('Codex #96 F1: delegated relay delivery redeems the single-use authorization (turn, expiry, text) before any text leaves',async()=>{
  let t=5_000;

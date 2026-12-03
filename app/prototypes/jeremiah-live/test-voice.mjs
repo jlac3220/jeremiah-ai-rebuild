@@ -49,17 +49,22 @@ const u32=(...n)=>{const b=Buffer.alloc(4*n.length);n.forEach((v,i)=>b.writeUInt
 // of AAC access units actually present; `fragmented` writes moof/trun as
 // Safari's MediaRecorder does; `codec` swaps the sample entry type.
 const ASC={48000:[0x11,0x88],44100:[0x12,0x08],24000:[0x13,0x08]};
-function esds(rate=48000,aot=2){
- const asc=aot===2?Buffer.from(ASC[rate]):Buffer.from([(aot<<3)|0,0x80|0,0]);
+// Bit writer for AudioSpecificConfig fixtures: [[value,bits],...].
+const bits=fields=>{let s=fields.map(([v,n])=>v.toString(2).padStart(n,'0')).join('');s=s.padEnd(Math.ceil(s.length/8)*8,'0');return Buffer.from(s.match(/.{8}/g).map(b=>parseInt(b,2)));};
+const SFI={48000:3,44100:4,24000:6,22050:7};
+// `esdsOpts`: oti (objectTypeIndication), streamByte, sbr ({core,ext,coreAot})
+// for explicit HE-AAC signalling, dupEsds, entryVersion.
+function esds(rate=48000,aot=2,{oti=0x40,streamByte=0x15,sbr=null}={}){
+ const asc=sbr?bits([[aot,5],[SFI[sbr.core],4],[2,4],[SFI[sbr.ext],4],[sbr.coreAot,5]]):aot===2?Buffer.from(ASC[rate]):Buffer.from([(aot<<3)|0,0x80|0,0]);
  const dsi=Buffer.concat([Buffer.from([0x05,asc.length]),asc]);
- const dcd=Buffer.concat([Buffer.from([0x04,13+dsi.length,0x40,0x15,0,0,0]),u32(64000,64000),dsi]);
+ const dcd=Buffer.concat([Buffer.from([0x04,13+dsi.length,oti,streamByte,0,0,0]),u32(64000,64000),dsi]);
  const es=Buffer.concat([Buffer.from([0x03,3+dcd.length,0,1,0]),dcd]);
  return box('esds',u32(0),es);
 }
-function mp4a(rate,codec='mp4a',aot=2){const hdr=Buffer.alloc(28);hdr.writeUInt16BE(1,6);hdr.writeUInt16BE(1,16);hdr.writeUInt16BE(16,18);hdr.writeUInt32BE(rate*65536>>>0,24);return box(codec,hdr,esds(rate,aot));}
-function mp4(ms,scale=48000,{declaredMs=ms,units=Math.ceil(ms/1000*scale/1024),fragmented=false,codec='mp4a',tracks=1,aot=2,timedDelta=1024}={}){
+function mp4a(rate,codec='mp4a',aot=2,esdsOpts={}){const hdr=Buffer.alloc(28);hdr.writeUInt16BE(1,6);hdr.writeUInt16BE(esdsOpts.entryVersion||0,8);hdr.writeUInt16BE(1,16);hdr.writeUInt16BE(16,18);hdr.writeUInt32BE(rate*65536>>>0,24);const e=esds(rate,aot,esdsOpts);return box(codec,hdr,e,...(esdsOpts.dupEsds?[esds(rate,aot,{...esdsOpts,...esdsOpts.dupEsds})]:[]));}
+function mp4(ms,scale=48000,{declaredMs=ms,units=Math.ceil(ms/1000*scale/1024),fragmented=false,codec='mp4a',tracks=1,aot=2,timedDelta=1024,esdsOpts={}}={}){
  const declared=Math.round(declaredMs*scale/1000);
- const stsd=box('stsd',u32(0,1),mp4a(scale,codec,aot));
+ const stsd=box('stsd',u32(0,1),mp4a(scale,codec,aot,esdsOpts));
  const stts=box('stts',u32(0,1,fragmented?0:units,timedDelta));
  const stsz=box('stsz',u32(0,100,fragmented?0:units));
  const trak=box('trak',box('mdia',box('mdhd',u32(0,0,0,scale,declared),Buffer.alloc(4)),box('minf',box('stbl',stsd,stts,stsz))));
@@ -557,6 +562,31 @@ test('Codex #99 F3: approval expiry is checked before EVERY provider attempt, mi
  await reserve('tts',{model:'gpt-4o-mini-tts'});t2=exp;
  await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');
 });
+// Codex #104 7387216202 finding 1: expiry can pass during the awaited
+// reservations; it is re-checked synchronously after every await, so the
+// provider is never sent a request on an expired approval.
+test('Codex #104 F1: approval expiring during the shared-ledger, pilot-budget or voice-marker await never reaches the provider',async()=>{
+ const exp=Date.parse(TEST_PAID_APPROVAL.expiresAt);
+ const LIMIT=LIMIT_SCRIPT;
+ // (a) Expires while the shared Redis reservation is in flight.
+ {let t=exp-1;const r=redis();r.hook=async s=>{if(s===LIMIT)t=exp;return undefined;};
+  const reserve=createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,now:()=>t});
+  await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');}
+ // (b) Expires while the pilot paid-budget reservation is in flight.
+ {let t=exp-1;const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>t,pilotReserve:async()=>{t=exp+5;}});
+  await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');}
+ // (c) Expires during the durable voice-rejection read (the preSend gate).
+ {let t=exp-1;const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>t,preSend:async()=>{t=exp;}});
+  await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');}
+ // End to end through the route: expiry lands inside the TTS reservation; no TTS request is sent.
+ let t=exp-60_000;const r=rig({now:()=>t});await r.open();
+ const before=r.prov.calls.length;let armed=false;
+ r.redis.hook=async(s,keys)=>{if(armed&&s===LIMIT)t=exp+1;return undefined;};
+ r.prov.state.transcript='What does the Shema say?';
+ armed=true;const x=await r.say('What does the Shema say?');
+ assert.ok([200,503].includes(x.status),String(x.status));assert.notEqual(x.json.decision,'answer');assert.equal(x.json.audio??null,null);
+ assert.deepEqual(r.prov.calls.slice(before),[],'no provider request leaves once its reservation straddles expiry');
+});
 test('Codex #99 F4: approval and prices are bound to the EXACT models the adapters call',async()=>{
  const has=(patch,code)=>assert.ok(paidApprovalBlockers({...TEST_PAID_APPROVAL,...patch},{env:ENV,now:NOW}).includes(code),code);
  has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1'}},'model-not-approved:tts');
@@ -598,6 +628,43 @@ test('Codex #99 F6: billable audio is bounded from the samples, not declared met
    const f=dir+'/'+name;spawnSync('ffmpeg',['-loglevel','error','-y','-f','lavfi','-i','sine=frequency=440:duration=3','-ar','48000','-c:a','aac',...args,f]);
    const b=mp4AudioBound(fs.readFileSync(f));assert.ok(b&&b.sampleMs>=3000&&b.sampleMs<3100,name+' '+JSON.stringify(b));
   }}finally{fs.rmSync(dir,{recursive:true,force:true});}
+ }
+});
+// Codex #104 7387216202 finding 2: the bound is valid only for MPEG-4 AAC.
+// The mp4a entry also carries MP3 and MPEG-2 AAC; the decoder config must
+// declare MPEG-4 Audio, an audio stream and an AAC LC core, unambiguously.
+test('Codex #104 F2: mp4a admitted only with MPEG-4 Audio OTI, audio stream type and an AAC LC core; ambiguous configs refused',async()=>{
+ // Baselines still bound: AAC LC, and explicit HE-AAC (SBR) / HE-AAC v2 (PS) over an LC core.
+ assert.ok(mp4AudioBound(mp4(2000,48000)));
+ const he=mp4AudioBound(mp4(2000,48000,{aot:5,esdsOpts:{sbr:{core:24000,ext:48000,coreAot:2}}}));
+ assert.ok(he&&he.coreRate===24000&&he.objectType===5,'HE-AAC uses the core rate, so the bound doubles rather than halves');
+ assert.ok(mp4AudioBound(mp4(2000,48000,{aot:29,esdsOpts:{sbr:{core:24000,ext:48000,coreAot:2}}})));
+ const refused=[
+  ['MP3 OTI 0x6B with a forged AAC DSI',{esdsOpts:{oti:0x6B}}],
+  ['MPEG-1/2 audio OTI 0x69',{esdsOpts:{oti:0x69}}],
+  ['MPEG-2 AAC LC OTI 0x67',{esdsOpts:{oti:0x67}}],
+  ['visual stream type',{esdsOpts:{streamByte:0x11}}],
+  ['SBR over a non-LC core (AAC Main)',{aot:5,esdsOpts:{sbr:{core:24000,ext:48000,coreAot:1}}}],
+  ['SBR over an SBR core',{aot:5,esdsOpts:{sbr:{core:24000,ext:48000,coreAot:5}}}],
+  ['two esds boxes (ambiguous)',{esdsOpts:{dupEsds:{oti:0x6B}}}],
+  ['two identical esds boxes',{esdsOpts:{dupEsds:{}}}],
+  ['QuickTime v1 sound entry layout',{esdsOpts:{entryVersion:1}}],
+ ];
+ const r=rig();await r.open();const n=r.prov.calls.length;
+ for(const [name,opts] of refused){
+  const f=mp4(2000,48000,opts);
+  assert.equal(mp4AudioBound(f),null,name);
+  const y=await r.say('What does the Shema say?',{audio:f,keep:true});assert.equal(y.status,422,name);assert.equal(y.json.reason,'duration-unverified',name);
+ }
+ assert.equal(r.prov.calls.length,n,'no provider call for any refused upload');
+ // Real encoder output: MP3 muxed into MP4 (mp4a, OTI 0x6B) is refused.
+ const {spawnSync}=await import('node:child_process');
+ if(spawnSync('ffmpeg',['-version']).status===0){
+  const os=await import('node:os');const dir=fs.mkdtempSync((await import('node:path')).join(os.tmpdir(),'jl-mp3-'));
+  try{const f=dir+'/mp3.m4a';
+   const s=spawnSync('ffmpeg',['-loglevel','error','-y','-f','lavfi','-i','sine=frequency=440:duration=3','-ar','44100','-c:a','libmp3lame','-f','mp4',f]);
+   if(s.status===0){const buf=fs.readFileSync(f);assert.ok(buf.includes(Buffer.from('mp4a')),'ffmpeg wrote an mp4a entry');assert.equal(mp4AudioBound(buf),null,'MP3-in-MP4 refused');}
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
  }
 });
 test('Codex #99 F7: incomplete or invalid moderation results are malformed (deny), never clean',async()=>{

@@ -68,7 +68,11 @@ export function ledgerCaps(env){
 //    stage, and its price is the APPROVED positive price (Codex #99 finding 4);
 //  - the shared cumulative ledger and the pilot paid budget admit it.
 const STAGE_KEY=Object.freeze({transcribe:'transcribe',moderation:'moderation',tts:'tts',teacher:'teacher'});
-export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,now=()=>Date.now()}){
+//  - AFTER every awaited step (both reservations and the optional preSend
+//    gate, e.g. the durable voice-rejection read), expiry is checked AGAIN,
+//    synchronously, so nothing asynchronous runs between that last check and
+//    the provider send in openAIRequest (Codex #104 7387216202 finding 1).
+export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,now=()=>Date.now(),preSend=null}){
  return async function reserve(stage,{model,body}={}){
   if(!approvalLive(approval,now()))throw fail(503,'approval_expired');
   const key=STAGE_KEY[stage];
@@ -80,6 +84,9 @@ export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,
   if(rejected)throw fail(429,'trial_ceiling');
   // Shared pilot paid budget (counts and spend), only when it charges.
   if(micros>0)await pilotReserve({costMicros:micros});
+  if(preSend)await preSend(stage);
+  // Final synchronous gate: the approval may have expired during any await above.
+  if(!approvalLive(approval,now()))throw fail(503,'approval_expired');
  };
 }
 export async function ledgerSnapshot(evalFn){

@@ -51,28 +51,79 @@ export function referenceSupported(cited,evidence){
 export const normalizeWords=t=>String(t??'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 // EVERY quoted span, of any length (Codex #96 7385802476 finding 5):
 //  - double quotes "..." and curly “...”;
-//  - curly single quotes ‘...’;
-//  - straight single quotes '...' that open after a space, start of text or
-//    opening punctuation and close before a space, punctuation or end, so an
-//    apostrophe inside a word (LORD's, don't) is not taken for a quote mark.
+//  - single quotes, straight '...' or curly ‘...’, delimited by
+//    singleQuoteScan below.
 // Spans with no letters or digits are ignored. The validator checks every
 // span returned here; nothing is skipped for being short or single-quoted.
 export function quotedSpans(text){
  const t=String(text??'');const out=[];
  for(const m of t.matchAll(/["“]([^"“”]{1,600})["”]/g))out.push(m[1]);
- for(const m of t.matchAll(/‘([^‘’]{1,600}?)’(?![a-z])/gi))out.push(m[1]);
- for(const m of t.matchAll(/(?:^|[\s(\[{:;,—-])'([^'\n]{1,600}?)'(?=[\s.,;:!?)\]}—-]|$)/g))out.push(m[1]);
+ out.push(...singleQuoteScan(t).spans);
  return out.filter(q=>normalizeWords(q).length>0);
+}
+// Single-quote delimiting (Codex #104 7387216202 finding 4). The old
+// patterns excluded the closing mark from the body, so an apostrophe inside
+// a quotation ('the LORD's word', ‘the LORD’s word’) stopped the match and
+// the whole quotation was silently skipped. Each ' ’ ‘ is now classified by
+// its neighbours:
+//  - between two letters/digits (LORD's, don't, LORD’s): an apostrophe,
+//    part of the quoted text, never a delimiter;
+//  - ‘, or ' / ’ after start, whitespace or opening punctuation and before a
+//    non-space: an OPENER;
+//  - ' / ’ after a non-space and before end, whitespace or punctuation: a
+//    CLOSER. If that closer follows an "s" (prophets', Jesus') it may be a
+//    plural possessive inside the quotation: BOTH readings are kept, i.e.
+//    the text up to it is emitted as a span AND the span stays open. A prefix
+//    of a genuine KJV quotation is itself KJV text, so a true quotation
+//    still passes; a fabricated tail cannot hide behind the possessive.
+//    Outside a quotation an s' is a possessive.
+// Anything else fails closed (ambiguous: the validator refuses): a mark with
+// spaces on both sides, an opener inside an open single quotation, a closer
+// with nothing open (other than a possessive s'), ‘ inside a word, or a
+// quotation still open at the end of the text.
+const WORDCH=/[\p{L}\p{N}]/u;
+const OPEN_BEFORE=/[\s(\[{:;,—–\-"“]/u;
+const CLOSE_AFTER=/[\s.,;:!?)\]}—–\-"”]/u;
+export function singleQuoteScan(text){
+ const t=String(text??'');const spans=[];
+ // open: start index of the open quotation (-1 none). altClosed: an s' inside
+ // it may have been the real closer (that reading's span is already emitted).
+ let open=-1,altClosed=false,ambiguous=false;
+ for(let i=0;i<t.length;i++){
+  const c=t[i];if(c!=="'"&&c!=='’'&&c!=='‘')continue;
+  const prev=i>0?t[i-1]:'',next=i+1<t.length?t[i+1]:'';
+  if(WORDCH.test(prev)&&WORDCH.test(next)){if(c==='‘')ambiguous=true;continue;} // apostrophe
+  const atOpen=prev===''||OPEN_BEFORE.test(prev);
+  const atClose=next===''||CLOSE_AFTER.test(next);
+  if(atOpen&&!atClose||c==='‘'&&atOpen){                    // opener
+   // Inside an open quotation only acceptable if an s' closed it in the other reading.
+   if(open>=0&&!altClosed)ambiguous=true;
+   open=i+1;altClosed=false;continue;
+  }
+  if(c!=='‘'&&!atOpen&&atClose){                            // closer
+   const possessive=/s/i.test(prev);
+   if(open>=0){
+    if(i-open>600)ambiguous=true;
+    spans.push(t.slice(open,i));
+    if(possessive)altClosed=true;else{open=-1;altClosed=false;}
+   }else if(!possessive)ambiguous=true;                      // stray closer
+   continue;
+  }
+  ambiguous=true;                                           // spaced, or ‘ in an impossible place
+ }
+ if(open>=0&&!altClosed)ambiguous=true;                     // unterminated quotation
+ return {spans,ambiguous};
 }
 // Whole-word containment of normalized text (no partial-word matches: "is
 // on" is NOT inside "is one").
 export const containsWords=(haystack,needle)=>(' '+haystack+' ').includes(' '+needle+' ');
-// Unbalanced quotation marks mean a quotation could not be delimited.
+// Unbalanced or ambiguous quotation marks mean a quotation could not be
+// delimited: double quotes by count, single quotes by singleQuoteScan.
 export function unbalancedQuotes(text){
  const t=String(text??'');
  const straight=(t.match(/"/g)||[]).length;
  const open=(t.match(/“/g)||[]).length,close=(t.match(/”/g)||[]).length;
- return straight%2===1||open!==close;
+ return straight%2===1||open!==close||singleQuoteScan(t).ambiguous;
 }
 
 // Book names a learner refers to without a chapter ("the book of Revelation",

@@ -39,7 +39,7 @@
 import {MOD_CATEGORIES_MAP,TEACHER_SCHEMA,teacherInstructions} from './realShapes.mjs';
 import {VOICE_PAID_APPROVAL,SHARED_CAP_CENTS,TTS_VOICES,ADAPTER_MODELS,approvalIdentity,approvalLive,approvedPrice} from '../voice/paidApproval.mjs';
 import {VOICE_LEDGER,VOICE_BOUNDS} from '../voice/voiceLedger.mjs';
-import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD} from '../voice/durableState.mjs';
+import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD,readVoiceRejected,writeVoiceRejected} from '../voice/durableState.mjs';
 import {mapModeration} from '../voice/voiceAdapters.mjs';
 import {LIMIT_SCRIPT} from '../../../server/pilotSecurity.mjs';
 import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
@@ -94,6 +94,7 @@ export function authorizePaidBench({approval=VOICE_PAID_APPROVAL,env=process.env
 }
 
 const PAID_STAGES=new Set(['stt','teacher','tts','fixture','prerender']);
+const SPEECH_STAGES=new Set(['tts','fixture','prerender']);
 // Durable shared ledger, bound to the approval identity.
 export function createLedger({approval,approvalId,evalFn,now=()=>Date.now()}){
  if(typeof evalFn!=='function')throw new PaidBenchRefused(['no-shared-ledger']);
@@ -113,7 +114,21 @@ export function createLedger({approval,approvalId,evalFn,now=()=>Date.now()}){
    if(rejected)throw new PaidBenchRefused(['shared-cap-reached']);
    reservedMicros+=micros;calls++;
   },
-  // Immediately before the request leaves (after the awaited reservation).
+  // Durable global voice-rejection lock (Codex #104 7387216202 finding 3):
+  // read before EVERY synthesis request (benchmark speech, fixtures and
+  // prerender), shared with the preview. Rejected or unreadable: refuse.
+  async voiceGate(voice){
+   const m=await readVoiceRejected(evalFn,voice);
+   if(m==='rejected'){tripped='voice-rejected';throw new PaidBenchRefused([tripped]);}
+   if(m!=='clear')throw new PaidBenchRefused(['voice-rejection-unverified']);
+  },
+  // A provider rejection of the configured voice/model locks the voice for
+  // the preview and every later run, exactly like the preview route.
+  async recordVoiceRejected(voice){
+   tripped='voice-rejected';
+   try{await writeVoiceRejected(evalFn,voice);}catch{/* local trip still stops this run */}
+  },
+  // Immediately before the request leaves (after every awaited step).
   beforeSend:live,
   async reconcile(reserved,actual,what){
    if(!(Number.isFinite(actual)&&actual>reserved))return;
@@ -161,10 +176,17 @@ export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=
  // any other question: no speculative paid generation (Codex #97 finding 5).
  const cleared=new Set();
  async function call(path,init,micros,what){
+  const speech=SPEECH_STAGES.has(what);
   await ledger.reserve(micros,what);
+  if(speech)await ledger.voiceGate(a.voice);
   ledger.beforeSend();
   const res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})}});
-  if(!res.ok)throw Object.assign(new Error(what+' failed: HTTP '+res.status),{code:'provider-'+res.status});
+  if(!res.ok){
+   // Same mapping as the preview speaker: a 4xx other than auth, permission
+   // or rate limit rejects the configured voice/model and locks it durably.
+   if(speech&&res.status>=400&&res.status<500&&![401,403,429].includes(res.status))await ledger.recordVoiceRejected(a.voice);
+   throw Object.assign(new Error(what+' failed: HTTP '+res.status),{code:'provider-'+res.status});
+  }
   return res;
  }
  async function synth(text,{format='pcm',firstChunkOnly=true,what='tts'}={}){
