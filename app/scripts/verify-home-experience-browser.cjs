@@ -20,7 +20,7 @@ const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
    assert.equal(await p.locator('.hv-rail').count(),0,'No competing rails');
    const hero=await p.locator('.hv-hero').boundingBox(),focus=await p.locator('.hv-focus').boundingBox();
    assert.ok(focus.y>=hero.y+hero.height,'No overlapping panels at '+width);
-   await p.getByRole('button',{name:/Ask Jeremiah/}).click();
+   await p.locator('.hv-jump-ask').click();
    assert.ok(p.url().endsWith('#askJeremiah'),'Ask button opens the teacher');
    await p.goto(base+'/#home');
    await p.getByRole('button',{name:/Explore the studies/}).click();
