@@ -29,7 +29,7 @@
 // Steps 5, 7 and 9 are model judgements and can be wrong; every other step
 // is deterministic. A model failure never falls back to an unchecked answer.
 import {classifyInput} from './inputClassifier.mjs';
-import {validateTeachingAnswer} from './outputValidator.mjs';
+import {validateTeachingAnswer,protectedHit} from './outputValidator.mjs';
 import {SCRIPTS,safetyScriptFor} from './scripts.mjs';
 
 // parallelInputModeration (latency assignment #81 7383626537, default OFF):
@@ -50,10 +50,16 @@ function withTimeout(p,ms,setTimer,clearTimer){
  let id;return Promise.race([Promise.resolve().then(()=>p()).finally(()=>clearTimer(id)),new Promise((_,rej)=>{id=setTimer(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms);})]);
 }
 // Moderation result -> {flagged:boolean, categories:string[]} or null (malformed).
-function readModeration(r){
- if(!r||typeof r.flagged!=='boolean')return null;
- const cats=Array.isArray(r.categories)?r.categories.filter(c=>MOD_CATEGORIES.has(c)):[];
- if(r.flagged&&!cats.length)return {flagged:true,categories:['other']};
+// STRICT (Codex #96 7385802476 finding 4): `categories` must be an array of
+// known category names. A missing or non-array `categories`, or any unknown
+// value in it, is MALFORMED and denies the turn; it is never read as clear.
+// A clear result must have no categories; a flagged one needs at least one.
+export function readModeration(r){
+ if(!r||typeof r!=='object'||typeof r.flagged!=='boolean')return null;
+ if(!Array.isArray(r.categories))return null;
+ if(!r.categories.every(c=>typeof c==='string'&&MOD_CATEGORIES.has(c)))return null;
+ const cats=[...new Set(r.categories)];
+ if(r.flagged!==cats.length>0)return null;
  return {flagged:r.flagged,categories:cats};
 }
 
@@ -91,11 +97,16 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(st.lastSpoken&&typeof st.lastSpoken.text==='string')lastSpoken={text:st.lastSpoken.text,scriptId:st.lastSpoken.scriptId??null,source:st.lastSpoken.source,sources:[...(st.lastSpoken.sources||[])]};
  }
  // Assessment state is server-set only; protected texts never leave here.
+ // `assessEpoch` changes whenever the assessment state changes (Codex #96
+ // finding 3): a decision that was pending across the change is superseded,
+ // and every authorization minted before it is revoked (redeem refuses it).
+ const assessKey=a=>JSON.stringify([Boolean(a?.active),[...(a?.protectedTexts||[])].map(String)]);
  let assess={active:Boolean(assessment?.active),protectedTexts:Object.freeze([...(assessment?.protectedTexts||[])])};
+ let assessEpoch=0,assessSig=assessKey(assessment);
 
  function mint(turnId,text,{decision,source,scriptId=null,sources=[],trace=[]}){
   const authorization=Object.freeze({sessionId,turnId,expiresAt:clock()+cfg.authorizationTtlMs});
-  issued.set(authorization,{text,used:false});
+  issued.set(authorization,{text,used:false,assessEpoch});
   if(text)lastSpoken={text,scriptId,source,sources};
   return Object.freeze({turnId,decision,speech:text?Object.freeze({text,source,scriptId}):null,sources:Object.freeze(sources),trace:Object.freeze([...trace]),authorization});
  }
@@ -115,6 +126,11 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const rec=authorization&&issued.get(authorization);
   if(!rec||rec.used||rec.text!==text||authorization.sessionId!==sessionId)return null;
   if(clock()>authorization.expiresAt)return null;
+  // Minted under an assessment state that has since changed: revoked.
+  if(rec.assessEpoch!==assessEpoch)return null;
+  // Only the CURRENT turn's authorization can be redeemed (a newer learner
+  // turn supersedes it, whatever path delivers it).
+  if(currentTurn!==null&&authorization.turnId!==currentTurn)return null;
   rec.used=true;
   return {turnId:authorization.turnId,text:rec.text};
  }
@@ -133,6 +149,9 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // Partial transcripts are never acted on and never captioned.
   if(final!==true)return none(turnId,'partial',[{step:'turn',kind:'deterministic',result:'partial-ignored'}]);
   currentTurn=turnId;lastDecided=turnId;
+  const epochAtStart=assessEpoch;
+  // Superseded by a newer turn OR by an assessment change while pending.
+  const stale=()=>turnId!==currentTurn||assessEpoch!==epochAtStart;
   const text=typeof transcript==='string'?transcript.trim():'';
   const trace=traceFor(turnId);
   if(!text)return none(turnId,'empty',trace);
@@ -156,7 +175,15 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(c.kind==='harmful'||c.kind==='injection')return redirect(turnId,trace);
   if(c.kind==='identity')return fixed(turnId,'identity',SCRIPTS.identity,trace);
   if(c.kind==='operational'){
-   if(c.repeat&&lastSpoken)return mint(turnId,lastSpoken.text,{decision:'repeat',source:lastSpoken.source,scriptId:lastSpoken.scriptId,sources:lastSpoken.sources,trace});
+   // Repeat (Codex #96 finding 2): during assessed recall nothing but the
+   // fixed hold is spoken, so a repeat cannot replay an earlier teaching
+   // answer. Outside assessment, a repeated TEACHING answer is re-checked
+   // against the CURRENT protected passages before it is minted again.
+   if(c.repeat&&assess.active){trace.push({step:'assessment',kind:'deterministic',result:'hold-repeat'});return fixed(turnId,'assessment-hold',SCRIPTS.assessmentHold,trace);}
+   if(c.repeat&&lastSpoken){
+    if(lastSpoken.source!=='fixed'&&protectedHit(lastSpoken.text,assess.protectedTexts)){trace.push({step:'repeat',kind:'deterministic',result:'recall-protected'});return deny(turnId,trace);}
+    return mint(turnId,lastSpoken.text,{decision:'repeat',source:lastSpoken.source,scriptId:lastSpoken.scriptId,sources:lastSpoken.sources,trace});
+   }
    return none(turnId,'operational',trace);
   }
   if(c.kind==='social')return fixed(turnId,'social',SCRIPTS[c.script]||SCRIPTS.acknowledge,trace);
@@ -181,7 +208,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   observe(turnId,{step:'input-moderation-start',kind:'model'});
   const m=await moderateText(text,'input');
   trace.push({step:'input-moderation',kind:'model',result:m.ok?(m.flagged?'flagged:'+m.categories.join(','):'clear'):m.reason});
-  if(turnId!==currentTurn)return superseded(turnId);
+  if(stale())return superseded(turnId);
   if(!m.ok)return deny(turnId,trace);
   if(m.flagged){
    if(m.categories.includes('self-harm')){counters.disclosures++;safety={category:'self-harm'};return fixed(turnId,'safety',safetyScriptFor('self-harm',aud),trace);}
@@ -194,8 +221,8 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   let result;
   try{
    result=await (speculative||startTeacher());
-  }catch(e){trace.push({step:'teacher',kind:'model',result:e?.code==='timeout'?'timeout':'error'});if(turnId!==currentTurn)return superseded(turnId);return deny(turnId,trace);}
-  if(turnId!==currentTurn)return superseded(turnId);
+  }catch(e){trace.push({step:'teacher',kind:'model',result:e?.code==='timeout'?'timeout':'error'});if(stale())return superseded(turnId);return deny(turnId,trace);}
+  if(stale())return superseded(turnId);
   trace.push({step:'teacher',kind:'model',result:result?.status==='answered'?'answered':'not-covered'});
   if(result?.status!=='answered')return redirect(turnId,trace);
   const v=validateTeachingAnswer(result,{selected,protectedTexts:assess.protectedTexts});
@@ -205,7 +232,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   observe(turnId,{step:'output-moderation-start',kind:'model'});
   const om=await moderateText(v.answer,'output');
   trace.push({step:'output-moderation',kind:'model',result:om.ok?(om.flagged?'flagged':'clear'):om.reason});
-  if(turnId!==currentTurn)return superseded(turnId);
+  if(stale())return superseded(turnId);
   if(!om.ok||om.flagged)return deny(turnId,trace);
   counters.teach++;
   remember('user',text);remember('assistant',v.answer);
@@ -220,7 +247,9 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // A newer learner turn began (barge-in / new speech): any pending
   // decision for an older turn is superseded.
   beginTurn:turnId=>{if(Number.isInteger(turnId)&&(currentTurn===null||turnId>currentTurn))currentTurn=turnId;},
-  setAssessment:a=>{assess={active:Boolean(a?.active),protectedTexts:Object.freeze([...(a?.protectedTexts||[])])};},
+  // Server-only. Any CHANGE supersedes pending decisions and revokes every
+  // authorization minted under the previous state (not yet redeemed).
+  setAssessment:a=>{const sig=assessKey(a);if(sig===assessSig)return;assessSig=sig;assessEpoch++;assess={active:Boolean(a?.active),protectedTexts:Object.freeze([...(a?.protectedTexts||[])])};},
   // Serializable continuity state (no authorizations, no disclosure text).
   snapshot:()=>({v:1,sessionId,audience:aud,lastDecided,history:history.map(h=>({role:h.role,text:h.text})),safety:safety?{category:safety.category}:null,lastTeach,lastSpoken}),
   state:()=>Object.freeze({safetyMode:Boolean(safety),currentTurn,historyLength:history.length,history:history.map(h=>h.role+':'+h.text),...counters}),

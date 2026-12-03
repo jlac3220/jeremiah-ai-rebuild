@@ -12,6 +12,14 @@
 // session and makes no provider call, whatever the deployment settings say.
 // The env can only LOWER the cap; prices in env must EQUAL the approved ones.
 
+import {createHash} from 'node:crypto';
+import {NARRATOR} from '../../../server/narrationHandler.mjs';
+
+// The EXACT models the adapters call (voiceAdapters.mjs re-exports this as
+// VOICE_MODELS). The approval must name these same models, and its prices
+// are read for these same models (Codex #99 7386152850 finding 4).
+export const ADAPTER_MODELS=Object.freeze({transcribe:'whisper-1',moderation:'omni-moderation-latest',tts:NARRATOR.model});
+
 // Single cumulative cap shared by the preview route and the benchmark. Both
 // reserve against the same Redis counters (voiceLedger.mjs VOICE_LEDGER.prefix).
 export const SHARED_CAP_CENTS=300;
@@ -43,11 +51,35 @@ export const VOICE_PAID_APPROVAL=Object.freeze({
  // the date of approval (with a link in pricingEvidence). Must equal the
  // PILOT_MODEL_PRICING_JSON entries the route reserves with.
  pricing:null,pricingEvidence:null,
+ // The owner-run real-provider latency benchmark is approved by THIS same
+ // committed record (never by a caller-supplied file; Codex #97 7385937288
+ // finding 1). It uses the models, voice, prices, expiry and shared cap above.
+ benchmark:Object.freeze({approved:false,maxTurns:120}),
 });
+
+// Stable identity of an approval record: sha256 of its canonical JSON. The
+// benchmark's durable turn counter is keyed by it, so replaying the same
+// approval cannot reset its limits (Codex #97 finding 2).
+const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v??null);
+export const approvalIdentity=a=>createHash('sha256').update(canonical(a)).digest('hex').slice(0,32);
+// Expiry check used immediately before EVERY paid attempt (Codex #97 finding
+// 3, #99 finding 3). Fixed code; true only for an approved, unexpired record.
+export function approvalLive(a,now=Date.now()){
+ if(!a||a.approved!==true)return false;
+ const exp=Date.parse(a.expiresAt);
+ return Number.isFinite(exp)&&now<exp;
+}
+// Verified POSITIVE unit price of `key` for `model` in the approval, or null.
+// A zero, negative, missing or non-finite price is never accepted for a paid
+// stage (Codex #99 finding 5).
+export function approvedPrice(a,model,key){
+ const v=a?.pricing?.[model]?.[key];
+ return Number.isFinite(v)&&v>0?v:null;
+}
 
 const REF=/^#(70|81) \d{6,}$/;
 // Fixed codes only. `now` is a wall-clock ms timestamp.
-export function paidApprovalBlockers(approval,{env={},now=Date.now()}={}){
+export function paidApprovalBlockers(approval,{env={},now=Date.now(),adapterModels=ADAPTER_MODELS}={}){
  const a=approval,b=[];
  if(!a||a.approved!==true){b.push('paid-not-approved');return b;}
  if(typeof a.approvalRef!=='string'||!REF.test(a.approvalRef))b.push('approval-ref-invalid');
@@ -60,6 +92,8 @@ export function paidApprovalBlockers(approval,{env={},now=Date.now()}={}){
  if(a.voiceVerified!==true||typeof a.voiceEvidence!=='string'||!a.voiceEvidence)b.push('voice-unverified');
  const m=a.models||{};
  if(m.teacher!==env.JEREMIAH_OPENAI_MODEL_FAST)b.push('teacher-model-not-approved');
+ // The approval must name the EXACT models the adapters call.
+ for(const k of ['transcribe','moderation','tts'])if(!adapterModels?.[k]||m[k]!==adapterModels[k])b.push('model-not-approved:'+k);
  const budget=Number(env.JEREMIAH_LIVE_VOICE_BUDGET_CENTS);
  if(Number.isSafeInteger(a.capCents)&&!(budget>0&&budget<=a.capCents))b.push('budget-exceeds-approval');
  // Prices: every reserved stage's env price must equal the approved price.

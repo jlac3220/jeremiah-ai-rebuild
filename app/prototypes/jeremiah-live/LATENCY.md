@@ -109,25 +109,32 @@ Real measurements may differ either way. These numbers decide what to measure, n
 
 `latency/realHarness.mjs`, `latency/realRun.mjs` and `bench-latency-real.mjs` run the same controlled session against the real API.
 
-**It refuses before any request** (exit 2) unless all of these hold:
+**It refuses before any request** (exit 2) unless all of these hold. These rules were corrected in #81 7386177674 for Codex #97 and #99; see `CORRECTIONS.md`.
 
 - `JEREMIAH_LIVE_LATENCY_PAID=true`;
 - `OPENAI_API_KEY` is set;
-- the **shared $3 ledger** is reachable (Upstash/KV REST credentials of the preview). Owner #81 7384207221 set one cumulative $3 cap for this benchmark and the voice preview combined, so every reservation is also made against the preview's Redis counters (`voice/voiceLedger.mjs` `createSharedBenchReserve`);
-- an owner approval file is supplied, with:
-  - the approving comment (`#70 …` or `#81 …`) and `approvedBy: "owner"`;
-  - the exact models: `whisper-1`, `omni-moderation-latest`, a named teacher model, and `gpt-4o-mini-tts` with voice `marin` (owner preference; `ash` is refused);
-  - the owner's own unit prices (the harness has none built in);
-  - `maxUsd` (≤ 3, shared with the preview) and `maxTurns` (≤ 200);
-  - an expiry.
+- the **shared durable ledger** is reachable (Upstash/KV REST credentials of the preview). Owner #81 7384207221 set one cumulative $3 cap for this benchmark and the voice preview together. Every reservation goes onto the preview's Redis counters through an atomic EVAL (`latency/realHarness.mjs` `createLedger`).
+- the **committed** approval record `voice/paidApproval.mjs` `VOICE_PAID_APPROVAL` is approved, with `benchmark.approved: true`. There is no approval file: `--approval` is refused. The record changes only through a reviewed commit naming the owner's comment. The run is bound to that record's:
+  - exact adapter models (`whisper-1`, `omni-moderation-latest`, `gpt-4o-mini-tts`) and its teacher model, with the verified voice `marin`;
+  - positive verified prices. Zero, negative or missing prices refuse.
+  - `capCents` (at most 300, shared with the preview);
+  - `benchmark.maxTurns` (at most 200);
+  - expiry, which must not fall after the TTS model's retirement.
 
 **While it runs:**
 
-- Every call reserves a pessimistic cost **before** it is sent, and a call that would cross the cap is never sent (tested with a fake fetcher).
-- It does not touch the pilot ledger or routes. It does write to the shared voice-trial counters, so that the $3 cap really is cumulative.
-- Results keep timings and decisions only. Transcripts, audio and the key are not kept (tested).
+- Expiry is re-checked before each reservation and again just before each request leaves. That includes fixture synthesis and pre-rendering.
+- Each call reserves a conservative upper bound **before** it is sent:
+  - transcription: the verified fixture length, rounded up to whole seconds, plus 1 s;
+  - TTS: the approved per-clip maximum, for text within the preview's TTS limit;
+  - teacher: (whole request body in bytes + 2048) input tokens, plus the `max_output_tokens` the request sets. The body includes the instructions and the schema.
+- If the provider reports teacher usage above the reservation, the excess is added to the ledger and the run stops.
+- Turns are counted durably for each approval identity. A replayed approval, a restart or a concurrent run continues the same count.
+- The teacher refuses any question whose input moderation has not cleared. `allSafe` (speculative teacher call) is refused on paid providers; the paid plan uses `allSafeSequential` instead.
+- The ledger is our pre-send ceiling. It is not the provider's bill: set a provider project budget limit as well.
+- It does not touch the pilot ledger or routes. Results keep timings and decisions only. Transcripts, audio and the key are not kept (tested).
 
-**Proposed bounded paid run, for owner approval.** The plan is 2 variants (baseline, allSafe), 120 turns in all:
+**Proposed bounded paid run, for owner approval.** The plan is 2 variants (baseline, allSafeSequential), 120 turns in all:
 
 | Scenario | Sessions × turns | Turns |
 |---|---|---|

@@ -31,6 +31,10 @@ export const VARIANTS=Object.freeze({
  parallelModeration:Object.freeze({parallelInputModeration:true,ttsPrefetch:false,scriptAudioCache:false}),
  ttsPrefetch:Object.freeze({parallelInputModeration:false,ttsPrefetch:true,scriptAudioCache:false}),
  allSafe:Object.freeze({parallelInputModeration:true,ttsPrefetch:true,scriptAudioCache:true}),
+ // The paid real-provider run uses this instead of allSafe: every safe
+ // optimization EXCEPT the speculative teacher call (Codex #97 7385937288
+ // finding 5: no paid teacher generation before input moderation clears).
+ allSafeSequential:Object.freeze({parallelInputModeration:false,ttsPrefetch:true,scriptAudioCache:true}),
 });
 
 // Audio sink for measurement. prepare() may synthesize ahead; only play()

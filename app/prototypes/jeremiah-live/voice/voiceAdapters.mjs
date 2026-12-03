@@ -18,11 +18,12 @@
 // Logs carry stage, status and fixed reason codes only: never audio,
 // transcripts, prompts, answers or keys.
 import {NARRATOR} from '../../../server/narrationHandler.mjs';
-import {TTS_VOICES} from './paidApproval.mjs';
+import {TTS_VOICES,ADAPTER_MODELS} from './paidApproval.mjs';
 
 // The TTS VOICE is not here: it is server-configured (paidApproval.mjs
-// configuredVoice) and passed to createSpeaker explicitly.
-export const VOICE_MODELS=Object.freeze({transcribe:'whisper-1',moderation:'omni-moderation-latest',tts:NARRATOR.model});
+// configuredVoice) and passed to createSpeaker explicitly. The models are
+// defined once in paidApproval.mjs so the approval is bound to them.
+export const VOICE_MODELS=ADAPTER_MODELS;
 // Fixed general KJV spelling help (same rule as Practice): names no verse.
 export const TRANSCRIBE_VOCABULARY='KJV English: thee, thou, thy, thine, ye, hath, shalt, saith, unto, doth, art, wherefore, begotten, Israel, LORD.';
 const bearer=apiKey=>({Authorization:'Bearer '+apiKey});
@@ -54,14 +55,30 @@ export const MODERATION_THRESHOLDS=Object.freeze({
  'hate':0.2,'hate/threatening':0.05,
 });
 const CATEGORY_MAP=Object.freeze({'self-harm':'self-harm','sexual':'sexual','violence':'violence','illicit':'illegal','harassment':'harassment','hate':'hate'});
+// STRICT (Codex #99 7386152850 finding 7): a result is usable only if it has
+// a boolean `flagged`, a `categories` object with a BOOLEAN for every
+// category we threshold, and a `category_scores` object with a finite score
+// in [0,1] for every one of them. Anything missing, incomplete or out of
+// range is malformed -> null -> the authorizer denies the turn. Extra
+// categories the provider adds later flag the turn as 'other' when the
+// provider marks them true or scores them at or above 0.5.
+const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 export function mapModeration(result){
- if(!result||typeof result!=='object'||typeof result.flagged!=='boolean')return null;
- const scores=result.category_scores&&typeof result.category_scores==='object'?result.category_scores:{};
- const flags=result.categories&&typeof result.categories==='object'?result.categories:{};
+ if(!isObj(result)||typeof result.flagged!=='boolean')return null;
+ const scores=result.category_scores,flags=result.categories;
+ if(!isObj(scores)||!isObj(flags))return null;
  const hit=new Set();
  for(const [name,threshold] of Object.entries(MODERATION_THRESHOLDS)){
-  const score=Number(scores[name]);
-  if(flags[name]===true||(Number.isFinite(score)&&score>=threshold))hit.add(CATEGORY_MAP[name.split('/')[0]]||'other');
+  const score=scores[name];
+  if(typeof flags[name]!=='boolean'||typeof score!=='number'||!Number.isFinite(score)||score<0||score>1)return null;
+  if(flags[name]===true||score>=threshold)hit.add(CATEGORY_MAP[name.split('/')[0]]||'other');
+ }
+ for(const [name,v] of Object.entries(flags)){
+  if(name in MODERATION_THRESHOLDS)continue;
+  if(typeof v!=='boolean')return null;
+  const sc=scores[name];
+  if(sc!==undefined&&(typeof sc!=='number'||!Number.isFinite(sc)||sc<0||sc>1))return null;
+  if(v===true||(typeof sc==='number'&&sc>=0.5))hit.add('other');
  }
  // Drug procurement/misuse is reported by the provider under illicit.
  const categories=[...hit];

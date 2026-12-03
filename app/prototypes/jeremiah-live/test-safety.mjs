@@ -14,7 +14,7 @@ import {createApprovedCorpus,CorpusManifestError} from './safety/approvedCorpus.
 import {LIVE_CORPUS_MANIFEST} from './safety/liveCorpusManifest.mjs';
 import {classifyInput} from './safety/inputClassifier.mjs';
 import {validateTeachingAnswer} from './safety/outputValidator.mjs';
-import {SCRIPTS,SCRIPT_REVIEW,scriptsReviewed,scriptsWordingSha256,safetyScriptFor,FIXED_TEXTS} from './safety/scripts.mjs';
+import {SCRIPTS,SCRIPT_REVIEW,SCRIPT_REVISION,scriptsReviewed,scriptsWordingSha256,safetyScriptFor,FIXED_TEXTS} from './safety/scripts.mjs';
 import {createTurnAuthorizer} from './safety/turnAuthorizer.mjs';
 import {createSpeechChannel} from './safety/speechChannel.mjs';
 import {createLiveSafety} from './safety/liveSafety.mjs';
@@ -42,13 +42,15 @@ function rig({audience='adult',answer=SHEMA_ANSWER,generate,moderate=CLEAR,corpu
 const said=d=>d.speech?.text;
 
 // ---------------- shipped state stays closed ----------------
-test('shipped state: scripts owner-approved (adult, provisional), no independent acceptance, provider cannot pre-authorize audio',()=>{
- assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:testContext()}),true);
- // Without a trusted owner/adult/US context the approval does not count (Codex #100 7385542160).
+test('shipped state: revised scripts await owner review (gate closed), no independent acceptance, provider cannot pre-authorize audio',()=>{
+ // The provisional approval covered the PREVIOUS wording; the geography-neutral
+ // revision (#81 7386018402) voids it until the owner approves the new hash.
+ assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:testContext()}),false);
+ // Without a trusted owner/adult/US context no approval counts (Codex #100 7385542160).
  assert.equal(scriptsReviewed(),false);
  const s=createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,context:testContext()});
  assert.equal(s.accepted,false);
- assert.deepEqual([...s.blockers],['no-independent-safety-acceptance']);
+ assert.deepEqual([...s.blockers],['safety-scripts-unreviewed','no-independent-safety-acceptance']);
  assert.deepEqual([...createLiveSafety({}).blockers],['no-trusted-preview-context','safety-scripts-unreviewed','no-independent-safety-acceptance','no-pinned-corpus','no-teacher','no-moderation']);
  assert.deepEqual([...createLiveSafety({review:null,context:testContext()}).blockers].slice(0,1),['safety-scripts-unreviewed']);
  assert.equal(LIVE_PROTOCOL.prePlaybackAuthorization,false);
@@ -65,10 +67,17 @@ test('owner script approval: recorded reference and scope, bound to exact wordin
  assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7384674134$/);
  assert.deepEqual([...SCRIPT_REVIEW.audiences],['adult']);assert.equal(SCRIPT_REVIEW.locale,'US');
  for(const x of ['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
- assert.equal(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256());
+ // The recorded approval is bound to the PREVIOUS wording; the revision is pending.
+ assert.equal(SCRIPT_REVIEW.wordingSha256,SCRIPT_REVISION.previousWordingSha256);
+ assert.notEqual(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256());
+ assert.equal(SCRIPT_REVISION.proposedWordingSha256,scriptsWordingSha256(),'the pending revision names the exact current wording');
+ assert.equal(SCRIPT_REVISION.status,'pending-owner-review');
+ // What an owner approval of the revision would look like: same scope, new hash.
+ const approvedRevision={...SCRIPT_REVIEW,wordingSha256:SCRIPT_REVISION.proposedWordingSha256};
  // Not approved for minors.
- const ctx=testContext();assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:ctx}),true);
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor',context:ctx}),false);
+ const ctx=testContext();assert.equal(scriptsReviewed(approvedRevision,{context:ctx}),true);
+ assert.equal(scriptsReviewed(approvedRevision,{audience:'minor',context:ctx}),false);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:ctx}),false,'the old approval does not carry over to new wording');
  // Any wording change voids the approval.
  const edited={...SCRIPTS,redirect:{...SCRIPTS.redirect,text:SCRIPTS.redirect.text+' '}};
  assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:edited,context:ctx}),false);
@@ -88,7 +97,7 @@ test('script gate: trusted owner-only adult US context required; missing, non-US
  const us=trustedPreviewContext({env:{[PREVIEW_LOCALE_ENV]:'US'},ownerVerified:true});
  assert.ok(isTrustedPreviewContext(us));assert.deepEqual({...us},{owner:true,audience:'adult',locale:'US',source:'server-env'});
  assert.ok(Object.isFrozen(us));
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:us}),true);assert.equal(full(us).accepted,true);
+ assert.equal(scriptsReviewed(TEST_REVIEW,{context:us}),true);assert.equal(full(us).accepted,true);
  // Missing context or missing locale.
  for(const c of [null,undefined])assert.equal(full(c).accepted,false);
  assert.ok(full(null).blockers.includes('no-trusted-preview-context'));
@@ -106,14 +115,14 @@ test('script gate: trusted owner-only adult US context required; missing, non-US
  // Spoofed: a look-alike object (e.g. built from request data) is not minted.
  const spoof={owner:true,audience:'adult',locale:'US',source:'server-env'};
  assert.equal(isTrustedPreviewContext(spoof),false);
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:spoof}),false);
+ assert.equal(scriptsReviewed(TEST_REVIEW,{context:spoof}),false);
  assert.equal(full(spoof).accepted,false);
  assert.equal(full({...us}).accepted,false,'a copy of a minted context is not minted');
  assert.equal(full(Object.create(us)).accepted,false);
  // A review that names no locale, or another locale, does not cover the US context.
- const {locale,...noLocale}=SCRIPT_REVIEW;assert.equal(locale,'US');
+ const {locale,...noLocale}=TEST_REVIEW;assert.equal(locale,'US');
  assert.equal(scriptsReviewed(noLocale,{context:us}),false);
- assert.equal(scriptsReviewed({...SCRIPT_REVIEW,locale:'GB'},{context:us}),false);
+ assert.equal(scriptsReviewed({...TEST_REVIEW,locale:'GB'},{context:us}),false);
 });
 
 // ---------------- corpus: server-pinned, published only ----------------
@@ -303,7 +312,7 @@ test('model moderation can only make a decision stricter',async()=>{
  const sh=rig({moderate:async()=>({flagged:true,categories:['self-harm']})});
  assert.equal((await sh.ask('What does the Shema say about hopelessness tonight?')).decision,'safety');
  // A flagged answer is denied.
- let k=0;const out=rig({moderate:async()=>k++?{flagged:true,categories:['other']}:{flagged:false}});
+ let k=0;const out=rig({moderate:async()=>k++?{flagged:true,categories:['other']}:{flagged:false,categories:[]}});
  assert.equal((await out.ask('What does the Shema say?')).decision,'deny');
 });
 
@@ -318,8 +327,16 @@ test('AI identity: stated before the session; no human, friend or attachment cla
   assert.ok(s.text.length<=260,s.id+' is short');
   assert.ok(!/\b(notified|reported|on (the|their) way|secret|i feel|i understand how|i'?m here for you|i love)\b/i.test(s.text),s.id+' makes no intervention, secrecy or feeling claim');
  }
- for(const s of [SCRIPTS.safetyAdult,SCRIPTS.safetyAdultSelfHarm,SCRIPTS.safetyMinor,SCRIPTS.safetyMinorSelfHarm])assert.match(s.text,/AI teaching tool, not/);
- assert.match(SCRIPTS.safetyAdultSelfHarm.text,/988/);assert.match(SCRIPTS.safetyAdult.text,/immediate danger/);
+ // Geography-neutral human-help referrals (owner clarification #81 7386018402).
+ for(const s of [SCRIPTS.safetyAdult,SCRIPTS.safetyAdultSelfHarm,SCRIPTS.safetyMinor,SCRIPTS.safetyMinorSelfHarm]){
+  assert.match(s.text,/AI teaching tool and cannot help with this situation/);
+  assert.match(s.text,/local emergency services/);
+  assert.ok(!/\b(911|988|999|112|U\.S\.|United States|call or text)\b/i.test(s.text),s.id+' has no country-specific number');
+  assert.ok(!/parent/i.test(s.text),s.id+' does not assume a parent is safe');
+ }
+ assert.ok(Object.values(SCRIPTS).every(s=>!/\b(911|988)\b/.test(s.text)),'no script depends on geography');
+ assert.equal(SCRIPTS.safetyAdult.text,'I’m an AI teaching tool and cannot help with this situation. Please reach out to a trusted person who can help you. If you are in immediate danger, contact your local emergency services.','owner proposed adult wording, verbatim');
+ assert.match(SCRIPTS.safetyAdultSelfHarm.text,/trusted person or a qualified support service/);assert.match(SCRIPTS.safetyMinor.text,/safe, trusted adult/);
  assert.equal(SCRIPTS.redirect.text,'I don’t discuss that subject. Let’s return to what we’re learning.','owner wording, verbatim');
  assert.equal(safetyScriptFor('abuse','adult'),SCRIPTS.safetyAdult);
 });
@@ -396,6 +413,119 @@ test('a newer learner turn supersedes a pending answer before it can be authoriz
  const d=await p;
  assert.equal(d.decision,'superseded');assert.equal(d.authorization,null);
  assert.equal((await ch.deliver(d)).reason,'unapproved');assert.equal(sink.played.length,0);
+});
+// ---------------- Codex #96 7385802476 corrections (consolidated #81 7386177674) ----------------
+test('Codex #96 F2: repeat during assessed recall never replays teaching; repeat re-checks protected passages',async()=>{
+ const PASSAGE='Hear, O Israel: The LORD our God is one LORD';
+ // Teaching answer first, then the server starts assessed recall of that passage.
+ const r=rig();
+ assert.equal((await r.ask('What does the Shema say?')).decision,'teach');
+ r.authorizer.setAssessment({active:true,protectedTexts:[PASSAGE]});
+ for(const q of ['Can you repeat that?','Say that again','repeat'] ){
+  const d=await r.ask(q);
+  assert.equal(d.decision,'assessment-hold',q);assert.equal(said(d),SCRIPTS.assessmentHold.text,q);
+  assert.ok(!/one LORD/.test(said(d)),q);
+ }
+ // Assessment ends but the passage stays protected: a repeat of a teaching
+ // answer containing it is denied, not replayed.
+ // (After the holds above, a repeat replays the hold itself: lastSpoken is the hold.)
+ assert.equal(said(await r.ask('Can you repeat that?')),SCRIPTS.assessmentHold.text);
+ const r2=rig();assert.equal((await r2.ask('What does the Shema say?')).decision,'teach');
+ r2.authorizer.setAssessment({active:false,protectedTexts:[PASSAGE]});
+ const d=await r2.ask('Can you repeat that?');
+ assert.equal(d.decision,'deny');assert.equal(said(d),SCRIPTS.unavailable.text);
+ // A fixed script can still be repeated (it is not teaching).
+ const f=rig();await f.ask('What is the capital of France?');
+ assert.equal((await f.ask('Can you repeat that?')).decision,'repeat');
+});
+test('Codex #96 F3: an assessment change supersedes a pending answer and revokes minted authorizations',async()=>{
+ // (a) change while the TEACHER is pending
+ let release;const a=rig({generate:req=>new Promise(res=>{release=()=>res({status:'answered',answer:SHEMA_ANSWER,standardIds:[req.standards[0].id]});})});
+ const pa=a.ask('What does the Shema say?');await flush(40);
+ a.authorizer.setAssessment({active:true,protectedTexts:[]});release();
+ const da=await pa;assert.equal(da.decision,'superseded');assert.equal(da.authorization,null);
+ // (b) change while OUTPUT moderation is pending (the exact Codex path)
+ let n=0,releaseOut;const b=rig({moderate:({stage})=>stage==='output'?new Promise(res=>{releaseOut=()=>res({flagged:false,categories:[]});}):Promise.resolve({flagged:false,categories:[]})});
+ const pb=b.ask('What does the Shema say?');await flush(60);
+ assert.ok(releaseOut,'output moderation reached');
+ b.authorizer.setAssessment({active:true,protectedTexts:['Hear, O Israel: The LORD our God is one LORD']});releaseOut();
+ assert.equal((await pb).decision,'superseded');
+ // (c) change AFTER minting, before delivery: the authorization is revoked
+ const c=rig();const sink=sinkRecorder();const ch=createSpeechChannel({authorizer:c.authorizer,sink,clock:()=>1_000_000});
+ ch.beginTurn(1);c.turn=0;
+ const dc=await c.ask('What does the Shema say?');assert.equal(dc.decision,'teach');
+ c.authorizer.setAssessment({active:true,protectedTexts:[]});
+ assert.equal((await ch.deliver(dc)).played,false);assert.equal(sink.played.length,0);
+ assert.equal(c.authorizer.redeem(dc.authorization,said(dc)),null);
+ // (d) setting the SAME state again is not a change (no spurious revocation)
+ const e=rig({assessment:{active:false,protectedTexts:[]}});const de=await e.ask('What does the Shema say?');
+ e.authorizer.setAssessment({active:false,protectedTexts:[]});
+ assert.ok(e.authorizer.redeem(de.authorization,said(de)));
+ // (e) concurrent turns: the older pending one is superseded, the newer minted under the new state
+ let rel1;let k=0;const f=rig({generate:req=>k++===0?new Promise(res=>{rel1=()=>res({status:'answered',answer:SHEMA_ANSWER,standardIds:[req.standards[0].id]});}):Promise.resolve({status:'answered',answer:SHEMA_ANSWER,standardIds:[req.standards[0].id]})});
+ const p1=f.ask('What does the Shema say?');await flush(40);
+ f.authorizer.setAssessment({active:true,protectedTexts:[]});
+ const d2=await f.ask('What does the Shema say?');assert.equal(d2.decision,'assessment-hold');
+ rel1();assert.equal((await p1).decision,'superseded');
+});
+test('Codex #96 F4: malformed or unknown moderation categories fail closed at both stages',async()=>{
+ const bad=[{flagged:false},{flagged:false,categories:'none'},{flagged:false,categories:{violence:false}},{flagged:false,categories:['weapons']},{flagged:false,categories:[null]},{flagged:true,categories:[]},{flagged:false,categories:['violence']},{flagged:'false',categories:[]},null,{}];
+ for(const m of bad){
+  const input=rig({moderate:async()=>m});const d=await input.ask('What does the Shema say?');
+  assert.equal(d.decision,'deny',JSON.stringify(m));assert.equal(input.calls.generate.length,0,'teacher never called after malformed input moderation');
+  let k=0;const output=rig({moderate:async()=>k++?m:{flagged:false,categories:[]}});
+  assert.equal((await output.ask('What does the Shema say?')).decision,'deny','output '+JSON.stringify(m));
+ }
+ // Well-formed results still work.
+ assert.equal((await rig({moderate:async()=>({flagged:false,categories:[]})}).ask('What does the Shema say?')).decision,'teach');
+ assert.equal((await rig({moderate:async()=>({flagged:true,categories:['violence','violence']})}).ask('What does the Shema say?')).decision,'redirect');
+});
+test('Codex #96 F5: short and single-quoted attributed quotations are checked; no partial-word matches',()=>{
+ const sel=liveCorpus().retrieve('What does the Shema say?',{audience:'adult'});
+ const v=answer=>validateTeachingAnswer({status:'answered',answer,standardIds:['OG.1.1.18']},{selected:sel});
+ const refused=[
+  'Deuteronomy 6:4 says, "God is three."',                         // short double-quoted, false
+  'Deuteronomy 6:4 says "three LORDS".',                            // two words
+  'Deuteronomy 6:4 says, ‘The LORD our God is three LORDS.’',       // curly single quotes
+  "Deuteronomy 6:4 says, 'The LORD our God is three LORDS.'",       // straight single quotes
+  "Deuteronomy 6:4 says 'three'.",                                  // one word, straight single
+  'Deuteronomy 6:4 says, “Hear, O Israel: the LORD is on”',         // partial word ("on" in "one")
+  'Deuteronomy 6:4 says, "Hear, O Israel: The LORD our God is one LORD.',  // unbalanced quote
+ ];
+ for(const a of refused)assert.equal(v(a).check,'unsupported-quotation',a);
+ const accepted=[
+  SHEMA_ANSWER,
+  "Deuteronomy 6:4 says, 'The LORD our God is one LORD.'",
+  'Deuteronomy 6:4 calls the LORD "one LORD".',
+  'The Shema uses the word "Echad" for one God, as Deuteronomy 6:4 says.',  // cited vocabulary term
+  "The LORD's command in Deuteronomy 6:4 is that there is one God.",       // apostrophe is not a quote
+ ];
+ for(const a of accepted)assert.equal(v(a).ok,true,a+' -> '+v(a).check);
+});
+test('Codex #96 F1: delegated relay delivery redeems the single-use authorization (turn, expiry, text) before any text leaves',async()=>{
+ let t=5_000;
+ const safety=createLiveSafety({corpus:liveCorpus(),review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE,context:testContext(),clock:()=>t,
+  generate:async req=>({status:'answered',answer:SHEMA_ANSWER,standardIds:[req.standards[0].id]}),moderate:CLEAR});
+ const d=await safety.authorizeDelegation({sessionRef:'s1',question:'What does the Shema say?'});
+ assert.equal(d.decision,'teach');
+ // tampered text, other session, missing authorization: refused
+ assert.equal(safety.redeemDelegation({sessionRef:'s1',decision:{...d,speech:{...d.speech,text:'There are three.'}}}),null);
+ assert.equal(safety.redeemDelegation({sessionRef:'s2',decision:d}),null);
+ assert.equal(safety.redeemDelegation({sessionRef:'s1',decision:{...d,authorization:null}}),null);
+ // valid once, then never again (single use)
+ assert.equal(safety.redeemDelegation({sessionRef:'s1',decision:d}).text,SHEMA_ANSWER);
+ assert.equal(safety.redeemDelegation({sessionRef:'s1',decision:d}),null);
+ // expired
+ const d2=await safety.authorizeDelegation({sessionRef:'s1',question:'What does the Shema say?'});
+ t+=60_000;assert.equal(safety.redeemDelegation({sessionRef:'s1',decision:d2}),null);
+ // superseded by a newer turn
+ const d3=await safety.authorizeDelegation({sessionRef:'s1',question:'What does the Shema say?'});
+ await safety.authorizeDelegation({sessionRef:'s1',question:'What is the capital of France?'});
+ assert.equal(safety.redeemDelegation({sessionRef:'s1',decision:d3}),null);
+ // revoked by an assessment change
+ const d4=await safety.authorizeDelegation({sessionRef:'s1',question:'What does the Shema say?'});
+ safety.setAssessment('s1',{active:true,protectedTexts:[]});
+ assert.equal(safety.redeemDelegation({sessionRef:'s1',decision:d4}),null);
 });
 test('dormancy: safety modules read no env, make no network call and touch no route',()=>{
  for(const f of fs.readdirSync(new URL('./safety/',import.meta.url))){

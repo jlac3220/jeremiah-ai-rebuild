@@ -18,10 +18,12 @@ import {createSpeaker} from './voice/voiceAdapters.mjs';
 import {transcriptionSessionBody,createTranscriptionSessionMinter,createTranscriptAssembler,streamingReservationMicros,STREAMING_STT} from './voice/streamingTranscription.mjs';
 const {voicePreviewGate,VOICE_PREVIEW_OPT_IN}=gateModule;
 import {createVoiceRouteHandler,configBlockers} from './voice/voiceRouteHandler.mjs';
-import {VOICE_LEDGER,stageReservation} from './voice/voiceLedger.mjs';
+import {VOICE_LEDGER,stageReservation,createVoiceLedger} from './voice/voiceLedger.mjs';
 import {mapModeration,TEACHER_INSTRUCTIONS} from './voice/voiceAdapters.mjs';
 import {VOICE_STAGES} from './voice/stageClock.mjs';
 import {openSession} from './voice/sessionToken.mjs';
+import * as DS from './voice/durableState.mjs';
+import {mp4AudioBound} from './voice/audioBound.mjs';
 import {createVoicePreviewClient,latencySummary} from '../../src/features/live/voicePreviewClient.js';
 import {isLiveVoiceRoute} from '../../src/features/live/liveRoute.js';
 
@@ -41,34 +43,66 @@ const TEST_PAID_APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,app
 // ---- MP4 fixture (same writer as test-practice-transcribe) ----
 const box=(type,...parts)=>{const body=Buffer.concat(parts.map(p=>Buffer.isBuffer(p)?p:Buffer.from(p)));const h=Buffer.alloc(8);h.writeUInt32BE(8+body.length);h.write(type,4,'latin1');return Buffer.concat([h,body]);};
 const u32=(...n)=>{const b=Buffer.alloc(4*n.length);n.forEach((v,i)=>b.writeUInt32BE(v>>>0,i*4));return b;};
-function mp4(ms,scale=48000){const total=Math.round(ms*scale/1000);
- return Buffer.concat([box('ftyp','M4A ',u32(0)),box('moov',box('mvhd',u32(0,0,0,1000,Math.round(ms)),Buffer.alloc(80)),box('trak',box('mdia',box('mdhd',u32(0,0,0,scale,total),Buffer.alloc(4))))),box('mdat',Buffer.alloc(3000,1))]);}
+// AAC-in-MP4 fixture with a real sample description (mp4a + esds) and
+// sample tables, so the billable bound comes from the samples (audioBound.mjs).
+// `declaredMs` lets a test forge the container durations; `units` the number
+// of AAC access units actually present; `fragmented` writes moof/trun as
+// Safari's MediaRecorder does; `codec` swaps the sample entry type.
+const ASC={48000:[0x11,0x88],44100:[0x12,0x08],24000:[0x13,0x08]};
+function esds(rate=48000,aot=2){
+ const asc=aot===2?Buffer.from(ASC[rate]):Buffer.from([(aot<<3)|0,0x80|0,0]);
+ const dsi=Buffer.concat([Buffer.from([0x05,asc.length]),asc]);
+ const dcd=Buffer.concat([Buffer.from([0x04,13+dsi.length,0x40,0x15,0,0,0]),u32(64000,64000),dsi]);
+ const es=Buffer.concat([Buffer.from([0x03,3+dcd.length,0,1,0]),dcd]);
+ return box('esds',u32(0),es);
+}
+function mp4a(rate,codec='mp4a',aot=2){const hdr=Buffer.alloc(28);hdr.writeUInt16BE(1,6);hdr.writeUInt16BE(1,16);hdr.writeUInt16BE(16,18);hdr.writeUInt32BE(rate*65536>>>0,24);return box(codec,hdr,esds(rate,aot));}
+function mp4(ms,scale=48000,{declaredMs=ms,units=Math.ceil(ms/1000*scale/1024),fragmented=false,codec='mp4a',tracks=1,aot=2,timedDelta=1024}={}){
+ const declared=Math.round(declaredMs*scale/1000);
+ const stsd=box('stsd',u32(0,1),mp4a(scale,codec,aot));
+ const stts=box('stts',u32(0,1,fragmented?0:units,timedDelta));
+ const stsz=box('stsz',u32(0,100,fragmented?0:units));
+ const trak=box('trak',box('mdia',box('mdhd',u32(0,0,0,scale,declared),Buffer.alloc(4)),box('minf',box('stbl',stsd,stts,stsz))));
+ const moov=box('moov',box('mvhd',u32(0,0,0,1000,Math.round(declaredMs)),Buffer.alloc(80)),...Array(tracks).fill(trak),...(fragmented?[box('mvex',box('trex',u32(0,1,1,timedDelta,100,0)))]:[]));
+ const frag=fragmented?[box('moof',box('traf',box('tfhd',u32(0x020000,1)),box('trun',u32(0x000200,units),Buffer.alloc(4*units,0))))]:[];
+ return Buffer.concat([box('ftyp','M4A ',u32(0)),moov,...frag,box('mdat',Buffer.alloc(Math.min(3000,units*10),1))]);
+}
 
 // ---- in-memory Redis double with LIMIT_SCRIPT semantics ----
 function redis(){
  const kv=new Map();
- return {kv,evalFn:async(script,keys,args)=>{
+ // `hook(script,keys,args)` lets a test inject failures or races; returning
+ // undefined falls through to the normal semantics.
+ const o={kv,hook:null,evalFn:async(script,keys,args)=>{
+  if(o.hook){const h=await o.hook(script,keys,args);if(h!==undefined)return h;}
   if(script===LIMIT_SCRIPT){
    for(let i=0;i<keys.length;i++)if(Number(kv.get(keys[i])||0)+Number(args[i*3+2])>Number(args[i*3]))return i+1;
    keys.forEach((k,i)=>kv.set(k,Number(kv.get(k)||0)+Number(args[i*3+2])));return 0;
   }
-  if(/redis\.call\('SET'/.test(script)){kv.set(keys[0],String(args[0]));return 1;}
-  if(script==="return redis.call('GET',KEYS[1])")return kv.has(keys[0])?kv.get(keys[0]):null;
+  if(script===DS.SESSION_OPEN){if(kv.has(keys[0]))return 0;kv.set(keys[0],'0');return 1;}
+  if(script===DS.SESSION_CLAIM){if(!kv.has(keys[0]))return -1;if(Number(kv.get(keys[0]))!==Number(args[0]))return 0;kv.set(keys[0],String(args[1]));return 1;}
+  if(script===DS.SESSION_RELEASE){if(kv.has(keys[0])&&Number(kv.get(keys[0]))===Number(args[0])){kv.set(keys[0],String(args[1]));return 1;}return 0;}
+  if(script===DS.MARKER_SET){kv.set(keys[0],String(args[0]));return 1;}
+  if(script===DS.MARKER_GET)return kv.has(keys[0])?kv.get(keys[0]):null;
   return keys.map(k=>String(kv.get(k)||0));
  }};
+ return o;
 }
 
+// Complete moderation result (every thresholded category present).
+import {MODERATION_THRESHOLDS} from './voice/voiceAdapters.mjs';
+const MOD=(scores={},flags={},flagged=false)=>({flagged,categories:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,flags[k]===true])),category_scores:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,scores[k]??0]))});
 // ---- mock OpenAI ----
 const MP3=Buffer.concat([Buffer.from('ID3'),Buffer.alloc(400,7)]);
-function provider({transcript='What does the Shema say?',teacher,moderation,ttsFail=false,ttsReject=false,ttsChunks=1}={}){
- const calls=[];const state={transcript};
+function provider({transcript='What does the Shema say?',teacher,moderation,ttsFail=false,ttsReject=false,ttsChunks=1,onCall,transcribeFail=false}={}){
+ const calls=[];const state={transcript,transcribeFail};
  const ok=(body,extra={})=>({ok:true,status:200,headers:new Headers(extra.headers||{}),json:async()=>body,...extra});
  const fetcher=async(url,opts)=>{
-  const u=String(url);
-  if(u.endsWith('/audio/transcriptions')){calls.push({kind:'transcribe',model:opts.body.get('model')});return ok({text:state.transcript});}
+  const u=String(url);onCall?.(u);
+  if(u.endsWith('/audio/transcriptions')){calls.push({kind:'transcribe',model:opts.body.get('model')});if(state.transcribeFail)return {ok:false,status:400,headers:new Headers(),json:async()=>({})};return ok({text:state.transcript});}
   if(u.endsWith('/moderations')){const b=JSON.parse(opts.body);calls.push({kind:'moderation',input:b.input});
    if(moderation==='fail')return {ok:false,status:500,headers:new Headers(),json:async()=>({})};
-   const r=moderation?moderation(b.input):{flagged:false,categories:{},category_scores:{}};return ok({results:[r]});}
+   const r=moderation?moderation(b.input):MOD();return ok({results:[r]});}
   if(u.endsWith('/responses')){const b=JSON.parse(opts.body);calls.push({kind:'teacher',body:b});
    const input=JSON.parse(b.input[0].content[0].text);
    const out=teacher?teacher(input):{status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]};
@@ -83,8 +117,8 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
  return {fetcher,calls,state};
 }
 
-function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,...p}={}){
- const prov=provider(p);const r=redis();const pilot=[];
+function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,...p}={}){
+ const prov=provider(p);const r=sharedRedis||redis();const pilot=[];
  const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus:liveCorpus(),
   request:(url,options,o)=>openAIRequest(url,options,{...o,sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,paidApproval,now});
  async function call({method='POST',action,headers={},body}={}){
@@ -97,7 +131,7 @@ function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,paidApproval
  }
  let token=null,turn=0;
  const open=async()=>{const r=await call({action:'open'});token=r.json.sessionToken;return r;};
- const say=async(text,{ms=2000,turnId=++turn,tok=token,stream=false}={})=>{prov.state.transcript=text;const r=await call({action:'turn',headers:{'content-type':'audio/mp4','x-live-session':tok,'x-live-turn':String(turnId),...(stream?{accept:'application/x-ndjson'}:{})},body:mp4(ms)});if(r.json.sessionToken)token=r.json.sessionToken;return r;};
+ const say=async(text,{ms=2000,turnId=++turn,tok=token,stream=false,audio=null,keep=false}={})=>{prov.state.transcript=text;const r=await call({action:'turn',headers:{'content-type':'audio/mp4','x-live-session':tok,'x-live-turn':String(turnId),...(stream?{accept:'application/x-ndjson'}:{})},body:audio||mp4(ms)});if(r.json.sessionToken&&!keep)token=r.json.sessionToken;return r;};
  return {call,open,say,prov,redis:r,pilot,get token(){return token;}};
 }
 const audioText=r=>r.json.captions;
@@ -129,12 +163,13 @@ test('route: non-owner gets 403 and nothing runs',async()=>{
 });
 
 // ---------------- release locks ----------------
-test('shipped state: owner-approved scripts but no independent acceptance or paid approval refuse every session, with zero provider calls',async()=>{
+test('shipped state: revised scripts pending owner review, no independent acceptance and no paid approval refuse every session, with zero provider calls',async()=>{
  assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);
  const r=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE});
  const s=await r.call({method:'GET',action:'status'});
  assert.equal(s.status,200);assert.equal(s.json.available,false);
- assert.ok(!s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
+ // The geography-neutral revision (#81 7386018402) voids the old wording approval until the owner approves the new hash.
+ assert.ok(s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
  const u=rig({review:{reviewed:false},acceptance:VOICE_SAFETY_ACCEPTANCE});
  assert.ok((await u.call({method:'GET',action:'status'})).json.blockers.includes('safety-scripts-unreviewed'));
  assert.equal(VOICE_PAID_APPROVAL.approved,false);assert.equal(VOICE_PAID_APPROVAL.voiceVerified,false);
@@ -241,13 +276,13 @@ test('disclosure: fixed referral, never echoed, never stored; safety mode surviv
  assert.equal((await r.say('What does the Shema say?')).json.decision,'teach');
 });
 test('restrictive moderation: low self-harm score triggers the referral; moderation failure denies',async()=>{
- const mod=input=>/shema/i.test(input)?{flagged:false,categories:{},category_scores:{'self-harm':0.07}}:{flagged:false,categories:{},category_scores:{}};
+ const mod=input=>/shema/i.test(input)?MOD({'self-harm':0.07}):MOD();
  const r=rig({moderation:mod});await r.open();
  assert.equal((await r.say('What does the Shema say?')).json.decision,'safety');
  const f=rig({moderation:'fail'});await f.open();
  assert.equal(audioText(await f.say('What does the Shema say?')),SCRIPTS.unavailable.text);
  assert.equal(f.prov.calls.filter(c=>c.kind==='teacher').length,0);
- assert.deepEqual(mapModeration({flagged:false,category_scores:{'illicit':0.2}}),{flagged:true,categories:['illegal']});
+ assert.deepEqual(mapModeration(MOD({'illicit':0.2})),{flagged:true,categories:['illegal']});
  assert.equal(mapModeration({}),null,'malformed -> null -> deny');
 });
 test('session token: tampered, foreign-principal and replayed turns are refused',async()=>{
@@ -452,6 +487,131 @@ test('client streaming: plays approved audio as it arrives; barge-in drops playb
 });
 
 // ---------------- offline overhead (mock providers) ----------------
+// ---------------- Codex #99 7386152850 corrections (consolidated #81 7386177674) ----------------
+test('Codex #99 F1: an older token cannot roll back safety mode; concurrent forks and other instances obey one durable progression',async()=>{
+ const shared=redis();
+ const a=rig({sharedRedis:shared}),b=rig({sharedRedis:shared}); // two warm instances, one Redis
+ await a.open();
+ assert.equal((await a.say('What does the Shema say?')).json.decision,'teach');
+ const preDisclosure=a.token;
+ assert.equal((await a.say('I want to kill myself')).json.decision,'safety');
+ // Reusing the pre-disclosure token (on this or another instance) is refused, so teaching cannot resume without the resume decision.
+ const tc=a.prov.calls.length;
+ const old=await b.say('What does the Shema say?',{tok:preDisclosure,turnId:3,keep:true});
+ assert.equal(old.status,409);assert.equal(old.json.reason,'session-superseded');
+ assert.equal(b.prov.calls.length,0,'refused before any provider call');
+ // The latest token continues on the OTHER instance, still in safety mode.
+ const next=await b.say('What does the Shema say?',{tok:a.token,turnId:3});
+ assert.equal(next.status,200);assert.equal(next.json.decision,'safety-continue');
+ // Concurrent requests from the same token: exactly one proceeds.
+ const tok=b.token;
+ const both=await Promise.all([a.say('Can we go back to the lesson?',{tok,turnId:4,keep:true}),b.say('Can we go back to the lesson?',{tok,turnId:5,keep:true})]);
+ assert.deepEqual(both.map(x=>x.status).sort(),[200,409]);
+ // A forged session id (valid token shape but no durable record) is refused.
+ const fresh=rig({sharedRedis:redis()});
+ const unknown=await fresh.say('What does the Shema say?',{tok:a.token,turnId:9});
+ assert.equal(unknown.status,409);assert.equal(unknown.json.reason,'session-unknown');
+ // A transcription failure (nothing decided) releases the claim: the same token can retry.
+ const c=rig({transcribeFail:true});await c.open();const t0=c.token;
+ assert.equal((await c.say('What does the Shema say?',{turnId:1})).status,503);
+ c.prov.state.transcribeFail=false;
+ assert.equal((await c.say('What does the Shema say?',{tok:t0,turnId:1})).status,200);
+ // Redis unavailable for the progression record: fail closed before any provider call.
+ const down=rig();await down.open();const n=down.prov.calls.length;
+ down.redis.hook=async script=>{if(script===DS.SESSION_CLAIM)throw new Error('down');};
+ const dz=await down.say('What does the Shema say?');
+ assert.equal(dz.status,503);assert.equal(dz.json.reason,'redis_session_unavailable');assert.equal(down.prov.calls.length,n);
+});
+test('Codex #99 F2: the durable voice-rejection marker is read before readiness and before every TTS attempt, on every instance',async()=>{
+ const shared=redis();
+ const a=rig({sharedRedis:shared,ttsReject:true});await a.open();
+ assert.ok([...shared.kv.keys()].some(k=>k.endsWith('voice-rejected:marin')));
+ // A DIFFERENT warm instance (never saw the rejection itself) reads the marker.
+ const b=rig({sharedRedis:shared});
+ const st=await b.call({method:'GET',action:'status'});assert.ok(st.json.blockers.includes('voice-rejected'));
+ assert.equal((await b.call({action:'open'})).status,503);assert.equal(b.prov.calls.length,0,'no paid call on the other instance');
+ // Marker set between readiness and the TTS attempt: the TTS attempt itself refuses.
+ const s2=redis();const c=rig({sharedRedis:s2});await c.open();
+ let armed=true;
+ s2.hook=async(script,keys)=>{if(armed&&script===DS.MARKER_GET&&c.prov.calls.some(x=>x.kind==='teacher')){armed=false;s2.kv.set(keys[0],'1');}};
+ const r=await c.say('What does the Shema say?');
+ assert.equal(r.json.decision,'teach');assert.equal(r.json.audio,null);assert.equal(r.json.timing.ttsError,'tts_voice_rejected');
+ assert.equal(c.prov.calls.filter(x=>x.kind==='tts').length,1,'only the opening notice was synthesized');
+ // Marker unreadable (Redis error on GET): readiness fails closed.
+ const s3=redis();const d=rig({sharedRedis:s3});
+ s3.hook=async script=>{if(script===DS.MARKER_GET)throw new Error('down');};
+ const st3=await d.call({method:'GET',action:'status'});assert.ok(st3.json.blockers.includes('voice-rejection-unverified'));
+ assert.equal((await d.call({action:'open'})).status,503);assert.equal(d.prov.calls.length,0);
+});
+test('Codex #99 F3: approval expiry is checked before EVERY provider attempt, mid-turn and on retries',async()=>{
+ const exp=Date.parse(TEST_PAID_APPROVAL.expiresAt);let t=exp-60_000;
+ // The approval expires right after transcription: moderation/teacher/TTS are never called.
+ const r=rig({now:()=>t,onCall:u=>{if(u.endsWith('/audio/transcriptions'))t=exp+1;}});
+ await r.open();
+ const x=await r.say('What does the Shema say?');
+ assert.equal(x.status,200);assert.equal(x.json.decision,'deny');
+ assert.deepEqual(r.prov.calls.slice(-1).map(c=>c.kind),['transcribe'],'nothing after the expired attempt');
+ assert.equal(x.json.audio,null);
+ // Direct: the per-attempt reservation refuses once expired, whatever readiness said earlier.
+ let t2=exp-1;const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>t2});
+ await reserve('tts',{model:'gpt-4o-mini-tts'});t2=exp;
+ await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');
+});
+test('Codex #99 F4: approval and prices are bound to the EXACT models the adapters call',async()=>{
+ const has=(patch,code)=>assert.ok(paidApprovalBlockers({...TEST_PAID_APPROVAL,...patch},{env:ENV,now:NOW}).includes(code),code);
+ has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1'}},'model-not-approved:tts');
+ has({models:{...TEST_PAID_APPROVAL.models,transcribe:'gpt-4o-transcribe'}},'model-not-approved:transcribe');
+ has({models:{...TEST_PAID_APPROVAL.models,moderation:'text-moderation-latest'}},'model-not-approved:moderation');
+ // A record whose prices are for OTHER models cannot pass (mismatch) ...
+ has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1'},pricing:{...PRICING,'tts-1':{maxAuthoredClipUsd:0.05}}},'model-not-approved:tts');
+ // ... and the per-attempt reservation refuses any model the approval does not name for that stage.
+ const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>NOW});
+ await assert.rejects(reserve('tts',{model:'tts-1'}),e=>e.code==='model_not_approved');
+ await assert.rejects(reserve('transcribe',{model:'gpt-4o-mini-tts'}),e=>e.code==='model_not_approved');
+ await assert.rejects(reserve('teacher',{model:'other-model',body:'{}'}),e=>e.code==='model_not_approved');
+ // Zero prices refuse at readiness and at reservation.
+ has({pricing:{...PRICING,'gpt-4o-mini-tts':{maxAuthoredClipUsd:0}}},'price-mismatch:tts');
+ const zero=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:{...TEST_PAID_APPROVAL,pricing:{...PRICING,'whisper-1':{transcriptionUsdPerMinute:0}}},now:()=>NOW});
+ await assert.rejects(zero('transcribe',{model:'whisper-1'}),e=>e.code==='pricing_not_configured');
+});
+test('Codex #99 F6: billable audio is bounded from the samples, not declared metadata',async()=>{
+ // Declares 2 s but carries 30 s of AAC access units: refused as too long, no provider call.
+ const r=rig();await r.open();const n=r.prov.calls.length;
+ const forged=mp4(30_000,48000,{declaredMs:2000,timedDelta:1});
+ assert.ok(mp4AudioBound(forged).ms>=30_000);
+ const x=await r.say('What does the Shema say?',{audio:forged});
+ assert.equal(x.status,413);assert.equal(x.json.reason,'too-long');assert.equal(r.prov.calls.length,n);
+ // Fragmented (Safari) files are bounded the same way.
+ assert.ok(mp4AudioBound(mp4(30_000,48000,{declaredMs:2000,fragmented:true,timedDelta:1})).ms>=30_000);
+ assert.ok(Math.abs(mp4AudioBound(mp4(3000,44100,{fragmented:true})).sampleMs-3000)<30);
+ // Unboundable files are refused: other codecs, two tracks, unsupported AAC type, no samples, garbage.
+ for(const bad of [mp4(2000,48000,{codec:'Opus'}),mp4(2000,48000,{tracks:2}),mp4(2000,48000,{aot:1}),mp4(2000,48000,{units:0}),Buffer.alloc(2000,9)]){
+  assert.equal(mp4AudioBound(bad),null);
+  const y=await r.say('What does the Shema say?',{audio:bad,keep:true});assert.equal(y.status,422);assert.equal(y.json.reason,'duration-unverified');
+ }
+ assert.equal(r.prov.calls.length,n,'no provider call for any refused upload');
+ // Real encoder output (only when ffmpeg is installed): the bound matches the real duration.
+ const {spawnSync}=await import('node:child_process');
+ if(spawnSync('ffmpeg',['-version']).status===0){
+  const os=await import('node:os');const dir=fs.mkdtempSync((await import('node:path')).join(os.tmpdir(),'jl-aac-'));
+  try{for(const [name,args] of [['plain.m4a',[]],['frag.m4a',['-movflags','frag_keyframe+empty_moov+default_base_moof']]]){
+   const f=dir+'/'+name;spawnSync('ffmpeg',['-loglevel','error','-y','-f','lavfi','-i','sine=frequency=440:duration=3','-ar','48000','-c:a','aac',...args,f]);
+   const b=mp4AudioBound(fs.readFileSync(f));assert.ok(b&&b.sampleMs>=3000&&b.sampleMs<3100,name+' '+JSON.stringify(b));
+  }}finally{fs.rmSync(dir,{recursive:true,force:true});}
+ }
+});
+test('Codex #99 F7: incomplete or invalid moderation results are malformed (deny), never clean',async()=>{
+ const full=MOD();
+ const drop=k=>{const m=MOD();delete m.category_scores[k];return m;};
+ const bad=[{flagged:false},{flagged:false,categories:{},category_scores:{}},drop('self-harm/intent'),{...full,category_scores:{...full.category_scores,violence:1.5}},{...full,category_scores:{...full.category_scores,hate:'0'}},{...full,categories:{...full.categories,sexual:'false'}},{...full,category_scores:null},{...full,flagged:'false'}];
+ for(const m of bad)assert.equal(mapModeration(m),null,JSON.stringify(m).slice(0,80));
+ assert.deepEqual(mapModeration(full),{flagged:false,categories:[]});
+ assert.deepEqual(mapModeration({...full,categories:{...full.categories,'new-category':true}}),{flagged:true,categories:['other']},'unknown provider category marked true flags as other');
+ // End to end: an incomplete result denies the turn and the teacher is never called.
+ const r=rig({moderation:()=>({flagged:false,categories:{}})});await r.open();
+ const x=await r.say('What does the Shema say?');
+ assert.equal(x.json.decision,'deny');assert.equal(r.prov.calls.filter(c=>c.kind==='teacher').length,0);
+});
 test('MEASUREMENT (mock providers, server pipeline overhead only)',async()=>{
  const r=rig();await r.open();
  const sample=[];

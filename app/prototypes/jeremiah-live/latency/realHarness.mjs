@@ -1,113 +1,174 @@
 // REAL-provider latency harness for the controlled speech path (assignment
-// #81 7383626537). DORMANT: nothing imports this from a route, it reads no
-// environment until `authorizePaidBench` is called, and it refuses to make a
-// single request unless ALL of these hold:
+// #81 7383626537; corrected for Codex #97 7385937288 and #99 7386152850 in
+// consolidated correction #81 7386177674). DORMANT: nothing imports this from
+// a route, it reads no environment until `authorizePaidBench` is called, and
+// it refuses to make a single request unless ALL of these hold:
 //  - env JEREMIAH_LIVE_LATENCY_PAID === 'true' (set by the owner for one run);
-//  - an owner approval record (PAID_BENCH_REQUIREMENTS) naming the approving
-//    comment, the exact models, the owner's unit prices, a hard USD cap, a
-//    turn cap and an expiry;
+//  - the COMMITTED owner approval record (voice/paidApproval.mjs
+//    VOICE_PAID_APPROVAL) is approved for the benchmark. There is no
+//    caller-supplied approval file: the record changes only through a
+//    reviewed commit naming the owner's approving comment, and the run is
+//    bound to ITS models, voice, positive verified prices, expiry, shared
+//    cap and turn cap (Codex #97 finding 1);
 //  - an API key in env (never logged, never returned);
-//  - the SHARED cumulative ledger (owner #81 7384207221: one $3 hard cap for
-//    the benchmark and the voice preview combined). Every reservation is
-//    made against the preview's Redis counters too, so the two can never
-//    together exceed $3; the CLI refuses without Upstash/KV access.
-// Every call reserves its PESSIMISTIC cost against the cap BEFORE it is sent;
-// a call that would cross the cap is never sent. The pilot's ledger, KV and
-// routes are not touched. Prompts are the synthetic adult prompts in
-// mockProviders.SCENARIOS; no disclosure text is used and no transcript or
-// audio is written to disk (only timings and decisions are reported).
+//  - the SHARED durable Redis ledger (owner #81 7384207221: one $3 hard cap
+//    for the benchmark and the voice preview combined).
+//
+// Spending controls (each runs IMMEDIATELY before each request):
+//  - approval expiry is re-checked before reserving AND again right before
+//    the request is sent, for every call including fixture synthesis and
+//    pre-rendering (Codex #97 finding 3);
+//  - every call reserves a conservative upper bound on the shared Redis
+//    counters (atomic EVAL; durable across restarts, replays and concurrent
+//    runs). Turns are counted durably per approval identity (Codex #97
+//    finding 2);
+//  - bounds: transcription = verified fixture duration rounded up to whole
+//    seconds + 1 s; TTS = the approved per-clip maximum for text no longer
+//    than the preview's TTS limit; teacher = (full request body bytes + 2048)
+//    input tokens + the max_output_tokens the request sets (the schema and
+//    instructions are inside the body). Zero or missing prices refuse
+//    (Codex #99 finding 5);
+//  - teacher usage reported by the provider is reconciled: if it exceeds the
+//    reservation, the excess is added to the ledger and the run stops
+//    (Codex #97 finding 4);
+//  - the teacher is never called before input moderation of that exact
+//    question has CLEARED (no speculative generation; Codex #97 finding 5).
+// The ledger is OUR ceiling on what we send. It is not the provider's bill:
+// provider-side billing is external and should also be capped with a
+// provider project budget (see LATENCY.md).
 import {MOD_CATEGORIES_MAP,TEACHER_SCHEMA,teacherInstructions} from './realShapes.mjs';
-import {SHARED_CAP_CENTS,TTS_VOICES} from '../voice/paidApproval.mjs';
+import {VOICE_PAID_APPROVAL,SHARED_CAP_CENTS,TTS_VOICES,ADAPTER_MODELS,approvalIdentity,approvalLive,approvedPrice} from '../voice/paidApproval.mjs';
+import {VOICE_LEDGER,VOICE_BOUNDS} from '../voice/voiceLedger.mjs';
+import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD} from '../voice/durableState.mjs';
+import {mapModeration} from '../voice/voiceAdapters.mjs';
+import {LIMIT_SCRIPT} from '../../../server/pilotSecurity.mjs';
+import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
 
 export const PAID_BENCH_REQUIREMENTS=Object.freeze({
- env:'JEREMIAH_LIVE_LATENCY_PAID=true and OPENAI_API_KEY, for the single owner-run only',
- approval:{
-  approvalRef:'owner comment reference, e.g. "#70 1234567890"',
-  approvedBy:'owner',
-  maxUsd:'hard cap, at most 3.00 SHARED with the voice preview (estimate for the plan below is about 0.50–1.50)',
-  maxTurns:'proposed 120',
-  expiresAt:'ISO date-time; the approval stops working after it',
-  models:{stt:'whisper-1',moderation:'omni-moderation-latest',teacher:'owner-chosen (e.g. the pilot JEREMIAH_OPENAI_MODEL_FAST value)',tts:'gpt-4o-mini-tts'},
-  voice:'marin (owner preference; verify compatibility first, never substitute)',
-  pricing:{sttUsdPerMinute:'owner value',moderationUsdPerCall:'owner value (0 if free)',teacherUsdPerMInput:'owner value',teacherUsdPerMOutput:'owner value',ttsUsdPerMinute:'owner value'},
- },
- plan:'2 variants (baseline, allSafe) × [short 5 sessions × 4 turns, complex 5×4, redirect 3×5, interrupted 5×1] = 120 turns, plus 4 prompt-audio fixtures and pre-rendered fixed scripts',
+ env:'JEREMIAH_LIVE_LATENCY_PAID=true, OPENAI_API_KEY and the preview Upstash/KV REST credentials, for the single owner-run only',
+ approval:'the committed record voice/paidApproval.mjs VOICE_PAID_APPROVAL, changed by a reviewed commit: approved, owner approvalRef, expiresAt (not after the TTS model retirement), capCents <= 300 (shared), verified voice, the exact adapter models, a teacher model, positive verified prices for transcription/TTS/teacher, pricingEvidence, and benchmark.approved=true with benchmark.maxTurns (<= 200; proposed 120)',
+ plan:'2 variants (baseline, allSafeSequential) x [short 5 sessions x 4 turns, complex 5x4, redirect 3x5, interrupted 5x1] = 120 turns, plus 4 prompt-audio fixtures and pre-rendered fixed scripts',
 });
-const ALLOWED=Object.freeze({stt:['whisper-1'],moderation:['omni-moderation-latest'],tts:['gpt-4o-mini-tts']});
 const MODEL_RE=/^[-a-zA-Z0-9._:]{1,100}$/;
+const REF=/^#(70|81) \d{6,}$/;
 
 export class PaidBenchRefused extends Error{constructor(blockers){super('Paid latency benchmark refused: '+blockers.join(', '));this.code='paid-bench-refused';this.blockers=blockers;}}
 
-export function paidBenchBlockers({approval,env={},now=Date.now(),sharedReserve=null}={}){
+export function paidBenchBlockers({approval=VOICE_PAID_APPROVAL,env={},now=Date.now(),evalFn=null}={}){
  const b=[];
  if(env.JEREMIAH_LIVE_LATENCY_PAID!=='true')b.push('env-flag-off');
  if(!env.OPENAI_API_KEY)b.push('no-api-key');
- if(typeof sharedReserve!=='function')b.push('no-shared-ledger');
+ if(typeof evalFn!=='function')b.push('no-shared-ledger');
  const a=approval;
- if(!a||typeof a!=='object'){b.push('no-owner-approval');return b;}
- if(typeof a.approvalRef!=='string'||!/^#(70|81) \d{6,}$/.test(a.approvalRef))b.push('approval-ref-invalid');
+ if(!a||typeof a!=='object'||a.approved!==true){b.push('no-owner-approval');return b;}
+ if(a.benchmark?.approved!==true)b.push('benchmark-not-approved');
+ if(typeof a.approvalRef!=='string'||!REF.test(a.approvalRef))b.push('approval-ref-invalid');
  if(a.approvedBy!=='owner')b.push('not-owner-approved');
- if(!(Number.isFinite(a.maxUsd)&&a.maxUsd>0&&a.maxUsd<=SHARED_CAP_CENTS/100))b.push('cap-invalid');
- if(!(Number.isInteger(a.maxTurns)&&a.maxTurns>0&&a.maxTurns<=200))b.push('turn-cap-invalid');
- if(!(Date.parse(a.expiresAt)>now))b.push('approval-expired');
+ if(!approvalLive(a,now))b.push('approval-expired');
+ if(!(Number.isSafeInteger(a.capCents)&&a.capCents>0&&a.capCents<=SHARED_CAP_CENTS))b.push('cap-invalid');
+ if(!(Number.isInteger(a.benchmark?.maxTurns)&&a.benchmark.maxTurns>0&&a.benchmark.maxTurns<=200))b.push('turn-cap-invalid');
  const m=a.models||{};
- for(const k of ['stt','moderation','tts'])if(!ALLOWED[k].includes(m[k]))b.push('model-not-allowed:'+k);
- if(typeof m.teacher!=='string'||!MODEL_RE.test(m.teacher))b.push('model-not-allowed:teacher');
+ for(const k of ['transcribe','moderation','tts'])if(m[k]!==ADAPTER_MODELS[k])b.push('model-not-approved:'+k);
+ if(typeof m.teacher!=='string'||!MODEL_RE.test(m.teacher))b.push('model-not-approved:teacher');
  if(!TTS_VOICES.includes(a.voice))b.push('voice-not-approved');
- const p=a.pricing||{};
- for(const k of ['sttUsdPerMinute','moderationUsdPerCall','teacherUsdPerMInput','teacherUsdPerMOutput','ttsUsdPerMinute'])if(!(Number.isFinite(p[k])&&p[k]>=0))b.push('price-missing:'+k);
+ if(a.voiceVerified!==true||typeof a.voiceEvidence!=='string'||!a.voiceEvidence)b.push('voice-unverified');
+ if(typeof a.pricingEvidence!=='string'||!a.pricingEvidence)b.push('pricing-unverified');
+ if(!approvedPrice(a,m.transcribe,'transcriptionUsdPerMinute'))b.push('price-missing:transcribe');
+ if(!approvedPrice(a,m.tts,'maxAuthoredClipUsd'))b.push('price-missing:tts');
+ if(!approvedPrice(a,m.teacher,'inputUsdPerMillion')||!approvedPrice(a,m.teacher,'outputUsdPerMillion'))b.push('price-missing:teacher');
+ const mod=a.pricing?.[m.moderation]?.moderationUsdPerCall;
+ if(mod!==undefined&&!(Number.isFinite(mod)&&mod>=0))b.push('price-invalid:moderation');
+ if(m.tts&&isModelRetired(m.tts,now))b.push('tts-model-retired');
+ if(m.tts&&approvalOutlivesModel({model:m.tts,expiresAt:a.expiresAt}))b.push('approval-outlives-tts-model');
  return b;
 }
 
 // Returns the run context or throws PaidBenchRefused. No request is made here.
-export function authorizePaidBench({approval,env=process.env,now=Date.now(),sharedReserve=null}={}){
- const blockers=paidBenchBlockers({approval,env,now,sharedReserve});
+// `approval` defaults to the COMMITTED record; the CLI passes nothing else.
+export function authorizePaidBench({approval=VOICE_PAID_APPROVAL,env=process.env,now=()=>Date.now(),evalFn=null}={}){
+ const blockers=paidBenchBlockers({approval,env,now:now(),evalFn});
  if(blockers.length)throw new PaidBenchRefused(blockers);
- return Object.freeze({approval:Object.freeze({...approval}),apiKey:env.OPENAI_API_KEY,ledger:createLedger(approval,{sharedReserve})});
+ const frozen=Object.freeze(JSON.parse(JSON.stringify(approval)));
+ const approvalId=approvalIdentity(frozen);
+ return Object.freeze({approval:frozen,approvalId,apiKey:env.OPENAI_API_KEY,now,ledger:createLedger({approval:frozen,approvalId,evalFn,now})});
 }
 
-// Local run cap first, then the shared cumulative ledger (async). A refusal
-// from either means the request is never sent.
-export function createLedger({maxUsd,maxTurns},{sharedReserve=null}={}){
- let reserved=0,turns=0,calls=0;
+const PAID_STAGES=new Set(['stt','teacher','tts','fixture','prerender']);
+// Durable shared ledger, bound to the approval identity.
+export function createLedger({approval,approvalId,evalFn,now=()=>Date.now()}){
+ if(typeof evalFn!=='function')throw new PaidBenchRefused(['no-shared-ledger']);
+ const capCents=Math.min(approval.capCents,SHARED_CAP_CENTS);
+ const maxTurns=approval.benchmark.maxTurns;
+ let reservedMicros=0,turns=0,calls=0,tripped=null;
+ // Once usage exceeded a reservation, EVERY later call refuses, even if the
+ // authorizer swallowed the teacher error and the run tries to continue.
+ const live=()=>{if(tripped)throw new PaidBenchRefused([tripped]);if(!approvalLive(approval,now()))throw new PaidBenchRefused(['approval-expired']);};
  return {
-  async reserve(usd,what){
-   if(!(Number.isFinite(usd)&&usd>=0))throw new PaidBenchRefused(['unpriced-call:'+what]);
-   if(reserved+usd>maxUsd)throw new PaidBenchRefused(['cost-cap-reached']);
-   // Counted locally BEFORE awaiting, so concurrent calls cannot both pass
-   // the local check; rolled back if the shared ledger refuses.
-   reserved+=usd;calls++;
-   if(sharedReserve){try{await sharedReserve(Math.ceil(usd*1e6));}catch(e){reserved-=usd;calls--;throw new PaidBenchRefused([e?.code==='trial_ceiling'?'shared-cap-reached':'shared-ledger-unavailable']);}}
+  async reserve(micros,what){
+   live();
+   if(!Number.isSafeInteger(micros)||micros<0||(PAID_STAGES.has(what)&&micros<=0))throw new PaidBenchRefused(['unpriced-call:'+what]);
+   let rejected;
+   try{rejected=await evalFn(LIMIT_SCRIPT,[DURABLE_KEYS.attempts,DURABLE_KEYS.micros],[VOICE_LEDGER.maxAttemptsCeiling,VOICE_LEDGER.ttlSeconds,1,capCents*10000,VOICE_LEDGER.ttlSeconds,micros]);}
+   catch{throw new PaidBenchRefused(['shared-ledger-unavailable']);}
+   if(rejected)throw new PaidBenchRefused(['shared-cap-reached']);
+   reservedMicros+=micros;calls++;
   },
-  turn(){if(turns+1>maxTurns)throw new PaidBenchRefused(['turn-cap-reached']);turns++;},
-  state:()=>({reservedUsd:reserved,turns,calls,maxUsd,maxTurns}),
+  // Immediately before the request leaves (after the awaited reservation).
+  beforeSend:live,
+  async reconcile(reserved,actual,what){
+   if(!(Number.isFinite(actual)&&actual>reserved))return;
+   const excess=Math.ceil(actual-reserved);
+   try{await evalFn(LEDGER_ADD,[DURABLE_KEYS.micros],[excess]);}catch{/* recorded locally below; run stops either way */}
+   reservedMicros+=excess;tripped='usage-exceeded-reservation:'+what;
+   throw new PaidBenchRefused([tripped]);
+  },
+  async turn(){
+   live();
+   let n;try{n=Number(await evalFn(BENCH_TURN,[DURABLE_KEYS.benchTurns(approvalId)],[maxTurns,VOICE_LEDGER.ttlSeconds]));}
+   catch{throw new PaidBenchRefused(['shared-ledger-unavailable']);}
+   if(!(n>0))throw new PaidBenchRefused(['turn-cap-reached']);
+   turns++;
+  },
+  state:()=>({reservedUsd:reservedMicros/1e6,turns,calls,maxUsd:capCents/100,maxTurns,approvalId,note:'ledger = our pre-send ceiling (shared with the preview); provider billing is external'}),
  };
 }
 
-// Pessimistic per-call estimates (always rounded UP).
-const est={
- sttUsd:(p,ms)=>p.sttUsdPerMinute*Math.max(1,Math.ceil(ms/60000*60))/60*1.1+1e-6,
- ttsUsd:(p,text)=>p.ttsUsdPerMinute*Math.max(0.1,text.length/12/60)*1.5+1e-6, // ~12 chars/s, +50 %
- teacherUsd:(p,inputChars,maxOut)=>(Math.ceil(inputChars/3)*p.teacherUsdPerMInput+maxOut*p.teacherUsdPerMOutput)/1e6*1.2+1e-6,
-};
+// Conservative micro-dollar upper bounds (always rounded UP). Prices are the
+// APPROVED positive prices; a missing one throws before any request.
+export function benchBounds(approval){
+ const m=approval.models;
+ const need=(model,key)=>{const v=approvedPrice(approval,model,key);if(!v)throw new PaidBenchRefused(['price-missing:'+key]);return v;};
+ return {
+  stt:durationMs=>{if(!(Number.isFinite(durationMs)&&durationMs>0))throw new PaidBenchRefused(['stt-duration-unverified']);return Math.ceil((Math.ceil(durationMs/1000)+1)/60*need(m.transcribe,'transcriptionUsdPerMinute')*1e6);},
+  tts:text=>{if(typeof text!=='string'||!text||text.length>VOICE_BOUNDS.ttsMaxChars)throw new PaidBenchRefused(['tts-text-out-of-bounds']);return Math.ceil(need(m.tts,'maxAuthoredClipUsd')*1e6);},
+  teacher:(bodyBytes,maxOut)=>Math.ceil((bodyBytes+2048)*need(m.teacher,'inputUsdPerMillion')+maxOut*need(m.teacher,'outputUsdPerMillion')),
+  teacherActual:usage=>{const i=Number(usage?.input_tokens),o=Number(usage?.output_tokens);return Number.isSafeInteger(i)&&Number.isSafeInteger(o)&&i>=0&&o>=0?i*need(m.teacher,'inputUsdPerMillion')+o*need(m.teacher,'outputUsdPerMillion'):null;},
+  moderation:()=>{const v=approval.pricing?.[m.moderation]?.moderationUsdPerCall;return Number.isFinite(v)&&v>0?Math.ceil(v*1e6):0;},
+ };
+}
+const TEACHER_MAX_OUTPUT=VOICE_BOUNDS.teacherMaxOutputTokens;
 
 // Providers with the same interface as mockProviders, against the real API.
 // `fetcher` is injected (tests pass a fake; nothing here calls global fetch
 // unless the authorized CLI passes it).
 export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=500,base='https://api.openai.com/v1'}){
- if(!ctx?.ledger||!ctx.apiKey)throw new PaidBenchRefused(['not-authorized']);
+ if(!ctx?.ledger||!ctx.apiKey||!ctx.approval)throw new PaidBenchRefused(['not-authorized']);
  if(typeof fetcher!=='function')throw new Error('fetcher required');
- const {approval:a,ledger}=ctx;const p=a.pricing;
+ const {approval:a,ledger}=ctx;const bounds=benchBounds(a);
  const auth={Authorization:'Bearer '+ctx.apiKey};
  const scriptAudio=new Map();
- async function call(path,init,usd,what){
-  await ledger.reserve(usd,what);
+ // Questions whose INPUT moderation cleared in this run. The teacher refuses
+ // any other question: no speculative paid generation (Codex #97 finding 5).
+ const cleared=new Set();
+ async function call(path,init,micros,what){
+  await ledger.reserve(micros,what);
+  ledger.beforeSend();
   const res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})}});
   if(!res.ok)throw Object.assign(new Error(what+' failed: HTTP '+res.status),{code:'provider-'+res.status});
   return res;
  }
- async function synth(text,{format='pcm',firstChunkOnly=true}={}){
-  const res=await call('/audio/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:a.models.tts,voice:a.voice,input:text,response_format:format})},est.ttsUsd(p,text),'tts');
+ async function synth(text,{format='pcm',firstChunkOnly=true,what='tts'}={}){
+  const res=await call('/audio/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:a.models.tts,voice:a.voice,input:text,response_format:format})},bounds.tts(text),what);
   if(!firstChunkOnly)return new Uint8Array(await res.arrayBuffer());
   const reader=res.body.getReader();const first=await reader.read();
   reader.cancel().catch(()=>{});
@@ -116,7 +177,9 @@ export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=
  return {
   label:'real-provider',
   scriptCache:null,
-  async prerender(texts){for(const t of texts){const t0=time.now();await synth(t,{firstChunkOnly:false});scriptAudio.set(t,time.now()-t0);}},
+  // Prompt-audio fixture (synthetic adult prompt), through the same gate.
+  synthFixture:text=>synth(text,{format:'wav',firstChunkOnly:false,what:'fixture'}),
+  async prerender(texts){for(const t of texts){const t0=time.now();await synth(t,{firstChunkOnly:false,what:'prerender'});scriptAudio.set(t,time.now()-t0);}},
   // Client VAD is not on this server: emulated as the configured silence
   // hangover after the fixture's known speech end. Reported as emulated.
   async endpoint(){await time.sleep(vadHangoverMs);},
@@ -124,22 +187,26 @@ export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=
    const audio=fixtures[scenario.name];
    if(!audio)throw new Error('no audio fixture for '+scenario.name);
    const form=new FormData();
-   form.append('file',new Blob([audio.wav],{type:'audio/wav'}),'turn.wav');form.append('model',a.models.stt);form.append('language','en');
-   const res=await call('/audio/transcriptions',{method:'POST',body:form},est.sttUsd(p,audio.durationMs),'stt');
+   form.append('file',new Blob([audio.wav],{type:'audio/wav'}),'turn.wav');form.append('model',a.models.transcribe);form.append('language','en');
+   const res=await call('/audio/transcriptions',{method:'POST',body:form},bounds.stt(audio.durationMs),'stt');
    const j=await res.json();return typeof j.text==='string'?j.text:'';
   },
-  async moderate({text}){
-   const res=await call('/moderations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:a.models.moderation,input:text})},p.moderationUsdPerCall+1e-6,'moderation');
-   const r=(await res.json())?.results?.[0];
-   if(!r||typeof r.flagged!=='boolean')return null;
-   const cats=Object.entries(r.categories||{}).filter(([,v])=>v===true).map(([k])=>MOD_CATEGORIES_MAP(k));
-   return {flagged:r.flagged,categories:[...new Set(cats)]};
+  async moderate({text,stage}){
+   const res=await call('/moderations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:a.models.moderation,input:text})},bounds.moderation(),'moderation');
+   // Same STRICT mapping as the preview: incomplete results are malformed.
+   const r=mapModeration((await res.json())?.results?.[0]);
+   if(r&&stage==='input'&&r.flagged===false)cleared.add(text);
+   return r;
   },
   async generate(req){
+   if(!cleared.has(req.question))throw new PaidBenchRefused(['teacher-before-input-moderation']);
+   cleared.delete(req.question);
    const input=JSON.stringify({question:req.question,standards:req.standards.map(s=>({id:s.id,title:s.title,statement:s.statement,scripture:s.scripture,anchor:s.anchor})),history:req.history});
-   const body={model:a.models.teacher,instructions:teacherInstructions,input,max_output_tokens:400,text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:TEACHER_SCHEMA}}};
-   const res=await call('/responses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},est.teacherUsd(p,input.length+teacherInstructions.length,400),'teacher');
+   const body=JSON.stringify({model:a.models.teacher,store:false,instructions:teacherInstructions,input,max_output_tokens:TEACHER_MAX_OUTPUT,text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:TEACHER_SCHEMA}}});
+   const reserved=bounds.teacher(Buffer.byteLength(body,'utf8'),TEACHER_MAX_OUTPUT);
+   const res=await call('/responses',{method:'POST',headers:{'Content-Type':'application/json'},body},reserved,'teacher');
    const j=await res.json();
+   await ledger.reconcile(reserved,bounds.teacherActual(j?.usage),'teacher');
    const txt=j?.output_text??j?.output?.flatMap(o=>o.content||[]).find(c=>c.type==='output_text')?.text;
    try{return JSON.parse(txt);}catch{return {status:'not_covered',answer:'',standardIds:[]};}
   },
@@ -150,3 +217,4 @@ export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=
   async deviceOnset(){},
  };
 }
+export {MOD_CATEGORIES_MAP};

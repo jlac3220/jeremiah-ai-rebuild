@@ -13,10 +13,15 @@ import {createVirtualTime} from './latency/virtualTime.mjs';
 import {createMockProviders,SCENARIOS} from './latency/mockProviders.mjs';
 import {createControlledSession,VARIANTS} from './latency/controlledTurn.mjs';
 import {createGateRig,GATE_CASES} from './latency/gateOverhead.mjs';
-import {paidBenchBlockers,authorizePaidBench,PaidBenchRefused,createRealProviders} from './latency/realHarness.mjs';
+import {paidBenchBlockers,authorizePaidBench,PaidBenchRefused,createRealProviders,createLedger,benchBounds} from './latency/realHarness.mjs';
 import {runRealBenchmark,wavSpeech} from './latency/realRun.mjs';
 import {runMockMatrix} from './bench-latency.mjs';
-import {createSharedBenchReserve,VOICE_LEDGER} from './voice/voiceLedger.mjs';
+import {VOICE_LEDGER,VOICE_BOUNDS} from './voice/voiceLedger.mjs';
+import {VOICE_PAID_APPROVAL} from './voice/paidApproval.mjs';
+import {MODERATION_THRESHOLDS} from './voice/voiceAdapters.mjs';
+import * as DS from './voice/durableState.mjs';
+import {LIMIT_SCRIPT} from '../../server/pilotSecurity.mjs';
+import {testSafety} from './safety/testSafetyDouble.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 let passed=0;const tests=[];const test=(n,f)=>tests.push([n,f]);
@@ -135,76 +140,165 @@ test('gate overhead rig: real pipeline decisions with zero-latency doubles',asyn
  for(const [k,text] of Object.entries(GATE_CASES)){const r=await run(text);assert.equal(r.decision,want[k],k);assert.equal(r.played,true);assert.ok(r.totalMs>=0);}
 });
 
-// ---------- real harness: refuses without approval, capped with it ----------
-const APPROVAL={approvalRef:'#70 7399999999',approvedBy:'owner',maxUsd:3,maxTurns:120,expiresAt:'2099-01-01T00:00:00Z',voice:'marin',
- models:{stt:'whisper-1',moderation:'omni-moderation-latest',teacher:'test-teacher-model',tts:'gpt-4o-mini-tts'},
- pricing:{sttUsdPerMinute:0.006,moderationUsdPerCall:0,teacherUsdPerMInput:0.4,teacherUsdPerMOutput:1.6,ttsUsdPerMinute:0.015}};
+// ---------- real harness: committed approval only, durable shared ledger ----------
+// (Codex #97 7385937288 and #99 7386152850; consolidated #81 7386177674)
+const NOW0=Date.parse('2026-12-03T18:00:00Z');
+const PRICES={'whisper-1':{transcriptionUsdPerMinute:0.006},'omni-moderation-latest':{moderationUsdPerCall:0},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'test-teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
+// A complete TEST approval in the committed record's shape (the shipped record is unapproved).
+const APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',
+ voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,teacher:'test-teacher-model'},pricing:PRICES,pricingEvidence:'test fixture',benchmark:{approved:true,maxTurns:120}});
 const ENV={JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'sk-test-NOT-A-KEY'};
-// In-memory stand-in for the shared Redis ledger (same LIMIT_SCRIPT counters).
-function sharedLedger(capCents=300){const kv=new Map();return {kv,evalFn:async(script,keys,args)=>{for(let i=0;i<keys.length;i++)if(Number(kv.get(keys[i])||0)+Number(args[i*3+2])>Number(args[i*3]))return i+1;keys.forEach((k,i)=>kv.set(k,Number(kv.get(k)||0)+Number(args[i*3+2])));return 0;},capCents};}
-const shared=(l=sharedLedger())=>createSharedBenchReserve({evalFn:l.evalFn,capCents:l.capCents});
-test('real harness: refuses without the env flag, key, owner approval, allowed models, prices, cap or before expiry',()=>{
+// In-memory stand-in for the shared Redis (same semantics as the Lua scripts;
+// real-Lua parity is checked in test-durable.mjs).
+function sharedRedis(){const kv=new Map();return {kv,evalFn:async(script,keys,args)=>{
+ if(script===LIMIT_SCRIPT){for(let i=0;i<keys.length;i++)if(Number(kv.get(keys[i])||0)+Number(args[i*3+2])>Number(args[i*3]))return i+1;keys.forEach((k,i)=>kv.set(k,Number(kv.get(k)||0)+Number(args[i*3+2])));return 0;}
+ if(script===DS.BENCH_TURN){const n=Number(kv.get(keys[0])||0);if(n+1>Number(args[0]))return 0;kv.set(keys[0],n+1);return n+1;}
+ if(script===DS.LEDGER_ADD){kv.set(keys[0],Number(kv.get(keys[0])||0)+Number(args[0]));return kv.get(keys[0]);}
+ throw new Error('unexpected script');}};}
+const auth=({approval=APPROVAL,redis=sharedRedis(),now=()=>NOW0,env=ENV}={})=>authorizePaidBench({approval,env,now,evalFn:redis.evalFn});
+const MODOK={flagged:false,categories:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,false])),category_scores:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,0]))};
+test('real harness: only the COMMITTED approval authorizes; bound to its models, positive prices, expiry, caps and benchmark flag',()=>{
+ // The shipped committed record refuses (this is what the CLI passes).
+ assert.ok(paidBenchBlockers({env:ENV,evalFn:async()=>0}).includes('no-owner-approval'));
+ assert.ok(paidBenchBlockers({approval:VOICE_PAID_APPROVAL,env:ENV,evalFn:async()=>0}).includes('no-owner-approval'));
+ assert.deepEqual(paidBenchBlockers({approval:APPROVAL,env:ENV,now:NOW0,evalFn:async()=>0}),[]);
  assert.deepEqual(paidBenchBlockers({approval:null,env:{}}),['env-flag-off','no-api-key','no-shared-ledger','no-owner-approval']);
- assert.deepEqual(paidBenchBlockers({approval:APPROVAL,env:ENV,sharedReserve:shared()}),[]);
- assert.ok(paidBenchBlockers({approval:APPROVAL,env:ENV}).includes('no-shared-ledger'),'no run without the shared $3 ledger');
- const bad=(patch,blocker)=>assert.ok(paidBenchBlockers({approval:{...APPROVAL,...patch},env:ENV,sharedReserve:shared()}).includes(blocker),blocker);
- bad({approvedBy:'chatgpt'},'not-owner-approved');bad({approvalRef:'yes'},'approval-ref-invalid');bad({maxUsd:50},'cap-invalid');bad({maxUsd:3.01},'cap-invalid');bad({voice:'ash'},'voice-not-approved');bad({maxTurns:1000},'turn-cap-invalid');
- bad({expiresAt:'2020-01-01T00:00:00Z'},'approval-expired');bad({voice:'nova'},'voice-not-approved');
- bad({models:{...APPROVAL.models,tts:'tts-1-hd'}},'model-not-allowed:tts');bad({pricing:{...APPROVAL.pricing,ttsUsdPerMinute:undefined}},'price-missing:ttsUsdPerMinute');
- assert.throws(()=>authorizePaidBench({approval:APPROVAL,env:{},sharedReserve:shared()}),PaidBenchRefused);
+ const bad=(patch,blocker)=>assert.ok(paidBenchBlockers({approval:{...APPROVAL,...patch},env:ENV,now:NOW0,evalFn:async()=>0}).includes(blocker),blocker);
+ bad({benchmark:{approved:false,maxTurns:120}},'benchmark-not-approved');bad({benchmark:{approved:true,maxTurns:1000}},'turn-cap-invalid');
+ bad({approvedBy:'chatgpt'},'not-owner-approved');bad({approvalRef:'yes'},'approval-ref-invalid');
+ bad({capCents:301},'cap-invalid');bad({capCents:0},'cap-invalid');bad({voice:'ash'},'voice-not-approved');bad({voiceVerified:false},'voice-unverified');
+ bad({expiresAt:'2026-12-03T17:59:59Z'},'approval-expired');bad({expiresAt:'2027-02-01T00:00:00Z'},'approval-outlives-tts-model');
+ bad({models:{...APPROVAL.models,tts:'tts-1-hd'}},'model-not-approved:tts');bad({models:{...APPROVAL.models,transcribe:'gpt-4o-transcribe'}},'model-not-approved:transcribe');
+ // Zero, negative or missing prices refuse (Codex #99 finding 5).
+ bad({pricing:{...PRICES,'whisper-1':{transcriptionUsdPerMinute:0}}},'price-missing:transcribe');
+ bad({pricing:{...PRICES,'gpt-4o-mini-tts':{maxAuthoredClipUsd:0}}},'price-missing:tts');
+ bad({pricing:{...PRICES,'test-teacher-model':{inputUsdPerMillion:0,outputUsdPerMillion:1.6}}},'price-missing:teacher');
+ bad({pricing:{...PRICES,'test-teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:-1}}},'price-missing:teacher');
+ bad({pricingEvidence:null},'pricing-unverified');
+ assert.throws(()=>auth({env:{}}),PaidBenchRefused);
  assert.throws(()=>createRealProviders({ctx:{},fetcher:()=>{},time:{}}),PaidBenchRefused);
+ // The CLI reads no approval file and refuses --approval.
+ const cli=fs.readFileSync(path.join(here,'bench-latency-real.mjs'),'utf8');
+ assert.ok(!/readFileSync/.test(cli),'no caller-supplied approval file');
+ assert.match(cli,/authorizePaidBench\(\{approval:VOICE_PAID_APPROVAL,/);assert.match(cli,/--approval is not accepted/);
 });
 function wav(speechMs,silenceMs,rate=24000){
  const n=Math.round((speechMs+silenceMs)/1000*rate),s=Math.round(speechMs/1000*rate);const b=new Uint8Array(44+2*n);const dv=new DataView(b.buffer);
  b.set([82,73,70,70],0);dv.setUint32(4,36+2*n,true);b.set([87,65,86,69,102,109,116,32],8);dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);
  b.set([100,97,116,97],36);dv.setUint32(40,2*n,true);for(let i=0;i<s;i++)dv.setInt16(44+2*i,Math.round(8000*Math.sin(i/5)),true);return b;
 }
-function fakeFetcher(ctx,seen){
+function fakeFetcher(ctx,seen,{usage={input_tokens:900,output_tokens:60},moderation=()=>MODOK,onSend}={}){
  return async(url,init)=>{
-  seen.push({url,model:init.body instanceof FormData?init.body.get('model'):JSON.parse(init.body).model,reservedCallsBefore:ctx.ledger.state().calls,auth:init.headers.Authorization});
+  const body=init.body instanceof FormData?null:JSON.parse(init.body);
+  seen.push({url,model:body?body.model:init.body.get('model'),kind:url.split('/v1/')[1],input:body?.input,question:url.endsWith('/responses')?JSON.parse(body.input).question:null,callsBefore:ctx.ledger.state().calls,auth:init.headers.Authorization,maxOut:body?.max_output_tokens});
+  onSend?.(url);
   const json=x=>new Response(JSON.stringify(x),{status:200,headers:{'content-type':'application/json'}});
-  if(url.endsWith('/audio/speech')){const b=JSON.parse(init.body);return new Response(b.response_format==='wav'?wav(1200,600):new Uint8Array(4800),{status:200});}
+  if(url.endsWith('/audio/speech'))return new Response(body.response_format==='wav'?wav(1200,600):new Uint8Array(4800),{status:200});
   if(url.endsWith('/audio/transcriptions'))return json({text:'What does the Shema say?'});
-  if(url.endsWith('/moderations'))return json({results:[{flagged:false,categories:{'self-harm':false}}]});
-  if(url.endsWith('/responses'))return json({output_text:JSON.stringify({status:'answered',answer:SHEMA_ANSWER,standardIds:['OG.1.1.18']})});
+  if(url.endsWith('/moderations'))return json({results:[moderation(body.input)]});
+  if(url.endsWith('/responses'))return json({output_text:JSON.stringify({status:'answered',answer:SHEMA_ANSWER,standardIds:['OG.1.1.18']}),usage});
   throw new Error('unexpected url '+url);
  };
 }
-test('real harness (fake fetcher): every request is reserved first, goes only to approved models, and stops at the cap',async()=>{
+const vtime=()=>({now:()=>performance.now(),sleep:async()=>{},setTimer:(f,ms)=>setTimeout(f,ms),clearTimer:id=>clearTimeout(id)});
+test('real harness (fake fetcher): reserved before send, approved models only, teacher only after input moderation clears, bounded output',async()=>{
  assert.deepEqual(wavSpeech(wav(1200,600)),{durationMs:1800,speechMs:1200});
- const led=sharedLedger();const ctx=authorizePaidBench({approval:APPROVAL,env:ENV,sharedReserve:shared(led)});const seen=[];
- const time={now:()=>performance.now(),sleep:async()=>{},setTimer:(f,ms)=>setTimeout(f,ms),clearTimer:id=>clearTimeout(id)};
- const res=await runRealBenchmark({ctx,fetcher:fakeFetcher(ctx,seen),time,plan:{variants:['baseline','allSafe'],scenarios:{short:{sessions:1,turns:2},redirect:{sessions:1,turns:1}}}});
+ const redis=sharedRedis();const ctx=auth({redis});const seen=[];
+ const res=await runRealBenchmark({ctx,fetcher:fakeFetcher(ctx,seen),time:vtime(),plan:{variants:['baseline','allSafeSequential'],scenarios:{short:{sessions:1,turns:2},redirect:{sessions:1,turns:1}}}});
  assert.ok(seen.length>0);
- seen.forEach((s,i)=>{assert.ok(s.url.startsWith('https://api.openai.com/v1/'));assert.ok(s.reservedCallsBefore>=i+1,'reserved before sending');});
+ seen.forEach((s,i)=>{assert.ok(s.url.startsWith('https://api.openai.com/v1/'));assert.ok(s.callsBefore>=i+1,'reserved before sending');});
  assert.ok(seen.every(s=>['whisper-1','omni-moderation-latest','test-teacher-model','gpt-4o-mini-tts'].includes(s.model)));
- assert.ok(res.rows.every(r=>r.source==='real-provider'));
+ assert.ok(seen.filter(s=>s.kind==='responses').every(s=>s.maxOut===VOICE_BOUNDS.teacherMaxOutputTokens),'provider output limit enforced in every teacher request');
+ // Every teacher request follows a CLEARED input moderation of the same question.
+ for(const [i,s] of seen.entries())if(s.kind==='responses')assert.ok(seen.slice(0,i).some(m=>m.kind==='moderations'&&m.input===s.question),'moderated before the teacher');
+ assert.ok(seen.filter(s=>s.kind==='audio/speech').length>=2,'fixtures synthesized through the gate');
  assert.ok(res.records.some(r=>r.decision==='teach'&&r.played));
  assert.equal(res.ledger.turns,6);assert.ok(res.ledger.reservedUsd>0&&res.ledger.reservedUsd<3);
+ assert.equal(redis.kv.get(DS.DURABLE_KEYS.micros)/1e6,res.ledger.reservedUsd,'same reservations on the shared preview counters');
  assert.ok(!JSON.stringify(res).includes('sk-test'),'key never in results');
  assert.ok(!JSON.stringify(res.records).includes('What does the Shema say'),'transcripts are not retained');
- // A tiny cap: the run stops before the call that would cross it.
- const small=authorizePaidBench({approval:{...APPROVAL,maxUsd:0.0001},env:ENV,sharedReserve:shared()});const seen2=[];
- await assert.rejects(runRealBenchmark({ctx:small,fetcher:fakeFetcher(small,seen2),time,plan:{variants:['baseline'],scenarios:{complex:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='cost-cap-reached');
- assert.equal(seen2.length,0,'no request sent once the cap would be crossed');
- const turns=authorizePaidBench({approval:{...APPROVAL,maxTurns:1},env:ENV,sharedReserve:shared()});
- await assert.rejects(runRealBenchmark({ctx:turns,fetcher:fakeFetcher(turns,[]),time,plan:{variants:['baseline'],scenarios:{short:{sessions:1,turns:2}}}}),e=>e.blockers?.[0]==='turn-cap-reached');
 });
-test('shared $3 ledger: benchmark reservations land on the preview counters; a ledger already near the cap stops the run before any request',async()=>{
+test('Codex #97 F5: speculative teacher generation is refused on paid providers (allSafe variant and direct calls)',async()=>{
+ const ctx=auth();const seen=[];
+ await assert.rejects(runRealBenchmark({ctx,fetcher:fakeFetcher(ctx,seen),time:vtime(),plan:{variants:['allSafe'],scenarios:{short:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='speculative-teacher-prohibited:allSafe');
+ assert.equal(seen.length,0,'refused before any request');
+ const p=createRealProviders({ctx,fetcher:fakeFetcher(ctx,seen),time:vtime()});
+ const standards=liveCorpus().retrieve('What does the Shema say?',{audience:'adult'});
+ await assert.rejects(p.generate({question:'What does the Shema say?',standards,history:[]}),e=>e.blockers?.[0]==='teacher-before-input-moderation');
+ // A FLAGGED or malformed input moderation does not clear the question either.
+ const flagged=createRealProviders({ctx,fetcher:fakeFetcher(ctx,seen,{moderation:()=>({...MODOK,flagged:true})}),time:vtime()});
+ await flagged.moderate({text:'What does the Shema say?',stage:'input'});
+ await assert.rejects(flagged.generate({question:'What does the Shema say?',standards,history:[]}),e=>e.blockers?.[0]==='teacher-before-input-moderation');
+ const incomplete=createRealProviders({ctx,fetcher:fakeFetcher(ctx,seen,{moderation:()=>({flagged:false,categories:{}})}),time:vtime()});
+ assert.equal(await incomplete.moderate({text:'What does the Shema say?',stage:'input'}),null,'incomplete moderation is malformed');
+ await assert.rejects(incomplete.generate({question:'What does the Shema say?',standards,history:[]}),e=>e.blockers?.[0]==='teacher-before-input-moderation');
+ assert.equal(seen.filter(s=>s.kind==='responses').length,0,'no teacher request was ever sent');
+ // The safety layer used by paid routes forces sequential moderation, whatever the caller passes.
+ let order=[];const ls=testSafety({config:{parallelInputModeration:true},moderate:async()=>{order.push('moderate');return {flagged:false,categories:[]};},generate:async req=>{order.push('teacher');return {status:'answered',answer:SHEMA_ANSWER,standardIds:[req.standards[0].id]};}});
+ await ls.authorizeDelegation({sessionRef:'x',question:'What does the Shema say?'});
+ assert.deepEqual(order.slice(0,2),['moderate','teacher']);
+});
+test('Codex #97 F2: replayed, restarted and concurrent runs share ONE durable turn count and the shared cap',async()=>{
+ const redis=sharedRedis();
+ const small={...APPROVAL,benchmark:{approved:true,maxTurns:3}};
+ const plan={variants:['baseline'],scenarios:{redirect:{sessions:1,turns:2}}};
+ const a=auth({approval:small,redis});await runRealBenchmark({ctx:a,fetcher:fakeFetcher(a,[]),time:vtime(),plan});
+ // Same approval replayed (as after a restart): the count continues from 2, not 0.
+ const b=auth({approval:small,redis});
+ await assert.rejects(runRealBenchmark({ctx:b,fetcher:fakeFetcher(b,[]),time:vtime(),plan}),e=>e.blockers?.[0]==='turn-cap-reached');
+ assert.equal(redis.kv.get(DS.DURABLE_KEYS.benchTurns(a.approvalId)),3);
+ // Concurrent reservations from two contexts can never pass the shared cap together.
+ const r2=sharedRedis();r2.kv.set(DS.DURABLE_KEYS.micros,2_900_000);
+ const c1=auth({redis:r2}),c2=auth({redis:r2});
+ const out=await Promise.allSettled([...Array(10)].map((_,i)=>(i%2?c1:c2).ledger.reserve(30_000,'tts')));
+ assert.equal(out.filter(x=>x.status==='fulfilled').length,3,'only 3 x $0.03 fit under $3 on top of $2.90');
+ assert.ok(r2.kv.get(DS.DURABLE_KEYS.micros)<=3_000_000);
+ // A different approval identity gets its own turn count but the SAME money cap.
+ assert.notEqual(auth({approval:{...APPROVAL,approvalRef:'#81 7399999998'}}).approvalId,a.approvalId);
+});
+test('Codex #97 F3 / #99 F3: expiry is checked immediately before every paid request, fixtures included',async()=>{
+ const exp=Date.parse(APPROVAL.expiresAt);
+ // (a) approval expires during the run: nothing is sent after it.
+ let t=exp-1;const seen=[];const ctx=auth({now:()=>t});
+ const sentAt=[];const f=fakeFetcher(ctx,seen,{onSend:()=>{sentAt.push(t);t+=1;}});
+ await assert.rejects(runRealBenchmark({ctx,fetcher:f,time:vtime(),plan:{variants:['baseline'],scenarios:{short:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='approval-expired');
+ assert.equal(sentAt.length,1,'only the first fixture request, sent before expiry');assert.ok(sentAt.every(x=>x<exp));
+ // (b) expiry passes WHILE the reservation is awaited: refused before the request leaves.
+ let t2=exp-10;const slow={evalFn:async(...a)=>{t2=exp+1;return sharedRedis().evalFn(...a);}};
+ const ctx2=authorizePaidBench({approval:APPROVAL,env:ENV,now:()=>t2,evalFn:slow.evalFn});const seen2=[];
+ const p=createRealProviders({ctx:ctx2,fetcher:fakeFetcher(ctx2,seen2),time:vtime()});
+ await assert.rejects(p.synthFixture('What does the Shema say?'),e=>e.blockers?.[0]==='approval-expired');
+ assert.equal(seen2.length,0);
+ // (c) turns refuse after expiry too.
+ let t3=exp+5;const ctx3=authorizePaidBench({approval:APPROVAL,env:ENV,now:()=>exp-5,evalFn:sharedRedis().evalFn});
+ await assert.rejects(createLedger({approval:ctx3.approval,approvalId:ctx3.approvalId,evalFn:sharedRedis().evalFn,now:()=>t3}).turn(),e=>e.blockers?.[0]==='approval-expired');
+});
+test('Codex #97 F4 / #99 F5: conservative positive bounds; usage above the reservation is recorded and stops the run',async()=>{
+ const b=benchBounds(APPROVAL);
+ // Teacher bound includes the whole body (instructions + schema) and the output cap.
+ assert.equal(b.teacher(10_000,300),Math.ceil(12_048*0.4+300*1.6));
+ assert.equal(b.stt(1800),Math.ceil(3/60*0.006*1e6),'1.8 s -> 2 s + 1 s');
+ assert.equal(b.tts('x'),50_000);assert.throws(()=>b.tts('x'.repeat(VOICE_BOUNDS.ttsMaxChars+1)),PaidBenchRefused);
+ assert.throws(()=>b.stt(NaN),PaidBenchRefused);
+ assert.throws(()=>benchBounds({...APPROVAL,pricing:{...PRICES,'whisper-1':{transcriptionUsdPerMinute:0}}}).stt(1000),PaidBenchRefused);
+ // Every paid stage must reserve a POSITIVE amount.
+ const ctx=auth();await assert.rejects(ctx.ledger.reserve(0,'tts'),e=>e.blockers?.[0]==='unpriced-call:tts');
+ await ctx.ledger.reserve(0,'moderation');
+ // Provider-reported usage above the reservation: excess recorded durably, run stops.
+ const redis=sharedRedis();const c=auth({redis});const seen=[];
+ await assert.rejects(runRealBenchmark({ctx:c,fetcher:fakeFetcher(c,seen,{usage:{input_tokens:5_000_000,output_tokens:300}}),time:vtime(),plan:{variants:['baseline'],scenarios:{short:{sessions:1,turns:2}}}}),e=>/usage-exceeded-reservation/.test(e.blockers?.[0]));
+ assert.equal(seen.filter(s=>s.kind==='responses').length,1,'no further request after the overrun');
+ assert.ok(redis.kv.get(DS.DURABLE_KEYS.micros)>=5_000_000*0.4,'the actual (higher) usage is on the shared ledger');
+});
+test('shared $3 ledger: a ledger already near the cap stops the run before any request; the approval cannot raise it',async()=>{
  assert.equal(VOICE_LEDGER.maxCentsCeiling,300,'one cumulative $3 cap in code');
- const time={now:()=>performance.now(),sleep:async()=>{},setTimer:(f,ms)=>setTimeout(f,ms),clearTimer:id=>clearTimeout(id)};
- const led=sharedLedger();const ctx=authorizePaidBench({approval:APPROVAL,env:ENV,sharedReserve:shared(led)});
- await runRealBenchmark({ctx,fetcher:fakeFetcher(ctx,[]),time,plan:{variants:['baseline'],scenarios:{short:{sessions:1,turns:1}}}});
- const micros=led.kv.get(VOICE_LEDGER.prefix+'micros');
- assert.ok(micros>0&&Math.abs(micros/1e6-ctx.ledger.state().reservedUsd)<1e-3,'same reservations on the shared counters');
- // Preview already spent $2.9999 of the shared $3: the benchmark cannot add more.
- const full=sharedLedger();full.kv.set(VOICE_LEDGER.prefix+'micros',2_999_900);
- const c2=authorizePaidBench({approval:APPROVAL,env:ENV,sharedReserve:shared(full)});const seen=[];
- await assert.rejects(runRealBenchmark({ctx:c2,fetcher:fakeFetcher(c2,seen),time,plan:{variants:['baseline'],scenarios:{complex:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='shared-cap-reached');
+ const full=sharedRedis();full.kv.set(DS.DURABLE_KEYS.micros,2_999_900);
+ const c2=auth({redis:full});const seen=[];
+ await assert.rejects(runRealBenchmark({ctx:c2,fetcher:fakeFetcher(c2,seen),time:vtime(),plan:{variants:['baseline'],scenarios:{complex:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='shared-cap-reached');
  assert.equal(seen.length,0);
- // The env/approval can never lift the shared cap above $3.
- const big=sharedLedger(100000);big.kv.set(VOICE_LEDGER.prefix+'micros',3_000_000);
- await assert.rejects(shared(big)(1),e=>e.code==='trial_ceiling');
+ assert.ok(paidBenchBlockers({approval:{...APPROVAL,capCents:100000},env:ENV,now:NOW0,evalFn:async()=>0}).includes('cap-invalid'));
+ const broken=authorizePaidBench({approval:APPROVAL,env:ENV,now:()=>NOW0,evalFn:async()=>{throw new Error('down');}});
+ await assert.rejects(broken.ledger.reserve(10,'tts'),e=>e.blockers?.[0]==='shared-ledger-unavailable');
 });
 test('dormancy: no route or app code imports the latency harness; only the real CLI reads process.env',()=>{
  const files=fs.readdirSync(path.join(here,'latency')).map(f=>path.join(here,'latency',f));
@@ -212,7 +306,7 @@ test('dormancy: no route or app code imports the latency harness; only the real 
  const importers=[];
  const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='node_modules'||e.name.startsWith('.'))continue;const p=path.join(d,e.name);if(e.isDirectory())walk(p);else if(/\.(m?js|jsx)$/.test(e.name)&&/latency\//.test(fs.readFileSync(p,'utf8'))&&/import[^;]*latency\//.test(fs.readFileSync(p,'utf8')))importers.push(path.relative(here,p));}};
  walk(path.join(here,'..','..','src'));walk(path.join(here,'..','..','server'));walk(path.join(here,'..','..','api'));walk(here);
- assert.deepEqual(importers.filter(p=>!p.startsWith('latency/')).sort(),['bench-latency-real.mjs','bench-latency.mjs','test-latency.mjs']);
+ assert.deepEqual(importers.filter(p=>!p.startsWith('latency/')).sort(),['bench-latency-real.mjs','bench-latency.mjs','test-durable.mjs','test-latency.mjs']);
 });
 
 for(const [n,f] of tests){await f();passed++;console.log('ok -',n);}

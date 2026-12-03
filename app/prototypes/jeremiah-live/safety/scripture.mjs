@@ -49,9 +49,30 @@ export function referenceSupported(cited,evidence){
   cited.from===null||(e.from!==null&&cited.from>=e.from&&cited.to<=e.to)));
 }
 export const normalizeWords=t=>String(t??'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-// Quoted spans of three or more words ("..." or “...”).
+// EVERY quoted span, of any length (Codex #96 7385802476 finding 5):
+//  - double quotes "..." and curly “...”;
+//  - curly single quotes ‘...’;
+//  - straight single quotes '...' that open after a space, start of text or
+//    opening punctuation and close before a space, punctuation or end, so an
+//    apostrophe inside a word (LORD's, don't) is not taken for a quote mark.
+// Spans with no letters or digits are ignored. The validator checks every
+// span returned here; nothing is skipped for being short or single-quoted.
 export function quotedSpans(text){
- return [...String(text??'').matchAll(/["“]([^"“”]{1,600})["”]/g)].map(m=>m[1]).filter(q=>normalizeWords(q).split(' ').length>=3);
+ const t=String(text??'');const out=[];
+ for(const m of t.matchAll(/["“]([^"“”]{1,600})["”]/g))out.push(m[1]);
+ for(const m of t.matchAll(/‘([^‘’]{1,600}?)’(?![a-z])/gi))out.push(m[1]);
+ for(const m of t.matchAll(/(?:^|[\s(\[{:;,—-])'([^'\n]{1,600}?)'(?=[\s.,;:!?)\]}—-]|$)/g))out.push(m[1]);
+ return out.filter(q=>normalizeWords(q).length>0);
+}
+// Whole-word containment of normalized text (no partial-word matches: "is
+// on" is NOT inside "is one").
+export const containsWords=(haystack,needle)=>(' '+haystack+' ').includes(' '+needle+' ');
+// Unbalanced quotation marks mean a quotation could not be delimited.
+export function unbalancedQuotes(text){
+ const t=String(text??'');
+ const straight=(t.match(/"/g)||[]).length;
+ const open=(t.match(/“/g)||[]).length,close=(t.match(/”/g)||[]).length;
+ return straight%2===1||open!==close;
 }
 
 // Book names a learner refers to without a chapter ("the book of Revelation",

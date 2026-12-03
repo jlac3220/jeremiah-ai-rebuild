@@ -1,0 +1,80 @@
+// Real-Lua checks for the durable shared state (voice/durableState.mjs)
+// added by consolidated correction #81 7386177674 (Codex #97 7385937288,
+// #99 7386152850). Runs ONLY against a THROWAWAY local redis-server on a
+// random localhost port with persistence off; skipped (not failed) when
+// redis-server is not installed. No network beyond 127.0.0.1, no paid call.
+// Run from app/: node prototypes/jeremiah-live/test-durable.mjs
+import assert from 'node:assert/strict';
+import {spawn,spawnSync} from 'node:child_process';
+import {respClient} from './testRespClient.mjs';
+import * as DS from './voice/durableState.mjs';
+import {createSessionProgress,readVoiceRejected,writeVoiceRejected} from './voice/durableState.mjs';
+import {LIMIT_SCRIPT} from '../../server/pilotSecurity.mjs';
+import {VOICE_LEDGER} from './voice/voiceLedger.mjs';
+import {authorizePaidBench} from './latency/realHarness.mjs';
+import {VOICE_PAID_APPROVAL} from './voice/paidApproval.mjs';
+
+let passed=0;const tests=[];const test=(n,f)=>tests.push([n,f]);
+
+async function withRedis(fn){
+ if(spawnSync('redis-server',['--version']).status!==0)return 'skip';
+ const port=20000+Math.floor(Math.random()*20000);
+ const srv=spawn('redis-server',['--port',String(port),'--bind','127.0.0.1','--save','','--appendonly','no','--protected-mode','yes'],{stdio:'ignore'});
+ try{
+  let c;for(let i=0;i<50;i++){try{c=respClient(port);await c.ready;break;}catch{c=null;await new Promise(r=>setTimeout(r,100));}}
+  assert.ok(c,'redis-server started');
+  // Two independent connections = two "instances" sharing one Redis.
+  const c2=respClient(port);await c2.ready;
+  const mk=conn=>async(script,keys,args)=>{const r=await conn.cmd(['EVAL',script,keys.length,...keys,...args]);if(r&&r.error)throw new Error(r.error);return r;};
+  try{await fn(mk(c),mk(c2),c);}finally{c.close();c2.close();}
+ }finally{srv.kill('SIGKILL');}
+}
+
+test('session progression CAS (real Lua): rollback and forks refused across instances; release only undoes its own claim',()=>withRedis(async(evalA,evalB,raw)=>{
+ const A=createSessionProgress({evalFn:evalA}),B=createSessionProgress({evalFn:evalB});
+ await A.open('lv_1');
+ await assert.rejects(B.open('lv_1'),e=>e.code==='redis_session_collision','ids are never reused');
+ assert.equal(await A.claim('lv_1',{lastDecided:0,turnId:1}),'claimed');
+ assert.equal(await B.claim('lv_1',{lastDecided:1,turnId:2}),'claimed','the latest token continues on another instance');
+ assert.equal(await A.claim('lv_1',{lastDecided:1,turnId:3}),'stale','an older token (lastDecided 1) is refused: no rollback');
+ assert.equal(await A.claim('lv_unknown',{lastDecided:0,turnId:1}),'unknown');
+ // 20 concurrent requests from the SAME token on two instances: exactly one wins.
+ const res=await Promise.all([...Array(20)].map((_,i)=>(i%2?A:B).claim('lv_1',{lastDecided:2,turnId:3+i})));
+ assert.equal(res.filter(x=>x==='claimed').length,1);
+ const won=3+res.indexOf('claimed');
+ // Release only applies to the claimed turn (compare-and-set).
+ await B.release('lv_1',{turnId:999,lastDecided:2});
+ assert.equal(await A.claim('lv_1',{lastDecided:2,turnId:50}),'stale','a foreign release changed nothing');
+ await B.release('lv_1',{turnId:won,lastDecided:2});
+ assert.equal(await A.claim('lv_1',{lastDecided:2,turnId:won}),'claimed','after its own release the same token may retry');
+ const ttl=await raw.cmd(['TTL',DS.DURABLE_KEYS.session('lv_1')]);assert.ok(ttl>0&&ttl<=7200,'sessions expire');
+}));
+test('voice-rejection marker (real Lua): written by one instance, read by another; unreachable Redis reads as unknown',()=>withRedis(async(evalA,evalB)=>{
+ assert.equal(await readVoiceRejected(evalB,'marin'),'clear');
+ await writeVoiceRejected(evalA,'marin');
+ assert.equal(await readVoiceRejected(evalB,'marin'),'rejected');
+ assert.equal(await readVoiceRejected(async()=>{throw new Error('down');},'marin'),'unknown');
+}));
+test('benchmark turns and shared cap (real Lua): durable per approval identity, atomic under concurrency, excess recorded',()=>withRedis(async(evalA,evalB,raw)=>{
+ const key=DS.DURABLE_KEYS.benchTurns('abc');
+ const turns=await Promise.all([...Array(12)].map((_,i)=>(i%2?evalA:evalB)(DS.BENCH_TURN,[key],[5,VOICE_LEDGER.ttlSeconds])));
+ assert.equal(turns.filter(n=>Number(n)>0).length,5,'exactly the cap, even concurrently');
+ assert.equal(Number(await evalA(DS.BENCH_TURN,[key],[5,VOICE_LEDGER.ttlSeconds])),0,'a replayed approval continues the same count');
+ // Shared $3 ledger: 30 concurrent $0.25 reservations -> exactly 12 fit.
+ const res=await Promise.all([...Array(30)].map((_,i)=>(i%2?evalA:evalB)(LIMIT_SCRIPT,[DS.DURABLE_KEYS.attempts,DS.DURABLE_KEYS.micros],[1500,VOICE_LEDGER.ttlSeconds,1,300*10000,VOICE_LEDGER.ttlSeconds,250_000])));
+ assert.equal(res.filter(x=>Number(x)===0).length,12);
+ assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.micros])),3_000_000);
+ // Reconciled excess is recorded even above the cap (money already spent).
+ await evalA(DS.LEDGER_ADD,[DS.DURABLE_KEYS.micros],[7]);
+ assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.micros])),3_000_007);
+ // The paid harness on the real Lua: a run context built from a test approval
+ // uses these same keys; once the cap is passed nothing more is reserved.
+ const approval={...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',voiceVerified:true,voiceEvidence:'t',
+  models:{...VOICE_PAID_APPROVAL.models,teacher:'t-model'},pricing:{'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'t-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}},pricingEvidence:'t',benchmark:{approved:true,maxTurns:120}};
+ const ctx=authorizePaidBench({approval,env:{JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'k'},now:()=>Date.parse('2026-12-03T18:00:00Z'),evalFn:evalA});
+ await assert.rejects(ctx.ledger.reserve(1,'tts'),e=>e.blockers?.[0]==='shared-cap-reached');
+ const keys=await raw.cmd(['KEYS','*']);assert.ok(keys.every(k=>k.startsWith(VOICE_LEDGER.prefix)),'only live-voice keys were written');
+}));
+
+for(const [name,fn] of tests){const r=await fn();console.log(r==='skip'?'skip -':'ok -',name);if(r!=='skip')passed++;}
+console.log(`\n${passed}/${tests.length} durable state checks passed`);

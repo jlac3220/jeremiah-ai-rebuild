@@ -78,7 +78,7 @@ export function createLiveBroker({authorize,store,provider,safety,newRef,onActiv
   if(typeof authorize!=='function')out.push('no-authorizer');
   if(!store||store.durable!==true||store.atomic!==true||!STORE_METHODS.every(m=>typeof store[m]==='function'))out.push('store-not-durable-atomic');
   if(typeof provider?.createSession!=='function'||typeof provider?.terminate!=='function')out.push('no-provider');
-  if(safety?.accepted!==true||typeof safety?.authorizeDelegation!=='function')out.push('safety-not-accepted');
+  if(safety?.accepted!==true||typeof safety?.authorizeDelegation!=='function'||typeof safety?.redeemDelegation!=='function')out.push('safety-not-accepted');
   if(protocol?.prePlaybackAuthorization!==true)out.push('pre-playback-authorization-unavailable');
   if(typeof newRef!=='function')out.push('no-ref-generator');
   if(!(Number.isInteger(cfg.maxSessionSeconds)&&cfg.maxSessionSeconds>=30&&cfg.maxSessionSeconds<=300))out.push('invalid-session-limit');
@@ -219,13 +219,25 @@ export function createLiveBroker({authorize,store,provider,safety,newRef,onActiv
   return askSafely(rec.ref,q);
  }
  // Client-supplied history is ignored: the authorizer keeps its own.
+ // DELIVERY REDEEMS (Codex #96 7385802476 finding 1): the authorizer's
+ // decision is never turned into plain text until its single-use
+ // authorization has been redeemed for exactly that text, for the session's
+ // CURRENT turn, before it expires and under the current assessment state
+ // (safety.redeemDelegation -> turnAuthorizer.redeem). A decision that cannot
+ // be redeemed becomes the fixed "unavailable" line. This is the last step
+ // before the result leaves the broker for the relay formatter or the route.
+ const UNAVAILABLE=Object.freeze({status:'unavailable',answer:TEACHER_UNAVAILABLE,sources:[]});
  async function askSafely(sessionRef,q){
   let d;
   try{d=await withTimeout(Promise.resolve().then(()=>safety.authorizeDelegation({sessionRef,question:q})),cfg.delegationTimeoutMs,setTimer,clearTimer);}
-  catch{return {ok:true,status:200,result:{status:'unavailable',answer:TEACHER_UNAVAILABLE,sources:[]}};}
-  if(d?.decision==='teach'&&d.speech?.source==='validated')return {ok:true,status:200,result:{status:'answered',answer:d.speech.text,sources:d.sources.map(x=>({id:x.id,title:x.title}))}};
-  // Every other outcome is a fixed script (or silence), never doctrine.
-  return {ok:true,status:200,result:{status:d?.speech?'fixed':'silent',answer:d?.speech?.text||'',sources:[]}};
+  catch{return {ok:true,status:200,result:UNAVAILABLE};}
+  if(!d?.speech)return {ok:true,status:200,result:{status:'silent',answer:'',sources:[]}};
+  let redeemed=null;
+  try{redeemed=safety.redeemDelegation({sessionRef,decision:d});}catch{redeemed=null;}
+  if(!redeemed||typeof redeemed.text!=='string'||redeemed.text!==d.speech.text){log('live.delegation.unredeemed',{ref:sessionRef});return {ok:true,status:200,result:UNAVAILABLE};}
+  if(d.decision==='teach'&&d.speech.source==='validated')return {ok:true,status:200,result:{status:'answered',answer:redeemed.text,sources:d.sources.map(x=>({id:x.id,title:x.title}))}};
+  // Every other outcome is a fixed script, never doctrine.
+  return {ok:true,status:200,result:{status:'fixed',answer:redeemed.text,sources:[]}};
  }
 
  // Server-internal: the trusted sideband saw the provider end the session

@@ -25,7 +25,7 @@
 // or a plain JSON body when nothing was authorized to speak.
 // `status` (GET) is free and only reports.
 // Responses carry fixed reason codes; logs carry no audio, words or keys.
-import {mp4DurationMs} from '../../../server/audioDuration.mjs';
+import {mp4AudioBound} from './audioBound.mjs';
 import {readAudioBody} from '../../../server/practiceTranscribeHandler.mjs';
 import {sendJson} from '../../../server/httpUtils.mjs';
 import {SCRIPT_REVIEW} from '../safety/scripts.mjs';
@@ -37,10 +37,11 @@ import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing}
 import {VOICE_MODELS,createTranscriber,createModerator,createTeacher,createSpeaker} from './voiceAdapters.mjs';
 import {createVoicePipeline} from './voicePipeline.mjs';
 import {sealSession,openSession,newSessionId} from './sessionToken.mjs';
+import {createSessionProgress,readVoiceRejected,writeVoiceRejected} from './durableState.mjs';
 
 const log=fields=>console.info(JSON.stringify({event:'live_voice',...fields}));
 const reasonOf=e=>{
- if(['trial_ceiling','voice_not_allowed','tts_voice_rejected','pricing_not_configured','ledger_misconfigured','missing_api_key','missing_teacher_model','tts_invalid','tts_text','teacher_malformed','blocked'].includes(e?.code))return e.code;
+ if(['trial_ceiling','voice_not_allowed','tts_voice_rejected','voice_rejection_unverified','approval_expired','model_not_approved','pricing_not_configured','ledger_misconfigured','missing_api_key','missing_teacher_model','tts_invalid','tts_text','teacher_malformed','blocked'].includes(e?.code))return e.code;
  if(e?.status===429)return 'budget_limit';
  if(e?.name==='OpenAIServiceError'&&/^[a-z_]{1,40}$/.test(String(e.code)))return 'provider_'+e.code;
  if(/^redis_[a-z0-9_]{1,30}$/.test(e?.code||''))return e.code;
@@ -80,7 +81,18 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  // `context` is minted per request, only after the owner check, from server
  // configuration alone (previewContext.mjs). Request data never feeds it.
  function build(context){
-  const reserve=createVoiceLedger({env,evalFn,pilotReserve});
+  const ledger=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now});
+  // Before EVERY TTS attempt (retries included) the DURABLE voice-rejection
+  // marker is read from Redis, so a rejection seen by any instance stops all
+  // of them (Codex #99 finding 2). Unknown (Redis unreachable) fails closed.
+  const reserve=async(stage,args)=>{
+   if(stage==='tts'){
+    const m=voiceRejected?'rejected':await readVoiceRejected(evalFn,voice);
+    if(m==='rejected'){voiceRejected=true;throw Object.assign(new Error('tts_voice_rejected'),{status:503,code:'tts_voice_rejected'});}
+    if(m!=='clear')throw Object.assign(new Error('voice_rejection_unverified'),{status:503,code:'voice_rejection_unverified'});
+   }
+   return ledger(stage,args);
+  };
   const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher};
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   return createVoicePipeline({corpus,review,acceptance,context,clock,scriptAudio,
@@ -95,17 +107,20 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   speechSource:r.speechSource,scriptId:r.scriptId,sources:r.sources,trace:r.trace,heard:r.heard,timing:r.timing});
 
  // The rejection is also recorded in Redis so every instance stops, not
- // just this one. Only the voice name is stored.
- const rejectedKey=VOICE_LEDGER.prefix+'voice-rejected:'+voice;
- async function checkVoiceRejected(){
-  if(voiceRejected)return;
-  try{if(await evalFn("return redis.call('GET',KEYS[1])",[rejectedKey],[]))voiceRejected=true;}catch{/* the ledger reservation fails closed on its own */}
+ // just this one. Only the voice name is stored. It is READ before readiness
+ // on every request and before every TTS attempt (see build above).
+ async function voiceRejectionState(){
+  if(voiceRejected)return 'rejected';
+  const m=await readVoiceRejected(evalFn,voice);
+  if(m==='rejected')voiceRejected=true;
+  return m;
  }
  async function afterSpeech(r){
   if(r?.timing?.ttsError!=='tts_voice_rejected')return;
   voiceRejected=true;log({action:'voice',status:503,reason:'tts_voice_rejected'});
-  try{await evalFn("redis.call('SET',KEYS[1],ARGV[1],'EX',ARGV[2]) return 1",[rejectedKey],['1',VOICE_LEDGER.ttlSeconds]);}catch{/* instance flag still holds */}
+  try{await writeVoiceRejected(evalFn,voice);}catch{/* instance flag still holds */}
  }
+ const progress=createSessionProgress({evalFn});
  // NDJSON writer. begin() is only ever called from the speech sink, after
  // the authorization was redeemed (voicePipeline.mjs).
  function streamWriter(res){
@@ -135,7 +150,8 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   if(!isOwner(req)){log({action,status:403});sendJson(res,403,{ok:false,reason:'owner-only'});return;}
   const context=trustedPreviewContext({env,ownerVerified:true});
   const pipeline=build(context);
-  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...ttsRetirementBlockers(paidApproval,now()),...(voiceRejected?['voice-rejected']:[])];
+  const rejection=await voiceRejectionState();
+  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...ttsRetirementBlockers(paidApproval,now()),...(rejection==='rejected'?['voice-rejected']:rejection==='unknown'?['voice-rejection-unverified']:[])];
   if(req.method==='GET'&&action==='status'){
    let ledger=null;try{ledger=await ledgerSnapshot(evalFn);}catch(e){blockers.push(reasonOf(e));}
    sendJson(res,200,{ok:true,available:blockers.length===0,blockers,ledger,caps:{usd:g.caps.cents/100,attempts:g.caps.attempts},
@@ -152,6 +168,8 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   try{
    if(action==='open'){
     const sessionId=newSessionId();
+    // Durable progression record for this session (Codex #99 finding 1).
+    await progress.open(sessionId);
     const r=await pipeline.open({sessionId,stream:w});
     const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId,principal,state:r.state});
     await respond(res,w,r,token,{action});return;
@@ -160,19 +178,33 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     const s=openSession({secret:env.PILOT_SESSION_SECRET,token:String(req.headers?.['x-live-session']||''),principal});
     if(!s){sendJson(res,401,{ok:false,reason:'session'});return;}
     const turnId=Number(req.headers?.['x-live-turn']);
-    if(!Number.isSafeInteger(turnId)||turnId<=0||turnId<=(s.state?.lastDecided||0)){sendJson(res,409,{ok:false,reason:'stale-turn'});return;}
+    const lastDecided=Number.isSafeInteger(s.state?.lastDecided)?s.state.lastDecided:0;
+    if(!Number.isSafeInteger(turnId)||turnId<=0||turnId<=lastDecided){sendJson(res,409,{ok:false,reason:'stale-turn'});return;}
     const type=String(req.headers?.['content-type']||'').split(';')[0].trim().toLowerCase();
     if(type!=='audio/mp4'){sendJson(res,415,{ok:false,reason:'type'});return;}
     let audio;
     try{audio=await readAudioBody(req,600_000);}catch(e){sendJson(res,e.status===413?413:400,{ok:false,reason:e.status===413?'too-large':'body'});return;}
-    // Recording length is verified from the container, never trusted.
-    const ms=mp4DurationMs(audio);
-    if(!ms){sendJson(res,422,{ok:false,reason:'duration-unverified'});return;}
+    // Billable length is bounded from the AUDIO SAMPLES the provider will
+    // decode, never from declared metadata (Codex #99 finding 6).
+    const bound=mp4AudioBound(audio);
+    if(!bound){sendJson(res,422,{ok:false,reason:'duration-unverified'});return;}
+    const ms=bound.ms;
     if(ms>VOICE_BOUNDS.maxVerifiedRecordingMs){sendJson(res,413,{ok:false,reason:'too-long'});return;}
+    // Atomic, cross-instance session progression (Codex #99 finding 1): only
+    // the LATEST token may continue, and only once. An older token (rolled
+    // back past a safety decision) or a concurrent fork is refused.
+    const claim=await progress.claim(s.sessionId,{lastDecided,turnId});
+    if(claim!=='claimed'){log({action,status:409,reason:claim==='unknown'?'session-unknown':'session-superseded'});sendJson(res,409,{ok:false,reason:claim==='unknown'?'session-unknown':'session-superseded'});return;}
     try{
      const r=await pipeline.turn({sessionId:s.sessionId,state:s.state,turnId,audio,type,stream:w});
      const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId:s.sessionId,principal,state:r.state});
      await respond(res,w,r,token,{action,ms});
+    }catch(e){
+     // Undo the claim ONLY when nothing was decided (transcription failed
+     // before the authorizer ran); otherwise the session stays advanced and
+     // the learner must reopen (fail closed: no safety state is lost).
+     if(e?.beforeDecision===true)await progress.release(s.sessionId,{turnId,lastDecided});
+     throw e;
     }finally{audio=null;}
     return;
    }

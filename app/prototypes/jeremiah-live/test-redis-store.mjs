@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
 import {spawn,spawnSync} from 'node:child_process';
+import {respClient} from './testRespClient.mjs';
 import {createRedisLiveStore,createRestEval,LIVE_NAMESPACE_PATTERN,LUA_SCRIPTS} from './redisStore.mjs';
 import {createMockRedis} from './testRedisDouble.mjs';
 import {STORE_METHODS} from './brokerCore.mjs';
@@ -93,19 +94,6 @@ test('state machine: activate once, delegation cap, settle only after close, set
 });
 
 // ---- Real Lua parity against a throwaway local redis-server ----
-function respClient(port){
- const sock=net.connect(port,'127.0.0.1');let buf=Buffer.alloc(0);const pending=[];
- const parse=(b,i)=>{
-  const t=String.fromCharCode(b[i]);const end=b.indexOf('\r\n',i);if(end<0)return null;const line=b.toString('utf8',i+1,end);
-  if(t==='+')return [line,end+2];if(t==='-')return [{error:line},end+2];if(t===':')return [Number(line),end+2];
-  if(t==='$'){const n=Number(line);if(n<0)return [null,end+2];if(b.length<end+2+n+2)return null;return [b.toString('utf8',end+2,end+2+n),end+4+n];}
-  if(t==='*'){const n=Number(line);if(n<0)return [null,end+2];let p=end+2;const out=[];for(let k=0;k<n;k++){const r=parse(b,p);if(!r)return null;out.push(r[0]);p=r[1];}return [out,p];}
-  throw new Error('bad resp');
- };
- sock.on('data',d=>{buf=Buffer.concat([buf,d]);for(;;){if(!buf.length||!pending.length)break;const r=parse(buf,0);if(!r)break;buf=buf.subarray(r[1]);pending.shift()(r[0]);}});
- const cmd=args=>new Promise(res=>{pending.push(res);sock.write('*'+args.length+'\r\n'+args.map(a=>{const s=String(a);return '$'+Buffer.byteLength(s)+'\r\n'+s+'\r\n';}).join(''));});
- return {ready:new Promise((res,rej)=>{sock.once('connect',res);sock.once('error',rej);}),cmd,close:()=>sock.destroy()};
-}
 async function scenario(store){
  const out=[];const s=store;
  out.push(await s.reserve(reserveArgs(1)));out.push(await s.reserve(reserveArgs(2)));

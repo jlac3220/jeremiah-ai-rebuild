@@ -8,7 +8,7 @@
 // pricing record). A missing or implausible price refuses the call.
 // Failed calls are not refunded: the ledger over-counts, never under-counts.
 import {LIMIT_SCRIPT} from '../../../server/pilotSecurity.mjs';
-import {SHARED_CAP_CENTS} from './paidApproval.mjs';
+import {SHARED_CAP_CENTS,approvalLive} from './paidApproval.mjs';
 
 // Hard ceilings in code. The environment can lower these, never raise them.
 export const VOICE_LEDGER=Object.freeze({
@@ -28,9 +28,11 @@ export const VOICE_BOUNDS=Object.freeze({
 const fail=(status,code)=>Object.assign(new Error(code),{status,code});
 export function parsePricing(env){try{return JSON.parse(env.PILOT_MODEL_PRICING_JSON||'{}');}catch{return {};}}
 
-// Micro-dollar reservation for one attempt of a stage.
-export function stageReservation(stage,{model,body,env}){
- const p=parsePricing(env)[model];
+// Micro-dollar reservation for one attempt of a stage. `pricing` is the
+// APPROVED pricing record (paidApproval.pricing); `env` is accepted only for
+// the configuration readiness check and older callers.
+export function stageReservation(stage,{model,body,env,pricing}){
+ const p=(pricing||parsePricing(env))[model];
  const ok=(v,max)=>Number.isFinite(v)&&v>0&&v<=max;
  if(stage==='transcribe'){
   if(!ok(p?.transcriptionUsdPerMinute,0.1))throw fail(503,'pricing_not_configured');
@@ -59,11 +61,21 @@ export function ledgerCaps(env){
 }
 
 // Returns reserve(stage,{model,body}) for openAIRequest's per-attempt hook.
-export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{}}){
+// openAIRequest calls it before EVERY attempt, retries included, so each
+// check below runs immediately before each provider attempt:
+//  - the committed approval is still unexpired (Codex #99 finding 3);
+//  - the model about to be called is the model the approval names for that
+//    stage, and its price is the APPROVED positive price (Codex #99 finding 4);
+//  - the shared cumulative ledger and the pilot paid budget admit it.
+const STAGE_KEY=Object.freeze({transcribe:'transcribe',moderation:'moderation',tts:'tts',teacher:'teacher'});
+export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,now=()=>Date.now()}){
  return async function reserve(stage,{model,body}={}){
+  if(!approvalLive(approval,now()))throw fail(503,'approval_expired');
+  const key=STAGE_KEY[stage];
+  if(!key||typeof model!=='string'||approval.models?.[key]!==model)throw fail(503,'model_not_approved');
   const caps=ledgerCaps(env);
   if(!caps.cents||!caps.attempts)throw fail(503,'ledger_misconfigured');
-  const micros=stageReservation(stage,{model,body,env});
+  const micros=stageReservation(stage,{model,body,pricing:approval.pricing||{}});
   const rejected=await evalFn(LIMIT_SCRIPT,[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[caps.attempts,VOICE_LEDGER.ttlSeconds,1,caps.cents*10000,VOICE_LEDGER.ttlSeconds,micros]);
   if(rejected)throw fail(429,'trial_ceiling');
   // Shared pilot paid budget (counts and spend), only when it charges.
@@ -74,15 +86,5 @@ export async function ledgerSnapshot(evalFn){
  const v=await evalFn("return {redis.call('GET',KEYS[1]) or '0',redis.call('GET',KEYS[2]) or '0'}",[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[]);
  return Array.isArray(v)&&v.length===2?{attempts:Number(v[0]),usd:Number(v[1])/1e6}:null;
 }
-
-// Shared reservation for the owner-run latency benchmark (realHarness.mjs):
-// the SAME Redis counters as the preview route, so the benchmark and the
-// preview together can never exceed the single cumulative cap.
-export function createSharedBenchReserve({evalFn,capCents=VOICE_LEDGER.maxCentsCeiling}){
- const cents=Math.min(capCents,VOICE_LEDGER.maxCentsCeiling);
- return async function reserve(micros){
-  if(!(Number.isSafeInteger(micros)&&micros>=0))throw fail(503,'unknown_stage');
-  const rejected=await evalFn(LIMIT_SCRIPT,[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[VOICE_LEDGER.maxAttemptsCeiling,VOICE_LEDGER.ttlSeconds,1,cents*10000,VOICE_LEDGER.ttlSeconds,micros]);
-  if(rejected)throw fail(429,'trial_ceiling');
- };
-}
+// The owner-run latency benchmark reserves on these SAME counters through
+// latency/realHarness.mjs createLedger (durable, approval-bound).

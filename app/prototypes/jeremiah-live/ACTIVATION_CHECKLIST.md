@@ -5,7 +5,7 @@ Assignment #81 7385780623, item 4. **Nothing in this file has been done.** No en
 - Config template: `activation/preview.env.template` (no secrets).
 - Offline check: `node scripts/live-voice-activation-check.mjs --env-file <filled copy>`. It evaluates the same functions as the route, prints every blocker, and reports secrets only as set or unset. Exit code 0 means every code lock is open.
 
-Today it reports **NOT READY**: the preview gate is off, the locale is unset, the safety layer has no independent acceptance, the paid approval is not approved, and the configuration is missing.
+Today it reports **NOT READY**: the preview gate is off, the locale is unset, the revised geography-neutral scripts await owner approval of their new wording hash, the safety layer has no independent acceptance, the paid approval is not approved, and the configuration is missing.
 
 ## Locks, in route order (each fails closed)
 
@@ -14,8 +14,8 @@ Today it reports **NOT READY**: the preview gate is off, the locale is unset, th
 | 1 | **Preview gate** → otherwise 404 | Env: `JEREMIAH_LIVE_VOICE_PREVIEW=owner-approved-voice-preview`, and `JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH` equal to the deploying branch. Vercel must report `VERCEL_ENV=preview`. `PILOT_RELEASE_APPROVED` must not be `true`. The pilot hostname is refused. Budget and attempts must be set. | The branch name is the owner's choice |
 | 2 | **Owner only** → otherwise 403 | Basic owner credentials or the owner `verify` session. There is no password-free path. | — |
 | 3 | **Trusted context** | Env `JEREMIAH_LIVE_PREVIEW_LOCALE=US`. The audience is pinned to adult by the server. **Limitation:** this is the owner's declaration that the preview is used in the US by the owner. Nothing checks where the device actually is, and nothing may: browser language, IP-country headers and the request are all spoofable and deliberately ignored. It supports the provisional script approval only, and is not an age or location check for any wider audience. | #81 7385684438 |
-| 4 | **Safety layer** | `SCRIPT_REVIEW` (owner, provisional; done), the corpus manifest pin, and `VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance=true` through a reviewed commit naming the reviewer | Codex per-slice reviews of #96, #97, #99, #100 and #102 with no blocking finding (`REVIEW_COVERAGE.md`) |
-| 5 | **Paid approval**, committed in `voice/paidApproval.mjs` | `approved`, `approvalRef` (`#70`/`#81` comment), `approvedBy:'owner'`, `expiresAt`, `capCents ≤ 300`, `voice:'marin'` with `voiceVerified` and evidence, the teacher model, and `pricing` plus `pricingEvidence` | The owner's comment; the provider pricing page on that date |
+| 4 | **Safety layer** | `SCRIPT_REVIEW` must match the current wording. The provisional owner approval covered the previous wording; the geography-neutral revision (#81 7386018402) needs a new owner record with `wordingSha256 = SCRIPT_REVISION.proposedWordingSha256`, same adult US scope (`CORRECTIONS.md`). Also needed: the corpus manifest pin and `VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance=true` through a reviewed commit naming the reviewer | Codex per-slice reviews of #96, #97, #99, #100 and #102 with no blocking finding (`REVIEW_COVERAGE.md`) |
+| 5 | **Paid approval**, committed in `voice/paidApproval.mjs` | `approved`, `approvalRef` (`#70`/`#81` comment), `approvedBy:'owner'`, `expiresAt`, `capCents ≤ 300`, `voice:'marin'` with `voiceVerified` and evidence. `models` must equal the exact adapter models (`ADAPTER_MODELS`) plus the teacher model. Also required: `pricing` with **positive** prices, plus `pricingEvidence`. The benchmark additionally needs `benchmark.approved:true` and `benchmark.maxTurns`. Expiry is re-checked before every provider attempt | The owner's comment; the provider pricing page on that date |
 | 6 | **Model retirement** (new) | `expiresAt` must be **≤ 2027-01-06T00:00Z** while TTS is `gpt-4o-mini-tts` (`approval-outlives-tts-model`). From that date every session is refused (`tts-model-retired`). | `server/modelRetirement.mjs` (date documentation-cited, unverified) |
 | 7 | **Prices equal** | Env `PILOT_MODEL_PRICING_JSON` entries must **equal** the committed prices for `whisper-1`, `gpt-4o-mini-tts` and the teacher | Same as 5 |
 | 8 | **Server config** | `OPENAI_API_KEY` (a separate OpenAI project with a hard project budget), `JEREMIAH_OPENAI_MODEL_FAST`, `PILOT_SESSION_SECRET` (≥ 32 chars), and the voice `marin` | — |
@@ -35,7 +35,9 @@ Today it reports **NOT READY**: the preview gate is off, the locale is unset, th
 1. **Instant, every instance, no deploy:** exhaust the shared ledger. In the Upstash console for the pilot database, run `SET {jeremiah-pilot-v1}:live-voice:ledger:v1:attempts 1500`. Every later reservation (preview, benchmark, streaming STT) fails with 429 before any provider call. The pilot keys are untouched. Undo by setting it back to the previous value.
 2. **Revoke the OpenAI key** for the separate preview project, in the OpenAI dashboard. Every call fails, and the route's fail-closed paths serve captions or 503.
 3. **Close the gate:** delete `JEREMIAH_LIVE_VOICE_PREVIEW` from the preview environment and redeploy. The route then answers 404.
-4. **Let it expire:** the approval stops every paid call after `expiresAt`, and in any case at the model retirement date.
+4. **Let it expire:** the approval stops every paid call after `expiresAt`, checked before each provider attempt, and in any case at the model retirement date.
+
+The voice-rejection marker (`{jeremiah-pilot-v1}:live-voice:ledger:v1:voice-rejected:marin`) is read before readiness and before every TTS attempt on every instance. If Redis cannot be read, the route fails closed with `voice-rejection-unverified`. Clearing a marker is a deliberate owner action: delete the key, and only after the cause is understood.
 
 The live pilot is never affected by any of these. The preview route refuses production and the pilot hostname.
 
