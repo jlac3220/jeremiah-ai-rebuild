@@ -1,0 +1,61 @@
+name: Agent workflow failure receipt
+on:
+  workflow_run:
+    types: [completed]
+permissions:
+  actions: read
+  issues: write
+concurrency:
+  group: agent-failure-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+  cancel-in-progress: false
+jobs:
+  report:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' ||
+      github.event.workflow_run.conclusion == 'timed_out' ||
+      github.event.workflow_run.conclusion == 'startup_failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Post a timestamped failure receipt to issue 69
+        shell: bash
+        run: |
+          set -euo pipefail
+          workflow_path="$(jq -r '.workflow_run.path | split("@")[0]' "$GITHUB_EVENT_PATH")"
+          workflow_name="$(jq -r '.workflow_run.name' "$GITHUB_EVENT_PATH")"
+          case "$workflow_path" in
+            .github/workflows/claude*.yml|.github/workflows/claude*.yaml) agent=Claude ;;
+            .github/workflows/gemini-review.yml) agent=Gemini ;;
+            .github/workflows/codex-review.yml|.github/workflows/codex-smoke.yml) agent=Codex ;;
+            *)
+              case "$workflow_name" in
+                Claude*|claude*) agent=Claude ;;
+                *) exit 0 ;;
+              esac
+              ;;
+          esac
+          run_id="$(jq -r '.workflow_run.id' "$GITHUB_EVENT_PATH")"
+          attempt="$(jq -r '.workflow_run.run_attempt' "$GITHUB_EVENT_PATH")"
+          conclusion="$(jq -r '.workflow_run.conclusion' "$GITHUB_EVENT_PATH")"
+          ended="$(jq -r '.workflow_run.updated_at' "$GITHUB_EVENT_PATH")"
+          marker="<!-- agent-failure:$run_id:$attempt -->"
+          existing="$(gh api --paginate "repos/$GH_REPO/issues/69/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
+          if [[ "$existing" == *"$marker"* ]]; then exit 0; fi
+
+          reason='The workflow did not report a confirmed cause.'
+          log_file="$(mktemp)"
+          trap 'rm -f "$log_file"' EXIT
+          if gh run view "$run_id" --attempt "$attempt" --log-failed >"$log_file" 2>/dev/null; then
+            if grep -Eiq 'credit balance is too low|insufficient_quota|billing_hard_limit_reached|credit balance (is )?exhausted' "$log_file"; then
+              reason='Failed-job logs contain a billing or credit-limit error. Check the account used by this workflow.'
+            elif grep -Eiq 'rate_limit_error|rate_limit_exceeded|HTTP 429' "$log_file"; then
+              reason='Failed-job logs contain a rate-limit error.'
+            fi
+          fi
+          printf '[Workflow] %s run %s at %s.\n\n%s\n\n%s/%s/actions/runs/%s/attempts/%s\n\n%s\n' \
+            "$agent" "$conclusion" "$ended" "$reason" "$GITHUB_SERVER_URL" "$GH_REPO" "$run_id" "$attempt" "$marker" \
+            | gh issue comment 69 --body-file -
