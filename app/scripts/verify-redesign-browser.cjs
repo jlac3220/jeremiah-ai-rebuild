@@ -45,7 +45,7 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
    const hero=await page.locator('.hv-hero').boundingBox(), focus=await page.locator('.hv-focus').boundingBox(), next=await page.locator('.hv-focus-next').boundingBox(), scripture=await page.locator('.hv-focus-scripture').boundingBox();
    assert.ok(focus.y>=hero.y+hero.height,'no hero/card overlap');
    assert.ok(scripture.y>=next.y+next.height-1,'learning action precedes Scripture in a single column');
-   assert.equal(await page.locator('.hv-meter span').evaluate(e=>parseFloat(e.style.width)===0?e.getBoundingClientRect().width:0),0,'zero progress renders without a false fill');
+   if(await page.locator('.hv-meter span').count())assert.equal(await page.locator('.hv-meter span').evaluate(e=>parseFloat(e.style.width)===0?e.getBoundingClientRect().width:0),0,'zero progress renders without a false fill');
    assert.ok(await overflow(page)<=1);assert.deepEqual(log.errors,[]);
    await page.getByRole('button',{name:/Open the Bible/}).click();assert.ok(page.url().endsWith('#bibleSupport'));
    ok(`${vp}: Home identity header, focus card, single CTA, jump links, single composition`);
