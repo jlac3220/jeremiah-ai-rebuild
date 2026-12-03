@@ -14,7 +14,7 @@ import {createApprovedCorpus,CorpusManifestError} from './safety/approvedCorpus.
 import {LIVE_CORPUS_MANIFEST} from './safety/liveCorpusManifest.mjs';
 import {classifyInput} from './safety/inputClassifier.mjs';
 import {validateTeachingAnswer} from './safety/outputValidator.mjs';
-import {SCRIPTS,SCRIPT_REVIEW,scriptsReviewed,safetyScriptFor,FIXED_TEXTS} from './safety/scripts.mjs';
+import {SCRIPTS,SCRIPT_REVIEW,scriptsReviewed,scriptsWordingSha256,safetyScriptFor,FIXED_TEXTS} from './safety/scripts.mjs';
 import {createTurnAuthorizer} from './safety/turnAuthorizer.mjs';
 import {createSpeechChannel} from './safety/speechChannel.mjs';
 import {createLiveSafety} from './safety/liveSafety.mjs';
@@ -41,18 +41,39 @@ function rig({audience='adult',answer=SHEMA_ANSWER,generate,moderate=CLEAR,corpu
 const said=d=>d.speech?.text;
 
 // ---------------- shipped state stays closed ----------------
-test('shipped state: scripts unreviewed, no independent acceptance, provider cannot pre-authorize audio',()=>{
- assert.equal(SCRIPT_REVIEW.reviewed,false);assert.equal(scriptsReviewed(),false);
+test('shipped state: scripts owner-approved (adult, provisional), no independent acceptance, provider cannot pre-authorize audio',()=>{
+ assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(),true);
  const s=createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR});
  assert.equal(s.accepted,false);
- assert.deepEqual([...s.blockers],['safety-scripts-unreviewed','no-independent-safety-acceptance']);
- assert.deepEqual([...createLiveSafety({}).blockers],['safety-scripts-unreviewed','no-independent-safety-acceptance','no-pinned-corpus','no-teacher','no-moderation']);
+ assert.deepEqual([...s.blockers],['no-independent-safety-acceptance']);
+ assert.deepEqual([...createLiveSafety({}).blockers],['no-independent-safety-acceptance','no-pinned-corpus','no-teacher','no-moderation']);
+ assert.deepEqual([...createLiveSafety({review:null}).blockers].slice(0,1),['safety-scripts-unreviewed']);
  assert.equal(LIVE_PROTOCOL.prePlaybackAuthorization,false);
  assert.ok(LIVE_PROTOCOL.unverified.some(x=>/BEFORE it plays/.test(x)));
  // A fake review without a reviewer name is not a review.
  assert.equal(scriptsReviewed({reviewed:true}),false);
  assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:{independentSafetyAcceptance:true}}).accepted,false);
  assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE}).accepted,true);
+});
+
+// Owner approval #81 7384674134: bound to the exact wording and to adults.
+test('owner script approval: recorded reference and scope, bound to exact wording and adult audience',()=>{
+ assert.equal(SCRIPT_REVIEW.reviewedBy,'owner');assert.equal(SCRIPT_REVIEW.provisional,true);
+ assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7384674134$/);
+ assert.deepEqual([...SCRIPT_REVIEW.audiences],['adult']);assert.equal(SCRIPT_REVIEW.locale,'US');
+ for(const x of ['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
+ assert.equal(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256());
+ // Not approved for minors.
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor'}),false);
+ // Any wording change voids the approval.
+ const edited={...SCRIPTS,redirect:{...SCRIPTS.redirect,text:SCRIPTS.redirect.text+' '}};
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:edited}),false);
+ const {goodbye,...removed}=SCRIPTS;assert.ok(goodbye);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:removed}),false);
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,reviewedBy:''}),false);
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,audiences:undefined}),false);
+ // The approval alone never accepts the safety layer: independent acceptance is still required.
+ assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR}).accepted,false);
 });
 
 // ---------------- corpus: server-pinned, published only ----------------

@@ -129,12 +129,14 @@ test('route: non-owner gets 403 and nothing runs',async()=>{
 });
 
 // ---------------- release locks ----------------
-test('shipped state: unreviewed scripts and no independent acceptance refuse every session, with zero provider calls',async()=>{
- assert.equal(SCRIPT_REVIEW.reviewed,false);assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);
+test('shipped state: owner-approved scripts but no independent acceptance or paid approval refuse every session, with zero provider calls',async()=>{
+ assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);
  const r=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE});
  const s=await r.call({method:'GET',action:'status'});
  assert.equal(s.status,200);assert.equal(s.json.available,false);
- assert.ok(s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
+ assert.ok(!s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
+ const u=rig({review:{reviewed:false},acceptance:VOICE_SAFETY_ACCEPTANCE});
+ assert.ok((await u.call({method:'GET',action:'status'})).json.blockers.includes('safety-scripts-unreviewed'));
  assert.equal(VOICE_PAID_APPROVAL.approved,false);assert.equal(VOICE_PAID_APPROVAL.voiceVerified,false);
  const p=rig({paidApproval:VOICE_PAID_APPROVAL});assert.ok((await p.call({method:'GET',action:'status'})).json.blockers.includes('paid-not-approved'));
  assert.equal((await p.call({action:'open'})).status,503);assert.equal(p.prov.calls.length,0);

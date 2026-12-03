@@ -2,13 +2,14 @@
 // reports `accepted` so the broker/host MECHANICS tests (budget, sideband,
 // termination) can run past the safety lock. The review and acceptance
 // records below are fake and say so; nothing outside a test imports this
-// file, and the shipped scripts.mjs review status stays false.
+// file, and the shipped scripts.mjs review is the owner's own record.
 import {CURRICULUM_STUDIES} from '../../../src/core/classroom/content/curriculumContent.js';
 import {createApprovedCorpus} from './approvedCorpus.mjs';
 import {LIVE_CORPUS_MANIFEST} from './liveCorpusManifest.mjs';
 import {createLiveSafety} from './liveSafety.mjs';
+import {scriptsWordingSha256} from './scripts.mjs';
 
-export const TEST_REVIEW=Object.freeze({reviewed:true,reviewedBy:'TEST-DOUBLE-NOT-A-REVIEW'});
+export const TEST_REVIEW=Object.freeze({reviewed:true,reviewedBy:'TEST-DOUBLE-NOT-A-REVIEW',audiences:['adult'],wordingSha256:scriptsWordingSha256()});
 export const TEST_ACCEPTANCE=Object.freeze({independentSafetyAcceptance:true,reviewer:'TEST-DOUBLE-NOT-AN-ACCEPTANCE'});
 export const SHEMA_ANSWER='There is one God. Deuteronomy 6:4 says, “Hear, O Israel: The LORD our God is one LORD.”';
 export const liveCorpus=()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
