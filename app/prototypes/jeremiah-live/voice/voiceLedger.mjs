@@ -72,22 +72,37 @@ const STAGE_KEY=Object.freeze({transcribe:'transcribe',moderation:'moderation',t
 //    gate, e.g. the durable voice-rejection read), expiry is checked AGAIN,
 //    synchronously, so nothing asynchronous runs between that last check and
 //    the provider send in openAIRequest (Codex #104 7387216202 finding 1).
-export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,now=()=>Date.now(),preSend=null}){
- return async function reserve(stage,{model,body}={}){
+//  - TTS (Codex #105 7388161206 findings 2 and 4): the shared-ledger charge
+//    is made by `speechReserve` (durableState.reserveSpeech, injected by the
+//    route), which in ONE atomic step refuses a rejected or locked voice
+//    BEFORE charging, then charges and takes the per-voice synthesis lock.
+//    A TTS reservation without a speech nonce or without speechReserve fails
+//    closed.
+//  - `reserve.beforeSend` is the synchronous expiry check openAIRequest runs
+//    immediately before EVERY fetcher call (Codex #105 finding 1).
+export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,now=()=>Date.now(),preSend=null,speechReserve=null}){
+ const beforeSend=()=>{if(!approvalLive(approval,now()))throw fail(503,'approval_expired');};
+ return Object.assign(async function reserve(stage,{model,body,speech}={}){
   if(!approvalLive(approval,now()))throw fail(503,'approval_expired');
   const key=STAGE_KEY[stage];
   if(!key||typeof model!=='string'||approval.models?.[key]!==model)throw fail(503,'model_not_approved');
   const caps=ledgerCaps(env);
   if(!caps.cents||!caps.attempts)throw fail(503,'ledger_misconfigured');
   const micros=stageReservation(stage,{model,body,pricing:approval.pricing||{}});
-  const rejected=await evalFn(LIMIT_SCRIPT,[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[caps.attempts,VOICE_LEDGER.ttlSeconds,1,caps.cents*10000,VOICE_LEDGER.ttlSeconds,micros]);
-  if(rejected)throw fail(429,'trial_ceiling');
+  if(stage==='tts'){
+   if(typeof speechReserve!=='function'||!speech?.nonce||!speech?.voice)throw fail(503,'speech_lock_missing');
+   await speechReserve({voice:speech.voice,nonce:speech.nonce,attemptCap:caps.attempts,microsCap:caps.cents*10000,micros,now:now()});
+   speech.onLocked?.();
+  }else{
+   const rejected=await evalFn(LIMIT_SCRIPT,[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[caps.attempts,VOICE_LEDGER.ttlSeconds,1,caps.cents*10000,VOICE_LEDGER.ttlSeconds,micros]);
+   if(rejected)throw fail(429,'trial_ceiling');
+  }
   // Shared pilot paid budget (counts and spend), only when it charges.
   if(micros>0)await pilotReserve({costMicros:micros});
   if(preSend)await preSend(stage);
   // Final synchronous gate: the approval may have expired during any await above.
   if(!approvalLive(approval,now()))throw fail(503,'approval_expired');
- };
+ },{beforeSend});
 }
 export async function ledgerSnapshot(evalFn){
  const v=await evalFn("return {redis.call('GET',KEYS[1]) or '0',redis.call('GET',KEYS[2]) or '0'}",[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[]);

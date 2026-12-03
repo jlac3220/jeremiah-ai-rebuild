@@ -37,7 +37,7 @@ Today it reports **NOT READY**: the preview gate is off, the locale is unset, th
 3. **Close the gate:** delete `JEREMIAH_LIVE_VOICE_PREVIEW` from the preview environment and redeploy. The route then answers 404.
 4. **Let it expire:** the approval stops every paid call after `expiresAt`, checked before each provider attempt, and in any case at the model retirement date.
 
-The voice-rejection marker (`{jeremiah-pilot-v1}:live-voice:ledger:v1:voice-rejected:marin`) is read before readiness and before every TTS attempt on every instance. If Redis cannot be read, the route fails closed with `voice-rejection-unverified`. Clearing a marker is a deliberate owner action: delete the key, and only after the cause is understood.
+The voice-rejection marker (`{jeremiah-pilot-v1}:live-voice:ledger:v1:voice-rejected:marin`) is read before readiness and before every TTS attempt on every instance. If Redis cannot be read, the route fails closed with `voice-rejection-unverified`. Clearing a marker is a deliberate owner action: delete the key, and only after the cause is understood. The per-voice speech lock (`…:speech-lock:marin`, Codex #105) is checked atomically with every TTS charge. An unconfirmed lock blocks every instance until the owner recovers it (VOICE_PREVIEW.md, "Speech synthesis lock and owner recovery").
 
 The live pilot is never affected by any of these. The preview route refuses production and the pilot hostname.
 

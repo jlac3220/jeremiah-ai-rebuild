@@ -39,7 +39,7 @@
 import {MOD_CATEGORIES_MAP,TEACHER_SCHEMA,teacherInstructions} from './realShapes.mjs';
 import {VOICE_PAID_APPROVAL,SHARED_CAP_CENTS,TTS_VOICES,ADAPTER_MODELS,approvalIdentity,approvalLive,approvedPrice} from '../voice/paidApproval.mjs';
 import {VOICE_LEDGER,VOICE_BOUNDS} from '../voice/voiceLedger.mjs';
-import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD,readVoiceRejected,writeVoiceRejected} from '../voice/durableState.mjs';
+import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD,reserveSpeech,finishSpeech,newSpeechNonce,classifySpeechFailure,speechFailureFacts} from '../voice/durableState.mjs';
 import {mapModeration} from '../voice/voiceAdapters.mjs';
 import {LIMIT_SCRIPT} from '../../../server/pilotSecurity.mjs';
 import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
@@ -94,6 +94,7 @@ export function authorizePaidBench({approval=VOICE_PAID_APPROVAL,env=process.env
 }
 
 const PAID_STAGES=new Set(['stt','teacher','tts','fixture','prerender']);
+const SPEECH_BLOCKER=Object.freeze({tts_voice_rejected:'voice-rejected',voice_synthesis_busy:'voice-synthesis-busy',voice_lock_unconfirmed:'voice-lock-unconfirmed',trial_ceiling:'shared-cap-reached',speech_lock_missing:'speech-lock-missing',voice_rejection_unverified:'voice-rejection-unverified',voice_outcome_unconfirmed:'speech-outcome-unconfirmed',voice_rejection_unpersisted:'voice-rejection-unpersisted',voice_lock_unpersisted:'voice-lock-unpersisted'});
 const SPEECH_STAGES=new Set(['tts','fixture','prerender']);
 // Durable shared ledger, bound to the approval identity.
 export function createLedger({approval,approvalId,evalFn,now=()=>Date.now()}){
@@ -114,19 +115,31 @@ export function createLedger({approval,approvalId,evalFn,now=()=>Date.now()}){
    if(rejected)throw new PaidBenchRefused(['shared-cap-reached']);
    reservedMicros+=micros;calls++;
   },
-  // Durable global voice-rejection lock (Codex #104 7387216202 finding 3):
-  // read before EVERY synthesis request (benchmark speech, fixtures and
-  // prerender), shared with the preview. Rejected or unreadable: refuse.
-  async voiceGate(voice){
-   const m=await readVoiceRejected(evalFn,voice);
-   if(m==='rejected'){tripped='voice-rejected';throw new PaidBenchRefused([tripped]);}
-   if(m!=='clear')throw new PaidBenchRefused(['voice-rejection-unverified']);
+  // Every SYNTHESIS request (benchmark speech, fixtures, prerender) goes
+  // through the durable per-voice lock shared with the preview (Codex #105
+  // 7388161206 findings 2 and 4): ONE atomic step refuses a rejected or
+  // locked voice BEFORE anything is charged, then charges the shared ledger
+  // and takes the lock. Replaces reserve() for speech.
+  async reserveSpeech(micros,what,voice,nonce){
+   live();
+   if(!Number.isSafeInteger(micros)||micros<=0)throw new PaidBenchRefused(['unpriced-call:'+what]);
+   try{await reserveSpeech(evalFn,{voice,nonce,attemptCap:VOICE_LEDGER.maxAttemptsCeiling,microsCap:capCents*10000,micros,now:now()});}
+   catch(e){
+    const b=SPEECH_BLOCKER[e?.code]||'voice-rejection-unverified';
+    if(b==='voice-rejected')tripped=b;
+    throw new PaidBenchRefused([b]);
+   }
+   reservedMicros+=micros;calls++;
   },
-  // A provider rejection of the configured voice/model locks the voice for
-  // the preview and every later run, exactly like the preview route.
-  async recordVoiceRejected(voice){
-   tripped='voice-rejected';
-   try{await writeVoiceRejected(evalFn,voice);}catch{/* local trip still stops this run */}
+  // After the provider answered (or failed). A verified voice/model
+  // rejection records the marker and releases the lock atomically. An
+  // outcome that cannot be CONFIRMED (finish write failed, or an
+  // unclassifiable 4xx) stops this run with a distinct blocker and leaves
+  // the lock held for every instance until the owner recovers it.
+  async finishSpeech(voice,nonce,outcome){
+   try{await finishSpeech(evalFn,{voice,nonce,outcome});}
+   catch(e){tripped=SPEECH_BLOCKER[e?.code]||'voice-lock-unpersisted';throw new PaidBenchRefused([tripped]);}
+   if(outcome==='rejected')tripped='voice-rejected';
   },
   // Immediately before the request leaves (after every awaited step).
   beforeSend:live,
@@ -177,17 +190,25 @@ export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=
  const cleared=new Set();
  async function call(path,init,micros,what){
   const speech=SPEECH_STAGES.has(what);
-  await ledger.reserve(micros,what);
-  if(speech)await ledger.voiceGate(a.voice);
-  ledger.beforeSend();
-  const res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})}});
-  if(!res.ok){
-   // Same mapping as the preview speaker: a 4xx other than auth, permission
-   // or rate limit rejects the configured voice/model and locks it durably.
-   if(speech&&res.status>=400&&res.status<500&&![401,403,429].includes(res.status))await ledger.recordVoiceRejected(a.voice);
-   throw Object.assign(new Error(what+' failed: HTTP '+res.status),{code:'provider-'+res.status});
+  if(!speech){
+   await ledger.reserve(micros,what);
+   ledger.beforeSend();
+   const res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})}});
+   if(!res.ok)throw Object.assign(new Error(what+' failed: HTTP '+res.status),{code:'provider-'+res.status});
+   return res;
   }
-  return res;
+  // Speech: marker + lock checked BEFORE the charge (atomic), finish after.
+  const nonce=newSpeechNonce();
+  await ledger.reserveSpeech(micros,what,a.voice,nonce);
+  let res;
+  try{ledger.beforeSend();res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})}});}
+  catch(e){await ledger.finishSpeech(a.voice,nonce,'failed');throw e;}   // no provider answer: nothing was rejected
+  if(res.ok){await ledger.finishSpeech(a.voice,nonce,'accepted');return res;}
+  // Only a rejection that NAMES the voice or model is global (Codex #105
+  // finding 3): a request/format error (e.g. the fixture's WAV format) is not.
+  const outcome=classifySpeechFailure(await speechFailureFacts(res));
+  await ledger.finishSpeech(a.voice,nonce,outcome);                   // throws if unconfirmed/unpersisted
+  throw Object.assign(new Error(what+' failed: HTTP '+res.status),{code:'provider-'+res.status,voiceRejected:outcome==='rejected'});
  }
  async function synth(text,{format='pcm',firstChunkOnly=true,what='tts'}={}){
   const res=await call('/audio/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:a.models.tts,voice:a.voice,input:text,response_format:format})},bounds.tts(text),what);

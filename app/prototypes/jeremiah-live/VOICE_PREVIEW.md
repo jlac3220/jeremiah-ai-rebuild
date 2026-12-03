@@ -49,10 +49,28 @@ browser: MSE / ManagedMediaSource starts playback on the first approved bytes (f
 - **Compatibility is NOT verified.**
   - The build sandbox cannot reach the provider's documentation.
   - `voiceVerified` stays false, and that blocks paid calls, until someone records evidence from the current provider docs, or from the first approved call, in the approval record.
-- **If the provider rejects the voice at runtime** (HTTP 400 or 404 on speech):
+- **If the provider rejects the voice at runtime** (a 4xx whose error names `voice` or `model`, or `model_not_found`; Codex #105):
   - that turn keeps its approved captions with no audio;
-  - a `voice-rejected` flag is written to Redis;
+  - a `voice-rejected` flag is written to Redis atomically with the lock release;
   - every instance then refuses further turns with `voice-rejected`. No other voice is tried and no more spend is made.
+  - Other request errors, such as `response_format`, `input`, 401, 429 or 5xx, do **not** disable the voice.
+
+## Speech synthesis lock and owner recovery (Codex #105)
+
+- **One lock per voice:** every TTS request (preview and benchmark) holds `{jeremiah-pilot-v1}:live-voice:ledger:v1:speech-lock:marin` from the atomic reservation until the provider answers. The key has no TTL.
+- **If the outcome cannot be confirmed,** the lock is left in place: the finish write failed, the process crashed mid-request, or a 4xx could not be classified. Every instance then refuses synthesis:
+  - `voice_synthesis_busy` for the first 10 minutes;
+  - then the `voice-lock-unconfirmed` readiness blocker.
+- **Owner recovery (manual, deliberate):**
+  1. Call `GET ?action=status` (owner-only). Read `speechLock.state` and `speechLock.value`.
+  2. Check the provider dashboard or logs for that time.
+     - If the voice **was** rejected, leave the lock and set the marker: `SET {jeremiah-pilot-v1}:live-voice:ledger:v1:voice-rejected:marin 1`.
+     - Otherwise run `ownerRecoverSpeechLock(evalFn,'marin',{expectedValue:<value>})`. This is a compare-and-delete on the exact value, so a newer lock is never removed. The same compare-and-delete can be done in the Upstash console. No route performs recovery.
+- **Limits:**
+  - Synthesis is serialised per voice.
+  - A Redis outage refuses all synthesis.
+  - A failover that loses the latest write is not covered; the provider project budget is the external backstop.
+  - See CORRECTIONS.md, residual limitation 9.
 
 ## Locks: every one must open
 

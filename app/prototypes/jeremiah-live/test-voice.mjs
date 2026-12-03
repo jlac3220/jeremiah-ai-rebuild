@@ -23,6 +23,7 @@ import {mapModeration,TEACHER_INSTRUCTIONS} from './voice/voiceAdapters.mjs';
 import {VOICE_STAGES} from './voice/stageClock.mjs';
 import {openSession} from './voice/sessionToken.mjs';
 import * as DS from './voice/durableState.mjs';
+import {speechLockTwin} from './testSpeechLockTwin.mjs';
 import {mp4AudioBound} from './voice/audioBound.mjs';
 import {createVoicePreviewClient,latencySummary} from '../../src/features/live/voicePreviewClient.js';
 import {isLiveVoiceRoute} from '../../src/features/live/liveRoute.js';
@@ -89,6 +90,7 @@ function redis(){
   if(script===DS.SESSION_RELEASE){if(kv.has(keys[0])&&Number(kv.get(keys[0]))===Number(args[0])){kv.set(keys[0],String(args[1]));return 1;}return 0;}
   if(script===DS.MARKER_SET){kv.set(keys[0],String(args[0]));return 1;}
   if(script===DS.MARKER_GET)return kv.has(keys[0])?kv.get(keys[0]):null;
+  {const t=speechLockTwin(kv,script,keys,args);if(t!==undefined)return t;}
   return keys.map(k=>String(kv.get(k)||0));
  }};
  return o;
@@ -99,7 +101,7 @@ import {MODERATION_THRESHOLDS} from './voice/voiceAdapters.mjs';
 const MOD=(scores={},flags={},flagged=false)=>({flagged,categories:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,flags[k]===true])),category_scores:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,scores[k]??0]))});
 // ---- mock OpenAI ----
 const MP3=Buffer.concat([Buffer.from('ID3'),Buffer.alloc(400,7)]);
-function provider({transcript='What does the Shema say?',teacher,moderation,ttsFail=false,ttsReject=false,ttsChunks=1,onCall,transcribeFail=false}={}){
+function provider({transcript='What does the Shema say?',teacher,moderation,ttsFail=false,ttsReject=false,ttsFailure=null,ttsChunks=1,onCall,transcribeFail=false}={}){
  const calls=[];const state={transcript,transcribeFail};
  const ok=(body,extra={})=>({ok:true,status:200,headers:new Headers(extra.headers||{}),json:async()=>body,...extra});
  const fetcher=async(url,opts)=>{
@@ -114,6 +116,8 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
    return ok({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}]});}
   if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model});
    if(ttsFail)return {ok:false,status:500,headers:new Headers(),json:async()=>({})};
+   const tf=typeof ttsFailure==='function'?ttsFailure():ttsFailure;
+   if(tf)return {ok:false,status:tf.status,headers:new Headers(),json:async()=>{if(tf.body===undefined)throw new SyntaxError('not json');return tf.body;}};
    if(ttsReject)return {ok:false,status:400,headers:new Headers(),json:async()=>({error:{code:'invalid_request_error',param:'voice'}})};
    const size=Math.ceil(MP3.length/ttsChunks);const parts=[];for(let i=0;i<MP3.length;i+=size)parts.push(new Uint8Array(MP3.subarray(i,i+size)));
    return ok({},{headers:{'content-type':'audio/mpeg'},body:{getReader:()=>({read:async()=>parts.length?{done:false,value:parts.shift()}:{done:true},cancel:async()=>{}})}});}
@@ -122,10 +126,18 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
  return {fetcher,calls,state};
 }
 
-function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,...p}={}){
+// Direct ledger with the production speech reservation bound to `r`.
+import {randomUUID} from 'node:crypto';
+const ledgerOn=(r,opts={})=>createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,speechReserve:a=>DS.reserveSpeech(r.evalFn,a),...opts});
+const TTS=()=>({model:'gpt-4o-mini-tts',speech:{voice:'marin',nonce:randomUUID()}});
+function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,...p}={}){
  const prov=provider(p);const r=sharedRedis||redis();const pilot=[];
+ // `afterReserve(url)` runs as the LAST step of each attempt's reservation
+ // (after the ledger's own final check), i.e. in the microtask window
+ // between the reservation resolving and openAIRequest calling fetcher.
+ const wrap=o=>afterReserve?{...o,reserve:async(...a)=>{await o.reserve(...a);afterReserve(o.service);}}:o;
  const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus:liveCorpus(),
-  request:(url,options,o)=>openAIRequest(url,options,{...o,sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,paidApproval,now});
+  request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,paidApproval,now});
  async function call({method='POST',action,headers={},body}={}){
   const res={statusCode:0,headers:{},writes:[],setHeader(k,v){this.headers[k]=v;},write(b){this.writes.push(b);return true;},end(b){if(b!==undefined)this.body=b;this.ended=true;}};
   const req={method,url:'/api/jeremiah/live-voice?action='+action,headers:{host:'jv-abc.vercel.app',...headers},body};
@@ -535,10 +547,12 @@ test('Codex #99 F2: the durable voice-rejection marker is read before readiness 
  const b=rig({sharedRedis:shared});
  const st=await b.call({method:'GET',action:'status'});assert.ok(st.json.blockers.includes('voice-rejected'));
  assert.equal((await b.call({action:'open'})).status,503);assert.equal(b.prov.calls.length,0,'no paid call on the other instance');
- // Marker set between readiness and the TTS attempt: the TTS attempt itself refuses.
+ // Marker set between readiness and the TTS attempt: the TTS attempt itself
+ // refuses (the marker is now read INSIDE the atomic speech reservation,
+ // Codex #105 F4).
  const s2=redis();const c=rig({sharedRedis:s2});await c.open();
  let armed=true;
- s2.hook=async(script,keys)=>{if(armed&&script===DS.MARKER_GET&&c.prov.calls.some(x=>x.kind==='teacher')){armed=false;s2.kv.set(keys[0],'1');}};
+ s2.hook=async(script,keys)=>{if(armed&&script===DS.SPEECH_RESERVE&&c.prov.calls.some(x=>x.kind==='teacher')){armed=false;s2.kv.set(keys[2],'1');}};
  const r=await c.say('What does the Shema say?');
  assert.equal(r.json.decision,'teach');assert.equal(r.json.audio,null);assert.equal(r.json.timing.ttsError,'tts_voice_rejected');
  assert.equal(c.prov.calls.filter(x=>x.kind==='tts').length,1,'only the opening notice was synthesized');
@@ -558,9 +572,9 @@ test('Codex #99 F3: approval expiry is checked before EVERY provider attempt, mi
  assert.deepEqual(r.prov.calls.slice(-1).map(c=>c.kind),['transcribe'],'nothing after the expired attempt');
  assert.equal(x.json.audio,null);
  // Direct: the per-attempt reservation refuses once expired, whatever readiness said earlier.
- let t2=exp-1;const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>t2});
- await reserve('tts',{model:'gpt-4o-mini-tts'});t2=exp;
- await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');
+ let t2=exp-1;const reserve=ledgerOn(redis(),{now:()=>t2});
+ await reserve('tts',TTS());t2=exp;
+ await assert.rejects(reserve('tts',TTS()),e=>e.code==='approval_expired');
 });
 // Codex #104 7387216202 finding 1: expiry can pass during the awaited
 // reservations; it is re-checked synchronously after every await, so the
@@ -569,19 +583,19 @@ test('Codex #104 F1: approval expiring during the shared-ledger, pilot-budget or
  const exp=Date.parse(TEST_PAID_APPROVAL.expiresAt);
  const LIMIT=LIMIT_SCRIPT;
  // (a) Expires while the shared Redis reservation is in flight.
- {let t=exp-1;const r=redis();r.hook=async s=>{if(s===LIMIT)t=exp;return undefined;};
-  const reserve=createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,now:()=>t});
-  await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');}
+ {let t=exp-1;const r=redis();r.hook=async s=>{if(s===DS.SPEECH_RESERVE)t=exp;return undefined;};
+  const reserve=ledgerOn(r,{now:()=>t});
+  await assert.rejects(reserve('tts',TTS()),e=>e.code==='approval_expired');}
  // (b) Expires while the pilot paid-budget reservation is in flight.
- {let t=exp-1;const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>t,pilotReserve:async()=>{t=exp+5;}});
-  await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');}
+ {let t=exp-1;const reserve=ledgerOn(redis(),{now:()=>t,pilotReserve:async()=>{t=exp+5;}});
+  await assert.rejects(reserve('tts',TTS()),e=>e.code==='approval_expired');}
  // (c) Expires during the durable voice-rejection read (the preSend gate).
- {let t=exp-1;const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>t,preSend:async()=>{t=exp;}});
-  await assert.rejects(reserve('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='approval_expired');}
+ {let t=exp-1;const reserve=ledgerOn(redis(),{now:()=>t,preSend:async()=>{t=exp;}});
+  await assert.rejects(reserve('tts',TTS()),e=>e.code==='approval_expired');}
  // End to end through the route: expiry lands inside the TTS reservation; no TTS request is sent.
  let t=exp-60_000;const r=rig({now:()=>t});await r.open();
  const before=r.prov.calls.length;let armed=false;
- r.redis.hook=async(s,keys)=>{if(armed&&s===LIMIT)t=exp+1;return undefined;};
+ r.redis.hook=async(s,keys)=>{if(armed&&(s===LIMIT||s===DS.SPEECH_RESERVE))t=exp+1;return undefined;};
  r.prov.state.transcript='What does the Shema say?';
  armed=true;const x=await r.say('What does the Shema say?');
  assert.ok([200,503].includes(x.status),String(x.status));assert.notEqual(x.json.decision,'answer');assert.equal(x.json.audio??null,null);
@@ -596,7 +610,7 @@ test('Codex #99 F4: approval and prices are bound to the EXACT models the adapte
  has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1'},pricing:{...PRICING,'tts-1':{maxAuthoredClipUsd:0.05}}},'model-not-approved:tts');
  // ... and the per-attempt reservation refuses any model the approval does not name for that stage.
  const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>NOW});
- await assert.rejects(reserve('tts',{model:'tts-1'}),e=>e.code==='model_not_approved');
+ await assert.rejects(reserve('tts',{...TTS(),model:'tts-1'}),e=>e.code==='model_not_approved');
  await assert.rejects(reserve('transcribe',{model:'gpt-4o-mini-tts'}),e=>e.code==='model_not_approved');
  await assert.rejects(reserve('teacher',{model:'other-model',body:'{}'}),e=>e.code==='model_not_approved');
  // Zero prices refuse at readiness and at reservation.
@@ -687,6 +701,124 @@ test('MEASUREMENT (mock providers, server pipeline overhead only)',async()=>{
  for(const kind of ['teach','redirect']){const xs=sample.filter(x=>x.d===kind).map(x=>x.ms);
   console.log(`  mock ${kind}: n=${xs.length} p50=${pct(xs,50).toFixed(2)}ms p90=${pct(xs,90).toFixed(2)}ms p95=${pct(xs,95).toFixed(2)}ms (endpoint→responseReady, instant mock providers)`);}
  assert.ok(sample.every(x=>x.ms<1000));
+});
+
+// ---------------------------------------------------------------------------
+// Codex #105 7388161206 corrections (assignment #81 7388195122).
+// ---------------------------------------------------------------------------
+test('Codex #105 F1: expiry is re-checked synchronously at the fetcher call, after every await, on every attempt and retry',async()=>{
+ const exp=Date.parse(TEST_PAID_APPROVAL.expiresAt);
+ // (a) Microtask boundary in openAIRequest itself: the reservation (ledger
+ // final check included) passes, then expiry lands in a microtask queued
+ // before openAIRequest resumes. beforeSend refuses; fetcher never runs.
+ {let t=exp-1,sent=0;const ledger=ledgerOn(redis(),{now:()=>t});
+  await assert.rejects(openAIRequest('https://api.openai.com/v1/audio/speech',{body:'{}'},{service:'t',beforeSend:ledger.beforeSend,
+   reserve:async()=>{await ledger('tts',TTS());queueMicrotask(()=>{t=exp;});},fetcher:async()=>{sent++;return new Response('');}}),e=>e.code==='approval_expired');
+  assert.equal(sent,0,'no request after the microtask boundary');}
+ // (b) Retry: attempt 1 gets a 502, expiry lands after the RETRY's reservation: no second send.
+ {let t=exp-1,sent=0;const ledger=ledgerOn(redis(),{now:()=>t});let n=0;
+  await assert.rejects(openAIRequest('https://api.openai.com/v1/responses',{body:'{}'},{service:'t',sleep:async()=>{},beforeSend:ledger.beforeSend,
+   reserve:async()=>{await ledger('teacher',{model:'teacher-model',body:'{}'});if(++n===2)queueMicrotask(()=>{t=exp+1;});},
+   fetcher:async()=>{sent++;return new Response('',{status:502});}}),e=>e.code==='approval_expired');
+  assert.equal(sent,1,'only the first attempt was sent');}
+ // (c) Without beforeSend (every production caller) behaviour is unchanged.
+ {let sent=0;await openAIRequest('https://api.openai.com/v1/responses',{body:'{}'},{service:'t',reserve:async()=>{},fetcher:async()=>{sent++;return new Response('{}');}});assert.equal(sent,1);}
+ // (d) Every Live adapter passes the hook: expiry in the microtask window after
+ // ANY stage's reservation stops that stage's request (route end to end).
+ for(const stage of ['live-voice-transcribe','live-voice-moderation','live-voice-teacher','live-voice-tts']){
+  let t=exp-60_000;const r=rig({now:()=>t,afterReserve:svc=>{if(svc===stage&&t<exp)queueMicrotask(()=>{t=exp;});}});
+  if(stage==='live-voice-tts'){const o=await r.open();assert.equal(o.json.audio,null,stage);assert.equal(o.json.timing.ttsError,'approval_expired');assert.equal(r.prov.calls.filter(c=>c.kind==='tts').length,0,stage);continue;}
+  await r.open();const before=r.prov.calls.length;
+  const x=await r.say('What does the Shema say?');
+  const kind={'live-voice-transcribe':'transcribe','live-voice-moderation':'moderation','live-voice-teacher':'teacher'}[stage];
+  assert.equal(r.prov.calls.slice(before).filter(c=>c.kind===kind).length,0,stage+': no request after expiry');
+  assert.equal(r.prov.calls.slice(before).filter(c=>c.kind==='tts').length,0,stage+': nothing spoken after expiry');
+  assert.notEqual(x.json.decision,'teach',stage);
+ }
+});
+test('Codex #105 F2: a failed durable rejection write blocks every fresh instance until explicit owner recovery',async()=>{
+ const shared=redis();let t=NOW;
+ const lockKey=DS.DURABLE_KEYS.speechLock('marin'),markerKey=DS.DURABLE_KEYS.voiceRejected('marin');
+ // Instance A: provider rejects the voice; the atomic finish write FAILS.
+ shared.hook=async s=>{if(s===DS.SPEECH_FINISH)throw new Error('redis down');};
+ const a=rig({sharedRedis:shared,now:()=>t,ttsReject:true});
+ const o=await a.open();
+ assert.equal(o.json.timing.ttsError,'voice_rejection_unpersisted','the persistence failure is surfaced, not the provider error');
+ assert.equal(shared.kv.has(markerKey),false);assert.ok(shared.kv.has(lockKey),'the lock stays held');
+ shared.hook=null;
+ assert.ok((await a.call({method:'GET',action:'status'})).json.blockers.includes('voice-rejection-unpersisted'),'instance A halts');
+ // Fresh instance B (never saw the rejection; marker absent): no synthesis request.
+ const b=rig({sharedRedis:shared,now:()=>t});
+ const ob=await b.open();assert.equal(ob.json.timing.ttsError,'voice_synthesis_busy');
+ assert.equal(b.prov.calls.filter(c=>c.kind==='tts').length,0,'fresh instance sends no synthesis');
+ // Once stale, readiness itself blocks every instance.
+ t=NOW+DS.SPEECH_LOCK_STALE_MS+1;
+ const st=await b.call({method:'GET',action:'status'});
+ assert.ok(st.json.blockers.includes('voice-lock-unconfirmed'));assert.equal(st.json.speechLock.state,'unconfirmed');
+ assert.equal((await b.call({action:'open'})).status,503);
+ // Owner recovery: compare-and-delete on the exact value seen; a wrong value removes nothing.
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:'someone-else|1'}),false);
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:st.json.speechLock.value}),true);
+ const c=rig({sharedRedis:shared,now:()=>t});const oc=await c.open();
+ assert.equal(oc.status,200);assert.ok(oc.json.audio,'recovered: synthesis resumes on a fresh instance');
+ // A crash between send and finish (lock taken, never finished) behaves the same.
+ const s2=redis();await DS.reserveSpeech(s2.evalFn,{voice:'marin',nonce:randomUUID(),attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
+ const d=rig({sharedRedis:s2});const od=await d.open();assert.equal(od.json.timing.ttsError,'voice_synthesis_busy');assert.equal(d.prov.calls.filter(c=>c.kind==='tts').length,0);
+ // A finish write failing after an ACCEPTED request also keeps the lock (fail closed).
+ const s3=redis();s3.hook=async s=>{if(s===DS.SPEECH_FINISH)throw new Error('down');};
+ const e=rig({sharedRedis:s3});const oe=await e.open();
+ assert.equal(oe.json.timing.ttsError,'voice_lock_unpersisted');assert.equal(oe.json.audio,null,'no audio forwarded without a confirmed finish');
+ assert.ok(s3.kv.has(lockKey));
+});
+test('Codex #105 F3: only a verified voice/model rejection sets the global marker; other failures do not; unclassifiable 4xx fails closed',async()=>{
+ const markerKey=DS.DURABLE_KEYS.voiceRejected('marin'),lockKey=DS.DURABLE_KEYS.speechLock('marin');
+ const cases=[
+  [{status:400,body:{error:{code:'invalid_value',param:'voice'}}},'rejected'],
+  [{status:400,body:{error:{code:'invalid_value',param:'model'}}},'rejected'],
+  [{status:404,body:{error:{code:'model_not_found'}}},'rejected'],
+  [{status:400,body:{error:{code:'invalid_value',param:'response_format'}}},'failed'],
+  [{status:400,body:{error:{code:'invalid_request_error',param:'input'}}},'failed'],
+  [{status:400,body:{error:{code:'unsupported_parameter',param:'speed'}}},'failed'],
+  [{status:429,body:{error:{code:'rate_limit_exceeded'}}},'failed'],
+  [{status:401,body:{}},'failed'],[{status:500,body:{}},'failed'],
+  [{status:400},'uncertain'],                      // unparseable body
+  [{status:400,body:{error:{message:'x'}}},'uncertain'], // no code or param we recognise
+  [{status:404,body:{}},'uncertain'],
+ ];
+ for(const [failure,expected] of cases){
+  const r=rig({ttsFailure:failure});const o=await r.open();const tag=JSON.stringify(failure);
+  assert.equal(o.json.audio,null,tag);
+  assert.equal(r.redis.kv.has(markerKey),expected==='rejected',tag+' marker');
+  assert.equal(r.redis.kv.has(lockKey),expected==='uncertain',tag+' lock');
+  if(expected==='rejected')assert.equal(o.json.timing.ttsError,'tts_voice_rejected',tag);
+  if(expected==='uncertain')assert.equal(o.json.timing.ttsError,'voice_outcome_unconfirmed',tag);
+  if(expected==='failed'){
+   // Not a voice rejection: the next request on the same instance synthesizes normally.
+   r.prov.state.transcript='What does the Shema say?';
+   const ok=rig({sharedRedis:r.redis});const o2=await ok.open();assert.ok(o2.json.audio,tag+' voice still usable');
+  }
+ }
+ assert.deepEqual([null,{status:503},{status:400,parsed:true,code:'invalid_value',param:'voice'}].map(DS.classifySpeechFailure),['failed','failed','rejected']);
+});
+test('Codex #105 F4: a rejected or locked voice is refused BEFORE any charge (shared ledger and pilot budget)',async()=>{
+ const r=redis();const pilot=[];const ledger=ledgerOn(r,{now:()=>NOW,pilotReserve:async x=>pilot.push(x)});
+ const spend=()=>[r.kv.get(VOICE_LEDGER.prefix+'attempts')||0,r.kv.get(VOICE_LEDGER.prefix+'micros')||0];
+ r.kv.set(DS.DURABLE_KEYS.voiceRejected('marin'),'1');
+ for(let i=0;i<5;i++)await assert.rejects(ledger('tts',TTS()),e=>e.code==='tts_voice_rejected');
+ assert.deepEqual(spend(),[0,0],'no charge for a known rejected voice');assert.equal(pilot.length,0);
+ r.kv.delete(DS.DURABLE_KEYS.voiceRejected('marin'));
+ const held=TTS();await ledger('tts',held);const after=spend();assert.equal(pilot.length,1);
+ for(let i=0;i<5;i++)await assert.rejects(ledger('tts',TTS()),e=>e.code==='voice_synthesis_busy');
+ assert.deepEqual(spend(),after,'no charge while another request holds the lock');assert.equal(pilot.length,1);
+ // The holder's own retry is admitted (and charged again, as before).
+ await ledger('tts',held);assert.equal(spend()[0],after[0]+1);
+ // Ceiling: refused without taking the lock.
+ const r2=redis();r2.kv.set(VOICE_LEDGER.prefix+'micros',3_000_000);
+ await assert.rejects(ledgerOn(r2,{now:()=>NOW})('tts',TTS()),e=>e.code==='trial_ceiling');
+ assert.equal(r2.kv.has(DS.DURABLE_KEYS.speechLock('marin')),false);
+ // No nonce / no injected speech reservation: fail closed.
+ await assert.rejects(ledgerOn(redis(),{now:()=>NOW})('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='speech_lock_missing');
+ await assert.rejects(createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>NOW})('tts',TTS()),e=>e.code==='speech_lock_missing');
 });
 
 for(const [name,fn] of tests){try{await fn();passed++;console.log('ok - '+name);}catch(e){console.error('not ok - '+name);throw e;}}
