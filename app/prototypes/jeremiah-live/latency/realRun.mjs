@@ -58,7 +58,7 @@ export async function runRealBenchmark({ctx,fetcher,time,plan=REAL_PLAN,log=()=>
 }
 async function synthWav(ctx,fetcher,text){
  const a=ctx.approval;
- ctx.ledger.reserve(a.pricing.ttsUsdPerMinute*Math.max(0.1,text.length/12/60)*1.5+1e-6,'fixture');
+ await ctx.ledger.reserve(a.pricing.ttsUsdPerMinute*Math.max(0.1,text.length/12/60)*1.5+1e-6,'fixture');
  const res=await fetcher('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{Authorization:'Bearer '+ctx.apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:a.models.tts,voice:a.voice,input:text,response_format:'wav'})});
  if(!res.ok)throw new Error('fixture synthesis failed: HTTP '+res.status);
  return new Uint8Array(await res.arrayBuffer());

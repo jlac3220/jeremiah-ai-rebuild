@@ -125,6 +125,8 @@ jobs:
         run: npm run test:live-safety
       - name: Validate Jeremiah Live latency instrumentation (offline, no paid calls)
         run: npm run test:live-latency
+      - name: Validate Jeremiah Live owner voice preview (offline, mocked providers)
+        run: npm run test:live-voice
 
       - name: Build app
         run: npm run build

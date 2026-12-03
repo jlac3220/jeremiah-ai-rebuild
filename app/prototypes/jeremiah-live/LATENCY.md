@@ -113,17 +113,18 @@ Real measurements may differ either way. These numbers decide what to measure, n
 
 - `JEREMIAH_LIVE_LATENCY_PAID=true`;
 - `OPENAI_API_KEY` is set;
+- the **shared $3 ledger** is reachable (Upstash/KV REST credentials of the preview). Owner #81 7384207221 set one cumulative $3 cap for this benchmark and the voice preview combined, so every reservation is also made against the preview's Redis counters (`voice/voiceLedger.mjs` `createSharedBenchReserve`);
 - an owner approval file is supplied, with:
   - the approving comment (`#70 …` or `#81 …`) and `approvedBy: "owner"`;
-  - the exact models: `whisper-1`, `omni-moderation-latest`, a named teacher model, and `gpt-4o-mini-tts` with voice `ash`;
+  - the exact models: `whisper-1`, `omni-moderation-latest`, a named teacher model, and `gpt-4o-mini-tts` with voice `marin` (owner preference; `ash` is refused);
   - the owner's own unit prices (the harness has none built in);
-  - `maxUsd` (≤ 10) and `maxTurns` (≤ 200);
+  - `maxUsd` (≤ 3, shared with the preview) and `maxTurns` (≤ 200);
   - an expiry.
 
 **While it runs:**
 
 - Every call reserves a pessimistic cost **before** it is sent, and a call that would cross the cap is never sent (tested with a fake fetcher).
-- It does not touch the pilot ledger, KV or routes.
+- It does not touch the pilot ledger or routes. It does write to the shared voice-trial counters, so that the $3 cap really is cumulative.
 - Results keep timings and decisions only. Transcripts, audio and the key are not kept (tested).
 
 **Proposed bounded paid run, for owner approval.** The plan is 2 variants (baseline, allSafe), 120 turns in all:
