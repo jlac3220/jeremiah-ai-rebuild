@@ -57,3 +57,7 @@
 .jl-hint{margin:8px 2px 0;color:var(--jl-muted);font-size:.92rem}
 @media (prefers-reduced-motion:reduce){.jl-stage::before{transition:none}}
 .jl-real .jl-quiet,.jl-real .jl-primary{margin-top:10px}
+
+/* Owner voice preview timing list (#81 7383683310) */
+.jl-timing{margin:0;padding-left:1.1rem;display:grid;gap:.35rem;font-size:.85rem;line-height:1.4}
+.jl-timing span{color:var(--jl-muted,#5b6472)}

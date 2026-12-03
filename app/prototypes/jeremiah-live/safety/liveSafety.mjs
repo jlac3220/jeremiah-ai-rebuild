@@ -36,8 +36,14 @@ export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,
   const d=await s.authorizer.authorizeTurn({turnId:++s.turn,transcript:question,final:true});
   return d;
  }
+ // Stateless requests (voice preview): a fresh authorizer per request,
+ // restored from server-signed continuity state. Same pinned corpus,
+ // adult audience, teacher and moderation as forSession.
+ function restoreSession(sessionRef,initialState=null){
+  return createTurnAuthorizer({sessionId:sessionRef,corpus,audience:'adult',generate,moderate,config,initialState,...timing});
+ }
  return Object.freeze({
-  accepted:blockers.length===0,blockers:Object.freeze(blockers),
+  accepted:blockers.length===0,restoreSession,blockers:Object.freeze(blockers),
   corpusVersion:corpus?.version??null,
   forSession,authorizeDelegation,
   endSession:sessionRef=>sessions.delete(sessionRef),

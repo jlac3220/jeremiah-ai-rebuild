@@ -47,7 +47,7 @@ function readModeration(r){
  return {flagged:r.flagged,categories:cats};
 }
 
-export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderate,assessment,clock=()=>Date.now(),setTimer=(f,ms)=>setTimeout(f,ms),clearTimer=id=>clearTimeout(id),config={}}={}){
+export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderate,assessment,initialState=null,clock=()=>Date.now(),setTimer=(f,ms)=>setTimeout(f,ms),clearTimer=id=>clearTimeout(id),config={}}={}){
  if(typeof sessionId!=='string'||!sessionId)throw new Error('sessionId required');
  if(!corpus||typeof corpus.retrieve!=='function')throw new Error('Pinned corpus required');
  // Unknown audience is treated as a minor: stricter referrals, and nothing is
@@ -58,6 +58,19 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
  const history=[];
  let currentTurn=null,lastDecided=0,safety=null,lastSpoken=null,lastTeach=null;
  const counters={redirects:0,disclosures:0,denied:0,teach:0,superseded:0};
+ // Continuity across stateless requests (voice preview, #81 7383683310).
+ // initialState must come from snapshot() of an authorizer for the SAME
+ // session, carried in a server-signed token (voice/sessionToken.mjs); it is
+ // never client-authored. Disclosure text was never in it to begin with.
+ if(initialState){
+  const st=initialState;
+  if(st.sessionId!==sessionId||st.audience!==aud)throw new Error('State belongs to another session');
+  if(Number.isInteger(st.lastDecided)&&st.lastDecided>0){lastDecided=st.lastDecided;currentTurn=st.lastDecided;}
+  for(const h of Array.isArray(st.history)?st.history.slice(-cfg.historyTurns):[])if((h?.role==='user'||h?.role==='assistant')&&typeof h.text==='string')history.push(Object.freeze({role:h.role,text:h.text}));
+  if(st.safety&&typeof st.safety.category==='string')safety={category:st.safety.category};
+  if(st.lastTeach&&typeof st.lastTeach.question==='string')lastTeach={question:st.lastTeach.question,standardIds:[...(st.lastTeach.standardIds||[])]};
+  if(st.lastSpoken&&typeof st.lastSpoken.text==='string')lastSpoken={text:st.lastSpoken.text,scriptId:st.lastSpoken.scriptId??null,source:st.lastSpoken.source,sources:[...(st.lastSpoken.sources||[])]};
+ }
  // Assessment state is server-set only; protected texts never leave here.
  let assess={active:Boolean(assessment?.active),protectedTexts:Object.freeze([...(assessment?.protectedTexts||[])])};
 
@@ -174,6 +187,8 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // decision for an older turn is superseded.
   beginTurn:turnId=>{if(Number.isInteger(turnId)&&(currentTurn===null||turnId>currentTurn))currentTurn=turnId;},
   setAssessment:a=>{assess={active:Boolean(a?.active),protectedTexts:Object.freeze([...(a?.protectedTexts||[])])};},
+  // Serializable continuity state (no authorizations, no disclosure text).
+  snapshot:()=>({v:1,sessionId,audience:aud,lastDecided,history:history.map(h=>({role:h.role,text:h.text})),safety:safety?{category:safety.category}:null,lastTeach,lastSpoken}),
   state:()=>Object.freeze({safetyMode:Boolean(safety),currentTurn,historyLength:history.length,history:history.map(h=>h.role+':'+h.text),...counters}),
  });
 }
