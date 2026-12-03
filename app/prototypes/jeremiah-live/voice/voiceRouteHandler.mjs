@@ -10,7 +10,8 @@
 //     safety accepted (owner-reviewed scripts AND the committed
 //     independent acceptance record), the committed paid approval (owner
 //     ref, unexpired, $3 shared cap, approved+verified voice, env prices
-//     equal to the approved prices), an allowed server-configured voice, API
+//     equal to the approved prices, an expiry no later than the TTS model's
+//     retirement, the TTS model not retired), an allowed server-configured voice, API
 //     key, teacher model, signing secret -> 503 with fixed codes;
 //  4. per-attempt cost reservation against the cumulative trial ledger and
 //     the pilot paid budget (voiceLedger.mjs) -> 429 when exhausted.
@@ -31,6 +32,7 @@ import {SCRIPT_REVIEW} from '../safety/scripts.mjs';
 import {trustedPreviewContext,previewContextBlockers} from '../safety/previewContext.mjs';
 import {VOICE_SAFETY_ACCEPTANCE} from './acceptance.mjs';
 import {VOICE_PAID_APPROVAL,paidApprovalBlockers,configuredVoice} from './paidApproval.mjs';
+import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
 import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing} from './voiceLedger.mjs';
 import {VOICE_MODELS,createTranscriber,createModerator,createTeacher,createSpeaker} from './voiceAdapters.mjs';
 import {createVoicePipeline} from './voicePipeline.mjs';
@@ -57,6 +59,15 @@ export function configBlockers(env){
  if(!(teacher&&p[teacher]?.inputUsdPerMillion>0&&p[teacher]?.outputUsdPerMillion>0))b.push('no-teacher-price');
  if(!(typeof env.PILOT_SESSION_SECRET==='string'&&env.PILOT_SESSION_SECRET.length>=32))b.push('no-signing-secret');
  if(!configuredVoice(env).allowed)b.push('voice-not-allowed');
+ return b;
+}
+
+// TTS model retirement (#81 7385780623): never call a retired model, and a
+// paid approval may not run past the model's documented shutdown.
+export function ttsRetirementBlockers(paidApproval,now=Date.now()){
+ const b=[];const model=paidApproval?.models?.tts||VOICE_MODELS.tts;
+ if(isModelRetired(model,now))b.push('tts-model-retired');
+ if(paidApproval?.approved===true&&approvalOutlivesModel({model,expiresAt:paidApproval.expiresAt}))b.push('approval-outlives-tts-model');
  return b;
 }
 
@@ -124,7 +135,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   if(!isOwner(req)){log({action,status:403});sendJson(res,403,{ok:false,reason:'owner-only'});return;}
   const context=trustedPreviewContext({env,ownerVerified:true});
   const pipeline=build(context);
-  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...(voiceRejected?['voice-rejected']:[])];
+  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...ttsRetirementBlockers(paidApproval,now()),...(voiceRejected?['voice-rejected']:[])];
   if(req.method==='GET'&&action==='status'){
    let ledger=null;try{ledger=await ledgerSnapshot(evalFn);}catch(e){blockers.push(reasonOf(e));}
    sendJson(res,200,{ok:true,available:blockers.length===0,blockers,ledger,caps:{usd:g.caps.cents/100,attempts:g.caps.attempts},
