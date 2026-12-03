@@ -106,3 +106,26 @@ export function paidApprovalBlockers(approval,{env={},now=Date.now(),adapterMode
  if(!m.teacher||!same(m.teacher,'inputUsdPerMillion')||!same(m.teacher,'outputUsdPerMillion'))b.push('price-mismatch:teacher');
  return b;
 }
+
+// Verified provider facts gathered for the approval (#81 7391299705, ChatGPT,
+// 2026-12-03, from the provider's model pages). This is EVIDENCE, not an
+// approval: VOICE_PAID_APPROVAL above stays approved:false until a reviewed
+// commit names the owner's approving comment. One fact is still missing:
+// a documented per-clip ceiling for gpt-4o-mini-tts audio output. Either its
+// documented maximum output tokens or its audio tokens per second would give
+// one (see ttsClipBoundUsd). No bound is invented here.
+export const VERIFIED_PRICE_EVIDENCE=Object.freeze({
+ checkedAt:'2026-12-03',ref:'#81 7391299705',
+ teacher:Object.freeze({model:'gpt-6-luna',inputUsdPerMillion:0.10,outputUsdPerMillion:0.50,source:'https://developers.openai.com/api/docs/models/gpt-6-luna'}),
+ transcribe:Object.freeze({model:'whisper-1',transcriptionUsdPerMinute:0.006,source:'https://developers.openai.com/api/docs/models/whisper-1'}),
+ tts:Object.freeze({model:'gpt-4o-mini-tts',textInputUsdPerMillion:0.60,audioOutputUsdPerMillion:12,source:'https://developers.openai.com/api/docs/models/gpt-4o-mini-tts',
+  voice:'marin',voiceSource:'provider speech reference (#81 7391299705)',
+  maxAuthoredClipUsd:null,missing:'documented max output tokens, or audio tokens per second'}),
+});
+// Upper bound for ONE authored clip from documented token limits only.
+// maxInputTokens/maxOutputTokens must be the model's DOCUMENTED limits (or a
+// tighter documented figure); returns null rather than guessing.
+export function ttsClipBoundUsd({maxInputTokens,maxOutputTokens}={},e=VERIFIED_PRICE_EVIDENCE.tts){
+ if(!(Number.isSafeInteger(maxInputTokens)&&maxInputTokens>0&&Number.isSafeInteger(maxOutputTokens)&&maxOutputTokens>0))return null;
+ return Math.ceil(maxInputTokens*e.textInputUsdPerMillion+maxOutputTokens*e.audioOutputUsdPerMillion)/1e6;
+}
