@@ -1,29 +1,72 @@
-# Jeremiah Live: what still blocks a real session (Claude, #81 7381987874)
+# Jeremiah Live: what still blocks a real session (Claude, #81 7382533372)
 
-**Live network stays unavailable.** The broker reports these blockers through `broker.blockers()`, and every open or delegate call refuses while any of them is present. Nothing here is routed, so no paid endpoint exists.
+**Live network stays unavailable.** Two independent locks are both closed:
 
-1. **The provider protocol is unverified** (`protocol.mjs`, `verified:false`).
-   - This sandbox could not reach developers.openai.com or learn.microsoft.com.
-   - Secondary sources corroborate the endpoint, the model, the SDP-in-`transport` request and the id + SDP answer response, plus the pricing.
-   - Secondary sources do **not** confirm several parts of the draft:
-     - `delegation:{type:"client"}`. Examples show `delegation.responses` to a backend model instead.
-     - When `session.started` fires on WebRTC.
-     - The mute, usage and close event names, and `allowed_client_events`.
-     - The hangup endpoint.
-     - The data-channel label.
-     - What `store:false` means for retention.
-   - **Fix:** someone with docs access confirms each line in `LIVE_PROTOCOL.unverified`, corrects `protocol.mjs` and `sessionOffer.mjs`, and only then sets `verified:true`, as a separately reviewed change.
-2. **There is no durable atomic store yet.**
-   - The broker requires a store that declares `durable:true` and `atomic:true` and implements `STORE_METHODS`. The only implementation is the in-memory test double in `test-broker.mjs`.
-   - The repo already has Upstash Redis EVAL (`server/pilotSecurity.mjs` `redisEval`). A Lua-script store built on it is the natural next step, but it was not built or exercised here: it would touch shared KV and needs review.
-3. **The provider client and hangup adapter don't exist.** They depend on (1). No code in this slice calls a provider.
-4. **Delegation needs a trusted sideband.**
-   - The broker's `delegate()` reuses Ask Jeremiah through `teacherDelegation.mjs` and is tested with a mocked fetcher.
-   - Still missing: how the provider's delegation request reaches the server (client relay or provider-side Responses delegation), which depends on (1).
-   - Real calls must also run inside the existing pilot provider-budget context (`withPilotService` / `reserveProviderCall`).
-5. **There is no HTTP route, owner-trial host or budget approval.**
-   - `createOwnerAuthorizer()` reuses the pilot owner Basic-auth check.
-   - Exposing a route, an actual dollar budget and the first paid owner trial each need separate owner approval after independent safety review (Codex) and design review (Gemini).
-6. **The real transport adapter for the screen is missing.** `#live-mock` runs only on `mockLiveTransport.js`. Wiring it to `liveTransport.mjs` waits on (1) to (5), then needs physical iPhone Safari and desktop testing of real audio, overlap and standby.
+- The server gate (`liveServerGate`) is off.
+- The broker's protocol gate needs `verified:true` **and** an empty `unverified` list.
 
-**Do not claim genuine conversational audio** until a paid owner-only trial is authorized and tested.
+No route is mounted under `app/api/`, so no preview or production deployment can serve Live.
+
+## Evidence levels (`protocol.mjs`)
+
+**Documentation-confirmed.** ChatGPT read the official docs on 2026-12-03 (#81 7382120603). The line references are kept in `protocol.mjs`. Claude's sandbox cannot reach developers.openai.com. Confirmed:
+
+- `POST /v1/live/sessions`, with the 201 response returning `session.id` and `transport.sdp`.
+- `delegation:{type:"client"}`.
+- `allowed_client_events`.
+- The `oai-events` data channel. The client waits for `session.started` and never sends `session.start`.
+- Mute and unmute, with their acknowledgements.
+- `session.usage.updated` and `session.closed`, with `seconds`, `active_seconds` and `paused_seconds`.
+- Ending is `session.close` followed by waiting for `session.closed`.
+- REST `/hangup` is **SIP only**.
+
+**Live-validated: none.** No paid trial has been authorized or run.
+
+**Still unverified.** These fields are null or isolated, so nothing can depend on a guess:
+
+1. **Sideband URL and authentication** for attaching to an existing WebRTC session (`sideband.url` is null).
+2. **Whether a sideband can attach at any time.** Stateless termination from another server instance depends on this.
+3. **Whether a sideband `session.close` tears down the browser peer**, and how fast billing stops.
+4. **Any provider-side maximum session duration or idle expiry for WebRTC.** This is the only hard stop if our server is down.
+5. **Client-delegation request/result event names and payloads** (`delegation.*` are null, so relay is off).
+6. **Speech, interruption, standby and transcript event names.** The real screen shows none of them.
+7. **The error event shape.**
+8. **Whether `paused_seconds` bills at the standby rate.** Until confirmed, settlement bills it at the active rate.
+9. **How backend charges appear in usage.** We add our own 1¢ per delegation.
+10. **What `store:false` means for retention.**
+
+## Termination design (WebRTC, no SIP hangup)
+
+- **Primary path:** the server holds one trusted sideband per session (`liveHost.mjs`).
+  - Owner End and the expiry watchdog send `session.close` there and wait for `session.closed{usage}`.
+  - Usage is settled only from that event.
+- **If the held sideband is gone:** the server attaches a fresh sideband by session id. This is item 2, unverified.
+- **If no `session.closed` arrives:**
+  - The record becomes `uncertain` and keeps its whole reservation.
+  - It blocks any new session (concurrency is 1).
+  - The watchdog keeps retrying, and there is never an automatic restart.
+  - The owner can settle it manually from dashboard usage with `reconcile()`.
+- **Not yet enforceable:** a hard stop when our server cannot reach the provider at all. That needs item 4.
+
+## Hosting
+
+- **Delegation relay and usage need a long-lived sideband connection**, for up to 5 minutes per session.
+  - Vercel serverless functions do not hold a WebSocket open between requests.
+  - Options: Vercel Fluid compute with a long max duration, or a small separate always-on worker.
+  - This must be decided before mounting the route.
+- **The expiry watchdog needs a scheduler.** Options: Vercel Cron (minimum 1 minute) or the same worker.
+
+## Owner checklist before the first real session
+
+These run in this order. Each one is a separate owner approval. None is done or authorized by this PR.
+
+1. Confirm unverified items 1–5 in the official reference, and record them in `protocol.mjs`. This is a reviewed change; it only clears the list.
+2. Codex independent safety review and Gemini design review of PR #94 and this PR.
+3. Choose hosting for the sideband and watchdog (see Hosting).
+4. Create a **separate** Upstash database, or approve `{jeremiah-live-trial}:<label>:` in the existing one. The pilot keys `{jeremiah-pilot-v1}:` are never touched either way.
+5. Set a trial budget in cents. The suggestion is 100¢, which is about 2 worst-case 5-minute sessions at the 37¢ reservation each.
+6. Mount the route (`app/api/jeremiah-live.js` → `createLiveHost`) on an owner-only preview. Then set `JEREMIAH_LIVE_OWNER_TRIAL=owner-approved-trial` and `JEREMIAH_LIVE_BUDGET_CENTS` there only. The gate refuses production.
+7. Run the first owner-only session on a physical iPhone (Safari) and on desktop. Check against the provider dashboard usage.
+8. Only then move facts from documentation-confirmed to live-validated.
+
+**Do not claim genuine conversational audio** until step 7 is authorized and done.

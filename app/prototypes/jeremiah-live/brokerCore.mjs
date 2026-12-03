@@ -60,7 +60,7 @@ function withTimeout(promise,ms,setTimer,clearTimer){
 }
 const isAssessed=context=>Boolean(context&&(context.assessed===true||ASSESSED.has(String(context.mode||'').toLowerCase())));
 
-export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=()=>Date.now(),config={},protocol=LIVE_PROTOCOL,setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id),log=()=>{}}={}){
+export function createLiveBroker({authorize,store,provider,teacher,newRef,onActivated,clock=()=>Date.now(),config={},protocol=LIVE_PROTOCOL,setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id),log=()=>{}}={}){
  const cfg=Object.freeze({...BROKER_DEFAULTS,...config});
  // Why the broker cannot open a session right now. An empty list is required.
  function blockers(){
@@ -146,6 +146,8 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
    await providerHangup({ref,providerSessionId:created.providerSessionId},'activation-failed');
    return fail(503,'store-unavailable');
   }
+  // Host hook (liveHost.mjs): attach the trusted sideband for this session.
+  try{onActivated?.({sessionRef:ref,providerSessionId:created.providerSessionId});}catch{log('live.sideband.attach-failed',{ref});}
   // The browser receives only the opaque server reference and the SDP answer.
   return {ok:true,status:201,sessionRef:ref,sdp:created.sdp,expiresAt};
  }
@@ -215,8 +217,21 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
   return {ok:true,status:200,result:sanitizeTeacherResult(raw)};
  }
 
+ // Server-internal: the trusted sideband saw the provider end the session
+ // (session.closed). Closes the record and settles if usage is complete;
+ // otherwise the whole reservation stays committed. Idempotent.
+ async function providerEnded({sessionRef,usage}={}){
+  if(!closeReady())return fail(503,'live-unavailable');
+  let rec;try{rec=await store.get(sessionRef);}catch{return fail(503,'store-unavailable');}
+  if(!rec)return fail(404,'unknown-session');
+  if(['starting','active','uncertain'].includes(rec.state)){
+   try{await store.close(sessionRef,{reason:'provider-closed',at:clock(),usageConfirmed:Boolean(usage)});}catch{return fail(503,'store-unavailable');}
+  }
+  if(!usage){log('live.usage.unconfirmed',{ref:sessionRef,reason:'provider-closed'});return {ok:true,status:200,state:'closed'};}
+  return reconcile({sessionRef,usage});
+ }
  const isOwner=async request=>Boolean(await principalOf(request));
- return Object.freeze({openSession,hangup,reconcile,sweepExpired,delegate,delegateTrusted,isOwner,blockers,config:cfg});
+ return Object.freeze({openSession,hangup,reconcile,sweepExpired,delegate,delegateTrusted,providerEnded,isOwner,blockers,config:cfg});
 }
 
 // Only the teaching answer crosses back to the voice session: no verdicts,

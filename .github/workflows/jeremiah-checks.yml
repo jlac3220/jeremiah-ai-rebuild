@@ -115,6 +115,12 @@ jobs:
         run: npm run test:classroom-test-entry
       - name: Validate lesson-signature
         run: npm run test:lesson-signature
+      - name: Validate Jeremiah Live broker, transport and isolated store
+        run: npm run test:live-broker
+      - name: Validate Jeremiah Live owner screen
+        run: npm run test:live-mock
+      - name: Validate Jeremiah Live offline end-to-end
+        run: npm run test:live-e2e
 
       - name: Build app
         run: npm run build

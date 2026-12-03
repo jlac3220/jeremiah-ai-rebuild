@@ -8,7 +8,15 @@ Slice 2 (Claude, #81 7381987874):
 - `teacherDelegation.mjs` connects the broker to Ask Jeremiah and the pilot owner check.
 - The mock-first owner screen is at `#live-mock` in preview builds only (`src/features/live/`).
 
-See `BLOCKERS.md` for what still stands between this and a real session.
+Slice 3 (Claude, #81 7382533372): dormant real adapters, all injected, none mounted.
+- `protocol.mjs` separates three evidence levels: documentation-confirmed, live-validated (none) and unverified.
+- `providerClient.mjs` creates sessions over an injected fetch. `sideband.mjs` is the trusted sideband (close/usage/mute/delegation). There is no SIP REST hangup.
+- `redisStore.mjs` is the durable atomic Lua store under `{jeremiah-live-trial}:`. `testRedisDouble.mjs` is its mocked EVAL, checked against real Lua on a throwaway local redis-server.
+- `liveRouteHandler.mjs` has the server gate, off by default. `liveHost.mjs` is the composition root.
+- `src/features/live/realLiveTransport.js` is the owner screen's real transport, offered only after the server says available.
+- Tests: `npm run test:live-broker`, `test:live-mock`, `test:live-e2e` (all offline, in CI).
+
+See `BLOCKERS.md` for what still stands between this and a real session, and the owner checklist.
 
 The session contract targets GPT-Live-1.1 via the documented unified WebRTC SDP exchange. Marin is a provisional audition voice, not a product decision. Only a trusted server can create the provider session; the browser receives an opaque server-owned session reference and SDP answer. The client supports a single user-initiated connection, startup timeout, graceful close and remote hangup fallback. Protocol events establish connection and final usage; captions are not evidence of audible speech. The local timer is NOT a financial enforcement boundary.
 
