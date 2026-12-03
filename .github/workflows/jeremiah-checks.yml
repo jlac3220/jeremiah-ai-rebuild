@@ -123,6 +123,8 @@ jobs:
         run: npm run test:live-e2e
       - name: Validate Jeremiah Live learner safety and standards-only gate
         run: npm run test:live-safety
+      - name: Validate Jeremiah Live owner voice preview (offline, mocked providers)
+        run: npm run test:live-voice
 
       - name: Build app
         run: npm run build
