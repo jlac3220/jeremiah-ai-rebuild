@@ -92,7 +92,7 @@ export function createVoicePipeline({corpus,transcribe,speak,generate,moderate,r
  }
 
  return Object.freeze({
-  blockers:Object.freeze(blockers),ready:blockers.length===0,
+  blockers:Object.freeze(blockers),ready:blockers.length===0,acceptanceMode:probe.acceptanceMode,
   // Session start: the fixed AI-identity notice, before any conversation.
   async open({sessionId,stream=null}){
    if(blockers.length)throw Object.assign(new Error('blocked'),{code:'blocked',blockers});

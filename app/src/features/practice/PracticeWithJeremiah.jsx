@@ -482,7 +482,12 @@ export default function PracticeWithJeremiah(){
    </div>
 
    <footer className="pwj-foot">
-    <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
+    <details className="pwj-howto">
+     <summary>How Practice works</summary>
+     <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
+     <p className="pwj-note"><strong>Blind Test.</strong> {RULE_TEXT}</p>
+     <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
+    </details>
     {view&&check}
     <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
     <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
@@ -509,9 +514,8 @@ function BlindTestCard({ledger,onStart}){
    <p className="pwj-sub">{n} {n===1?'passage':'passages'} at random from your {mastered.length} mastered. You see only the reference: no reading, no hints.{review?` ${review} marked for review.`:''}</p>
    <div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onStart}>Start Blind Test</button></div>
   </>:<>
-   <p className="pwj-sub">Nothing mastered yet on this device. {RULE_TEXT}{building?` ${building} ${building===1?'passage is':'passages are'} on the way.`:''}</p>
+   <p className="pwj-sub">Nothing mastered yet on this device. Unlocks once a passage is mastered (see How Practice works).{building?` ${building} ${building===1?'passage is':'passages are'} on the way.`:''}</p>
   </>}
-  <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
  </article>;
 }
 

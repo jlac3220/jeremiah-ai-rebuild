@@ -1,3 +1,30 @@
+# Talk with Jeremiah: hands-free conversation and the owner private test (#81 7390915920)
+
+**What changed.**
+- **Entry point.** In preview builds, Ask Jeremiah has a **Talk** button that opens `#live-voice`. Production and the pilot have no entry and no screen.
+- **Hands-free.** Hold-to-talk is replaced by `src/features/live/handsFree.js`:
+  - The microphone level drives a turn detector. Recording starts at the first voiced frame (pre-roll).
+  - About 0.85 s of silence sends the turn.
+  - Speaking while Jeremiah talks stops his audio (barge-in). While he speaks, the threshold is stricter and the voice must last longer, so echo does not interrupt him.
+  - Clicks and coughs (under 0.38 s of voice) are dropped locally and never sent or paid for.
+  - Mute stops listening; End releases the microphone.
+- **Conversation.** Multi-turn context is unchanged and server-held: the signed session token carries the last 6 approved turns, and follow-ups ("why?", "tell me more") inherit the last approved teaching turn.
+- **Safety.** Every word still goes through the full #96 gate before Marin speaks.
+- **Owner private test** (`voice/acceptance.mjs` `OWNER_PRIVATE_TEST`, ref #81 7390674693, confirmed in 7390915920, expires 2026-12-10T20:00Z, adult, owner-only):
+  - It lets the **voice preview route only** run while Codex's independent acceptance is pending.
+  - `independentSafetyAcceptance` stays **false**. `status` reports `acceptance.mode:'owner-private-test'`, and the screen says "Not independently accepted yet".
+  - The Live relay broker does not receive it. It expires by itself, and expiry is checked on every request.
+
+**Still needed for the hosted test.** Claude cannot do these: the build sandbox cannot reach provider docs or Vercel settings.
+1. **Paid approval commit** (`voice/paidApproval.mjs`):
+   - the exact `JEREMIAH_OPENAI_MODEL_FAST` value;
+   - verified prices for `whisper-1` (per minute) and the teacher model (input and output per 1M), with an evidence link;
+   - a `gpt-4o-mini-tts` per-clip bound from the verified prices ($0.60/1M text input, $12/1M audio output, #81 7390674693) plus the audio-tokens-per-second figure.
+
+   Any engineer can make this commit once those numbers are posted on #81.
+2. **Owner: Vercel Preview variables** scoped to the PR branch, as in the table above. Set `JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH` to that branch, set `PILOT_MODEL_PRICING_JSON` equal to the approval, and set `JEREMIAH_LIVE_PREVIEW_LOCALE=US`. Then redeploy the preview.
+3. Open `<preview>/#askJeremiah` → **Talk** → **Start conversation**. If anything is still closed, the screen lists the blockers.
+
 # Jeremiah Live: owner-only voice preview (controlled speech path)
 
 - **Assignments:** #81 7383683310 (first slice), then #81 7384207221. The second is the owner's explicit approval to integrate #97 into #98, use server-configured Marin, stream only authorized audio, investigate streaming STT, keep a single $3 cap and prepare preview-scoped activation.

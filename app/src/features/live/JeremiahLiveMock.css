@@ -61,3 +61,7 @@
 /* Owner voice preview timing list (#81 7383683310) */
 .jl-timing{margin:0;padding-left:1.1rem;display:grid;gap:.35rem;font-size:.85rem;line-height:1.4}
 .jl-timing span{color:var(--jl-muted,#5b6472)}
+
+.jl-back{display:inline-block;max-width:640px;margin:10px auto 0;color:#ffffffcc;font:600 .8rem/1.4 var(--font-body,Inter,sans-serif);text-decoration:none}
+.jl-back:hover,.jl-back:focus-visible{color:#fff;text-decoration:underline}
+.jl-card>summary{cursor:pointer;list-style:revert}

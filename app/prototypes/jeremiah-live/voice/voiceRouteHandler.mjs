@@ -30,7 +30,7 @@ import {readAudioBody} from '../../../server/practiceTranscribeHandler.mjs';
 import {sendJson} from '../../../server/httpUtils.mjs';
 import {SCRIPT_REVIEW} from '../safety/scripts.mjs';
 import {trustedPreviewContext,previewContextBlockers} from '../safety/previewContext.mjs';
-import {VOICE_SAFETY_ACCEPTANCE} from './acceptance.mjs';
+import {VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST,voiceRouteAcceptance} from './acceptance.mjs';
 import {VOICE_PAID_APPROVAL,paidApprovalBlockers,configuredVoice} from './paidApproval.mjs';
 import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
 import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing} from './voiceLedger.mjs';
@@ -72,7 +72,7 @@ export function ttsRetirementBlockers(paidApproval,now=Date.now()){
  return b;
 }
 
-export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner',corpus,request,fetcher=fetch,evalFn,pilotReserve,review=SCRIPT_REVIEW,acceptance=VOICE_SAFETY_ACCEPTANCE,paidApproval=VOICE_PAID_APPROVAL,now=()=>Date.now(),clock}){
+export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner',corpus,request,fetcher=fetch,evalFn,pilotReserve,review=SCRIPT_REVIEW,acceptance=VOICE_SAFETY_ACCEPTANCE,ownerTest=OWNER_PRIVATE_TEST,paidApproval=VOICE_PAID_APPROVAL,now=()=>Date.now(),clock}){
  const scriptAudio=new Map();
  // Set when the provider rejects the configured voice: stops all TTS on this
  // instance until redeploy (no substitution, no repeated paid attempts).
@@ -102,7 +102,9 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   const reserve=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now,preSend:voiceGate,speechReserve:args=>reserveSpeech(evalFn,args)});
   const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher};
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
-  return createVoicePipeline({corpus,review,acceptance,context,clock,scriptAudio,
+  // Independent acceptance, or the owner's private-test authorization
+  // (acceptance.mjs), re-checked for expiry on every request.
+  return createVoicePipeline({corpus,review,acceptance:voiceRouteAcceptance(acceptance,ownerTest,now()),context,clock,scriptAudio,
    transcribe:lazy(()=>createTranscriber(base)),
    moderate:lazy(()=>createModerator(base)),
    generate:lazy(()=>createTeacher({...base,model:env.JEREMIAH_OPENAI_MODEL_FAST})),
@@ -180,6 +182,8 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
    sendJson(res,200,{ok:true,available:blockers.length===0,blockers,ledger,caps:{usd:g.caps.cents/100,attempts:g.caps.attempts},
     models:{transcribe:VOICE_MODELS.transcribe,moderation:VOICE_MODELS.moderation,teacher:env.JEREMIAH_OPENAI_MODEL_FAST||null,tts:VOICE_MODELS.tts,voice,voiceVerified:paidApproval?.voiceVerified===true},
     approval:{approved:paidApproval?.approved===true,expiresAt:paidApproval?.expiresAt||null,capUsd:(paidApproval?.capCents||0)/100},
+    // Reported separately: the owner private test is never independent acceptance.
+    acceptance:{mode:pipeline.acceptanceMode,independentSafetyAcceptance:acceptance?.independentSafetyAcceptance===true,ownerPrivateTest:pipeline.acceptanceMode==='owner-private-test'?{approvalRef:ownerTest.approvalRef,expiresAt:ownerTest.expiresAt}:null},
     streaming:true,speechLock,
     limits:{maxRecordingMs:VOICE_BOUNDS.maxRecordingMs}});
    return;

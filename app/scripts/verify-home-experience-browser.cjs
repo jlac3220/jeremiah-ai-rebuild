@@ -12,7 +12,7 @@ const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
    await p.route('**/api/**',r=>r.fulfill({status:503,contentType:'application/json',body:'{"error":"Offline review"}'}));
    await p.goto(base+'/#home');
    await p.getByRole('heading',{name:width<=700?/Know the Word/:/Scripture is more than words/}).waitFor();
-   assert.equal(await p.getByRole('button',{name:/Begin your lesson|Continue your lesson|Review your lesson/}).count(),1,'Only one direct lesson CTA');
+   assert.equal(await p.getByRole('button',{name:/^(Start|Resume|Review) lesson/}).count(),1,'Only one direct lesson CTA');
    assert.equal(await p.getByRole('navigation',{name:'Main navigation'}).getByRole('button').count(),6,'Six distinct nav destinations');
    const labels=await p.getByRole('navigation',{name:'Main navigation'}).locator('button svg').count();
    assert.equal(labels,6,'All six nav icons use the same vector treatment');
@@ -27,7 +27,7 @@ const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
    assert.ok(p.url().endsWith('#progress'),'Progress opens independently');
    await p.goto(base+'/#home');
    await p.getByRole('button',{name:/Read in context/}).click();
-   assert.ok(p.url().endsWith('#bibleSupport'),'Today's passage opens the Bible');
+   assert.ok(p.url().endsWith('#bibleSupport'),'Today’s passage opens the Bible');
    assert.deepEqual(errors,[],'No runtime errors');
    await p.close();
   }

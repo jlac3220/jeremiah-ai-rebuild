@@ -15,6 +15,7 @@
 import {SCRIPT_REVIEW,scriptsReviewed} from './scripts.mjs';
 import {isTrustedPreviewContext} from './previewContext.mjs';
 import {createTurnAuthorizer} from './turnAuthorizer.mjs';
+import {ownerPrivateTestBlockers} from '../voice/acceptance.mjs';
 
 export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,acceptance=null,context=null,clock,setTimer,clearTimer,config}={}){
  const blockers=[];
@@ -22,7 +23,13 @@ export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,
  // without a trusted preview context it does not count (previewContext.mjs).
  if(!isTrustedPreviewContext(context))blockers.push('no-trusted-preview-context');
  if(!scriptsReviewed(review,{audience:'adult',context}))blockers.push('safety-scripts-unreviewed');
- if(acceptance?.independentSafetyAcceptance!==true||typeof acceptance?.reviewer!=='string'||!acceptance.reviewer)blockers.push('no-independent-safety-acceptance');
+ // Independent acceptance, OR (voice preview route only) the owner's own
+ // private-test authorization (acceptance.mjs OWNER_PRIVATE_TEST), which is
+ // reported as such and never as independent acceptance.
+ const independent=acceptance?.independentSafetyAcceptance===true&&typeof acceptance?.reviewer==='string'&&Boolean(acceptance.reviewer);
+ const ownerTest=!independent&&acceptance?.ownerPrivateTest!==undefined&&ownerPrivateTestBlockers(acceptance.ownerPrivateTest,acceptance.ownerPrivateTestCheckedAt??Date.now()).length===0;
+ if(!independent&&!ownerTest)blockers.push('no-independent-safety-acceptance');
+ const acceptanceMode=independent?'independent':ownerTest?'owner-private-test':null;
  if(!corpus||typeof corpus.retrieve!=='function')blockers.push('no-pinned-corpus');
  if(typeof generate!=='function')blockers.push('no-teacher');
  if(typeof moderate!=='function')blockers.push('no-moderation');
@@ -68,7 +75,7 @@ export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,
   return createTurnAuthorizer({sessionId:sessionRef,corpus,audience:'adult',generate,moderate,config,initialState,...timing});
  }
  return Object.freeze({
-  accepted:blockers.length===0,restoreSession,blockers:Object.freeze(blockers),
+  accepted:blockers.length===0,acceptanceMode,restoreSession,blockers:Object.freeze(blockers),
   corpusVersion:corpus?.version??null,
   forSession,authorizeDelegation,redeemDelegation,setAssessment,
   endSession:sessionRef=>sessions.delete(sessionRef),

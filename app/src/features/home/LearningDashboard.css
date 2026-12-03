@@ -391,3 +391,8 @@
 .jh-ignite-explore{grid-template-columns:repeat(4,minmax(0,1fr))}
 .jh-ignite-tile-ask{background:#E9E7FF;color:#353278}
 @media(max-width:640px){.jh-ignite-explore{grid-template-columns:repeat(2,minmax(0,1fr))}.jh-ignite-tile{min-height:123px}}
+
+/* Progress and Profile sit above the fixed bottom navigation (about 69px on a
+   phone, plus the home-indicator inset). Their own bottom clearance keeps the
+   last record and links fully above it, whatever the shell padding does. */
+@media (max-width: 640px) { .ld-page.ld-nav-page { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 1.5rem)); } }

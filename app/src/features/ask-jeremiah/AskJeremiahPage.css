@@ -74,3 +74,11 @@
 .aj-sources[open] summary{margin-bottom:10px}
 .aj-source-list{display:flex;flex-wrap:wrap;gap:7px}
 .aj-source-list .aj-source{font-size:.7rem;line-height:1.5}
+
+/* Talk with Jeremiah entry (preview builds only, #81 7390915920) */
+.aj-heading-actions{display:flex;align-items:center;gap:12px}
+.aj-talk{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#0c3d7a;color:#fff;font:700 .74rem/1 inherit;text-decoration:none;box-shadow:0 2px 8px #0c3d7a33}
+.aj-talk svg{width:16px;height:16px}
+.aj-talk:hover{background:#0f4c97}
+.aj-talk:focus-visible{outline:3px solid #ffca70;outline-offset:2px}
+@media(max-width:720px){.aj-talk{min-height:40px;padding:0 13px}.aj-heading-actions{gap:8px}}

@@ -13,7 +13,7 @@ export default function ProgressPage({ onNavigate }) {
     setActiveClassroomSessionPreset(lesson.preset);
     onNavigate(ROUTES.CLASSROOM_STUDY);
   }
-  return <div className="ld-page"><div className="ld-content">
+  return <div className="ld-page ld-nav-page"><div className="ld-content">
     <header className="ld-header"><BrandLogo /><button type="button" className="ld-link" onClick={() => onNavigate(ROUTES.HOME)}>Back to Home</button></header>
     <section className="ld-hero"><p className="ld-eyebrow">Your learning</p><h1>Understanding takes root.</h1><p>{data.inProgress || data.mastered ? 'Your saved lessons, the ground you have covered, and your next step.' : 'Begin a lesson in Classroom. Your progress will appear here as you learn.'}</p></section>
     <div className="ld-stats"><div><strong>{data.mastered}</strong><span>Mastered</span></div><div><strong>{data.inProgress}</strong><span>In progress</span></div><div><strong>{data.reviewNeeded}</strong><span>To revisit</span></div></div>

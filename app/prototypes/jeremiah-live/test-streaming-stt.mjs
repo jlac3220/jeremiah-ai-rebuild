@@ -213,7 +213,12 @@ test('activation check: shipped records are NOT ready; secrets never printed; en
  const r=activationReport({...env,OPENAI_API_KEY:'sk-should-not-print',PILOT_SESSION_SECRET:'x'.repeat(40)},{now:NOW});
  assert.equal(r.ready,false);
  const all=r.sections.flatMap(s=>s.blockers);
- for(const code of ['paid-not-approved','no-independent-safety-acceptance'])assert.ok(all.includes(code),code);
+ // The owner private test (#81 7390674693) stands in for independent acceptance
+ // until it expires; it is reported separately and the paid approval still blocks.
+ assert.ok(all.includes('paid-not-approved'));
+ assert.equal(r.records.safetyAcceptance.accepted,false);
+ assert.equal(r.records.ownerPrivateTest.inForce,Date.parse(r.records.ownerPrivateTest.expiresAt)>NOW);
+ if(!r.records.ownerPrivateTest.inForce)assert.ok(all.includes('no-independent-safety-acceptance'));
  assert.ok(!JSON.stringify(r).includes('sk-should-not-print'));assert.equal(redactedEnv({OPENAI_API_KEY:'k'}).OPENAI_API_KEY,'(set)');
  assert.deepEqual(parseEnvFile('# c\nexport A="1"\nB=\'two\'\nbad line\n'),{A:'1',B:'two'});
 });

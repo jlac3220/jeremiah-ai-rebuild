@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
+import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import './AskJeremiahPage.css';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
@@ -69,7 +70,7 @@ export default function AskJeremiahPage({onNavigate}){
      <div className="aj-aside-note"><span>✦</span><span>The standards guide every answer. Jeremiah will tell you when a subject is not covered yet.</span></div>
     </aside>
     <section className="aj-chat" aria-label="Ask Jeremiah conversation">
-     <div className="aj-chat-heading"><div className="aj-identity"><span className="aj-avatar">J</span><div><strong>Ask Jeremiah</strong><small>Scripture · Current teaching</small></div></div><span className="aj-status"><i/> Standards grounded</span></div>
+     <div className="aj-chat-heading"><div className="aj-identity"><span className="aj-avatar">J</span><div><strong>Ask Jeremiah</strong><small>Scripture · Current teaching</small></div></div><div className="aj-heading-actions">{LIVE_MOCK_PREVIEW_BUILD&&<TalkEntry/>}<span className="aj-status"><i/> Standards grounded</span></div></div>
      <div className="aj-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
       {messages.length===0&&<div className="aj-welcome">
        <div className="aj-welcome-icon"><CompassIcon/></div>
@@ -102,4 +103,11 @@ export default function AskJeremiahPage({onNavigate}){
    </div>
   </div>
  </div>;
+}
+
+// Spoken conversation entry (#81 7390915920). Preview builds only: the
+// screen it opens is owner-only and its server route stays closed (404/503)
+// until the owner's preview configuration and approvals are in place.
+function TalkEntry(){
+ return <a className="aj-talk" href="#live-voice" aria-label="Talk with Jeremiah (spoken conversation, owner preview)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Talk</span></a>;
 }

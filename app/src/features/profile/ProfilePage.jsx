@@ -14,7 +14,7 @@ export default function ProfilePage({ onNavigate }) {
     setActiveClassroomSessionPreset(active.preset);
     onNavigate(active.started ? ROUTES.CLASSROOM_STUDY : ROUTES.CLASSROOM);
   }
-  return <div className="ld-page"><div className="ld-content">
+  return <div className="ld-page ld-nav-page"><div className="ld-content">
     <header className="ld-header"><BrandLogo /><button type="button" className="ld-link" onClick={() => onNavigate(ROUTES.HOME)}>Back to Home</button></header>
     <section className="ld-hero"><p className="ld-eyebrow">Your space</p><h1>Keep growing.</h1><p>Your learning stays with you in this browser. Return to your lesson whenever you are ready.</p></section>
     <section className="ld-feature"><p className="ld-eyebrow">{active.content.studyTitle}</p><h2>{active.content.standardTitle}</h2><p className="ld-muted">{active.started ? active.move?.title : 'Your first lesson is ready.'}</p><button type="button" className="ld-primary" onClick={resume}>{active.started ? 'Continue learning' : 'Begin learning'} <span>→</span></button></section>
