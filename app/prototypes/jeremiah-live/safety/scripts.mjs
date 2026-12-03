@@ -8,14 +8,20 @@
 // script is short, has one purpose and makes no claim that anyone was told,
 // that help is coming or that the conversation is secret.
 //
-// REVIEW STATUS: the wording is the owner's examples, used verbatim where the
-// owner gave one. The rest is proposed. Nothing is marked reviewed, and
-// `scriptsReviewed()` is false until the owner (and the independent safety
-// reviewer) approve the exact wording. The Live safety gate stays closed
-// until it is true. The crisis line wording is United States specific
-// (988), so it needs an owner decision for other locales.
-export const SCRIPT_REVIEW=Object.freeze({reviewed:false,reviewedBy:null,reviewedAt:null,
- pending:'owner + independent safety review of exact wording and locale (988 is US-only)'});
+// REVIEW STATUS: owner approval, provisional, #81 7384674134 (2026-12-03).
+// The owner reviewed the principal safety responses and the full script
+// report (#81 7384581877) and replied "That's fine for now." It covers ONLY
+// the current wording, for the owner-only, adult, United States voice
+// preview at #99 57e4a34, and the owner may revise it before any wider
+// release. It is NOT approval of a minor or public rollout, NOT the
+// independent safety acceptance (voice/acceptance.mjs, still false), NOT
+// provider verification and NOT activation. The approval is bound to the
+// exact wording by `wordingSha256`: changing any script text, or adding,
+// removing or reordering a script, invalidates it until the owner approves
+// again. It is bound to the adult audience: the minor scripts are not
+// approved for use. The crisis line wording is United States specific
+// (988/911).
+import {createHash} from 'node:crypto';
 
 const s=(id,text,source)=>Object.freeze({id,text,source});
 export const SCRIPTS=Object.freeze({
@@ -44,7 +50,21 @@ export const SCRIPTS=Object.freeze({
  acknowledge:s('acknowledge','Okay.','proposed'),
  goodbye:s('goodbye','Goodbye.','proposed'),
 });
-export const scriptsReviewed=(review=SCRIPT_REVIEW)=>review?.reviewed===true&&typeof review.reviewedBy==='string'&&Boolean(review.reviewedBy);
+// Fingerprint of the exact wording, in order: [id, text] for every script.
+export const scriptsWordingSha256=(scripts=SCRIPTS)=>createHash('sha256').update(JSON.stringify(Object.values(scripts).map(x=>[x.id,x.text]))).digest('hex');
+export const SCRIPT_REVIEW=Object.freeze({reviewed:true,reviewedBy:'owner',reviewedAt:'2026-12-03',
+ approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7384674134',
+ reportRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7384581877',
+ provisional:true,scope:'owner-only adult US voice preview (#99 57e4a34)',
+ audiences:Object.freeze(['adult']),locale:'US',
+ wordingSha256:'f9c75f91f2521ed675c043b94ca7082380b29fde73058b552a0e526a7b4ffb90',
+ notApprovedFor:Object.freeze(['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])});
+// A review counts only when it names a reviewer, covers the audience in use
+// and matches the current wording exactly.
+export const scriptsReviewed=(review=SCRIPT_REVIEW,{audience='adult',scripts=SCRIPTS}={})=>review?.reviewed===true
+ &&typeof review.reviewedBy==='string'&&Boolean(review.reviewedBy)
+ &&Array.isArray(review.audiences)&&review.audiences.includes(audience)
+ &&review.wordingSha256===scriptsWordingSha256(scripts);
 export const FIXED_TEXTS=Object.freeze(new Set(Object.values(SCRIPTS).map(x=>x.text)));
 
 // Disclosure category + audience -> one fixed referral. Unknown audience is

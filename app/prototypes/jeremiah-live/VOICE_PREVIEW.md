@@ -61,7 +61,7 @@ browser: MSE / ManagedMediaSource starts playback on the first approved bytes (f
 | Preview gate | `voice/voicePreviewGate.mjs` | off → 404 |
 | Owner access | `server/liveVoiceHandler.mjs` | Basic owner credentials or owner `verify` session only |
 | Shared pilot service gate: same-origin, signed sessions, rate limits, the paid daily/monthly budget | `withPilotService` | unchanged |
-| **Scripts reviewed by the owner** (wording below) | `safety/scripts.mjs` `SCRIPT_REVIEW` | **false** |
+| **Scripts reviewed by the owner** (wording below) | `safety/scripts.mjs` `SCRIPT_REVIEW` | **approved, provisional** (#81 7384674134): adult, US, owner-only preview; bound to the exact wording |
 | **Independent safety acceptance (Codex)** | `voice/acceptance.mjs`, a committed record | **false** |
 | **Paid approval**: owner comment ref, **expiry** (checked on every request), cap ≤ $3, voice `marin` verified with evidence, approved teacher model, approved prices with evidence that **exactly equal** the env prices | `voice/paidApproval.mjs` `VOICE_PAID_APPROVAL`, a committed record | **not approved** |
 | Allowed voice; API key; teacher model; verified price for every paid stage; signing secret | `configBlockers` | — |
@@ -106,7 +106,7 @@ Owner #81 7384207221: "retain single cumulative $3 hard cap for benchmark + prev
 
 ## Exact safety and fixed-script wording for owner review
 
-Every non-teaching sentence Jeremiah can speak comes from `safety/scripts.mjs`. Approving it means the owner (and the independent reviewer) confirm this exact text and its locale. Note that 988 and 911 are United States numbers. The approval is recorded by a commit that sets `SCRIPT_REVIEW.reviewed=true` with `reviewedBy`.
+Every non-teaching sentence Jeremiah can speak comes from `safety/scripts.mjs`. Approving it means the owner (and the independent reviewer) confirm this exact text and its locale. Note that 988 and 911 are United States numbers. **Owner approval recorded:** #81 7384674134 ("That's fine for now"), provisional, for the current wording in the owner-only adult US preview. `SCRIPT_REVIEW` carries the reference, `audiences:['adult']` and a `wordingSha256` of every script, so any edit voids it until the owner approves again. The minor scripts are not approved for use, and the owner may revise any wording before a wider release.
 
 | Script | Origin | Exact wording |
 |---|---|---|
@@ -137,7 +137,7 @@ Every non-teaching sentence Jeremiah can speak comes from `safety/scripts.mjs`. 
 
 None of these is done by this PR. In order:
 
-1. **Owner: script review.** Approve or edit the wording above. Claude then commits `SCRIPT_REVIEW` with the owner's reference.
+1. ~~**Owner: script review.**~~ **Done (provisional)**, #81 7384674134, committed in `SCRIPT_REVIEW`.
 2. **Codex: independent safety acceptance** of #96, #97 and this integration. That covers the streaming path, the voice-rejection stop, owner-only access and the ledger. It is recorded as a commit to `voice/acceptance.mjs` naming the reviewer and evidence.
 3. **Verify Marin and prices.**
    - Confirm `marin` is accepted by `gpt-4o-mini-tts` on `/v1/audio/speech`.
