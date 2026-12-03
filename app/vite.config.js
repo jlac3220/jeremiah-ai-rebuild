@@ -39,12 +39,18 @@ function jeremiahApiPlugin() {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  // Combined owner preview only: expose Practice on the full-app preview,
+  // without enabling it for production or the standalone pilot.
+  if (env.VERCEL_ENV === 'preview' && env.VITE_OG1_EVALUATION !== 'true') {
+    env.VITE_PRACTICE_WITH_JEREMIAH = 'true';
+  }
   Object.assign(process.env, env);
 
   const { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview, liveMockPreview } = buildFlags(env);
 
   return {
     define: {
+      'import.meta.env.VITE_PRACTICE_WITH_JEREMIAH': JSON.stringify(env.VITE_PRACTICE_WITH_JEREMIAH),
       __OG1_BROWSER_SPEECH_DEFAULT__: JSON.stringify(browserSpeechByDefault),
       __CLASSROOM_TEST_ENTRY__: JSON.stringify(classroomTestEntry),
       __DISCUSSION_VOICE_PREVIEW__: JSON.stringify(discussionVoicePreview),

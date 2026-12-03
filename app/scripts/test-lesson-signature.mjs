@@ -64,4 +64,23 @@ const outside=selectors.map(x=>x.trim()).filter(x=>!x.includes('.ogp-signature')
 assert.deepEqual(outside,[],'every selector is scoped to .ogp-signature');
 assert.ok(!/pwj|practice/i.test(css),'no Practice selectors');
 ok(`stylesheet: all ${selectors.length} selectors scoped to .ogp-signature`);
+// 6. Scene interiors (second pass, #81 7380992141): same scope, loaded after
+//    the signature, and the approved frame/header/coverage stay locked.
+{
+ const interiors=src('src/features/classroom/OG1LessonSceneInteriors.css').replace(/\/\*[\s\S]*?\*\//g,'');
+ const list=[];
+ const w=text=>{let i=0;while(i<text.length){const open=text.indexOf('{',i);if(open<0)break;const head=text.slice(i,open).trim();
+  let depth=1,j=open+1;while(depth&&j<text.length){if(text[j]==='{')depth++;else if(text[j]==='}')depth--;j++;}
+  if(head.startsWith('@media'))w(text.slice(open+1,j-1));else if(!head.startsWith('@keyframes'))list.push(...head.split(',').map(x=>x.trim()));
+  i=j;}};
+ w(interiors);
+ assert.ok(list.length>80);
+ assert.deepEqual(list.filter(x=>!x.startsWith('.ogp-page.ogp-stage2.ogp-signature ')),[],'every interior selector is scoped under the signature');
+ assert.deepEqual(list.filter(x=>/ogs-hero|ogs-coverage|ogp-toolbar|ogp-compact|ogp-mini-|og2-map-toggle|\.ogp-progress/.test(x)),[],'frame, chapter header and flame coverage are locked');
+ assert.ok(!/!important/.test(interiors),'no !important');
+ assert.ok(!/pwj|practice-home|\.pw-/i.test(interiors),'no Practice home selectors');
+ const sigAt=player.indexOf("import './OG1LessonSignature.css';"),intAt=player.indexOf("import './OG1LessonSceneInteriors.css';");
+ assert.ok(sigAt>0&&intAt>sigAt,'interiors load after the signature stylesheet');
+ ok(`scene interiors: all ${list.length} selectors scoped under the signature; frame/header/coverage untouched`);
+}
 console.log(`\n${pass} lesson-signature checks passed.`);

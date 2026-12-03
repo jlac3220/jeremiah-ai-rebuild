@@ -83,9 +83,19 @@ export function loadLedger(storage){
  try{
   const raw=storage?.getItem(MASTERY_KEY);
   const parsed=raw?JSON.parse(raw):null;
-  return parsed?.version===1&&parsed.items&&typeof parsed.items==='object'?parsed:emptyLedger();
+  if(!(parsed?.version===1&&parsed.items&&typeof parsed.items==='object'))return emptyLedger();
+  // Drop entries this build cannot read (older or damaged records): one bad
+  // entry must not take down the Practice screen.
+  const items={};
+  for(const [k,e] of Object.entries(parsed.items))if(validEntry(e))items[k]={...e,
+   history:Array.isArray(e.history)?e.history:[],review:e.review||null,masteredAt:e.masteredAt||null,
+   blind:e.blind&&typeof e.blind==='object'?e.blind:{tests:0,exact:0,lastAt:null,lastResult:null}};
+  return {...parsed,items};
  }catch{return emptyLedger();}
 }
+const validEntry=e=>Boolean(e&&typeof e==='object'&&Array.isArray(e.streak)&&e.streak.every(Number.isFinite)
+ &&e.item&&typeof e.item==='object'&&typeof e.item.reference==='string'&&typeof e.item.kjvText==='string'
+ &&Array.isArray(e.item.phrases)&&e.item.phrases.every(x=>typeof x==='string'));
 export function saveLedger(storage,ledger){
  try{storage?.setItem(MASTERY_KEY,JSON.stringify(ledger));return true;}catch{return false;}
 }

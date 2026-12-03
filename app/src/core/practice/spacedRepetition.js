@@ -34,7 +34,12 @@ export function loadProgress(storage){
  try{
   const raw=storage?.getItem(STORAGE_KEY);
   const parsed=raw?JSON.parse(raw):null;
-  return parsed?.version===1&&parsed.items&&typeof parsed.items==='object'?parsed:emptyProgress();
+  if(!(parsed?.version===1&&parsed.items&&typeof parsed.items==='object'&&!Array.isArray(parsed.items)))return emptyProgress();
+  // Keep only entries this build can schedule; a damaged entry is dropped.
+  const items=Object.fromEntries(Object.entries(parsed.items).filter(([,e])=>e&&typeof e==='object'
+   &&Number.isInteger(e.box)&&e.box>=0&&e.box<BOX_INTERVAL_DAYS.length&&Number.isFinite(e.dueAt))
+   .map(([k,e])=>[k,{...e,attempts:Number.isFinite(e.attempts)?e.attempts:0,exactCount:Number.isFinite(e.exactCount)?e.exactCount:0}]));
+  return {...parsed,items};
  }catch{return emptyProgress();}
 }
 export function saveProgress(storage,progress){
