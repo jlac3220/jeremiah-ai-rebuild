@@ -428,7 +428,7 @@ export default function PracticeWithJeremiah(){
   </Shell>;
  }
 
- return <Shell landing={<BlindStatus ledger={ledger}/>}>
+ return <Shell landing>
   {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);begin(it);}} onAgain={()=>begin(null,sampleBlindRound(ledger))} canAgain={masteredEntries(ledger).length>0}/>}
   {phase==='done'&&summary&&!s?.blind&&<section className="pwj-result" role="status">
    <p className="pwj-eyebrow">{passage?passage.reference:'Lesson review complete'}</p>
@@ -503,16 +503,6 @@ export default function PracticeWithJeremiah(){
 }
 
 const RULE_TEXT=`A passage counts as mastered after you say it word for word, with no hints and without reading it first, on ${MASTERY_RULE.successes} separate days: once, again at least a day later, then again at least 3 days after that.`;
-
-// Landing header status: the real Blind Test state from this device's
-// mastery ledger (no invented progress).
-function BlindStatus({ledger}){
- const mastered=masteredEntries(ledger).length,building=inProgressEntries(ledger).length;
- return <button type="button" className="pwj-land-status" data-unlocked={mastered>0} onClick={()=>document.getElementById('pwj-blind-title')?.scrollIntoView({behavior:'smooth',block:'center'})}>
-  <span className="pwj-land-dot" aria-hidden="true"/>
-  <span><strong>Today’s Blind Test · {mastered?'Unlocked':'Locked'}</strong><small>{mastered} mastered · {building} in progress</small></span>
- </button>;
-}
 
 // Blind Test entry on the home screen. Draws only from passages with recorded
 // mastery evidence on this device.
@@ -611,14 +601,12 @@ function Icon({name}){
  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d={ICONS[name]}/></svg>;
 }
 
-function Shell({children,compact=false,landing=null}){
+function Shell({children,compact=false,landing=false}){
  return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')}>
   <header className="pwj-head">
    <div className="pwj-head-bar"><span className="brand-logo"><BrandFlame/><span className="brand-wordmark">Jeremiah</span></span><span className="pwj-pill">Prototype</span></div>
    {landing?<div className="pwj-land-head">
-    <span className="pwj-land-flame" aria-hidden="true"><BrandFlame/></span>
-    <div><p className="pwj-land-over">Today’s practice</p><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></div>
-    {landing}
+    <div><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></div>
    </div>:!compact&&<><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></>}
   </header>
   <div className="pwj-body">{children}</div>
