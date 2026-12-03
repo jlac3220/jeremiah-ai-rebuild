@@ -1,4 +1,4 @@
-import BrandLogo from '../../shared/brand/BrandLogo';
+import BrandLogo, {BrandFlame} from '../../shared/brand/BrandLogo';
 import { ROUTES } from '../../app/routes';
 import { setBibleReaderIntent } from '../../core/bible/bibleReaderIntent';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
@@ -6,6 +6,7 @@ import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '.
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import './LearningDashboard.css';
 import './JeremiahHomeExperience.css';
+import './HomeRedesign.css';
 
 // A small, verified KJV reading rotation while the old Rapid Fire service is
 // rebuilt against the new curriculum. This is reading, not a graded quiz.
@@ -18,6 +19,12 @@ const DAILY_SCRIPTURES = Object.freeze([
  {reference:'1 Timothy 2:5',text:'For there is one God, and one mediator between God and men, the man Christ Jesus;'},
  {reference:'Acts 2:38',text:'Then Peter said unto them, Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins, and ye shall receive the gift of the Holy Ghost.'}
 ]);
+
+// Desktop reference columns: the same verified KJV texts as the rotation
+// above, read as one witness from the Law to the apostles.
+const byRef=r=>DAILY_SCRIPTURES.find(v=>v.reference===r);
+const THREAD=Object.freeze([['The Law','Deuteronomy 6:4'],['The Prophets','Isaiah 44:6'],['Jesus','Mark 12:29'],['The Apostles','1 Timothy 2:5']].map(([voice,r])=>({voice,...byRef(r)})));
+const CORNERSTONES=Object.freeze(['Deuteronomy 6:4','Acts 2:38'].map(byRef));
 
 function scriptureForToday() {
  const now=new Date();
@@ -44,69 +51,72 @@ export default function HomePage({onNavigate}) {
  }
  // The single primary action on Home: resume (or start) the active lesson.
  const primary=active?.mastered?'Review lesson':active?.started?'Resume lesson':'Start lesson';
- return <div className="ld-page ld-home jh-page jx-home">
-  <div className="ld-content jx-shell">
-   <header className="ld-header jh-header jx-header">
-    <BrandLogo/>
-    <button type="button" className="ld-profile-shortcut" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
-     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
-    </button>
-   </header>
+ return <div className="ld-page ld-home jh-page jx-home hv-home">
+  <div className="hv-frame">
+   <aside className="hv-rail hv-rail-left" aria-label="One God through Scripture">
+    <span className="hv-rail-eyebrow">ONE GOD THROUGH SCRIPTURE</span>
+    <ol className="hv-thread">{THREAD.map(t=><li key={t.reference}><span>{t.voice}</span><strong>{t.reference}</strong><q>{t.text}</q></li>)}</ol>
+   </aside>
+   <div className="hv-column">
+    <header className="hv-hero">
+     <div className="hv-topline">
+      <BrandLogo/>
+      <button type="button" className="hv-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
+      </button>
+     </div>
+     <span className="hv-flame" aria-hidden="true"><BrandFlame/></span>
+     <p className="hv-overline">KING JAMES BIBLE <span aria-hidden="true">·</span> APOSTLES’ DOCTRINE</p>
+     <h1 id="jx-hero-title">Know the Word. <em>Understand why.</em></h1>
+     <p className="hv-intro">From Moses to the apostles, Jeremiah guides you from reading to understanding.</p>
+    </header>
 
-   <section className="jx-hero" aria-labelledby="jx-hero-title">
-    <div className="jx-hero-copy">
-     <p className="jx-overline">APOSTLES’ DOCTRINE <span aria-hidden="true">·</span> PENTECOSTAL EXPERIENCE</p>
-     <h1 id="jx-hero-title"><span className="jx-head-desktop">Scripture is more than words. <em>Understand the story.</em></span><span className="jx-head-mobile">Know the Word.<em>Understand why.</em></span></h1>
-     <p className="jx-hero-intro">Discover what the Bible says, why it matters, and how each passage connects. Jeremiah guides you from reading to understanding.</p><p className="jx-hero-mobile-intro">Read. Connect. Understand.</p>
-     <button type="button" className="jx-main-action" onClick={openLesson}>{primary} <ExperienceArrow/></button>
-     {active&&<div className="jx-current" aria-label="Your current learning place">
-      <span className="jx-current-mark" aria-hidden="true">01</span>
-      <span><strong>{active.content.standardTitle}</strong><small>{active.started ? (active.move?.title || 'Your place is saved') : 'Start with the first confession'} <span aria-hidden="true">·</span> {active.percent}% covered</small></span>
-     </div>}
-    </div>
-    <div className="jx-scripture-stage" aria-label="Our starting passage">
-     <span className="jx-stage-overline">THE CONFESSION THAT BEGINS THE JOURNEY</span>
-     <span className="jx-stage-mark" lang="he" dir="rtl">אֶחָד</span>
-     <blockquote>“Hear, O Israel: The LORD our God is <strong>one LORD:</strong>”</blockquote>
-     <span className="jx-stage-reference">DEUTERONOMY 6:4 <span aria-hidden="true">·</span> KJV</span>
-     <div className="jx-stage-thread"><span>MOSES</span><span>ISAIAH</span><span>JESUS</span><span>APOSTLES</span></div>
-    </div>
-   </section>
+    <section className="hv-focus" aria-labelledby="jx-daily-title">
+     <div className="hv-focus-scripture">
+      <span className="hv-label">TODAY’S SCRIPTURE</span>
+      <h2 id="jx-daily-title" className="hv-visually-hidden">Today's Scripture</h2>
+      <blockquote>“{verse.text}”</blockquote>
+      <div className="hv-ref-row"><span className="hv-ref">{verse.reference} <i>KJV</i></span><button type="button" className="hv-link" onClick={openToday}>Read in context <ExperienceArrow/></button></div>
+     </div>
+     <div className="hv-focus-next">
+      <span className="hv-label">YOUR NEXT STEP</span>
+      {active&&<div className="hv-lesson">
+       <span className="hv-lesson-mark" aria-hidden="true">{active.content.standardId?.split('.').slice(0,2).join('.')||'01'}</span>
+       <span><strong>{active.content.standardTitle}</strong><small>{active.started?(active.move?.title||'Your place is saved'):'Start with the first confession'}{' · '}{active.percent}% covered</small></span>
+      </div>}
+      {active&&<div className="hv-meter" role="img" aria-label={`${active.percent}% covered`}><span style={{width:`${Math.max(0,Math.min(100,active.percent))}%`}}/></div>}
+      <button type="button" className="hv-primary" onClick={openLesson}>{primary} <ExperienceArrow/></button>
+     </div>
+    </section>
 
-   <section className="jx-daily" aria-labelledby="jx-daily-title">
-    <div className="jx-daily-lead"><span className="jx-eyebrow">FROM THE ORIGINAL JEREMIAH EXPERIENCE</span><h2 id="jx-daily-title">Today's Scripture</h2><p>A passage for today. Read the words, then open the chapter to understand their setting.</p></div>
-    <div className="jx-daily-passage"><span>{verse.reference.toUpperCase()} · KJV</span><blockquote>“{verse.text}”</blockquote><button type="button" onClick={openToday}>Read in context <ExperienceArrow/></button></div>
-   </section>
-
-   <section className="jx-paths" aria-labelledby="jx-paths-title">
-    <div className="jx-section-heading">
-     <span className="jx-eyebrow">A DIFFERENT WAY TO ENGAGE</span>
-     <h2 id="jx-paths-title">How would you like to learn today?</h2>
-     <p>Choose an experience. Each takes you somewhere different.</p>
-    </div>
-    <div className="jx-path-grid">
-     <button className="jx-path jx-path-ask" type="button" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}>
-      <span className="jx-path-index">01 / ASK</span><strong>Talk with Jeremiah</strong>
-      <span>Bring a question. Work through Scripture with your personal Bible teacher.</span>
-      <ExperienceArrow/>
-     </button>
-     <button className="jx-path jx-path-bible" type="button" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>
-      <span className="jx-path-index">02 / READ</span><strong>Open the Bible</strong>
-      <span>Read the chapter, explore the context, and follow a passage for yourself.</span>
-      <ExperienceArrow/>
-     </button>
-     <button className="jx-path jx-path-studies" type="button" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>
-      <span className="jx-path-index">03 / STUDY</span><strong>Explore the studies</strong>
-      <span>Choose a study room and see the full path beyond your current lesson.</span>
-      <ExperienceArrow/>
-     </button>
-     <button className="jx-path jx-path-progress" type="button" onClick={()=>onNavigate(ROUTES.PROGRESS)}>
-      <span className="jx-path-index">04 / GROW</span><strong>Your learning journey</strong>
-      <span>See the ground you've covered and the understanding you're building.</span>
-      <ExperienceArrow/>
-     </button>
-    </div>
-   </section>
+    <nav className="hv-jumps" aria-labelledby="jx-paths-title">
+     <h2 id="jx-paths-title" className="hv-section-title">Continue another way</h2>
+     <div className="hv-jump-grid">
+      <JumpLink icon="ask" title="Talk with Jeremiah" note="Ask a question from Scripture" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}/>
+      <JumpLink icon="bible" title="Open the Bible" note="Read any chapter in the KJV" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}/>
+      <JumpLink icon="study" title="Explore the studies" note="See the full path of study" onClick={()=>onNavigate(ROUTES.CLASSROOM)}/>
+      <JumpLink icon="grow" title="Your learning journey" note="The ground you have covered" onClick={()=>onNavigate(ROUTES.PROGRESS)}/>
+     </div>
+    </nav>
+   </div>
+   <aside className="hv-rail hv-rail-right" aria-label="Cornerstones">
+    <span className="hv-rail-eyebrow">CORNERSTONES</span>
+    {CORNERSTONES.map(c=><figure key={c.reference} className="hv-corner"><blockquote>“{c.text}”</blockquote><figcaption>{c.reference} · KJV</figcaption></figure>)}
+   </aside>
   </div>
  </div>;
+}
+
+const JUMP_ICONS={
+ ask:'M4 5h16v11H9l-5 4z',
+ bible:'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z',
+ study:'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
+ grow:'M5 20V11M12 20V5M19 20v-6'
+};
+function JumpLink({icon,title,note,onClick}){
+ return <button type="button" className={'hv-jump hv-jump-'+icon} onClick={onClick}>
+  <span className="hv-jump-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={JUMP_ICONS[icon]}/></svg></span>
+  <span className="hv-jump-copy"><strong>{title}</strong><small>{note}</small></span>
+  <span className="hv-chevron" aria-hidden="true">›</span>
+ </button>;
 }

@@ -1,0 +1,111 @@
+/* Ask Jeremiah redesign (Gemini #87 7391225412, Ask spec). Deep-blue header
+   anchored by the shared flame presence (VB-02), doctrinal prompt cards, a
+   bottom-pinned composer, and on desktop a centred 768px chat canvas with a
+   collapsible standards drawer on the left. Conversation logic is unchanged. */
+.aj-page.av-page{--av-navy:#0f172a;--av-blue:#1e3a8a;--av-blue-2:#1d4ed8;--av-gold:#d97706;--av-line:#e2e8f0;--av-muted:#64748b;
+ --pwj-accent:#93c5fd;--pwj-warm:#fbbf24;
+ background:#f8fafc;min-height:100vh;padding:0}
+.av-frame{display:grid;grid-template-columns:minmax(0,1fr);max-width:768px;margin:0 auto}
+
+/* Chat canvas: header, scrolling thread, pinned composer */
+.aj-chat.av-chat{position:relative;display:flex;flex-direction:column;min-height:0;border:0;border-radius:0;box-shadow:none;background:#fff;
+ height:calc(100dvh - 78px - env(safe-area-inset-bottom,0px));overflow:hidden}
+.av-header{position:relative;flex:none;color:#fff;padding:12px 16px 18px;overflow:hidden;isolation:isolate;
+ background:radial-gradient(ellipse 60% 70% at 50% 35%,#3b82f63d,transparent 70%),linear-gradient(165deg,#0b1a42 0%,var(--av-blue) 60%,#2350c4 100%)}
+.av-header:after{content:'';position:absolute;inset:auto 0 0;height:18px;background:linear-gradient(transparent,#00000014);z-index:-1}
+.av-topline{display:flex;align-items:center;justify-content:space-between;min-height:40px}
+.av-home{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:#fff;font:800 1rem/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;padding:6px 0;cursor:pointer}
+.av-home .brand-flame,.av-home .brand-flame img{width:26px;height:26px}
+.av-page .aj-reset{border:1px solid #ffffff40;background:#ffffff14;color:#fff;padding:8px 12px;border-radius:999px;font-size:.74rem}
+.av-identity{display:flex;flex-direction:column;align-items:center;text-align:center}
+.av-presence.jv-presence{width:112px;height:112px;margin:4px auto 2px}
+.av-presence .jv-orb{width:74px;height:74px;background:radial-gradient(circle at 50% 38%,#2b5fd8,#0e2a6b);box-shadow:0 0 0 1px #ffffff33,0 12px 30px #0008}
+.av-presence .jv-orb .brand-flame,.av-presence .jv-orb .brand-flame img{width:38px;height:38px}
+.av-presence .jv-ring{border-color:#bfdbfe}
+.av-title h1{margin:2px 0 4px;font:750 1.65rem/1.15 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.025em;color:#fff}
+.av-title p{margin:0;color:#dbe6fb;font-size:.86rem;line-height:1.5}
+.av-page .aj-talk{display:flex;align-items:center;gap:10px;width:max-content;max-width:100%;margin:14px auto 0;min-height:48px;padding:6px 20px 6px 8px;border-radius:999px;
+ background:#fff;color:var(--av-blue);font:800 .92rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 8px 22px #0b1a4266}
+.av-page .aj-talk svg{flex:none;width:34px;height:34px;padding:8px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,var(--av-gold));color:#fff}
+.av-page .aj-talk small{display:none}
+.av-page .aj-talk:hover{background:#fff7e6}
+
+/* Once a conversation is under way the header steps back for the thread */
+.av-page.is-started .av-header{padding-bottom:12px}
+.av-page.is-started .av-identity{flex-direction:row;gap:12px;text-align:left;margin-top:4px}
+.av-page.is-started .av-presence.jv-presence{width:56px;height:56px;margin:0}
+.av-page.is-started .av-presence .jv-orb{width:44px;height:44px}
+.av-page.is-started .av-presence .jv-orb .brand-flame,.av-page.is-started .av-presence .jv-orb .brand-flame img{width:24px;height:24px}
+.av-page.is-started .av-title h1{font-size:1.15rem;margin:0}
+.av-page.is-started .av-title p{font-size:.76rem}
+.av-page.is-started .aj-talk{position:absolute;right:16px;bottom:16px;margin:0;min-height:40px;padding:4px 14px 4px 4px;font-size:.8rem}
+.av-page.is-started .aj-talk svg{width:30px;height:30px;padding:7px}
+
+/* Thread */
+.av-page .aj-thread{padding:20px 16px 16px;background:#fff}
+.av-welcome.aj-welcome{margin:0 auto;max-width:560px;text-align:left}
+.av-welcome h2{margin:2px 0 4px;font:600 1.4rem/1.25 Georgia,"Times New Roman",serif;letter-spacing:-.01em;color:var(--av-navy)}
+.av-welcome p{margin:0;max-width:none;color:var(--av-muted);font-size:.88rem}
+.av-starters.aj-starters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.av-starters.aj-starters button{position:relative;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;min-height:104px;padding:14px;border-radius:16px;
+ border:1px solid #e3e9f3;background:linear-gradient(#fff,#f8fafc);box-shadow:0 3px 10px #0f172a0a;color:var(--av-navy)}
+.av-starters.aj-starters button:hover{border-color:#93b4ea;background:#f5f9ff}
+.av-starter-tag{display:inline-grid;place-items:center;min-width:30px;height:22px;padding:0 7px;border-radius:7px;background:#eef2ff;color:var(--av-blue);font-size:.64rem!important;font-weight:850;letter-spacing:.08em}
+.av-starters button:nth-child(n+2) .av-starter-tag{background:#fff4e5;color:#b45309}
+.av-starter-copy strong{display:block;font-size:.9rem;line-height:1.3;font-weight:750;color:var(--av-navy)}
+.av-starter-copy small{display:block;margin-top:3px;font:italic 400 .8rem/1.3 Georgia,"Times New Roman",serif;color:#92400e}
+.av-starters.aj-starters button>span:last-child{position:absolute;top:12px;right:12px;font-size:1rem;color:#2563eb}
+.av-page .aj-message-mark{width:32px;height:32px;border-radius:50%;background:linear-gradient(160deg,#0b1a42,var(--av-blue))}
+.av-page .aj-message-mark .brand-flame,.av-page .aj-message-mark .brand-flame img{width:18px;height:18px}
+.av-page .aj-message--user .aj-message-body{background:var(--av-blue)}
+.av-page .aj-message--assistant .aj-message-body{background:#f8fafc;border:1px solid #e8eef6}
+.av-page .aj-message-byline{color:#b45309}
+
+/* Composer pinned to the bottom of the canvas */
+.av-composer.aj-composer{flex:none;position:sticky;bottom:0;padding:10px 12px;border-top:1px solid var(--av-line);background:#ffffffee;backdrop-filter:blur(8px)}
+.av-composer form{border-radius:999px;padding:5px 5px 5px 18px;align-items:center;border-color:#d5deeb}
+.av-composer textarea{min-height:40px;padding:9px 0;font-size:.9rem}
+.av-composer button{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--av-blue),var(--av-blue-2))}
+.av-composer>p{margin-top:7px}
+
+/* Standards drawer: hidden on phones; a collapsible column on desktop */
+.av-drawer{display:none}
+
+@media(max-width:380px){.av-starters.aj-starters{grid-template-columns:1fr}.av-starters.aj-starters button{min-height:0}}
+
+@media(min-width:721px){
+ .aj-page.av-page{padding:24px 24px 110px}
+ .aj-chat.av-chat{height:min(860px,calc(100dvh - 134px));min-height:600px;border:1px solid #e3e9f3;border-radius:24px;box-shadow:0 20px 50px #0f172a14}
+ .av-header{padding:16px 24px 22px}
+ .av-page .aj-thread{padding:24px 28px}
+ .av-composer.aj-composer{padding:12px 20px}
+}
+@media(min-width:1100px){
+ .av-frame{grid-template-columns:auto minmax(0,768px);max-width:1120px;gap:24px;align-items:start}
+ .av-drawer{display:block;position:sticky;top:24px;width:280px;border-radius:20px;background:#fff;border:1px solid #e3e9f3;box-shadow:0 6px 18px #0f172a0a;overflow:hidden}
+ .av-drawer:not([open]){width:64px}
+ .av-drawer summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 18px;cursor:pointer;list-style:none;font-weight:800;font-size:.86rem;color:var(--av-navy)}
+ .av-drawer summary::-webkit-details-marker{display:none}
+ .av-drawer:not([open]) summary span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+ .av-drawer-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:#eef2ff;color:var(--av-blue);font-size:1.05rem}
+ .av-drawer-body{padding:4px 20px 20px;border-top:1px solid var(--av-line)}
+ .av-drawer-body .aj-overline{display:block;margin-top:16px;color:#b45309}
+ .av-drawer-body p{font-size:.84rem;line-height:1.6;color:#334155}
+ .av-standards{list-style:none;margin:14px 0;padding:0;display:grid;gap:10px}
+ .av-standards li{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:#f8fafc;border:1px solid #e8eef6}
+ .av-standards li>span{display:grid;place-items:center;flex:none;width:34px;height:26px;border-radius:8px;background:var(--av-blue);color:#fff;font-size:.66rem;font-weight:850;letter-spacing:.06em}
+ .av-standards strong{display:block;font-size:.86rem;color:var(--av-navy)}
+ .av-standards small{display:block;margin-top:2px;font-size:.76rem;color:var(--av-muted)}
+ .av-drawer-note{margin:0;font-size:.78rem!important;color:var(--av-muted)!important}
+}
+/* Started header: reserve room for the Talk pill; drop the subtitle on phones */
+.av-page.is-started .av-header:has(.aj-talk) .av-identity{padding-right:190px}
+.av-page.is-started .av-title{min-width:0}
+.av-page.is-started .av-title h1{white-space:nowrap}
+@media(max-width:520px){
+ .av-page.is-started .av-title p{display:none}
+ .av-page.is-started .av-header:has(.aj-talk) .av-identity{padding-right:170px}
+ .av-page.is-started .av-identity{gap:8px}
+ .av-page.is-started .av-presence.jv-presence{width:46px;height:46px}
+ .av-page.is-started .av-presence .jv-orb{width:38px;height:38px}
+}

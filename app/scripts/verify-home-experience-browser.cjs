@@ -11,11 +11,11 @@ const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
    const errors=[];p.on('pageerror',error=>errors.push(error.message));
    await p.route('**/api/**',r=>r.fulfill({status:503,contentType:'application/json',body:'{"error":"Offline review"}'}));
    await p.goto(base+'/#home');
-   await p.getByRole('heading',{name:width<=700?/Know the Word/:/Scripture is more than words/}).waitFor();
+   await p.getByRole('heading',{name:/Know the Word/}).waitFor();
    assert.equal(await p.getByRole('button',{name:/^(Start|Resume|Review) lesson/}).count(),1,'Only one direct lesson CTA');
-   assert.equal(await p.getByRole('navigation',{name:'Main navigation'}).getByRole('button').count(),6,'Six distinct nav destinations');
+   assert.equal(await p.getByRole('navigation',{name:'Main navigation'}).getByRole('button').count(),7,'Seven distinct nav destinations (Practice added in #113)');
    const labels=await p.getByRole('navigation',{name:'Main navigation'}).locator('button svg').count();
-   assert.equal(labels,6,'All six nav icons use the same vector treatment');
+   assert.equal(labels,7,'All seven nav icons use the same vector treatment');
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width,'Home horizontal overflow at '+width);
    await p.getByRole('button',{name:/Talk with Jeremiah/}).click();
    assert.ok(p.url().endsWith('#askJeremiah'),'Ask button opens the teacher');
@@ -31,6 +31,6 @@ const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
    assert.deepEqual(errors,[],'No runtime errors');
    await p.close();
   }
-  console.log('PASS home experience: independent routes, daily Scripture, one lesson CTA, six simple icons, 320/390/768/1440 widths');
+  console.log('PASS home experience: independent routes, daily Scripture, one lesson CTA, seven simple icons, 320/390/768/1440 widths');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import './PracticeWithJeremiah.css';
+import './PracticeLanding.css';
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../../core/practice/og1Practice.js';
 import {createPracticeController} from '../../core/practice/practiceController.js';
 import {summarizeSession} from '../../core/practice/recallSession.js';
@@ -427,7 +428,7 @@ export default function PracticeWithJeremiah(){
   </Shell>;
  }
 
- return <Shell>
+ return <Shell landing={<BlindStatus ledger={ledger}/>}>
   {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);begin(it);}} onAgain={()=>begin(null,sampleBlindRound(ledger))} canAgain={masteredEntries(ledger).length>0}/>}
   {phase==='done'&&summary&&!s?.blind&&<section className="pwj-result" role="status">
    <p className="pwj-eyebrow">{passage?passage.reference:'Lesson review complete'}</p>
@@ -436,7 +437,8 @@ export default function PracticeWithJeremiah(){
   </section>}
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
 
-  <div className="pwj-home">
+ <div className="pwj-home">
+   <div className="pwj-col-main">
    <article className="pwj-today" aria-labelledby="pwj-today-title">
     <div className="pwj-today-card">
      <p className="pwj-eyebrow">Today’s verse · {todayLabel}</p>
@@ -473,6 +475,15 @@ export default function PracticeWithJeremiah(){
      </div>
     </article>}
    </div>
+   </div>
+
+   <div className="pwj-col-side">
+   <details className="pwj-howto pwj-howto-card">
+    <summary><span className="pwj-howto-mark" aria-hidden="true">?</span>How Practice works</summary>
+    <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
+    <p className="pwj-note"><strong>Blind Test.</strong> {RULE_TEXT}</p>
+    <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
+   </details>
 
    <StandardTopics onStart={chosen=>{setPassage(chosen);begin(chosen);}}/>
 
@@ -482,21 +493,26 @@ export default function PracticeWithJeremiah(){
    </div>
 
    <footer className="pwj-foot">
-    <details className="pwj-howto">
-     <summary>How Practice works</summary>
-     <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
-     <p className="pwj-note"><strong>Blind Test.</strong> {RULE_TEXT}</p>
-     <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
-    </details>
     {view&&check}
     <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
     <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
    </footer>
+   </div>
   </div>
  </Shell>;
 }
 
 const RULE_TEXT=`A passage counts as mastered after you say it word for word, with no hints and without reading it first, on ${MASTERY_RULE.successes} separate days: once, again at least a day later, then again at least 3 days after that.`;
+
+// Landing header status: the real Blind Test state from this device's
+// mastery ledger (no invented progress).
+function BlindStatus({ledger}){
+ const mastered=masteredEntries(ledger).length,building=inProgressEntries(ledger).length;
+ return <button type="button" className="pwj-land-status" data-unlocked={mastered>0} onClick={()=>document.getElementById('pwj-blind-title')?.scrollIntoView({behavior:'smooth',block:'center'})}>
+  <span className="pwj-land-dot" aria-hidden="true"/>
+  <span><strong>Today’s Blind Test · {mastered?'Unlocked':'Locked'}</strong><small>{mastered} mastered · {building} in progress</small></span>
+ </button>;
+}
 
 // Blind Test entry on the home screen. Draws only from passages with recorded
 // mastery evidence on this device.
@@ -595,11 +611,15 @@ function Icon({name}){
  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d={ICONS[name]}/></svg>;
 }
 
-function Shell({children,compact=false}){
- return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')}>
+function Shell({children,compact=false,landing=null}){
+ return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')}>
   <header className="pwj-head">
    <div className="pwj-head-bar"><span className="brand-logo"><BrandFlame/><span className="brand-wordmark">Jeremiah</span></span><span className="pwj-pill">Prototype</span></div>
-   {!compact&&<><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></>}
+   {landing?<div className="pwj-land-head">
+    <span className="pwj-land-flame" aria-hidden="true"><BrandFlame/></span>
+    <div><p className="pwj-land-over">Today’s practice</p><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></div>
+    {landing}
+   </div>:!compact&&<><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></>}
   </header>
   <div className="pwj-body">{children}</div>
  </main>;

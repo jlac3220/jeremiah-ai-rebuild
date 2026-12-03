@@ -2,14 +2,17 @@ import {useEffect,useRef,useState} from 'react';
 import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
+import {BrandFlame} from '../../shared/brand/BrandLogo';
+import VoicePresence from '../../shared/voice/VoicePresence';
 import './AskJeremiahPage.css';
+import './AskRedesign.css';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
 const STARTERS=[
- {label:'The one God',question:'What does Deuteronomy 6:4 teach about the one God?'},
- {label:'The New Birth',question:'Why does Scripture teach that we need to be born again?'},
- {label:'Jesus’ name baptism',question:'What do the New Birth standards teach about baptism in Jesus’ name?'},
- {label:'Receiving the Spirit',question:'What do the standards teach about receiving the Holy Spirit?'}
+ {tag:'OG',label:'The One True God',reference:'Deuteronomy 6:4',question:'What does Deuteronomy 6:4 teach about the one God?'},
+ {tag:'NB',label:'The New Birth',reference:'John 3:5',question:'Why does Scripture teach that we need to be born again?'},
+ {tag:'NB',label:'Baptism in Jesus’ name',reference:'Acts 2:38',question:'What do the New Birth standards teach about baptism in Jesus’ name?'},
+ {tag:'NB',label:'Receiving the Holy Ghost',reference:'Acts 2:4',question:'What do the standards teach about receiving the Holy Spirit?'}
 ];
 function restoreConversation(){
  try{
@@ -17,14 +20,13 @@ function restoreConversation(){
   return Array.isArray(saved)?saved.filter(m=>['user','assistant'].includes(m.role)&&typeof m.text==='string').slice(-30):[];
  }catch{return [];}
 }
-function CompassIcon(){
- return <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M16 3 19.3 12.7 29 16l-9.7 3.3L16 29l-3.3-9.7L3 16l9.7-3.3Z"/><circle cx="16" cy="16" r="2.2" fill="currentColor" stroke="none"/></svg>;
-}
 export default function AskJeremiahPage({onNavigate}){
  const [messages,setMessages]=useState(restoreConversation);
  const [draft,setDraft]=useState('');
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ // Standards drawer: open beside the chat on desktop, collapsed elsewhere.
+ const [drawerOpen,setDrawerOpen]=useState(()=>{try{return window.matchMedia('(min-width: 1100px)').matches;}catch{return false;}});
  const controller=useRef(null);
  const bottom=useRef(null);
  const input=useRef(null);
@@ -55,52 +57,63 @@ export default function AskJeremiahPage({onNavigate}){
   setBusy(false);setMessages([]);setError('');setDraft('');input.current?.focus();
  }
  const lastQuestion=[...messages].reverse().find(m=>m.role==='user')?.text;
- return <div className="aj-page">
-  <div className="aj-shell">
-   <header className="aj-header">
-    <button type="button" className="aj-wordmark" onClick={()=>onNavigate(ROUTES.HOME)} aria-label="Jeremiah home"><span className="aj-mark">J</span><span>JEREMIAH <small>THE CLASSROOM COMPANION</small></span></button>
-    {messages.length>0&&<button type="button" className="aj-reset" onClick={clearConversation}>New conversation</button>}
-   </header>
-   <div className="aj-layout">
-    <aside className="aj-intro" aria-label="About Ask Jeremiah">
-     <span className="aj-overline">A DIFFERENT WAY TO LEARN</span>
-     <h1>Ask <em>Jeremiah.</em></h1>
-     <p>Bring your questions to the Word. Explore clear, Scripture-grounded answers connected to what you’re learning.</p>
-     <div className="aj-scope"><div className="aj-scope-top"><span className="aj-scope-dot"/> SCRIPTURE-GROUNDED TEACHING</div><strong>The Word comes first <span>J</span></strong><p>Questions are answered from Jeremiah’s current teaching material. As new studies are added, Jeremiah’s knowledge grows with them.</p></div>
-     <div className="aj-aside-note"><span>✦</span><span>The standards guide every answer. Jeremiah will tell you when a subject is not covered yet.</span></div>
-    </aside>
-    <section className="aj-chat" aria-label="Ask Jeremiah conversation">
-     <div className="aj-chat-heading"><div className="aj-identity"><span className="aj-avatar">J</span><div><strong>Ask Jeremiah</strong><small>Scripture · Current teaching</small></div></div><div className="aj-heading-actions">{LIVE_MOCK_PREVIEW_BUILD&&<TalkEntry/>}<span className="aj-status"><i/> Standards grounded</span></div></div>
-     <div className="aj-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
-      {messages.length===0&&<div className="aj-welcome">
-       <div className="aj-welcome-icon"><CompassIcon/></div>
-       <span className="aj-overline">YOUR QUESTIONS BELONG HERE</span>
-       <h2>What would you like to understand?</h2>
-       <p>Ask naturally. Jeremiah will answer from the teaching he has, using Scripture to explain the truth.</p>
-       <div className="aj-starters" aria-label="Suggested questions">{STARTERS.map(s=><button type="button" key={s.label} onClick={()=>send(s.question)} disabled={busy}><span>{s.label}</span><span aria-hidden="true">↗</span></button>)}</div>
-      </div>}
-      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
-       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true">J</span>}
-       <div className="aj-message-body">
-        {message.role==='assistant'&&<div className="aj-message-byline">JEREMIAH</div>}
-        <p>{message.text}</p>
-        {message.role==='assistant'&&message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Explore the teaching sources</summary><div className="aj-source-list">{message.sources.map(source=><span key={source.id} className="aj-source" title={source.title}>{source.title} · {source.id}</span>)}</div></details>}
-       </div>
-      </article>)}
-      {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark">J</span><span>Jeremiah is considering your question<span className="aj-typing-dots">···</span></span></div>}
-      {error&&<div className="aj-error" role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={()=>{setMessages(prev=>prev.slice(0,-1));send(lastQuestion)}}>Try again</button></div>}
-      <div ref={bottom}/>
+ const started=messages.length>0;
+ return <div className={'aj-page av-page'+(started?' is-started':'')}>
+  <div className="av-frame">
+   <details className="av-drawer" open={drawerOpen} onToggle={e=>setDrawerOpen(e.currentTarget.open)}>
+    <summary><span className="av-drawer-icon" aria-hidden="true">≡</span><span>Teaching standards</span></summary>
+    <div className="av-drawer-body">
+     <span className="aj-overline">HOW JEREMIAH ANSWERS</span>
+     <p><strong>The Word comes first.</strong> Answers come from Jeremiah’s approved teaching material, with the King James Bible as the primary text.</p>
+     <ul className="av-standards">
+      <li><span>OG</span><div><strong>The One True God</strong><small>From Deuteronomy 6:4 to the apostles</small></div></li>
+      <li><span>NB</span><div><strong>The New Birth</strong><small>Repentance, baptism, the Holy Ghost</small></div></li>
+     </ul>
+     <p className="av-drawer-note">If a subject is not in the standards yet, Jeremiah says so instead of guessing.</p>
+    </div>
+   </details>
+   <section className="aj-chat av-chat" aria-label="Ask Jeremiah conversation">
+    <header className="av-header">
+     <div className="av-topline">
+      <button type="button" className="av-home" onClick={()=>onNavigate(ROUTES.HOME)} aria-label="Jeremiah home"><BrandFlame/><span>Jeremiah</span></button>
+      {started&&<button type="button" className="aj-reset" onClick={clearConversation}>New conversation</button>}
      </div>
-     <div className="aj-composer">
-      <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
-       <label htmlFor="aj-question" className="aj-visually-hidden">Your question about the standards</label>
-       <textarea id="aj-question" ref={input} rows={2} maxLength={1600} value={draft} placeholder="Ask about Scripture, God’s oneness, or the New Birth…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
-       <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
-      </form>
-      <p>Scripture-grounded · Within Jeremiah’s current teaching</p>
+     <div className="av-identity">
+      <VoicePresence mood={busy?'thinking':'preparing'} className="av-presence"/>
+      <div className="av-title">
+       <h1>Ask Jeremiah</h1>
+       <p>Your Bible teacher. Scripture first, King James Version.</p>
+      </div>
      </div>
-    </section>
-   </div>
+     {LIVE_MOCK_PREVIEW_BUILD&&<TalkEntry/>}
+    </header>
+    <div className="aj-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+     {!started&&<div className="aj-welcome av-welcome">
+      <h2>What would you like to understand?</h2>
+      <p>Ask in your own words, or begin with one of these.</p>
+      <div className="aj-starters av-starters" aria-label="Suggested questions">{STARTERS.map(s=><button type="button" key={s.label} onClick={()=>send(s.question)} disabled={busy}><span className="av-starter-tag">{s.tag}</span><span className="av-starter-copy"><strong>{s.label}</strong><small>{s.reference}</small></span><span aria-hidden="true">↗</span></button>)}</div>
+     </div>}
+     {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
+      {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
+      <div className="aj-message-body">
+       {message.role==='assistant'&&<div className="aj-message-byline">JEREMIAH</div>}
+       <p>{message.text}</p>
+       {message.role==='assistant'&&message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Explore the teaching sources</summary><div className="aj-source-list">{message.sources.map(source=><span key={source.id} className="aj-source" title={source.title}>{source.title} · {source.id}</span>)}</div></details>}
+      </div>
+     </article>)}
+     {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is considering your question<span className="aj-typing-dots">···</span></span></div>}
+     {error&&<div className="aj-error" role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={()=>{setMessages(prev=>prev.slice(0,-1));send(lastQuestion)}}>Try again</button></div>}
+     <div ref={bottom}/>
+    </div>
+    <div className="aj-composer av-composer">
+     <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
+      <label htmlFor="aj-question" className="aj-visually-hidden">Your question about the standards</label>
+      <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask Jeremiah about Scripture…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
+      <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
+     </form>
+     <p>Scripture-grounded · Within Jeremiah’s current teaching</p>
+    </div>
+   </section>
   </div>
  </div>;
 }
@@ -109,5 +122,5 @@ export default function AskJeremiahPage({onNavigate}){
 // screen it opens is owner-only and its server route stays closed (404/503)
 // until the owner's preview configuration and approvals are in place.
 function TalkEntry(){
- return <a className="aj-talk" href="#live-voice" aria-label="Talk with Jeremiah (spoken conversation, owner preview)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Talk</span></a>;
+ return <a className="aj-talk" href="#live-voice" aria-label="Talk with Jeremiah (spoken conversation, owner preview)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Talk with Jeremiah</span><small>Spoken conversation</small></a>;
 }
