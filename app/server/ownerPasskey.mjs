@@ -224,13 +224,13 @@ export async function verifyOwnerPasskeySession(req,{env=process.env,store,now=D
  }catch{return {owner:false};}
 }
 
-// ---------- HTTP: /api/jeremiah/owner-passkey?action=... ----------
+// ---------- HTTP: /api/jeremiah/live-voice?action=passkey-... ----------
 const log=fields=>console.info(JSON.stringify({event:'owner_passkey',...fields}));
 export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>Date.now()}={}){
  const cfg=passkeyConfig(env,req,now());
  if(!cfg.enabled){sendJson(res,404,{error:'Not found.'});return;}
  res.setHeader('Cache-Control','no-store');
- const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
+ const action=(new URL(req.url||'/','http://x').searchParams.get('action')||'').replace(/^passkey-/,'');
  try{
   if(req.method==='GET'&&action==='status'){
    const cred=await readCredential(store,cfg.branch);

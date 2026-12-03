@@ -32,7 +32,7 @@ const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg
  const ctx=await browser.newContext({viewport:{width:390,height:844}});
  await ctx.route(ORIGIN+'/**',async r=>{
   const req=r.request(),u=new URL(req.url());
-  if(u.pathname==='/api/jeremiah/owner-passkey')return r.fulfill(await serverCall((q,s)=>pk.handleOwnerPasskey(q,s,{env,store}),req));
+  if(u.pathname==='/api/jeremiah/live-voice'&&(u.searchParams.get('action')||'').startsWith('passkey-'))return r.fulfill(await serverCall((q,s)=>pk.handleOwnerPasskey(q,s,{env,store}),req));
   if(u.pathname==='/api/jeremiah/live-voice'){
    // Stand-in for the voice route's owner gate: the real session verifier.
    const v=await pk.verifyOwnerPasskeySession({headers:{host:HOST,cookie:req.headers().cookie||''}},{env,store});
@@ -71,7 +71,7 @@ const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg
  ok('new session: setup is closed (one-shot); passkey verification alone unlocks Talk');
 
  // Any further enrollment is refused by the server.
- const reg=await serverCall((q,s)=>pk.handleOwnerPasskey(q,s,{env,store}),{headers:()=>({origin:ORIGIN}),method:()=>'POST',url:()=>ORIGIN+'/api/jeremiah/owner-passkey?action=register-options',postData:()=>null});
+ const reg=await serverCall((q,s)=>pk.handleOwnerPasskey(q,s,{env,store}),{headers:()=>({origin:ORIGIN}),method:()=>'POST',url:()=>ORIGIN+'/api/jeremiah/live-voice?action=passkey-register-options',postData:()=>null});
  assert.equal(reg.status,403);assert.equal(JSON.parse(reg.body).reason,'enroll-closed');
  ok('a second enrollment attempt is refused (enroll-closed)');
  assert.deepEqual(errors,[]);

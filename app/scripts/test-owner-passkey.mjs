@@ -57,7 +57,7 @@ function authenticator({rpId=HOST,kind='ec'}={}){
 // ---- HTTP harness ----
 function call({env,store,method='POST',action,body,cookie,origin=ORIGIN,host=HOST,now=NOW}){
  const headers={host,...(origin?{origin}:{}),...(cookie?{cookie}:{})};if(method==='GET')delete headers.origin;
- const req={method,url:'/api/jeremiah/owner-passkey?action='+action,headers,body:body===undefined?undefined:body};
+ const req={method,url:'/api/jeremiah/live-voice?action=passkey-'+action,headers,body:body===undefined?undefined:body};
  const out={status:0,headers:{},body:null};
  const res={setHeader:(k,v)=>{out.headers[k.toLowerCase()]=v;},getHeader:k=>out.headers[k.toLowerCase()],writeHead(s,h){out.status=s;Object.assign(out.headers,h||{});},end(b){out.body=b?JSON.parse(b):null;},set statusCode(s){out.status=s;},get statusCode(){return out.status;}};
  return handleOwnerPasskey(req,res,{env,store,now:()=>now}).then(()=>out);

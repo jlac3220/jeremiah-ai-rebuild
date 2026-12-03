@@ -1,6 +1,6 @@
 # Owner passkey: password-free owner access (#81 7391842487)
 
-The owner asked not to create or type pilot passwords (#81 7391641551). Vercel deployment protection decides who can *reach* the preview, but Vercel gives functions no documented, verifiable user identity, so protection alone is not treated as owner proof. The Talk route therefore also accepts a **server-verified owner passkey** (`server/ownerPasskey.mjs`, `/api/jeremiah/owner-passkey`):
+The owner asked not to create or type pilot passwords (#81 7391641551). Vercel deployment protection decides who can *reach* the preview, but Vercel gives functions no documented, verifiable user identity, so protection alone is not treated as owner proof. The Talk route therefore also accepts a **server-verified owner passkey** (`server/ownerPasskey.mjs`, served as `/api/jeremiah/live-voice?action=passkey-*` so the project stays within Vercel's function limit):
 
 - **Where it exists:** only where `voicePreviewGate` is open (the opted-in preview of the configured branch, never production, the pilot host or a released pilot), and only on that branch's stable `VERCEL_BRANCH_URL` host, which is the passkey's relying party.
 - **Enrollment (once):** open only while `JEREMIAH_OWNER_PASSKEY_ENROLL_UNTIL` (ISO time, at most 48 h ahead) is in the future *and* no passkey exists. The first passkey is stored with `SET NX`, so enrollment closes by itself. User verification (Face ID, Touch ID or device PIN) is required.
