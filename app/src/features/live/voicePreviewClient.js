@@ -10,6 +10,13 @@
 // once; an answer that arrives for a turn the learner has already talked
 // over is discarded, never played.
 //
+// Streaming (assignment #81 7384207221): when the player can stream
+// (player.stream), requests ask for NDJSON. The server sends the approved
+// captions ('meta') only after the authorization was redeemed, then the TTS
+// audio of exactly that text as it arrives, then 'done' with the new token.
+// The stream is always read to the end (even after barge-in) so the newest
+// token, and with it safety mode, is never lost; only PLAYBACK is dropped.
+//
 // Timing (browser monotonic clock, performance.now): speechEnd is when the
 // learner releases Talk; audioOnset is the audio element's first 'playing'
 // event. endToEndMs = audioOnset - speechEnd, the number the owner asked for.
@@ -20,12 +27,43 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
  if(!player||typeof player.play!=='function'||typeof player.stop!=='function')throw new Error('player required');
  let token=null,turn=0,latest=0,chain=Promise.resolve(),closed=false;
  const results=[];
- async function post(action,{headers={},body}={}){
-  const r=await fetchImpl(ENDPOINT+'?action='+action,{method:'POST',credentials:'same-origin',headers,body});
+ const canStream=typeof player.stream==='function';
+ async function post(action,{headers={},body}={},ctx=null){
+  const r=await fetchImpl(ENDPOINT+'?action='+action,{method:'POST',credentials:'same-origin',headers:canStream?{...headers,Accept:'application/x-ndjson, application/json'}:headers,body});
+  const type=String(r.headers?.get?.('content-type')||'');
+  if(ctx&&/application\/x-ndjson/.test(type)&&r.body?.getReader)return readStream(r,ctx);
   let json=null;try{json=await r.json();}catch{/* non-JSON body */}
   return {status:r.status,json:json||{}};
  }
+ // NDJSON: meta -> audio* -> done | error.
+ async function readStream(r,{turnId,speechEnd}){
+  const reader=r.body.getReader();const dec=new TextDecoder();let buf='',entry=null,sink=null,done=null;
+  const live=()=>turnId===latest&&!closed;
+  const handle=msg=>{
+   if(msg.type==='meta'){
+    entry={turnId,decision:msg.decision,captions:msg.captions,heard:msg.heard,sources:[],server:null,speechEnd,audioOnset:null,endToEndMs:null,played:false,streamed:true};
+    results.push(entry);
+    if(!live()){entry.discarded=true;emit({type:'discarded',entry});return;}
+    emit({type:'answer',entry});
+    sink=player.stream({onPlaying:()=>{entry.audioOnset=now();entry.played=true;if(speechEnd!=null)entry.endToEndMs=Math.round(entry.audioOnset-speechEnd);emit({type:'onset',entry});}});
+   }else if(msg.type==='audio'){
+    if(sink&&live())sink.push(base64ToBytes(msg.b64));
+    else if(sink&&entry&&!entry.discarded){entry.discarded=true;sink=null;emit({type:'discarded',entry});}
+   }else if(msg.type==='done'){done=msg;if(entry){entry.sources=msg.sources||[];entry.server=msg.timing||null;}}
+   else if(msg.type==='error'){done={ok:false,reason:msg.reason||'failed'};}
+  };
+  for(;;){
+   const {done:end,value}=await reader.read();
+   if(value)buf+=dec.decode(value,{stream:true});
+   let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line.trim()){let m=null;try{m=JSON.parse(line);}catch{/* skip */}if(m)handle(m);}}
+   if(end)break;
+  }
+  sink?.end();
+  if(done?.ok===false)return {status:503,json:done,entry};
+  return {status:200,json:done||{},entry,streamed:true};
+ }
  async function speak(r,{turnId,speechEnd}){
+  if(r.streamed)return r.entry||{turnId,decision:r.json.decision,captions:null,played:false};
   const entry={turnId,decision:r.json.decision,captions:r.json.captions,heard:r.json.heard,sources:r.json.sources||[],server:r.json.timing||null,speechEnd,audioOnset:null,endToEndMs:null,played:false};
   results.push(entry);
   if(!r.json.audio){emit({type:'answer',entry});return entry;}
@@ -41,7 +79,7 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
  return Object.freeze({
   async status(){const r=await fetchImpl(ENDPOINT+'?action=status',{method:'GET',credentials:'same-origin'});let j={};try{j=await r.json();}catch{/* non-JSON body */}return {status:r.status,...j};},
   async open(){
-   const r=await post('open',{headers:{'Content-Type':'application/json'},body:'{}'});
+   const r=await post('open',{headers:{'Content-Type':'application/json'},body:'{}'},{turnId:0,speechEnd:null});
    if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',blockers:r.json.blockers});return null;}
    token=r.json.sessionToken;
    return speak(r,{turnId:0,speechEnd:null});
@@ -54,7 +92,7 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
    const run=async()=>{
     if(closed)return null;
     emit({type:'thinking',turnId});
-    const r=await post('turn',{headers:{'Content-Type':'audio/mp4','X-Live-Session':token||'','X-Live-Turn':String(turnId),'X-Recording-Ms':String(Math.round(recordingMs||0))},body:blob});
+    const r=await post('turn',{headers:{'Content-Type':'audio/mp4','X-Live-Session':token||'','X-Live-Turn':String(turnId),'X-Recording-Ms':String(Math.round(recordingMs||0))},body:blob},{turnId,speechEnd});
     if(r.json.sessionToken)token=r.json.sessionToken;
     if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',turnId});return null;}
     return speak(r,{turnId,speechEnd});

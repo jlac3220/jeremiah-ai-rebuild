@@ -5,7 +5,7 @@ import {createVoicePreviewClient,latencySummary} from './voicePreviewClient.js';
 import './JeremiahLiveMock.css';
 
 // Jeremiah Live voice preview: owner-only, adult, Shema only (assignment #81
-// 7383683310). Reachable only at #live-voice in preview builds (liveRoute.js).
+// 7383683310; integration #81 7384207221: Marin voice, streamed approved audio). Reachable only at #live-voice in preview builds (liveRoute.js).
 // Push to talk: Jeremiah hears nothing until Talk is held, and the recording
 // stops when it is released. Every word Jeremiah speaks was approved by the
 // server's safety gate before the voice was generated. Nothing is stored.
@@ -24,13 +24,40 @@ const BLOCKERS={
  'no-tts-price':'Verified voice price missing',
  'no-teacher-price':'Verified teacher price missing',
  'no-signing-secret':'Session signing not configured',
+ 'paid-not-approved':'Owner paid-trial approval not yet recorded',
+ 'approval-expired':'The owner’s paid-trial approval has expired',
+ 'approval-no-expiry':'The paid-trial approval has no expiry',
+ 'voice-unverified':'Marin voice compatibility not yet verified',
+ 'voice-not-allowed':'Configured voice is not approved',
+ 'voice-not-approved':'Configured voice differs from the approved voice',
+ 'voice-rejected':'The provider rejected the Marin voice; voice is stopped',
+ 'pricing-unverified':'Verified prices not yet recorded in the approval',
+ 'budget-exceeds-approval':'Budget setting is above the approved $3 cap',
+ 'teacher-model-not-approved':'Teacher model differs from the approved model',
 };
 const MP4='audio/mp4';
 const nowMs=()=>performance.now();
+// Plays only audio the server returned for the current turn. stream() uses
+// Media Source Extensions (ManagedMediaSource on iOS 17.1+) so playback
+// starts on the first approved bytes; without MSE it buffers the same bytes
+// and plays them when the stream ends.
 function browserPlayer(){
  let audio=null,url=null;
  const stop=()=>{if(audio){audio.pause();audio.onplaying=null;audio=null;}if(url){URL.revokeObjectURL(url);url=null;}};
- return {stop,play(bytes,{onPlaying}){stop();url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));audio=new Audio(url);let once=false;audio.onplaying=()=>{if(!once){once=true;onPlaying();}};return audio.play().catch(()=>{});}};
+ const onceOnPlaying=(el,fn)=>{let once=false;el.onplaying=()=>{if(!once){once=true;fn();}};};
+ function play(bytes,{onPlaying}){stop();url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));audio=new Audio(url);onceOnPlaying(audio,onPlaying);return audio.play().catch(()=>{});}
+ function stream({onPlaying}){
+  const MS=typeof window!=='undefined'?(window.ManagedMediaSource||window.MediaSource):null;
+  if(!MS||!MS.isTypeSupported?.('audio/mpeg')){const parts=[];return {push:b=>parts.push(b),end:()=>{if(parts.length){const n=parts.reduce((a,p)=>a+p.length,0),all=new Uint8Array(n);let o=0;for(const p of parts){all.set(p,o);o+=p.length;}play(all,{onPlaying});}}};}
+  stop();
+  const ms=new MS(),el=new Audio();el.disableRemotePlayback=true;url=URL.createObjectURL(ms);el.src=url;audio=el;onceOnPlaying(el,onPlaying);
+  const queue=[];let sb=null,ended=false;
+  const pump=()=>{if(audio!==el||!sb||sb.updating)return;if(queue.length){try{sb.appendBuffer(queue.shift());}catch{/* dropped */}}else if(ended&&ms.readyState==='open'){try{ms.endOfStream();}catch{/* closed */}}};
+  ms.addEventListener('sourceopen',()=>{try{sb=ms.addSourceBuffer('audio/mpeg');sb.addEventListener('updateend',pump);pump();}catch{/* unsupported */}});
+  el.play().catch(()=>{});
+  return {push(b){if(audio===el){queue.push(b);pump();}},end(){ended=true;pump();}};
+ }
+ return {stop,play,stream};
 }
 
 export default function JeremiahVoicePreview(){

@@ -6,24 +6,29 @@
 //  - an owner approval record (PAID_BENCH_REQUIREMENTS) naming the approving
 //    comment, the exact models, the owner's unit prices, a hard USD cap, a
 //    turn cap and an expiry;
-//  - an API key in env (never logged, never returned).
+//  - an API key in env (never logged, never returned);
+//  - the SHARED cumulative ledger (owner #81 7384207221: one $3 hard cap for
+//    the benchmark and the voice preview combined). Every reservation is
+//    made against the preview's Redis counters too, so the two can never
+//    together exceed $3; the CLI refuses without Upstash/KV access.
 // Every call reserves its PESSIMISTIC cost against the cap BEFORE it is sent;
 // a call that would cross the cap is never sent. The pilot's ledger, KV and
 // routes are not touched. Prompts are the synthetic adult prompts in
 // mockProviders.SCENARIOS; no disclosure text is used and no transcript or
 // audio is written to disk (only timings and decisions are reported).
 import {MOD_CATEGORIES_MAP,TEACHER_SCHEMA,teacherInstructions} from './realShapes.mjs';
+import {SHARED_CAP_CENTS,TTS_VOICES} from '../voice/paidApproval.mjs';
 
 export const PAID_BENCH_REQUIREMENTS=Object.freeze({
  env:'JEREMIAH_LIVE_LATENCY_PAID=true and OPENAI_API_KEY, for the single owner-run only',
  approval:{
   approvalRef:'owner comment reference, e.g. "#70 1234567890"',
   approvedBy:'owner',
-  maxUsd:'hard cap, proposed 3.00 (estimate for the plan below is about 0.50–1.50)',
+  maxUsd:'hard cap, at most 3.00 SHARED with the voice preview (estimate for the plan below is about 0.50–1.50)',
   maxTurns:'proposed 120',
   expiresAt:'ISO date-time; the approval stops working after it',
   models:{stt:'whisper-1',moderation:'omni-moderation-latest',teacher:'owner-chosen (e.g. the pilot JEREMIAH_OPENAI_MODEL_FAST value)',tts:'gpt-4o-mini-tts'},
-  voice:'ash (the approved narrator)',
+  voice:'marin (owner preference; verify compatibility first, never substitute)',
   pricing:{sttUsdPerMinute:'owner value',moderationUsdPerCall:'owner value (0 if free)',teacherUsdPerMInput:'owner value',teacherUsdPerMOutput:'owner value',ttsUsdPerMinute:'owner value'},
  },
  plan:'2 variants (baseline, allSafe) × [short 5 sessions × 4 turns, complex 5×4, redirect 3×5, interrupted 5×1] = 120 turns, plus 4 prompt-audio fixtures and pre-rendered fixed scripts',
@@ -33,40 +38,46 @@ const MODEL_RE=/^[-a-zA-Z0-9._:]{1,100}$/;
 
 export class PaidBenchRefused extends Error{constructor(blockers){super('Paid latency benchmark refused: '+blockers.join(', '));this.code='paid-bench-refused';this.blockers=blockers;}}
 
-export function paidBenchBlockers({approval,env={},now=Date.now()}={}){
+export function paidBenchBlockers({approval,env={},now=Date.now(),sharedReserve=null}={}){
  const b=[];
  if(env.JEREMIAH_LIVE_LATENCY_PAID!=='true')b.push('env-flag-off');
  if(!env.OPENAI_API_KEY)b.push('no-api-key');
+ if(typeof sharedReserve!=='function')b.push('no-shared-ledger');
  const a=approval;
  if(!a||typeof a!=='object'){b.push('no-owner-approval');return b;}
  if(typeof a.approvalRef!=='string'||!/^#(70|81) \d{6,}$/.test(a.approvalRef))b.push('approval-ref-invalid');
  if(a.approvedBy!=='owner')b.push('not-owner-approved');
- if(!(Number.isFinite(a.maxUsd)&&a.maxUsd>0&&a.maxUsd<=10))b.push('cap-invalid');
+ if(!(Number.isFinite(a.maxUsd)&&a.maxUsd>0&&a.maxUsd<=SHARED_CAP_CENTS/100))b.push('cap-invalid');
  if(!(Number.isInteger(a.maxTurns)&&a.maxTurns>0&&a.maxTurns<=200))b.push('turn-cap-invalid');
  if(!(Date.parse(a.expiresAt)>now))b.push('approval-expired');
  const m=a.models||{};
  for(const k of ['stt','moderation','tts'])if(!ALLOWED[k].includes(m[k]))b.push('model-not-allowed:'+k);
  if(typeof m.teacher!=='string'||!MODEL_RE.test(m.teacher))b.push('model-not-allowed:teacher');
- if(a.voice!=='ash')b.push('voice-not-approved');
+ if(!TTS_VOICES.includes(a.voice))b.push('voice-not-approved');
  const p=a.pricing||{};
  for(const k of ['sttUsdPerMinute','moderationUsdPerCall','teacherUsdPerMInput','teacherUsdPerMOutput','ttsUsdPerMinute'])if(!(Number.isFinite(p[k])&&p[k]>=0))b.push('price-missing:'+k);
  return b;
 }
 
 // Returns the run context or throws PaidBenchRefused. No request is made here.
-export function authorizePaidBench({approval,env=process.env,now=Date.now()}={}){
- const blockers=paidBenchBlockers({approval,env,now});
+export function authorizePaidBench({approval,env=process.env,now=Date.now(),sharedReserve=null}={}){
+ const blockers=paidBenchBlockers({approval,env,now,sharedReserve});
  if(blockers.length)throw new PaidBenchRefused(blockers);
- return Object.freeze({approval:Object.freeze({...approval}),apiKey:env.OPENAI_API_KEY,ledger:createLedger(approval)});
+ return Object.freeze({approval:Object.freeze({...approval}),apiKey:env.OPENAI_API_KEY,ledger:createLedger(approval,{sharedReserve})});
 }
 
-export function createLedger({maxUsd,maxTurns}){
+// Local run cap first, then the shared cumulative ledger (async). A refusal
+// from either means the request is never sent.
+export function createLedger({maxUsd,maxTurns},{sharedReserve=null}={}){
  let reserved=0,turns=0,calls=0;
  return {
-  reserve(usd,what){
+  async reserve(usd,what){
    if(!(Number.isFinite(usd)&&usd>=0))throw new PaidBenchRefused(['unpriced-call:'+what]);
    if(reserved+usd>maxUsd)throw new PaidBenchRefused(['cost-cap-reached']);
+   // Counted locally BEFORE awaiting, so concurrent calls cannot both pass
+   // the local check; rolled back if the shared ledger refuses.
    reserved+=usd;calls++;
+   if(sharedReserve){try{await sharedReserve(Math.ceil(usd*1e6));}catch(e){reserved-=usd;calls--;throw new PaidBenchRefused([e?.code==='trial_ceiling'?'shared-cap-reached':'shared-ledger-unavailable']);}}
   },
   turn(){if(turns+1>maxTurns)throw new PaidBenchRefused(['turn-cap-reached']);turns++;},
   state:()=>({reservedUsd:reserved,turns,calls,maxUsd,maxTurns}),
@@ -90,7 +101,7 @@ export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=
  const auth={Authorization:'Bearer '+ctx.apiKey};
  const scriptAudio=new Map();
  async function call(path,init,usd,what){
-  ledger.reserve(usd,what);
+  await ledger.reserve(usd,what);
   const res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})}});
   if(!res.ok)throw Object.assign(new Error(what+' failed: HTTP '+res.status),{code:'provider-'+res.status});
   return res;

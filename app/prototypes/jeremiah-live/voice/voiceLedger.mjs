@@ -8,10 +8,13 @@
 // pricing record). A missing or implausible price refuses the call.
 // Failed calls are not refunded: the ledger over-counts, never under-counts.
 import {LIMIT_SCRIPT} from '../../../server/pilotSecurity.mjs';
+import {SHARED_CAP_CENTS} from './paidApproval.mjs';
 
 // Hard ceilings in code. The environment can lower these, never raise them.
 export const VOICE_LEDGER=Object.freeze({
- maxCentsCeiling:1000,      // $10.00 for the whole preview trial
+ // ONE cumulative $3 cap for the preview AND the real-provider benchmark
+ // (owner, #81 7384207221). Both reserve against these same keys.
+ maxCentsCeiling:SHARED_CAP_CENTS,
  maxAttemptsCeiling:1500,   // provider attempts across all stages
  prefix:'{jeremiah-pilot-v1}:live-voice:ledger:v1:',
  ttlSeconds:10*365*24*3600,
@@ -70,4 +73,16 @@ export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{}}){
 export async function ledgerSnapshot(evalFn){
  const v=await evalFn("return {redis.call('GET',KEYS[1]) or '0',redis.call('GET',KEYS[2]) or '0'}",[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[]);
  return Array.isArray(v)&&v.length===2?{attempts:Number(v[0]),usd:Number(v[1])/1e6}:null;
+}
+
+// Shared reservation for the owner-run latency benchmark (realHarness.mjs):
+// the SAME Redis counters as the preview route, so the benchmark and the
+// preview together can never exceed the single cumulative cap.
+export function createSharedBenchReserve({evalFn,capCents=VOICE_LEDGER.maxCentsCeiling}){
+ const cents=Math.min(capCents,VOICE_LEDGER.maxCentsCeiling);
+ return async function reserve(micros){
+  if(!(Number.isSafeInteger(micros)&&micros>=0))throw fail(503,'unknown_stage');
+  const rejected=await evalFn(LIMIT_SCRIPT,[VOICE_LEDGER.prefix+'attempts',VOICE_LEDGER.prefix+'micros'],[VOICE_LEDGER.maxAttemptsCeiling,VOICE_LEDGER.ttlSeconds,1,cents*10000,VOICE_LEDGER.ttlSeconds,micros]);
+  if(rejected)throw fail(429,'trial_ceiling');
+ };
 }

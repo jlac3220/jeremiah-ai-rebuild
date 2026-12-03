@@ -11,13 +11,18 @@
 //  - teacher: answers ONLY from the standards the server selected, as
 //    structured JSON. Its output is then validated deterministically
 //    (outputValidator.mjs) and moderated again before it can be spoken.
-//  - speaker: Ash TTS. Called ONLY by the speech channel's sink, i.e. only
-//    with text the turn authorizer approved and the channel redeemed.
+//  - speaker: TTS in the server-configured voice (Marin; owner #81
+//    7384207221, no silent substitution). Called ONLY by the speech
+//    channel's sink, i.e. only with text the turn authorizer approved and the
+//    channel redeemed. It may stream that audio as it arrives (onChunk).
 // Logs carry stage, status and fixed reason codes only: never audio,
 // transcripts, prompts, answers or keys.
 import {NARRATOR} from '../../../server/narrationHandler.mjs';
+import {TTS_VOICES} from './paidApproval.mjs';
 
-export const VOICE_MODELS=Object.freeze({transcribe:'whisper-1',moderation:'omni-moderation-latest',tts:NARRATOR.model,voice:NARRATOR.voice});
+// The TTS VOICE is not here: it is server-configured (paidApproval.mjs
+// configuredVoice) and passed to createSpeaker explicitly.
+export const VOICE_MODELS=Object.freeze({transcribe:'whisper-1',moderation:'omni-moderation-latest',tts:NARRATOR.model});
 // Fixed general KJV spelling help (same rule as Practice): names no verse.
 export const TRANSCRIBE_VOCABULARY='KJV English: thee, thou, thy, thine, ye, hath, shalt, saith, unto, doth, art, wherefore, begotten, Israel, LORD.';
 const bearer=apiKey=>({Authorization:'Bearer '+apiKey});
@@ -120,17 +125,41 @@ export function createTeacher({apiKey,model,request,reserve,fetcher}){
 
 const isMp3=b=>b.length>3&&((b[0]===0x49&&b[1]===0x44&&b[2]===0x33)||(b[0]===0xff&&(b[1]&0xe0)===0xe0));
 // onFirstBytes fires when the first audio chunk arrives (latency stage).
-export function createSpeaker({apiKey,request,reserve,fetcher,maxChars=900}){
+// onChunk(bytes) streams the audio onward AS IT ARRIVES (assignment #81
+// 7384207221: "stream only fully authorized audio"). The speaker is only
+// ever called from the speech channel's sink, i.e. after authorization, so
+// every streamed byte is audio of approved text. Nothing is forwarded until
+// the first bytes are confirmed to be MP3. onChunk returning false (the
+// client went away) stops reading. A provider rejection of the request (the
+// configured voice/model) is reported as tts_voice_rejected so the route can
+// stop TTS entirely instead of substituting another voice.
+export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900}){
  need(apiKey,'missing_api_key');
- return async function speak({text,onFirstBytes=()=>{}}){
+ if(!TTS_VOICES.includes(voice))throw Object.assign(new Error('voice_not_allowed'),{status:503,code:'voice_not_allowed'});
+ return async function speak({text,onFirstBytes=()=>{},onChunk=null}){
   if(typeof text!=='string'||!text||text.length>maxChars)throw Object.assign(new Error('tts_text'),{code:'tts_text'});
-  const body=JSON.stringify({model:VOICE_MODELS.tts,voice:VOICE_MODELS.voice,input:text,instructions:NARRATOR.instructions,speed:NARRATOR.speed,response_format:'mp3'});
-  const res=await request('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-tts',fetcher,reserve:()=>reserve('tts',{model:VOICE_MODELS.tts,body})});
-  const chunks=[];let first=true,bytes=0;
+  const body=JSON.stringify({model:VOICE_MODELS.tts,voice,input:text,instructions:NARRATOR.instructions,speed:NARRATOR.speed,response_format:'mp3'});
+  let res;
+  try{res=await request('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-tts',fetcher,reserve:()=>reserve('tts',{model:VOICE_MODELS.tts,body})});}
+  catch(e){
+   if(e?.name==='OpenAIServiceError'&&['request_rejected','model_unavailable'].includes(e.code))throw Object.assign(new Error('tts_voice_rejected'),{code:'tts_voice_rejected'});
+   throw e;
+  }
+  const chunks=[];let bytes=0,verified=false,pending=[];
+  const forward=buf=>{
+   if(!onChunk)return true;
+   if(!verified){pending.push(buf);const head=Buffer.concat(pending);if(head.length<4)return true;
+    if(!isMp3(head))throw Object.assign(new Error('tts_invalid'),{code:'tts_invalid'});
+    verified=true;pending=[];return onChunk(head)!==false;}
+   return onChunk(buf)!==false;
+  };
   if(res.body&&typeof res.body.getReader==='function'){
-   const reader=res.body.getReader();
-   for(;;){const {done,value}=await reader.read();if(done)break;if(first){first=false;onFirstBytes();}bytes+=value.length;if(bytes>10_000_000)throw Object.assign(new Error('tts_too_large'),{code:'tts_invalid'});chunks.push(Buffer.from(value));}
-  }else{const b=Buffer.from(await res.arrayBuffer());onFirstBytes();chunks.push(b);}
+   const reader=res.body.getReader();let first=true;
+   for(;;){const {done,value}=await reader.read();if(done)break;if(!value?.length)continue;if(first){first=false;onFirstBytes();}
+    bytes+=value.length;if(bytes>10_000_000){reader.cancel?.().catch(()=>{});throw Object.assign(new Error('tts_too_large'),{code:'tts_invalid'});}
+    const buf=Buffer.from(value);chunks.push(buf);
+    if(!forward(buf)){reader.cancel?.().catch(()=>{});break;}}
+  }else{const b=Buffer.from(await res.arrayBuffer());onFirstBytes();chunks.push(b);forward(b);}
   const audio=Buffer.concat(chunks);
   if(!isMp3(audio))throw Object.assign(new Error('tts_invalid'),{code:'tts_invalid'});
   return audio;

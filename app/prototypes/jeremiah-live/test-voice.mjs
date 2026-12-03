@@ -12,7 +12,11 @@ import {LIMIT_SCRIPT} from '../../server/pilotSecurity.mjs';
 import {SCRIPTS,FIXED_TEXTS,SCRIPT_REVIEW} from './safety/scripts.mjs';
 import {liveCorpus,SHEMA_ANSWER,TEST_REVIEW,TEST_ACCEPTANCE} from './safety/testSafetyDouble.mjs';
 import {VOICE_SAFETY_ACCEPTANCE} from './voice/acceptance.mjs';
-import {voicePreviewGate,voicePreviewOwner,VOICE_PREVIEW_OPT_IN} from './voice/voicePreviewGate.mjs';
+import * as gateModule from './voice/voicePreviewGate.mjs';
+import {VOICE_PAID_APPROVAL,paidApprovalBlockers,configuredVoice,SHARED_CAP_CENTS} from './voice/paidApproval.mjs';
+import {createSpeaker} from './voice/voiceAdapters.mjs';
+import {transcriptionSessionBody,createTranscriptionSessionMinter,createTranscriptAssembler,streamingReservationMicros,STREAMING_STT} from './voice/streamingTranscription.mjs';
+const {voicePreviewGate,VOICE_PREVIEW_OPT_IN}=gateModule;
 import {createVoiceRouteHandler,configBlockers} from './voice/voiceRouteHandler.mjs';
 import {VOICE_LEDGER,stageReservation} from './voice/voiceLedger.mjs';
 import {mapModeration,TEACHER_INSTRUCTIONS} from './voice/voiceAdapters.mjs';
@@ -25,8 +29,14 @@ let passed=0;const tests=[];const test=(n,f)=>tests.push([n,f]);
 const SECRET='s'.repeat(40);
 const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
 const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'claude/live-voice-preview',VERCEL_URL:'jv-abc.vercel.app',VERCEL_BRANCH_URL:'jv-branch.vercel.app',
- JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'claude/live-voice-preview',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'500',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
+ JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'claude/live-voice-preview',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
  OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
+
+// A complete, unexpired approval record for tests only (the shipped record
+// is unapproved). Prices equal PRICING above.
+const NOW=Date.parse('2026-12-03T18:00:00Z');
+const TEST_PAID_APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7384207221',approvedBy:'owner',expiresAt:'2026-12-10T00:00:00Z',
+ voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,teacher:'teacher-model'},pricing:PRICING,pricingEvidence:'test fixture'});
 
 // ---- MP4 fixture (same writer as test-practice-transcribe) ----
 const box=(type,...parts)=>{const body=Buffer.concat(parts.map(p=>Buffer.isBuffer(p)?p:Buffer.from(p)));const h=Buffer.alloc(8);h.writeUInt32BE(8+body.length);h.write(type,4,'latin1');return Buffer.concat([h,body]);};
@@ -42,13 +52,15 @@ function redis(){
    for(let i=0;i<keys.length;i++)if(Number(kv.get(keys[i])||0)+Number(args[i*3+2])>Number(args[i*3]))return i+1;
    keys.forEach((k,i)=>kv.set(k,Number(kv.get(k)||0)+Number(args[i*3+2])));return 0;
   }
+  if(/redis\.call\('SET'/.test(script)){kv.set(keys[0],String(args[0]));return 1;}
+  if(script==="return redis.call('GET',KEYS[1])")return kv.has(keys[0])?kv.get(keys[0]):null;
   return keys.map(k=>String(kv.get(k)||0));
  }};
 }
 
 // ---- mock OpenAI ----
 const MP3=Buffer.concat([Buffer.from('ID3'),Buffer.alloc(400,7)]);
-function provider({transcript='What does the Shema say?',teacher,moderation,ttsFail=false}={}){
+function provider({transcript='What does the Shema say?',teacher,moderation,ttsFail=false,ttsReject=false,ttsChunks=1}={}){
  const calls=[];const state={transcript};
  const ok=(body,extra={})=>({ok:true,status:200,headers:new Headers(extra.headers||{}),json:async()=>body,...extra});
  const fetcher=async(url,opts)=>{
@@ -63,24 +75,29 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
    return ok({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}]});}
   if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model});
    if(ttsFail)return {ok:false,status:500,headers:new Headers(),json:async()=>({})};
-   let sent=false;return ok({},{headers:{'content-type':'audio/mpeg'},body:{getReader:()=>({read:async()=>sent?{done:true}:(sent=true,{done:false,value:new Uint8Array(MP3)})})}});}
+   if(ttsReject)return {ok:false,status:400,headers:new Headers(),json:async()=>({error:{code:'invalid_request_error',param:'voice'}})};
+   const size=Math.ceil(MP3.length/ttsChunks);const parts=[];for(let i=0;i<MP3.length;i+=size)parts.push(new Uint8Array(MP3.subarray(i,i+size)));
+   return ok({},{headers:{'content-type':'audio/mpeg'},body:{getReader:()=>({read:async()=>parts.length?{done:false,value:parts.shift()}:{done:true},cancel:async()=>{}})}});}
   throw new Error('unexpected network call '+u);
  };
  return {fetcher,calls,state};
 }
 
-function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,owner=true,...p}={}){
+function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,...p}={}){
  const prov=provider(p);const r=redis();const pilot=[];
  const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus:liveCorpus(),
-  request:(url,options,o)=>openAIRequest(url,options,{...o,sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance});
+  request:(url,options,o)=>openAIRequest(url,options,{...o,sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,paidApproval,now});
  async function call({method='POST',action,headers={},body}={}){
-  const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
+  const res={statusCode:0,headers:{},writes:[],setHeader(k,v){this.headers[k]=v;},write(b){this.writes.push(b);return true;},end(b){if(b!==undefined)this.body=b;this.ended=true;}};
   const req={method,url:'/api/jeremiah/live-voice?action='+action,headers:{host:'jv-abc.vercel.app',...headers},body};
-  await handle(req,res);return {status:res.statusCode,json:JSON.parse(res.body)};
+  await handle(req,res);
+  if(res.writes.length){const lines=res.writes.join('').split('\n').filter(Boolean).map(l=>JSON.parse(l));const done=lines.find(l=>l.type==='done')||{};
+   return {status:res.statusCode,stream:lines,contentType:res.headers['Content-Type'],json:{...done,audio:null}};}
+  return {status:res.statusCode,json:JSON.parse(res.body),contentType:res.headers['Content-Type']};
  }
  let token=null,turn=0;
  const open=async()=>{const r=await call({action:'open'});token=r.json.sessionToken;return r;};
- const say=async(text,{ms=2000,turnId=++turn,tok=token}={})=>{prov.state.transcript=text;const r=await call({action:'turn',headers:{'content-type':'audio/mp4','x-live-session':tok,'x-live-turn':String(turnId)},body:mp4(ms)});if(r.json.sessionToken)token=r.json.sessionToken;return r;};
+ const say=async(text,{ms=2000,turnId=++turn,tok=token,stream=false}={})=>{prov.state.transcript=text;const r=await call({action:'turn',headers:{'content-type':'audio/mp4','x-live-session':tok,'x-live-turn':String(turnId),...(stream?{accept:'application/x-ndjson'}:{})},body:mp4(ms)});if(r.json.sessionToken)token=r.json.sessionToken;return r;};
  return {call,open,say,prov,redis:r,pilot,get token(){return token;}};
 }
 const audioText=r=>r.json.captions;
@@ -99,13 +116,11 @@ test('gate: off by default, production, wrong branch, pilot host and no budget a
  for(const action of ['status','open','turn'])assert.equal((await r.call({action,method:action==='status'?'GET':'POST'})).status,404);
  assert.equal(r.prov.calls.length,0);
 });
-test('gate: password-free owner only on the opted-in preview host',()=>{
- const req={headers:{host:'jv-abc.vercel.app'}};
- assert.equal(voicePreviewOwner(req,ENV),false,'off unless separately opted in');
- const env={...ENV,JEREMIAH_LIVE_VOICE_PREVIEW_NO_LOGIN:'true'};
- assert.equal(voicePreviewOwner(req,env),true);
- assert.equal(voicePreviewOwner({headers:{host:'evil.vercel.app'}},env),false);
- assert.equal(voicePreviewOwner(req,{...env,VERCEL_ENV:'production'}),false);
+test('owner access: there is no password-free path (owner #81 7384207221)',()=>{
+ assert.equal('voicePreviewOwner' in gateModule,false,'password-free helper removed');
+ const comp=fs.readFileSync(new URL('../../server/liveVoiceHandler.mjs',import.meta.url),'utf8');
+ assert.ok(/const isOwner=req=>ownerOnly\(req\);/.test(comp),'owner = Basic owner credentials or owner verify session only');
+ assert.ok(!/trustedOwner|NO_LOGIN/.test(comp));
 });
 test('route: non-owner gets 403 and nothing runs',async()=>{
  const r=rig({owner:false});
@@ -120,6 +135,9 @@ test('shipped state: unreviewed scripts and no independent acceptance refuse eve
  const s=await r.call({method:'GET',action:'status'});
  assert.equal(s.status,200);assert.equal(s.json.available,false);
  assert.ok(s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
+ assert.equal(VOICE_PAID_APPROVAL.approved,false);assert.equal(VOICE_PAID_APPROVAL.voiceVerified,false);
+ const p=rig({paidApproval:VOICE_PAID_APPROVAL});assert.ok((await p.call({method:'GET',action:'status'})).json.blockers.includes('paid-not-approved'));
+ assert.equal((await p.call({action:'open'})).status,503);assert.equal(p.prov.calls.length,0);
  const o=await r.call({action:'open'});assert.equal(o.status,503);assert.equal(o.json.reason,'not-ready');
  assert.equal(r.prov.calls.length,0);assert.equal(r.redis.kv.size,0,'nothing reserved');
 });
@@ -131,12 +149,13 @@ test('config blockers: missing key, model, prices or signing secret refuse befor
 });
 
 // ---------------- controlled speech path ----------------
-test('open: the fixed AI-identity notice is the first thing spoken, in the Ash voice',async()=>{
+test('open: the fixed AI-identity notice is the first thing spoken, in the server-configured Marin voice',async()=>{
  const r=rig();const o=await r.open();
  assert.equal(o.status,200);assert.equal(o.json.decision,'identity-notice');
  assert.equal(audioText(o),SCRIPTS.identityNotice.text);
  assert.equal(o.json.audio.type,'audio/mpeg');assert.ok(Buffer.from(o.json.audio.base64,'base64').subarray(0,3).equals(Buffer.from('ID3')));
- assert.deepEqual(r.prov.calls.map(c=>c.kind),['tts']);assert.equal(r.prov.calls[0].voice,'ash');
+ assert.deepEqual(r.prov.calls.map(c=>c.kind),['tts']);assert.equal(r.prov.calls[0].voice,'marin');
+ assert.equal(configuredVoice({}).voice,'marin','Marin is the default');
 });
 test('teaching turn: transcribe → moderate → teacher (selected evidence only) → validate → moderate → TTS of exactly the approved text',async()=>{
  const r=rig();await r.open();r.prov.calls.length=0;
@@ -251,6 +270,98 @@ test('static: TTS is reachable only through the speech channel sink; no secrets,
  assert.ok(entry.includes('handleLiveVoice(req,res)'));
 });
 
+// ---------------- paid approval, voice, streaming (#81 7384207221) ----------------
+test('paid approval: owner ref, expiry, $3 cap, verified voice, approved teacher and EXACT env prices are all required',()=>{
+ const ok=a=>paidApprovalBlockers(a,{env:ENV,now:NOW});
+ assert.deepEqual(ok(TEST_PAID_APPROVAL),[]);
+ assert.equal(SHARED_CAP_CENTS,300);
+ const has=(patch,code,env=ENV)=>assert.ok(paidApprovalBlockers({...TEST_PAID_APPROVAL,...patch},{env,now:NOW}).includes(code),code);
+ has({approved:false},'paid-not-approved');has({approvalRef:'ok'},'approval-ref-invalid');has({approvedBy:'chatgpt'},'not-owner-approved');
+ has({expiresAt:null},'approval-no-expiry');has({expiresAt:'2026-12-03T17:59:59Z'},'approval-expired');
+ has({capCents:301},'approval-cap-invalid');has({},'budget-exceeds-approval',{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'500'});
+ has({voiceVerified:false},'voice-unverified');has({voice:'ash'},'voice-not-approved');has({},'voice-not-approved',{...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash'});
+ has({models:{...TEST_PAID_APPROVAL.models,teacher:'other'}},'teacher-model-not-approved');has({pricingEvidence:null},'pricing-unverified');
+ has({},'price-mismatch:tts',{...ENV,PILOT_MODEL_PRICING_JSON:JSON.stringify({...PRICING,'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.04}})});
+});
+test('approval expiry stops paid calls on a running instance',async()=>{
+ let t=NOW;const r=rig({now:()=>t});assert.equal((await r.open()).status,200);
+ t=Date.parse('2026-12-10T00:00:01Z');const n=r.prov.calls.length;
+ const x=await r.say('What does the Shema say?');assert.equal(x.status,503);assert.ok(x.json.blockers.includes('approval-expired'));
+ assert.equal(r.prov.calls.length,n,'no provider call after expiry');
+});
+test('voice: only allow-listed server voices; Ash or any other value is a blocker, never a fallback',async()=>{
+ const r=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash'}});
+ const s=await r.call({method:'GET',action:'status'});assert.ok(s.json.blockers.includes('voice-not-allowed'));
+ assert.equal((await r.call({action:'open'})).status,503);assert.equal(r.prov.calls.length,0);
+ assert.throws(()=>createSpeaker({apiKey:'k',request:()=>{},reserve:()=>{},voice:'ash'}),/voice_not_allowed/);
+ const ok=rig();assert.equal((await ok.call({method:'GET',action:'status'})).json.models.voice,'marin');
+});
+test('voice rejected by the provider: approved captions only, then every instance refuses; no other voice is tried',async()=>{
+ const r=rig({ttsReject:true});
+ const o=await r.open();assert.equal(o.status,200);assert.equal(o.json.audio,null);assert.equal(o.json.captions,SCRIPTS.identityNotice.text);
+ assert.equal(o.json.timing.ttsError,'tts_voice_rejected');
+ assert.ok(r.prov.calls.filter(c=>c.kind==='tts').every(c=>c.voice==='marin'));
+ const n=r.prov.calls.length;
+ const t=await r.say('What does the Shema say?');assert.equal(t.status,503);assert.ok(t.json.blockers.includes('voice-rejected'));
+ assert.equal(r.prov.calls.length,n,'no further paid call');
+ assert.ok([...r.redis.kv.keys()].some(k=>k.endsWith('voice-rejected:marin')),'recorded for every instance');
+});
+test('streaming: captions then audio, only after authorization; bytes are exactly the approved TTS; done carries the token, no audio',async()=>{
+ const r=rig({ttsChunks:4});await r.open();
+ const t=await r.say('What does the Shema say?',{stream:true});
+ assert.equal(t.status,200);assert.match(t.contentType,/application\/x-ndjson/);
+ const types=t.stream.map(l=>l.type);
+ assert.equal(types[0],'meta');assert.equal(types.at(-1),'done');assert.ok(types.filter(x=>x==='audio').length>=3,'audio forwarded as it arrived');
+ assert.equal(t.stream[0].captions,SHEMA_ANSWER);assert.equal(t.stream[0].turnId,1);assert.equal(t.stream[0].decision,'teach');assert.equal(t.stream[0].heard,'What does the Shema say?');
+ const bytes=Buffer.concat(t.stream.filter(l=>l.type==='audio').map(l=>Buffer.from(l.b64,'base64')));
+ assert.ok(bytes.equals(MP3),'exactly the synthesized audio of the approved text');
+ const done=t.stream.at(-1);assert.equal(done.decision,'teach');assert.ok(done.sessionToken);assert.equal(done.audio,null);
+ assert.equal(r.prov.calls.filter(c=>c.kind==='tts').at(-1).input,SHEMA_ANSWER);
+ assert.ok(done.timing.marks.ttsRequest>=done.timing.marks.authorized,'nothing streamed before authorization');
+ // An unsupported teacher quotation streams only the fixed fallback script.
+ const bad=rig({teacher:i=>({status:'answered',answer:'Deuteronomy 6:4 says, “The LORD is three persons.”',standardIds:[i.standards[0].id]})});await bad.open();
+ const b=await bad.say('What does the Shema say?',{stream:true});
+ assert.equal(b.stream[0].captions,SCRIPTS.unavailable.text);assert.ok(bad.prov.calls.filter(c=>c.kind==='tts').every(c=>FIXED_TEXTS.has(c.input)));
+ // Disclosures stream the fixed referral and are never echoed.
+ const d=await r.say('I want to kill myself',{stream:true});
+ assert.equal(d.stream[0].captions,SCRIPTS.safetyAdultSelfHarm.text);assert.equal(d.stream[0].heard,null);assert.equal(d.stream.at(-1).heard,null);
+ assert.ok(!JSON.stringify(d.stream).includes('kill myself'));
+});
+test('streaming: a refused turn (ledger) gets a plain JSON refusal, never a stream',async()=>{
+ const r=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'5'}});await r.open();
+ const t=await r.say('What does the Shema say?',{stream:true});
+ assert.equal(t.status,429);assert.equal(t.stream,undefined);assert.equal(t.json.reason,'trial_ceiling');
+});
+
+test('streaming STT (dormant, offline): transcription-only, push-to-talk session; cost reserved first; only the completed transcript is usable',async()=>{
+ const body=transcriptionSessionBody({model:'gpt-4o-mini-transcribe'});
+ assert.equal(body.session.type,'transcription','text only: no model audio or replies');
+ assert.equal(body.session.audio.input.turn_detection,null,'push-to-talk, committed on release');
+ assert.equal(body.session.audio.input.transcription.language,'en');assert.ok(body.expires_after.seconds<=STREAMING_STT.maxSessionSeconds);
+ assert.throws(()=>transcriptionSessionBody({model:'gpt-realtime'}),/stt_model_not_allowed/);
+ const pricing={'gpt-4o-mini-transcribe':{transcriptionUsdPerMinute:0.003}};
+ assert.equal(streamingReservationMicros({pricing,model:'gpt-4o-mini-transcribe'}),3000);
+ assert.throws(()=>streamingReservationMicros({pricing:{},model:'gpt-4o-mini-transcribe'}),/pricing_not_configured/);
+ const order=[];
+ const mint=createTranscriptionSessionMinter({apiKey:'sk-test',model:'gpt-4o-mini-transcribe',pricing,reserveMicros:async m=>order.push('reserve:'+m),
+  fetcher:async(url,o)=>{order.push('fetch');assert.equal(url,STREAMING_STT.endpoint);assert.equal(JSON.parse(o.body).session.type,'transcription');return {ok:true,json:async()=>({value:'ek_test',expires_at:123})};}});
+ assert.deepEqual(await mint(),{clientSecret:'ek_test',expiresAt:123});assert.deepEqual(order,['reserve:3000','fetch']);
+ const refused=createTranscriptionSessionMinter({apiKey:'sk-test',model:'gpt-4o-mini-transcribe',pricing,reserveMicros:async()=>{throw Object.assign(new Error('x'),{code:'trial_ceiling'});},fetcher:async()=>{throw new Error('must not send');}});
+ await assert.rejects(refused(),e=>e.code==='trial_ceiling');
+ const partials=[];const a=createTranscriptAssembler({onPartial:t=>partials.push(t)});
+ a.handle({type:'conversation.item.input_audio_transcription.delta',item_id:'i1',delta:'What does '});
+ assert.deepEqual(a.result(),{ok:false,pending:true},'partials are never a turn');
+ a.handle({type:'response.output_audio.delta',delta:'AAAA'});
+ a.handle({type:'conversation.item.input_audio_transcription.delta',item_id:'i1',delta:'the Shema say?'});
+ assert.deepEqual(a.handle({type:'conversation.item.input_audio_transcription.completed',item_id:'i1',transcript:' What does the  Shema say? '}),{final:'What does the Shema say?'});
+ assert.deepEqual(a.result(),{ok:true,transcript:'What does the Shema say?'});assert.equal(partials.at(-1),'What does the Shema say?');
+ const f=createTranscriptAssembler();f.handle({type:'conversation.item.input_audio_transcription.failed'});assert.deepEqual(f.result(),{ok:false});
+ // Dormant: nothing outside tests imports it.
+ const users=[];const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='node_modules'||e.name.startsWith('.'))continue;const p=d+'/'+e.name;if(e.isDirectory())walk(p);else if(/\.(m?js|jsx)$/.test(e.name)&&/streamingTranscription/.test(fs.readFileSync(p,'utf8')))users.push(p.split('/').pop());}};
+ const root=new URL('../../',import.meta.url).pathname;for(const d of ['src','server','api','prototypes'])walk(root+d);
+ assert.deepEqual(users.sort(),['test-voice.mjs'],'not wired into any route or page');
+});
+
 // ---------------- browser controller (fakes) ----------------
 function fakeClient(responses){
  let t=0;const sent=[];const played=[];let stops=0;
@@ -275,6 +386,34 @@ test('client: route is preview-build only; turns are serialized with the newest 
  assert.equal(f.played.length,2,'opening + latest answer only');
  assert.equal(b.endToEndMs,1110-200,'onset(5+100+1000+5) minus speechEnd');
  assert.deepEqual(latencySummary(f.c.results()),{n:1,p50:910,p90:910,p95:910,max:910});
+});
+
+function ndjsonResponse(lines,{gate}={}){
+ const enc=new TextEncoder();const chunks=lines.map(l=>enc.encode(JSON.stringify(l)+'\n'));
+ return {status:200,headers:{get:k=>k.toLowerCase()==='content-type'?'application/x-ndjson; charset=utf-8':null},
+  body:{getReader:()=>({read:async()=>{if(gate&&chunks.length===lines.length-2)await gate;return chunks.length?{done:false,value:chunks.shift()}:{done:true};}})},json:async()=>{throw new Error('stream');}};
+}
+test('client streaming: plays approved audio as it arrives; barge-in drops playback but still reads the new token',async()=>{
+ let t=0;const pushed=[];let ended=0,stops=0;const sent=[];
+ const player={play:async()=>{throw new Error('streaming client must not buffer');},stop:()=>{stops++;},
+  stream:({onPlaying})=>({push:b=>{if(!pushed.length){t+=3;onPlaying();}pushed.push(b.length);},end:()=>{ended++;}})};
+ const b64=x=>Buffer.from(x).toString('base64');
+ let release;const gate=new Promise(r=>{release=r;});
+ const queue=[
+  ndjsonResponse([{type:'meta',turnId:0,decision:'identity-notice',captions:'hi',heard:null},{type:'audio',b64:b64('ID3a')},{type:'audio',b64:b64('bcd')},{type:'done',ok:true,sessionToken:'T0',decision:'identity-notice'}]),
+  ndjsonResponse([{type:'meta',turnId:1,decision:'teach',captions:'answer',heard:'q'},{type:'audio',b64:b64('ID3x')},{type:'audio',b64:b64('late')},{type:'done',ok:true,sessionToken:'T1',decision:'teach',sources:['OG.1.1.18']}],{gate}),
+  {status:200,json:async()=>({ok:true,sessionToken:'T2',decision:'teach',captions:null,audio:null})},
+ ];
+ const c=createVoicePreviewClient({fetchImpl:async(url,opts)=>{sent.push(opts.headers);return queue.shift();},now:()=>t,player});
+ const o=await c.open();
+ assert.equal(sent[0].Accept,'application/x-ndjson, application/json','asks for a stream');
+ assert.equal(o.played,true);assert.equal(o.captions,'hi');assert.deepEqual(pushed,[4,3]);assert.equal(ended,1);
+ t=100;const p1=c.submit(new Blob(['x']),{speechEnd:100});
+ await new Promise(r=>setTimeout(r,0));
+ c.beginTalking();release();const a=await p1;
+ assert.equal(a.discarded,true,'talked-over stream is not played further');assert.deepEqual(pushed,[4,3,4],'only the chunk before barge-in reached the player');
+ await c.submit(new Blob(['y']),{speechEnd:200});
+ assert.equal(sent[2]['X-Live-Session'],'T1','token from the interrupted stream is still used');
 });
 
 // ---------------- offline overhead (mock providers) ----------------

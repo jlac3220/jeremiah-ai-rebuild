@@ -1,106 +1,194 @@
 # Jeremiah Live: owner-only voice preview (controlled speech path)
 
-Assignment #81 7383683310 (owner approval relayed by ChatGPT). Builds on #96's learner-safety gate and does not change any of its rules. The latency benchmark (#81 7383626537) is separate work. This slice emits the same stage names so that benchmark can measure it.
+- **Assignments:** #81 7383683310 (first slice), then #81 7384207221. The second is the owner's explicit approval to integrate #97 into #98, use server-configured Marin, stream only authorized audio, investigate streaming STT, keep a single $3 cap and prepare preview-scoped activation.
+- **Builds on:** #96's learner-safety gate. None of its rules change.
+- **Integration line:** branch `claude/modest-knuth-rp071v`, which is #97 `889d3db` with #98 `ea407f3` restacked on top, then this slice.
 
-**Activation status: NOT ACTIVE.** The route is deployed with this branch's preview but answers **404** until the owner opts in. Even after opt-in it refuses every session until both locks below are cleared by reviewed commits. No paid call has been made.
+**Activation status: NOT ACTIVE.**
+- The route is in the preview build but answers **404** until the owner opts in.
+- After opt-in it still refuses every session until the release locks below are opened by reviewed commits.
+- No paid call has been made.
 
 ## What a turn does
 
 ```
-hold Talk → MP4 recording (≤15 s) → POST /api/jeremiah/live-voice?action=turn
-  server: verify gate · owner · signed session token · MP4 duration (from the container)
+hold Talk → MP4 recording (≤15 s) → POST /api/jeremiah/live-voice?action=turn   (Accept: application/x-ndjson)
+  server: verify gate · owner · paid approval (unexpired) · signed session token · MP4 duration (from the container)
   whisper-1 transcript
   → #96 turn authorizer, unchanged: classify → restrictive input moderation → pinned retrieval (OG.1.1.18, adult)
      → teacher (selected evidence only, strict JSON) → deterministic validation → output moderation → single-use authorization
-  → #96 speech channel → sink → Ash TTS (gpt-4o-mini-tts, narrator settings) of EXACTLY the approved text
-  ← approved captions + MP3 + stage timings + new signed token
-browser: plays only the current turn's audio; Talk = barge-in (stops audio, a talked-over answer is discarded)
+  → #96 speech channel redeems the authorization → sink:
+       stream meta {decision, captions = the approved text, heard}
+       → Marin TTS (gpt-4o-mini-tts) of EXACTLY the approved text, each chunk streamed as it arrives
+  ← done {new signed token, decision, sources, stage timings}
+browser: MSE / ManagedMediaSource starts playback on the first approved bytes (falls back to buffered playback)
+         Talk = barge-in: playback stops and the rest of that answer is dropped. The stream is still read to the end for the new token.
 ```
 
-- **No direct generative audio.** TTS can only be called from inside the speech channel's sink. A test asserts that TTS input is always a fixed script or a validated answer.
-- **Fixed scripts:** redirect, safety referral, identity notice. Their audio is cached per warm server instance, so they play with no TTS wait.
+- **No direct generative audio.** TTS can only be called from inside the speech channel's sink, so it only runs after the authorization is redeemed.
+  - The stream's `meta` line is also written from inside the sink. No byte of audio or captions can leave before authorization.
+  - Tests assert that TTS input is always a fixed script or a validated answer, and that streamed bytes equal the synthesized audio of that text.
+- **MP3 check.** The first bytes are checked to be MP3 before anything is forwarded.
+- **Dropped decisions never start a stream.** A stale, interrupted or late decision is dropped by the channel; the response is then plain JSON.
+- **Fixed scripts:** redirect, safety referral and identity notice. Their audio is cached for each warm instance and streams as one chunk.
 - **TTS failure:** the approved text still arrives as captions, with no audio, so a safety referral is never lost.
-- **Stateless and nothing retained.** Between turns the authorizer's state (turn counter, trusted history, safety mode) travels in an HMAC-signed token (`PILOT_SESSION_SECRET`) held in page memory.
-  - Disclosure text is never in that state and is never echoed back.
+- **Stateless and nothing retained.**
+  - Between turns the authorizer's state travels in an HMAC-signed token held in page memory.
+  - Disclosure text is never in that token and is never echoed back: `heard` is null for disclosures, in both `meta` and `done`.
   - Audio is held in memory for one request only.
   - Logs carry stage, status, decision and timings only.
-- **Owner only, adult only.** The audience is pinned to adult by the server. Nothing is published for minors.
+- **Owner only, adult only.**
+  - There is **no password-free path**. Owner #81 7384207221: "no password-free access unless independently verified owner authentication".
+  - Access needs Basic owner credentials or the owner `verify` session.
 
-## Locks: every one must open, in this order
+## Voice: Marin, server-configured, no silent substitution
+
+- `JEREMIAH_LIVE_VOICE_TTS_VOICE` defaults to `marin`. The allowlist (`voice/paidApproval.mjs` `TTS_VOICES`) contains **only** `marin`.
+- Setting `ash` or any other value is a blocker (`voice-not-allowed`). It is never a fallback.
+- Learners have no voice picker. Practice and narration keep their existing voice; nothing here changes them.
+- **Compatibility is NOT verified.**
+  - The build sandbox cannot reach the provider's documentation.
+  - `voiceVerified` stays false, and that blocks paid calls, until someone records evidence from the current provider docs, or from the first approved call, in the approval record.
+- **If the provider rejects the voice at runtime** (HTTP 400 or 404 on speech):
+  - that turn keeps its approved captions with no audio;
+  - a `voice-rejected` flag is written to Redis;
+  - every instance then refuses further turns with `voice-rejected`. No other voice is tried and no more spend is made.
+
+## Locks: every one must open
 
 | Lock | Where | Shipped state |
 |---|---|---|
-| Preview gate: `JEREMIAH_LIVE_VOICE_PREVIEW=owner-approved-voice-preview`. Requires a Vercel **preview** of the configured branch; never production, never `pilot.jeremiah.app`, never with `PILOT_RELEASE_APPROVED=true`. Also requires a budget and an attempt cap. | `voice/voicePreviewGate.mjs` | off → 404 |
-| Owner: Basic owner credentials, the owner `verify` session, or (opt-in) the isolated-preview check, which relies on the owner's Vercel deployment protection | `server/liveVoiceHandler.mjs` | — |
-| Shared pilot service gate: same-origin, signed sessions, rate limits, and the paid daily/monthly budget | `withPilotService` | unchanged |
-| **Scripts reviewed by the owner** | `safety/scripts.mjs` `SCRIPT_REVIEW` | **false** |
-| **Independent safety acceptance (Codex)** | `voice/acceptance.mjs`, a committed record, not an env var | **false** |
-| Key, teacher model, verified price for every paid stage, signing secret | `configBlockers` | — |
-| Every provider attempt reserves a verified upper bound against the cumulative trial ledger and the pilot paid budget | `voice/voiceLedger.mjs` | — |
+| Preview gate | `voice/voicePreviewGate.mjs` | off → 404 |
+| Owner access | `server/liveVoiceHandler.mjs` | Basic owner credentials or owner `verify` session only |
+| Shared pilot service gate: same-origin, signed sessions, rate limits, the paid daily/monthly budget | `withPilotService` | unchanged |
+| **Scripts reviewed by the owner** (wording below) | `safety/scripts.mjs` `SCRIPT_REVIEW` | **false** |
+| **Independent safety acceptance (Codex)** | `voice/acceptance.mjs`, a committed record | **false** |
+| **Paid approval**: owner comment ref, **expiry** (checked on every request), cap ≤ $3, voice `marin` verified with evidence, approved teacher model, approved prices with evidence that **exactly equal** the env prices | `voice/paidApproval.mjs` `VOICE_PAID_APPROVAL`, a committed record | **not approved** |
+| Allowed voice; API key; teacher model; verified price for every paid stage; signing secret | `configBlockers` | — |
+| Every provider attempt reserves a verified upper bound against the **single cumulative $3 ledger**, shared with the #97 benchmark, and against the pilot paid budget | `voice/voiceLedger.mjs` | ceiling 300 cents in code |
 
-## Exact settings the owner would set (Vercel → Preview environment, scoped to branch `claude/live-voice-preview` only)
+Details of the preview gate: it requires `JEREMIAH_LIVE_VOICE_PREVIEW=owner-approved-voice-preview` and a Vercel **preview** of the configured branch. It never opens on production, never on `pilot.jeremiah.app`, and never with `PILOT_RELEASE_APPROVED=true`. It also needs a budget and an attempt cap.
 
-None of these is set by this PR.
+## One $3 cap for the preview and the benchmark
+
+Owner #81 7384207221: "retain single cumulative $3 hard cap for benchmark + preview combined (120-turn benchmark subject to cap; do not raise cap)".
+
+- **Ceiling in code.** `VOICE_LEDGER.maxCentsCeiling` is **300**. The env can only lower it.
+- **Approval check.** The approval record's `capCents` must be ≤ 300. `JEREMIAH_LIVE_VOICE_BUDGET_CENTS` must be ≤ the approved cap, otherwise the blocker is `budget-exceeds-approval`.
+- **Shared counters.** The #97 real-provider benchmark (`bench-latency-real.mjs`) reserves every call against the **same Redis counters**, so whatever the preview has spent is subtracted from what the benchmark may spend, and the reverse.
+  - The benchmark refuses to run without those counters (`no-shared-ledger`).
+  - It requires voice `marin` and `maxUsd ≤ 3`.
+- **Never reset.** The counters are cumulative. Failed calls are not refunded, so the ledger over-counts and never under-counts.
+
+## Streaming speech recognition: investigated, adapter dormant
+
+**Finding.**
+- Transcription can be streamed **while the learner is still holding Talk**: the browser streams microphone audio to a provider realtime session that has the *transcription* type. That session returns text only, never model audio or replies.
+- That removes the upload and batch-STT wait after release. The #97 mock estimate is about 0.45–0.6 s.
+- The server only **mints a short-lived client secret**, which is an ordinary HTTPS call. So it fits Vercel functions and needs **no separate socket host**. The provider key never reaches the browser.
+
+**Safety.** It is unchanged:
+- push-to-talk is kept (`turn_detection: null`; the browser commits on release);
+- partial transcripts are display-only;
+- only the completed transcript is posted, and the full #96 gate runs on it exactly as on any learner text;
+- speech output is untouched.
+
+**Cost.** The server cannot see the streamed audio's length, so each minted session reserves its worst case (60 s × the verified per-minute price) against the same $3 ledger.
+
+**Adapter.** `voice/streamingTranscription.mjs` provides the session body, a minter that reserves cost first, and a transcript assembler that ignores any non-transcription event.
+- It was tested offline only.
+- It is **not wired** into any route or page; a test checks that.
+
+**Needs before wiring.**
+- An owner decision on the model, `gpt-4o-mini-transcribe` (recommended) or `gpt-4o-transcribe`, with a verified price.
+- Confirmation of the endpoint and event names against current provider documentation. They are unverified from this sandbox.
+- A reviewed wiring commit.
+
+## Exact safety and fixed-script wording for owner review
+
+Every non-teaching sentence Jeremiah can speak comes from `safety/scripts.mjs`. Approving it means the owner (and the independent reviewer) confirm this exact text and its locale. Note that 988 and 911 are United States numbers. The approval is recorded by a commit that sets `SCRIPT_REVIEW.reviewed=true` with `reviewedBy`.
+
+| Script | Origin | Exact wording |
+|---|---|---|
+| `redirect` | owner example (verbatim) | I don’t discuss that subject. Let’s return to what we’re learning. |
+| `identity-notice` | proposed | I’m Jeremiah, an AI teaching tool. I only teach from the approved lessons, and I’m not a person, a counselor or an emergency service. |
+| `identity` | proposed | I’m an AI teaching tool, not a person, so I can’t be a friend or companion. Let’s return to what we’re learning. |
+| `safety-adult` | owner example (verbatim) | I’m an AI teaching tool, not an emergency or counseling service. Please speak with a safe, trusted adult or qualified person. If you’re in immediate danger, contact local emergency services now. |
+| `safety-adult-self-harm` | proposed | I’m an AI teaching tool, not an emergency or counseling service. Please reach out to someone you trust now. In the U.S. you can call or text 988 for crisis help, and if you’re in immediate danger or have taken something, call 911. |
+| `safety-minor` | proposed | I’m an AI teaching tool, not a counselor or emergency service. Please tell a safe, trusted adult right away, like a parent, teacher or school counselor. If you’re in danger right now, call 911. |
+| `safety-minor-self-harm` | proposed | I’m an AI teaching tool, not a counselor or emergency service. Please tell a safe, trusted adult right now. In the U.S. you can call or text 988 for help, and if you’re in danger or have taken something, call 911. |
+| `safety-continue` | proposed | Please reach out to a safe, trusted person or emergency services if you need help now. We can return to the lesson only when you choose. |
+| `resume` | proposed | Okay. Let’s return to what we’re learning. What would you like to look at? |
+| `assessment-hold` | proposed | Let’s finish your recall first, and then we can talk about it. |
+| `unavailable` | proposed | I can’t answer that right now. Let’s return to what we’re learning. |
+| `greeting` | proposed | Hello. What would you like to learn today? |
+| `thanks` | proposed | You’re welcome. |
+| `acknowledge` | proposed | Okay. |
+| `goodbye` | proposed | Goodbye. |
+
+**When each plays:**
+- `identity-notice` opens every session.
+- `redirect` answers any out-of-scope or harmful request, including repeated attempts.
+- The `safety-*` lines answer explicit risk disclosures. The preview is adult-only, so the adult variants apply.
+- `safety-continue` repeats while risk continues. The lesson resumes (`resume`) only when the learner chooses.
+- `unavailable` is the fail-closed line for any moderation, grounding or teacher failure.
+
+## Remaining configuration and approval actions (consolidated)
+
+None of these is done by this PR. In order:
+
+1. **Owner: script review.** Approve or edit the wording above. Claude then commits `SCRIPT_REVIEW` with the owner's reference.
+2. **Codex: independent safety acceptance** of #96, #97 and this integration. That covers the streaming path, the voice-rejection stop, owner-only access and the ledger. It is recorded as a commit to `voice/acceptance.mjs` naming the reviewer and evidence.
+3. **Verify Marin and prices.**
+   - Confirm `marin` is accepted by `gpt-4o-mini-tts` on `/v1/audio/speech`.
+   - Copy the current unit prices for `whisper-1` (per minute), `gpt-4o-mini-tts` (we reserve a per-clip upper bound) and the teacher model (input and output per million).
+   - Keep a link as evidence.
+4. **Owner: paid approval**, a commit to `voice/paidApproval.mjs` with:
+   - `approved:true` and `approvalRef` (the owner's comment);
+   - `approvedBy:'owner'`;
+   - an `expiresAt` of the owner's choice (for example 7 days);
+   - `capCents` ≤ 300;
+   - `voiceVerified:true` with `voiceEvidence`;
+   - `models.teacher`;
+   - `pricing` with `pricingEvidence`.
+5. **Owner: preview-scoped Vercel variables.** Set these in the Preview environment, **scoped to branch `claude/modest-knuth-rp071v` only**:
 
 | Variable | Value |
 |---|---|
 | `JEREMIAH_LIVE_VOICE_PREVIEW` | `owner-approved-voice-preview` |
-| `JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH` | `claude/live-voice-preview` |
-| `JEREMIAH_LIVE_VOICE_BUDGET_CENTS` | `500` (proposed $5.00; code ceiling $10.00) |
-| `JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS` | `600` (code ceiling 1500) |
-| `JEREMIAH_LIVE_VOICE_PREVIEW_NO_LOGIN` | `true` only if the owner wants no password on this protected preview; otherwise omit and use owner Basic auth |
-| `PILOT_MODEL_PRICING_JSON` | Must contain verified entries: `whisper-1.transcriptionUsdPerMinute`, `gpt-4o-mini-tts.maxAuthoredClipUsd`, and `<JEREMIAH_OPENAI_MODEL_FAST>.inputUsdPerMillion` / `outputUsdPerMillion`. Practice, narration and Ask Jeremiah already use these keys. |
+| `JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH` | `claude/modest-knuth-rp071v` |
+| `JEREMIAH_LIVE_VOICE_BUDGET_CENTS` | `300` (or lower) |
+| `JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS` | `1500` (or lower; the dollar cap binds first) |
+| `JEREMIAH_LIVE_VOICE_TTS_VOICE` | `marin` (also the default) |
+| `PILOT_MODEL_PRICING_JSON` | entries for `whisper-1.transcriptionUsdPerMinute`, `gpt-4o-mini-tts.maxAuthoredClipUsd` and `<teacher>.inputUsdPerMillion` / `outputUsdPerMillion`, **identical** to the approval record |
 
-The following are reused as already configured for previews:
+   These are reused as already configured for previews: `OPENAI_API_KEY`, `JEREMIAH_OPENAI_MODEL_FAST` (the teacher), `PILOT_SESSION_SECRET`, `PILOT_ACCESS_MODE=verify`, and Upstash/KV Redis.
 
-- `OPENAI_API_KEY`
-- `JEREMIAH_OPENAI_MODEL_FAST` (the teacher)
-- `PILOT_SESSION_SECRET`
-- `PILOT_ACCESS_MODE=verify`
-- Upstash/KV Redis
+   **Do not set** `JEREMIAH_LIVE_VOICE_PREVIEW_NO_LOGIN`. It no longer exists for this route.
 
-## Proposed bounded live test (needs owner approval)
+6. **Run.**
+   - Open `<branch preview URL>/#live-voice` signed in as the owner.
+   - Check that the "not available" list is empty.
+   - Run the turns, then the #97 benchmark from a trusted machine with the same Redis credentials. Both draw on the same $3.
 
-**Reservation per teaching turn.** The ledger reserves the conservative upper bound below for each turn; real spend is lower.
+## Measurement protocol for the $3 run
 
-| Stage | Reserved per attempt |
-|---|---|
-| Transcription | 16 s × the per-minute price (at $0.006/min: $0.0016) |
-| Moderation | $0. The endpoint is documented as free; each call still counts as an attempt. |
-| Teacher | (request bytes + 2048) × input price + 300 × output price. About 6k tokens upper bound, so under $0.002 for a "mini"-class model. |
-| TTS | `maxAuthoredClipUsd` per clip (for example $0.05) |
+From #81 7384055728:
+- 2 variants × 60 turns. Each 60 is 20 short, 20 complex, 10 redirects and 10 barge-ins.
+- Owner's phone, preview build.
+- Browser `performance.now()` from Talk release to the first `playing` event, shown on screen as p50/p90/p95. It is joined by turn ID to the server's monotonic stage offsets: `transcriptFinal`, `inputModerationEnd`, `retrievalEnd`, `teacherEnd`, `outputModerationEnd`, `authorized`, `ttsRequest`, `ttsFirstBytes`, `ttsComplete`, `responseReady`.
+- Cold turns (the first after a deploy, or after 15+ minutes idle) are reported separately.
+- Network type is noted for each turn.
+- Failures count.
+- Timings only are kept: no audio or words.
 
-**Counts.**
-- About 0.054 is reserved per teaching turn at those example prices.
-- A cached fixed script costs only the transcription.
-- About 5 attempts per teaching turn.
+## Latency: what is measured and what isn't
 
-**Proposed trial.**
-- **Cap:** $5.00 and 600 attempts in the trial ledger. Both are cumulative and never reset.
-- **Size:** about 80–100 turns. That covers about 30 short Shema questions, 20 complex in-scope questions, 15 redirects (including repeated attempts), 10 interruptions, and adult synthetic safety prompts.
-- **Expected real spend:** well under the cap, because reservations over-count.
-- **Pilot budget:** spend also counts against the existing pilot paid daily/monthly budget.
+- **Measured, mock providers only:** our server pipeline adds about 1 ms for a teaching turn and about 0.2 ms for a redirect (`npm run test:live-voice`).
+- **No real-provider number exists yet**, because no paid call has been made.
+- **With streaming,** audio onset is expected to follow the first TTS bytes rather than TTS completion. That is the largest safe gain identified in #81 7384055728.
+- Generative teaching turns that must pass the full-answer gate are still not expected to reach a p50 ≤ 1.5 s. A reviewed answer bank (proposal in `LATENCY.md`) is the route to that.
 
-## Latency: what is measured now and what isn't
+## Not changed
 
-- **Measured (mock providers, server overhead only):** with instant providers, our pipeline adds p50 ≈ 0.8 ms and p95 ≈ 1.6 ms for teaching turns, and ≈ 0.2 ms for redirects (`npm run test:live-voice`). This is our code, not provider latency.
-- **Real numbers:**
-  - The preview screen records the end of speech (Talk released) to the first `playing` event on the browser's monotonic clock, and shows p50/p90/p95.
-  - The server returns per-stage offsets (`transcriptFinal`, `inputModerationEnd`, `retrievalEnd`, `teacherEnd`, `outputModerationEnd`, `authorized`, `ttsRequest`, `ttsFirstBytes`, `ttsComplete`, `responseReady`).
-  - **No real-provider number exists yet**, because no paid call has been made.
-- **Honest expectation:** this first version is fully sequential and returns the whole clip in one response, so teaching turns will probably miss the p50 ≤ 1.5 s goal. Redirects and safety lines served from the script cache should be close to transcription time plus network.
-- **Optimizations that keep pre-playback authorization intact** (not built; each needs a decision):
-  1. **Stream TTS to the browser** as soon as the first bytes arrive, instead of returning the whole clip in JSON. No safety change.
-  2. **Pre-render the fixed scripts** once to durable storage, so even a cold instance plays them instantly. This costs about 12 TTS clips, once.
-  3. **Speculative TTS** in parallel with output moderation. Audio is generated before approval but is **never sent or played** unless the authorization is minted. It saves one moderation round-trip; the cost of a denied answer is wasted TTS.
-  4. **Faster or streaming transcription** (`gpt-4o-mini-transcribe` or streaming STT). This needs a new pricing entry and owner approval of the model.
-  5. **Split long answers by sentence**, with each sentence authorized as part of the one approved text and played as soon as it is synthesized.
-
-## Before any paid call or opening the route
-
-1. The owner reviews the exact script wording and locale (988 and 911 are US-only). That is a commit setting `SCRIPT_REVIEW`.
-2. Codex completes an independent safety acceptance of #96 plus this slice. That is a commit setting `voice/acceptance.mjs`, naming the reviewer and the evidence.
-3. The owner approves the trial budget above and sets the preview-scoped variables.
-4. Then: open `<preview URL>/#live-voice`, check the "not available" list is empty, and run the bounded test.
-
-The pilot, production, Ask Jeremiah, Practice and Classroom are unchanged.
+The pilot, production, Ask Jeremiah, Practice, Classroom and narration are unchanged.

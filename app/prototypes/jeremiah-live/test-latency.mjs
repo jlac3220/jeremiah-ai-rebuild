@@ -16,6 +16,7 @@ import {createGateRig,GATE_CASES} from './latency/gateOverhead.mjs';
 import {paidBenchBlockers,authorizePaidBench,PaidBenchRefused,createRealProviders} from './latency/realHarness.mjs';
 import {runRealBenchmark,wavSpeech} from './latency/realRun.mjs';
 import {runMockMatrix} from './bench-latency.mjs';
+import {createSharedBenchReserve,VOICE_LEDGER} from './voice/voiceLedger.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 let passed=0;const tests=[];const test=(n,f)=>tests.push([n,f]);
@@ -135,18 +136,22 @@ test('gate overhead rig: real pipeline decisions with zero-latency doubles',asyn
 });
 
 // ---------- real harness: refuses without approval, capped with it ----------
-const APPROVAL={approvalRef:'#70 7399999999',approvedBy:'owner',maxUsd:3,maxTurns:120,expiresAt:'2099-01-01T00:00:00Z',voice:'ash',
+const APPROVAL={approvalRef:'#70 7399999999',approvedBy:'owner',maxUsd:3,maxTurns:120,expiresAt:'2099-01-01T00:00:00Z',voice:'marin',
  models:{stt:'whisper-1',moderation:'omni-moderation-latest',teacher:'test-teacher-model',tts:'gpt-4o-mini-tts'},
  pricing:{sttUsdPerMinute:0.006,moderationUsdPerCall:0,teacherUsdPerMInput:0.4,teacherUsdPerMOutput:1.6,ttsUsdPerMinute:0.015}};
 const ENV={JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'sk-test-NOT-A-KEY'};
+// In-memory stand-in for the shared Redis ledger (same LIMIT_SCRIPT counters).
+function sharedLedger(capCents=300){const kv=new Map();return {kv,evalFn:async(script,keys,args)=>{for(let i=0;i<keys.length;i++)if(Number(kv.get(keys[i])||0)+Number(args[i*3+2])>Number(args[i*3]))return i+1;keys.forEach((k,i)=>kv.set(k,Number(kv.get(k)||0)+Number(args[i*3+2])));return 0;},capCents};}
+const shared=(l=sharedLedger())=>createSharedBenchReserve({evalFn:l.evalFn,capCents:l.capCents});
 test('real harness: refuses without the env flag, key, owner approval, allowed models, prices, cap or before expiry',()=>{
- assert.deepEqual(paidBenchBlockers({approval:null,env:{}}),['env-flag-off','no-api-key','no-owner-approval']);
- assert.deepEqual(paidBenchBlockers({approval:APPROVAL,env:ENV}),[]);
- const bad=(patch,blocker)=>assert.ok(paidBenchBlockers({approval:{...APPROVAL,...patch},env:ENV}).includes(blocker),blocker);
- bad({approvedBy:'chatgpt'},'not-owner-approved');bad({approvalRef:'yes'},'approval-ref-invalid');bad({maxUsd:50},'cap-invalid');bad({maxTurns:1000},'turn-cap-invalid');
+ assert.deepEqual(paidBenchBlockers({approval:null,env:{}}),['env-flag-off','no-api-key','no-shared-ledger','no-owner-approval']);
+ assert.deepEqual(paidBenchBlockers({approval:APPROVAL,env:ENV,sharedReserve:shared()}),[]);
+ assert.ok(paidBenchBlockers({approval:APPROVAL,env:ENV}).includes('no-shared-ledger'),'no run without the shared $3 ledger');
+ const bad=(patch,blocker)=>assert.ok(paidBenchBlockers({approval:{...APPROVAL,...patch},env:ENV,sharedReserve:shared()}).includes(blocker),blocker);
+ bad({approvedBy:'chatgpt'},'not-owner-approved');bad({approvalRef:'yes'},'approval-ref-invalid');bad({maxUsd:50},'cap-invalid');bad({maxUsd:3.01},'cap-invalid');bad({voice:'ash'},'voice-not-approved');bad({maxTurns:1000},'turn-cap-invalid');
  bad({expiresAt:'2020-01-01T00:00:00Z'},'approval-expired');bad({voice:'nova'},'voice-not-approved');
  bad({models:{...APPROVAL.models,tts:'tts-1-hd'}},'model-not-allowed:tts');bad({pricing:{...APPROVAL.pricing,ttsUsdPerMinute:undefined}},'price-missing:ttsUsdPerMinute');
- assert.throws(()=>authorizePaidBench({approval:APPROVAL,env:{}}),PaidBenchRefused);
+ assert.throws(()=>authorizePaidBench({approval:APPROVAL,env:{},sharedReserve:shared()}),PaidBenchRefused);
  assert.throws(()=>createRealProviders({ctx:{},fetcher:()=>{},time:{}}),PaidBenchRefused);
 });
 function wav(speechMs,silenceMs,rate=24000){
@@ -167,11 +172,11 @@ function fakeFetcher(ctx,seen){
 }
 test('real harness (fake fetcher): every request is reserved first, goes only to approved models, and stops at the cap',async()=>{
  assert.deepEqual(wavSpeech(wav(1200,600)),{durationMs:1800,speechMs:1200});
- const ctx=authorizePaidBench({approval:APPROVAL,env:ENV});const seen=[];
+ const led=sharedLedger();const ctx=authorizePaidBench({approval:APPROVAL,env:ENV,sharedReserve:shared(led)});const seen=[];
  const time={now:()=>performance.now(),sleep:async()=>{},setTimer:(f,ms)=>setTimeout(f,ms),clearTimer:id=>clearTimeout(id)};
  const res=await runRealBenchmark({ctx,fetcher:fakeFetcher(ctx,seen),time,plan:{variants:['baseline','allSafe'],scenarios:{short:{sessions:1,turns:2},redirect:{sessions:1,turns:1}}}});
  assert.ok(seen.length>0);
- seen.forEach((s,i)=>{assert.ok(s.url.startsWith('https://api.openai.com/v1/'));assert.equal(s.reservedCallsBefore,i+1,'reserved before sending');});
+ seen.forEach((s,i)=>{assert.ok(s.url.startsWith('https://api.openai.com/v1/'));assert.ok(s.reservedCallsBefore>=i+1,'reserved before sending');});
  assert.ok(seen.every(s=>['whisper-1','omni-moderation-latest','test-teacher-model','gpt-4o-mini-tts'].includes(s.model)));
  assert.ok(res.rows.every(r=>r.source==='real-provider'));
  assert.ok(res.records.some(r=>r.decision==='teach'&&r.played));
@@ -179,11 +184,27 @@ test('real harness (fake fetcher): every request is reserved first, goes only to
  assert.ok(!JSON.stringify(res).includes('sk-test'),'key never in results');
  assert.ok(!JSON.stringify(res.records).includes('What does the Shema say'),'transcripts are not retained');
  // A tiny cap: the run stops before the call that would cross it.
- const small=authorizePaidBench({approval:{...APPROVAL,maxUsd:0.0001},env:ENV});const seen2=[];
+ const small=authorizePaidBench({approval:{...APPROVAL,maxUsd:0.0001},env:ENV,sharedReserve:shared()});const seen2=[];
  await assert.rejects(runRealBenchmark({ctx:small,fetcher:fakeFetcher(small,seen2),time,plan:{variants:['baseline'],scenarios:{complex:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='cost-cap-reached');
  assert.equal(seen2.length,0,'no request sent once the cap would be crossed');
- const turns=authorizePaidBench({approval:{...APPROVAL,maxTurns:1},env:ENV});
+ const turns=authorizePaidBench({approval:{...APPROVAL,maxTurns:1},env:ENV,sharedReserve:shared()});
  await assert.rejects(runRealBenchmark({ctx:turns,fetcher:fakeFetcher(turns,[]),time,plan:{variants:['baseline'],scenarios:{short:{sessions:1,turns:2}}}}),e=>e.blockers?.[0]==='turn-cap-reached');
+});
+test('shared $3 ledger: benchmark reservations land on the preview counters; a ledger already near the cap stops the run before any request',async()=>{
+ assert.equal(VOICE_LEDGER.maxCentsCeiling,300,'one cumulative $3 cap in code');
+ const time={now:()=>performance.now(),sleep:async()=>{},setTimer:(f,ms)=>setTimeout(f,ms),clearTimer:id=>clearTimeout(id)};
+ const led=sharedLedger();const ctx=authorizePaidBench({approval:APPROVAL,env:ENV,sharedReserve:shared(led)});
+ await runRealBenchmark({ctx,fetcher:fakeFetcher(ctx,[]),time,plan:{variants:['baseline'],scenarios:{short:{sessions:1,turns:1}}}});
+ const micros=led.kv.get(VOICE_LEDGER.prefix+'micros');
+ assert.ok(micros>0&&Math.abs(micros/1e6-ctx.ledger.state().reservedUsd)<1e-3,'same reservations on the shared counters');
+ // Preview already spent $2.9999 of the shared $3: the benchmark cannot add more.
+ const full=sharedLedger();full.kv.set(VOICE_LEDGER.prefix+'micros',2_999_900);
+ const c2=authorizePaidBench({approval:APPROVAL,env:ENV,sharedReserve:shared(full)});const seen=[];
+ await assert.rejects(runRealBenchmark({ctx:c2,fetcher:fakeFetcher(c2,seen),time,plan:{variants:['baseline'],scenarios:{complex:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='shared-cap-reached');
+ assert.equal(seen.length,0);
+ // The env/approval can never lift the shared cap above $3.
+ const big=sharedLedger(100000);big.kv.set(VOICE_LEDGER.prefix+'micros',3_000_000);
+ await assert.rejects(shared(big)(1),e=>e.code==='trial_ceiling');
 });
 test('dormancy: no route or app code imports the latency harness; only the real CLI reads process.env',()=>{
  const files=fs.readdirSync(path.join(here,'latency')).map(f=>path.join(here,'latency',f));

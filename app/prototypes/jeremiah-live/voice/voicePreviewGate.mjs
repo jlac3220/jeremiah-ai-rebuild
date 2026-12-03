@@ -24,12 +24,7 @@ export function voicePreviewGate(env={},req=null){
  return Object.freeze({enabled:reasons.length===0,reasons:Object.freeze(reasons),caps});
 }
 
-// Password-free owner access ONLY on the isolated preview deployment, when
-// separately opted in. Who can reach a preview URL at all is decided by the
-// owner's Vercel deployment protection. Host checks only narrow further.
-export function voicePreviewOwner(req,env={}){
- if(env.JEREMIAH_LIVE_VOICE_PREVIEW_NO_LOGIN!=='true')return false;
- if(!voicePreviewGate(env,req).enabled)return false;
- const host=String(req.headers?.host||'').trim().toLowerCase().split(':')[0];
- return host.endsWith('.vercel.app')&&[env.VERCEL_URL,env.VERCEL_BRANCH_URL].some(h=>h&&h.toLowerCase()===host);
-}
+// There is deliberately NO password-free owner path. Owner decision (#81
+// 7384207221): "no password-free access unless independently verified owner
+// authentication". Owner access is Basic owner credentials or the owner
+// `verify` session only (server/liveVoiceHandler.mjs).
