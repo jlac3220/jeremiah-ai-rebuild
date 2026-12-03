@@ -154,6 +154,8 @@ function sharedRedis(){const kv=new Map();return {kv,evalFn:async(script,keys,ar
  if(script===LIMIT_SCRIPT){for(let i=0;i<keys.length;i++)if(Number(kv.get(keys[i])||0)+Number(args[i*3+2])>Number(args[i*3]))return i+1;keys.forEach((k,i)=>kv.set(k,Number(kv.get(k)||0)+Number(args[i*3+2])));return 0;}
  if(script===DS.BENCH_TURN){const n=Number(kv.get(keys[0])||0);if(n+1>Number(args[0]))return 0;kv.set(keys[0],n+1);return n+1;}
  if(script===DS.LEDGER_ADD){kv.set(keys[0],Number(kv.get(keys[0])||0)+Number(args[0]));return kv.get(keys[0]);}
+ if(script===DS.MARKER_GET)return kv.get(keys[0])??null;
+ if(script===DS.MARKER_SET){kv.set(keys[0],args[0]);return 1;}
  throw new Error('unexpected script');}};}
 const auth=({approval=APPROVAL,redis=sharedRedis(),now=()=>NOW0,env=ENV}={})=>authorizePaidBench({approval,env,now,evalFn:redis.evalFn});
 const MODOK={flagged:false,categories:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,false])),category_scores:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,0]))};
@@ -272,6 +274,45 @@ test('Codex #97 F3 / #99 F3: expiry is checked immediately before every paid req
  // (c) turns refuse after expiry too.
  let t3=exp+5;const ctx3=authorizePaidBench({approval:APPROVAL,env:ENV,now:()=>exp-5,evalFn:sharedRedis().evalFn});
  await assert.rejects(createLedger({approval:ctx3.approval,approvalId:ctx3.approvalId,evalFn:sharedRedis().evalFn,now:()=>t3}).turn(),e=>e.blockers?.[0]==='approval-expired');
+});
+// Codex #104 7387216202 finding 3: benchmark speech, fixtures and prerender
+// read the SAME durable voice-rejection lock as the preview before every
+// synthesis request, and a provider voice rejection writes it.
+test('Codex #104 F3: benchmark synthesis honours and records the durable global voice-rejection lock (fail closed)',async()=>{
+ const voiceKey=DS.DURABLE_KEYS.voiceRejected(APPROVAL.voice);
+ // (a) Preview already locked the voice: no fixture, prerender or benchmark speech request is sent.
+ {const redis=sharedRedis();redis.kv.set(voiceKey,'1');const ctx=auth({redis});const seen=[];
+  const p=createRealProviders({ctx,fetcher:fakeFetcher(ctx,seen),time:vtime()});
+  await assert.rejects(p.synthFixture('What does the Shema say?'),e=>e.blockers?.[0]==='voice-rejected');
+  await assert.rejects(p.prerender(['Okay.']),e=>e.blockers?.[0]==='voice-rejected');
+  await assert.rejects(p.ttsFirstBytes('Okay.'),e=>e.blockers?.[0]==='voice-rejected');
+  await assert.rejects(p.cachedScript('Goodbye.'),e=>e.blockers?.[0]==='voice-rejected');
+  assert.equal(seen.length,0,'no synthesis request for a locked voice');
+  await assert.rejects(runRealBenchmark({ctx:auth({redis}),fetcher:fakeFetcher(ctx,seen),time:vtime(),plan:{variants:['baseline'],scenarios:{short:{sessions:1,turns:1}}}}),e=>e.blockers?.[0]==='voice-rejected');
+  assert.equal(seen.filter(x=>x.kind==='audio/speech').length,0);}
+ // (b) Lock set mid-run by another instance: the very next synthesis refuses.
+ {const redis=sharedRedis();const ctx=auth({redis});const seen=[];
+  const p=createRealProviders({ctx,fetcher:fakeFetcher(ctx,seen),time:vtime()});
+  await p.synthFixture('What does the Shema say?');assert.equal(seen.length,1);
+  redis.kv.set(voiceKey,'1');
+  await assert.rejects(p.ttsFirstBytes('Okay.'),e=>e.blockers?.[0]==='voice-rejected');assert.equal(seen.length,1);}
+ // (c) Marker unreadable (Redis error on the read only): fail closed.
+ {const base=sharedRedis();const redis={kv:base.kv,evalFn:async(s,k,a)=>{if(s===DS.MARKER_GET)throw new Error('down');return base.evalFn(s,k,a);}};
+  const ctx=auth({redis});const seen=[];const p=createRealProviders({ctx,fetcher:fakeFetcher(ctx,seen),time:vtime()});
+  await assert.rejects(p.synthFixture('x'),e=>e.blockers?.[0]==='voice-rejection-unverified');assert.equal(seen.length,0);}
+ // (d) Provider rejects the voice on the benchmark path: the durable marker is written, the run
+ //     stops, and the PREVIEW route sees the same lock.
+ {const redis=sharedRedis();const ctx=auth({redis});const seen=[];
+  const rejecting=async(url,init)=>{seen.push(url);return new Response(JSON.stringify({error:{code:'invalid_request_error',param:'voice'}}),{status:400});};
+  const p=createRealProviders({ctx,fetcher:rejecting,time:vtime()});
+  await assert.rejects(p.synthFixture('x'),e=>/HTTP 400/.test(e.message));
+  assert.equal(redis.kv.get(voiceKey),'1','benchmark rejection recorded durably');
+  assert.equal(await DS.readVoiceRejected(redis.evalFn,APPROVAL.voice),'rejected','the preview reads the same lock');
+  await assert.rejects(p.synthFixture('y'),e=>e.blockers?.[0]==='voice-rejected');assert.equal(seen.length,1);}
+ // (e) Rate limits and auth failures are not voice rejections.
+ for(const status of [401,403,429,500]){const redis=sharedRedis();const ctx=auth({redis});
+  const p=createRealProviders({ctx,fetcher:async()=>new Response('{}',{status}),time:vtime()});
+  await assert.rejects(p.synthFixture('x'));assert.equal(redis.kv.get(voiceKey),undefined,String(status));}
 });
 test('Codex #97 F4 / #99 F5: conservative positive bounds; usage above the reservation is recorded and stops the run',async()=>{
  const b=benchBounds(APPROVAL);

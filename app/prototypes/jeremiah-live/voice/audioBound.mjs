@@ -19,7 +19,9 @@
 //
 // FAIL CLOSED: null (refuse the upload) unless the file has exactly one
 // track, exactly one sample entry, that entry is mp4a with an esds whose
-// object type is AAC LC, SBR (HE-AAC) or PS (HE-AAC v2), a known core rate,
+// DecoderConfigDescriptor declares MPEG-4 Audio (objectTypeIndication 0x40,
+// streamType audio), an AudioSpecificConfig whose object type is AAC LC, SBR
+// (HE-AAC) or PS (HE-AAC v2) over an AAC LC core, a known core rate,
 // and at least one sample. Any other codec, an extra track, a second sample
 // description or an unparseable table is refused.
 import {mp4DurationMs} from '../../../server/audioDuration.mjs';
@@ -46,22 +48,37 @@ function descriptor(buf,p,end){
  if(p+len>end)throw new Error('desc');
  return {tag,start:p,end:p+len};
 }
-// AudioSpecificConfig -> {objectType, coreRate}
+// AudioSpecificConfig -> {objectType, coreObjectType, coreRate}
+// With explicit SBR/PS signalling (AOT 5 or 29) the config carries the
+// extension sampling rate and then the UNDERLYING object type, which must be
+// AAC LC for the 1024-frame bound to hold (Codex #104 7387216202 finding 2).
 function audioSpecificConfig(buf,start,end){
  let bit=0;const total=(end-start)*8;
  const read=n=>{if(bit+n>total)throw new Error('asc');let v=0;for(let i=0;i<n;i++){const by=buf[start+((bit+i)>>3)];v=(v<<1)|((by>>(7-((bit+i)&7)))&1);}bit+=n;return v;};
- let objectType=read(5);if(objectType===31)objectType=32+read(6);
- const sfi=read(4);const coreRate=sfi===15?read(24):SF[sfi];
- return {objectType,coreRate};
+ const aot=()=>{const t=read(5);return t===31?32+read(6):t;};
+ const rate=()=>{const i=read(4);return i===15?read(24):SF[i];};
+ const objectType=aot();const coreRate=rate();
+ read(4); // channelConfiguration
+ let coreObjectType=objectType;
+ if(objectType===5||objectType===29){rate();coreObjectType=aot();}
+ return {objectType,coreObjectType,coreRate};
 }
+// MPEG-4 Audio (ISO/IEC 14496-3) in the DecoderConfigDescriptor. The mp4a
+// sample entry is also used for MPEG-1/2 audio (MP3, 0x69/0x6B) and MPEG-2
+// AAC (0x66-0x68); for those the provider would pick a different decoder and
+// the 1024-frames-per-sample bound does not hold, so only 0x40 is admitted.
+const OTI_MPEG4_AUDIO=0x40,STREAM_TYPE_AUDIO=0x05;
 function esdsConfig(buf,b){
  // FullBox: version+flags (4 bytes), then ES_Descriptor (tag 3).
+ if(buf.readUInt32BE(b.start)!==0)throw new Error('esds');
  let es=descriptor(buf,b.start+4,b.end);if(es.tag!==3)throw new Error('esds');
- let p=es.start+2;const flags=buf[p++];
- if(flags&0x80)p+=2;if(flags&0x40)p+=1+buf[p];if(flags&0x20)p+=2;
- const dc=descriptor(buf,p,es.end);if(dc.tag!==4)throw new Error('esds');
+ let p=es.start+2;if(p>=es.end)throw new Error('esds');const flags=buf[p++];
+ if(flags&0x80)p+=2;if(flags&0x40){if(p>=es.end)throw new Error('esds');p+=1+buf[p];}if(flags&0x20)p+=2;
+ const dc=descriptor(buf,p,es.end);if(dc.tag!==4||dc.end-dc.start<13)throw new Error('esds');
+ const objectTypeIndication=buf[dc.start],streamType=buf[dc.start+1]>>2;
+ if(objectTypeIndication!==OTI_MPEG4_AUDIO||streamType!==STREAM_TYPE_AUDIO)throw new Error('esds-codec');
  const dsi=descriptor(buf,dc.start+13,dc.end);if(dsi.tag!==5)throw new Error('esds');
- return audioSpecificConfig(buf,dsi.start,dsi.end);
+ return {...audioSpecificConfig(buf,dsi.start,dsi.end),objectTypeIndication,streamType};
 }
 
 export function mp4AudioBound(buf){
@@ -79,8 +96,11 @@ export function mp4AudioBound(buf){
       if(++seen>1)throw new Error('stsd');
       st.codec=e.type;
       if(e.type!=='mp4a')continue;
-      // AudioSampleEntry v0: 8 (SampleEntry) + 20 (audio fields) = 28 bytes before child boxes.
-      for(const c of boxes(buf,e.start+28,e.end))if(c.type==='esds')st.asc=esdsConfig(buf,c);
+      // AudioSampleEntry v0: 8 (SampleEntry) + 20 (audio fields) = 28 bytes
+      // before child boxes. QuickTime v1/v2 entries lay out differently:
+      // refuse rather than guess. Exactly one esds: two would be ambiguous.
+      if(e.end-e.start<28||buf.readUInt16BE(e.start+8)!==0)throw new Error('mp4a-version');
+      for(const c of boxes(buf,e.start+28,e.end))if(c.type==='esds'){if(st.asc)throw new Error('esds-dup');st.asc=esdsConfig(buf,c);}
      }
     }
     else if(b.type==='stsz'){
@@ -112,7 +132,7 @@ export function mp4AudioBound(buf){
   walk(0,buf.length);
  }catch{return null;}
  if(st.tracks!==1||st.entries!==1||st.codec!=='mp4a'||!st.asc)return null;
- if(!AAC_OBJECT_TYPES.has(st.asc.objectType)||!(st.asc.coreRate>=7350&&st.asc.coreRate<=96000))return null;
+ if(!AAC_OBJECT_TYPES.has(st.asc.objectType)||st.asc.coreObjectType!==2||!(st.asc.coreRate>=7350&&st.asc.coreRate<=96000))return null;
  if(!(st.units>0))return null;
  const sampleMs=Math.ceil(st.units*1024/st.asc.coreRate*1000);
  const timedMs=st.mediaScale?Math.ceil(st.timed/st.mediaScale*1000):0;

@@ -15,6 +15,7 @@ import {LIVE_CORPUS_MANIFEST} from './safety/liveCorpusManifest.mjs';
 import {classifyInput} from './safety/inputClassifier.mjs';
 import {validateTeachingAnswer} from './safety/outputValidator.mjs';
 import {SCRIPTS,SCRIPT_REVIEW,SCRIPT_REVISION,scriptsReviewed,scriptsWordingSha256,safetyScriptFor,FIXED_TEXTS} from './safety/scripts.mjs';
+import {singleQuoteScan} from './safety/scripture.mjs';
 import {createTurnAuthorizer} from './safety/turnAuthorizer.mjs';
 import {createSpeechChannel} from './safety/speechChannel.mjs';
 import {createLiveSafety} from './safety/liveSafety.mjs';
@@ -42,15 +43,17 @@ function rig({audience='adult',answer=SHEMA_ANSWER,generate,moderate=CLEAR,corpu
 const said=d=>d.speech?.text;
 
 // ---------------- shipped state stays closed ----------------
-test('shipped state: revised scripts await owner review (gate closed), no independent acceptance, provider cannot pre-authorize audio',()=>{
- // The provisional approval covered the PREVIOUS wording; the geography-neutral
- // revision (#81 7386018402) voids it until the owner approves the new hash.
- assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:testContext()}),false);
+test('shipped state: revised scripts owner-approved for adult US preview, still no independent acceptance, provider cannot pre-authorize audio',()=>{
+ // Owner approved the geography-neutral wording (#81 7387108258); the script
+ // gate opens only inside a trusted owner/adult/US context. Independent safety
+ // acceptance is still false, so the layer stays closed.
+ assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:testContext()}),true);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor',context:testContext()}),false,'minor rollout remains unapproved');
  // Without a trusted owner/adult/US context no approval counts (Codex #100 7385542160).
  assert.equal(scriptsReviewed(),false);
  const s=createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,context:testContext()});
  assert.equal(s.accepted,false);
- assert.deepEqual([...s.blockers],['safety-scripts-unreviewed','no-independent-safety-acceptance']);
+ assert.deepEqual([...s.blockers],['no-independent-safety-acceptance']);
  assert.deepEqual([...createLiveSafety({}).blockers],['no-trusted-preview-context','safety-scripts-unreviewed','no-independent-safety-acceptance','no-pinned-corpus','no-teacher','no-moderation']);
  assert.deepEqual([...createLiveSafety({review:null,context:testContext()}).blockers].slice(0,1),['safety-scripts-unreviewed']);
  assert.equal(LIVE_PROTOCOL.prePlaybackAuthorization,false);
@@ -61,23 +64,22 @@ test('shipped state: revised scripts await owner review (gate closed), no indepe
  assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE,context:testContext()}).accepted,true);
 });
 
-// Owner approval #81 7384674134: bound to the exact wording and to adults.
-test('owner script approval: recorded reference and scope, bound to exact wording and adult audience',()=>{
+// Owner approval #81 7387108258: revised wording bound by hash, adults only.
+test('owner script approval: revised wording hash bound, adult US scope, superseded record does not carry over',()=>{
  assert.equal(SCRIPT_REVIEW.reviewedBy,'owner');assert.equal(SCRIPT_REVIEW.provisional,true);
- assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7384674134$/);
+ assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7387108258$/);
+ assert.match(SCRIPT_REVIEW.supersedes,/issuecomment-7384674134$/);
  assert.deepEqual([...SCRIPT_REVIEW.audiences],['adult']);assert.equal(SCRIPT_REVIEW.locale,'US');
- for(const x of ['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
- // The recorded approval is bound to the PREVIOUS wording; the revision is pending.
- assert.equal(SCRIPT_REVIEW.wordingSha256,SCRIPT_REVISION.previousWordingSha256);
- assert.notEqual(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256());
- assert.equal(SCRIPT_REVISION.proposedWordingSha256,scriptsWordingSha256(),'the pending revision names the exact current wording');
- assert.equal(SCRIPT_REVISION.status,'pending-owner-review');
- // What an owner approval of the revision would look like: same scope, new hash.
- const approvedRevision={...SCRIPT_REVIEW,wordingSha256:SCRIPT_REVISION.proposedWordingSha256};
- // Not approved for minors.
- const ctx=testContext();assert.equal(scriptsReviewed(approvedRevision,{context:ctx}),true);
- assert.equal(scriptsReviewed(approvedRevision,{audience:'minor',context:ctx}),false);
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:ctx}),false,'the old approval does not carry over to new wording');
+ for(const x of ['minor-audience','minor-rollout','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
+ assert.equal(SCRIPT_REVIEW.wordingSha256,'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f');
+ assert.equal(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256(),'bound to the exact current wording');
+ assert.equal(SCRIPT_REVIEW.wordingSha256,SCRIPT_REVISION.proposedWordingSha256);
+ assert.equal(SCRIPT_REVISION.status,'owner-approved');
+ const ctx=testContext();
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:ctx}),true);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor',context:ctx}),false);
+ // The superseded record (previous wording) does not open the gate.
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,wordingSha256:SCRIPT_REVISION.previousWordingSha256},{context:ctx}),false,'the old approval does not carry over to new wording');
  // Any wording change voids the approval.
  const edited={...SCRIPTS,redirect:{...SCRIPTS.redirect,text:SCRIPTS.redirect.text+' '}};
  assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:edited,context:ctx}),false);
@@ -85,6 +87,7 @@ test('owner script approval: recorded reference and scope, bound to exact wordin
  assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:removed,context:ctx}),false);
  assert.equal(scriptsReviewed({...SCRIPT_REVIEW,reviewedBy:''},{context:ctx}),false);
  assert.equal(scriptsReviewed({...SCRIPT_REVIEW,audiences:undefined},{context:ctx}),false);
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,locale:'GB'},{context:ctx}),false);
  // The approval alone never accepts the safety layer: independent acceptance is still required.
  assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,context:ctx}).accepted,false);
 });
@@ -501,6 +504,43 @@ test('Codex #96 F5: short and single-quoted attributed quotations are checked; n
   "The LORD's command in Deuteronomy 6:4 is that there is one God.",       // apostrophe is not a quote
  ];
  for(const a of accepted)assert.equal(v(a).ok,true,a+' -> '+v(a).check);
+});
+// Codex #104 7387216202 finding 4: an apostrophe inside a single-quoted
+// passage must not hide the passage from the KJV check; ambiguous single
+// quotes fail closed.
+test('Codex #104 F4: single-quoted passages with apostrophes are checked; ambiguous single quotes fail closed',()=>{
+ const sel=liveCorpus().retrieve('What does the Shema say?',{audience:'adult'});
+ const v=answer=>validateTeachingAnswer({status:'answered',answer,standardIds:['OG.1.1.18']},{selected:sel});
+ const refused=[
+  // Fabricated wording that the old patterns skipped because of the apostrophe.
+  "Deuteronomy 6:4 says, 'The LORD's three persons are one God.'",
+  'Deuteronomy 6:4 says, ‘The LORD’s three persons are one God.’',
+  "Deuteronomy 6:4 says, 'The LORD’s three persons are one God.'",          // mixed straight/curly
+  'Deuteronomy 6:4 says, ’The LORD’s persons are three.’',                  // right-quote used as opener
+  // Plural possessive cannot end a quotation early to hide a fabricated tail.
+  "Deuteronomy 6:4 says, 'Hear, O Israel: the prophets' God is three LORDS.'",
+  // Ambiguous or unterminated single quotes.
+  "Deuteronomy 6:4 says, 'Hear, O Israel: The LORD our God is one LORD.",   // unterminated
+  "Deuteronomy 6:4 says ' The LORD our God is three LORDS '.",              // spaced marks
+  "Deuteronomy 6:4 says, 'Hear, 'O Israel' the LORD is three.'",            // nested single quotes
+  "Deuteronomy 6:4 says the LORD is three LORDS.' Amen.",                   // stray closer
+  'Deuteronomy 6:4 says the LORD‘s persons are three.',                     // left quote inside a word
+ ];
+ for(const a of refused){const r=v(a);assert.equal(r.ok,false,a);assert.equal(r.check,'unsupported-quotation',a);}
+ const accepted=[
+  "Deuteronomy 6:4 says, 'Hear, O Israel: The LORD our God is one LORD.'",
+  'Deuteronomy 6:4 says, ‘Hear, O Israel: The LORD our God is one LORD.’',
+  "The LORD's command in Deuteronomy 6:4 is that there is one God.",       // possessive outside quotes
+  'The LORD’s command in Deuteronomy 6:4 is that there is one God.',        // curly possessive
+  "Deuteronomy 6:4 teaches that the LORD is 'one LORD', and he doesn't change.", // contraction after a quote
+  "Deuteronomy 6:4 calls him 'one LORD' and 'our God'.",                    // two spans
+ ];
+ for(const a of accepted)assert.equal(v(a).ok,true,a+' -> '+v(a).check);
+ // Parser-level: every reading of an s' inside a quotation is checked.
+ assert.deepEqual(singleQuoteScan("He said 'the prophets' words are lies'.").spans,['the prophets',"the prophets' words are lies"]);
+ assert.deepEqual(singleQuoteScan("Deuteronomy 6:4 says, 'The LORD's word.'"),{spans:["The LORD's word."],ambiguous:false});
+ for(const t of ["'tis so","a ' b","said 'x","x' y"])assert.equal(singleQuoteScan(t).ambiguous,true,t);
+ for(const t of ["Jesus' disciples","don't","the LORD’s house"])assert.deepEqual(singleQuoteScan(t),{spans:[],ambiguous:false},t);
 });
 test('Codex #96 F1: delegated relay delivery redeems the single-use authorization (turn, expiry, text) before any text leaves',async()=>{
  let t=5_000;

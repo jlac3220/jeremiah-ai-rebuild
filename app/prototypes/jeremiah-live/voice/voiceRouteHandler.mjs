@@ -81,18 +81,18 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  // `context` is minted per request, only after the owner check, from server
  // configuration alone (previewContext.mjs). Request data never feeds it.
  function build(context){
-  const ledger=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now});
   // Before EVERY TTS attempt (retries included) the DURABLE voice-rejection
   // marker is read from Redis, so a rejection seen by any instance stops all
   // of them (Codex #99 finding 2). Unknown (Redis unreachable) fails closed.
-  const reserve=async(stage,args)=>{
-   if(stage==='tts'){
-    const m=voiceRejected?'rejected':await readVoiceRejected(evalFn,voice);
-    if(m==='rejected'){voiceRejected=true;throw Object.assign(new Error('tts_voice_rejected'),{status:503,code:'tts_voice_rejected'});}
-    if(m!=='clear')throw Object.assign(new Error('voice_rejection_unverified'),{status:503,code:'voice_rejection_unverified'});
-   }
-   return ledger(stage,args);
+  // It runs as the ledger's preSend gate: after both reservations, and before
+  // the ledger's final synchronous expiry check (Codex #104 finding 1).
+  const voiceGate=async stage=>{
+   if(stage!=='tts')return;
+   const m=voiceRejected?'rejected':await readVoiceRejected(evalFn,voice);
+   if(m==='rejected'){voiceRejected=true;throw Object.assign(new Error('tts_voice_rejected'),{status:503,code:'tts_voice_rejected'});}
+   if(m!=='clear')throw Object.assign(new Error('voice_rejection_unverified'),{status:503,code:'voice_rejection_unverified'});
   };
+  const reserve=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now,preSend:voiceGate});
   const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher};
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   return createVoicePipeline({corpus,review,acceptance,context,clock,scriptAudio,

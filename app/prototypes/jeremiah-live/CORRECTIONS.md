@@ -124,11 +124,27 @@ All tests are offline. Run them from `app/`. `test-durable.mjs` (part of `npm ru
 - Minors are directed to a safe trusted adult, not necessarily a parent.
 - Immediate danger goes to local emergency services. There is no counselling.
 
-**Fail closed:** the provisional approval is hash-bound to the previous wording (`f9c75f91…`), so the script gate is now **closed** (`safety-scripts-unreviewed`).
+**Fail closed:** the provisional approval was hash-bound to the previous wording (`f9c75f91…`), so the script gate closed (`safety-scripts-unreviewed`) until a new owner record. **Update:** the owner approved the revised wording (#81 7387108258); `SCRIPT_REVIEW` is now bound to `acb9ef65…3fc2f` for the owner-only adult US private preview (stacked draft on #104). Minor rollout remains unapproved.
 - `SCRIPT_REVISION.proposedWordingSha256 = acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f` names the exact new wording.
 - The owner approves by committing a new `SCRIPT_REVIEW` with that hash.
 - Independent review is still required.
 - The scope is unchanged (owner-only, adult, US). No audience or access was widened.
+
+## Owner script approval binding (#81 7387108258)
+
+- `SCRIPT_REVIEW` is bound to `wordingSha256 = acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f`, which is the exact current wording. It cites approval 7387108258 and supersedes 7384674134.
+- Scope: `audiences:['adult']` and `locale:'US'`, owner-only private preview. `notApprovedFor` includes `minor-rollout`.
+- The script gate opens only in the trusted owner, adult, US context. `no-independent-safety-acceptance`, `paid-not-approved` and the activation locks keep every route closed.
+- Tests: `test-safety.mjs` shipped state and "owner script approval"; `test-voice.mjs` shipped state.
+
+## #104 follow-up (Codex 7387216202, run 47167147182)
+
+| # | Finding | Fix | Tests |
+|---|---|---|---|
+| 1 | Approval can expire during the awaited reservations | `voiceLedger.mjs`: after the shared Redis reservation, the pilot budget reservation and the optional `preSend` gate (the durable voice-rejection read for TTS), expiry is re-checked **synchronously**. Nothing awaits between that check and `fetch` in `openAIRequest`. The route passes its voice gate as `preSend`, so the marker read also happens after the reservations. | `test-voice.mjs` "Codex #104 F1": expiry during each of the three awaits, plus end to end with zero provider requests |
+| 2 | Duration bound assumed AAC for any `mp4a` | `audioBound.mjs`: `objectTypeIndication` must be `0x40` (MPEG-4 Audio) and `streamType` audio. This refuses MP3 (`0x69`/`0x6B`) and MPEG-2 AAC (`0x66`–`0x68`). Explicit SBR/PS configs must have an AAC LC core. Exactly one `esds`, a v0 sample entry and a zero `esds` version are required. Anything else gives `null`, which is refused before any provider call. | `test-voice.mjs` "Codex #104 F2": 9 forged configs, plus a real ffmpeg MP3-in-MP4 file, all refused with zero provider calls. HE-AAC and HE-AAC v2 over LC are still bounded. |
+| 3 | Benchmark synthesis bypassed the voice-rejection lock | `realHarness.mjs`: every speech, fixture and prerender request reads the shared durable marker after reserving and before `beforeSend()`. `rejected` gives `voice-rejected`, and unreadable gives `voice-rejection-unverified`. A provider 4xx voice/model rejection (not 401, 403 or 429) writes the marker. The preview then reads it, and the run stops. | `test-latency.mjs` "Codex #104 F3": pre-locked, locked mid-run, unreadable marker, benchmark rejection seen by the preview, and non-rejection statuses |
+| 4 | Single-quoted passages containing apostrophes were skipped | `scripture.mjs` `singleQuoteScan`: each `'` `’` `‘` is classified by its neighbours. Word-internal marks are apostrophes. Openers and closers are positional. An `s'` inside a quotation keeps **both** readings, emitting the prefix span and staying open, so a fabricated tail cannot hide behind a possessive. A spaced, nested, stray or unterminated mark is ambiguous, and `unbalancedQuotes` makes the validator refuse it. | `test-safety.mjs` "Codex #104 F4": 10 refused and 6 accepted answers, plus parser-level cases |
 
 ## Cross-slice interactions
 
@@ -150,9 +166,9 @@ All tests are offline. Run them from `app/`. `test-durable.mjs` (part of `npm ru
 
 1. **Approval authenticity** rests on the reviewed commit to the repository, with no runtime cryptographic owner signature. Someone who can change code and holds the API key is outside this control, as they could call the provider directly.
 2. **Teacher token bound:** bytes + 2048 is assumed to be an upper bound on input tokens. It has not been verified against the provider's tokenizer. Reconciliation catches an overrun after one call, and that call's cost is already spent. The provider project budget remains the external backstop.
-3. **Audio bound:** it assumes standard AAC decoding (at most 1024 core-rate frames per access unit), and that the provider decodes only the referenced samples. Neither has been verified against the provider's decoder (no paid call).
+3. **Audio bound:** it admits only MPEG-4 Audio AAC (LC, or SBR/PS over LC) and assumes standard decoding (at most 1024 core-rate frames per access unit), and that the provider decodes only the referenced samples. Implicit SBR is still bounded at the core rate, so it over-estimates. Neither has been verified against the provider's decoder (no paid call).
 4. **Safety mode is per session.** Opening a new session starts without safety mode. The preview is owner-only and adult, and a new session starts with the identity notice.
 5. **A failure after a decision**, such as sealing the token, leaves the session advanced, and the learner must reopen. This is deliberate (fail closed).
-6. **Strict parsing can deny legitimate content.** If the provider adds or renames moderation fields, turns are denied until the mapping is updated. Word-bounded single quotes can refuse an unusual but valid answer. Both fail closed.
+6. **Strict parsing can deny legitimate content.** If the provider adds or renames moderation fields, turns are denied until the mapping is updated. Positional single-quote parsing refuses ambiguous marks, such as a leading elision ('tis), a dropped-g (goin') or a spaced quote mark, even in a valid answer. Both fail closed.
 7. **The Live relay stays off:** `protocol.delegation` is unverified, and `prePlaybackAuthorization` is false. The redemption fix is tested offline only.
 8. **The voice-rejection marker has no automatic expiry in practice** (a 10-year TTL). Clearing it is a manual owner action (ACTIVATION_CHECKLIST.md).

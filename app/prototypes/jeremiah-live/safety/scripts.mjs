@@ -67,25 +67,27 @@ export const SCRIPTS=Object.freeze({
 // Fingerprint of the exact wording, in order: [id, text] for every script.
 export const scriptsWordingSha256=(scripts=SCRIPTS)=>createHash('sha256').update(JSON.stringify(Object.values(scripts).map(x=>[x.id,x.text]))).digest('hex');
 export const SCRIPT_REVIEW=Object.freeze({reviewed:true,reviewedBy:'owner',reviewedAt:'2026-12-03',
- approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7384674134',
- reportRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7384581877',
- provisional:true,scope:'owner-only adult US voice preview (#99 57e4a34)',
+ // Owner 'Approve' of the revised geography-neutral wording from #104 head
+ // 383f91f (#81 7387108258). Supersedes the provisional approval
+ // 7384674134, which covered the previous wording.
+ approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7387108258',
+ reportRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7387061760',
+ supersedes:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7384674134',
+ provisional:true,scope:'owner-only adult US private preview (#104 383f91f)',
  audiences:Object.freeze(['adult']),locale:'US',
- wordingSha256:'f9c75f91f2521ed675c043b94ca7082380b29fde73058b552a0e526a7b4ffb90',
- notApprovedFor:Object.freeze(['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])});
-// The pending revision (owner review + hash binding required). Approving it
-// means replacing SCRIPT_REVIEW above with a new owner record whose
-// wordingSha256 equals proposedWordingSha256, in a reviewed commit. Until then
-// the gate is closed ('safety-scripts-unreviewed').
+ wordingSha256:'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f',
+ notApprovedFor:Object.freeze(['minor-audience','minor-rollout','public-rollout','independent-safety-acceptance','provider-verification','activation'])});
+// The geography-neutral revision, now approved by the owner and bound above.
 export const SCRIPT_REVISION=Object.freeze({
- status:'pending-owner-review',
+ status:'owner-approved',
+ approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7387108258',
  reason:'geography-neutral human-help referrals (owner clarification)',
  clarificationRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7386018402',
  changedScripts:Object.freeze(['safety-adult','safety-adult-self-harm','safety-minor','safety-minor-self-harm']),
  previousWordingSha256:'f9c75f91f2521ed675c043b94ca7082380b29fde73058b552a0e526a7b4ffb90',
  proposedWordingSha256:'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f',
- requires:Object.freeze(['owner-review-and-hash-binding','independent-safety-review']),
- scopeUnchanged:'owner-only adult US preview; no audience or access widening',
+ requires:Object.freeze(['independent-safety-review']),
+ scopeUnchanged:'owner-only adult US preview; no audience or access widening; minor rollout unapproved',
 });
 // A review counts only when it names a reviewer, covers the audience in use,
 // matches the current wording exactly AND is used inside a trusted preview
