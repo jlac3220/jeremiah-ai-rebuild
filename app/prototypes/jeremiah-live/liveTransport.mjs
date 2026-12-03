@@ -1,6 +1,6 @@
 // EXPERIMENT ONLY: injected WebRTC transport. No live endpoint, no auto-start.
 // A trusted backend must enforce auth, spend reservation, expiry and hangup.
-// Event names come from protocol.mjs and are UNVERIFIED (see that file).
+// Event names come from protocol.mjs (documentation-confirmed, not live-validated).
 import {LIVE_PROTOCOL} from './protocol.mjs';
 const EV=LIVE_PROTOCOL.serverEvents,CL=LIVE_PROTOCOL.clientEvents;
 export function initialLiveState(){return {phase:"connecting",usageSeconds:0,finalUsageConfirmed:false,muted:false};}
@@ -50,7 +50,9 @@ export function createLiveConnection({getMicrophone,createPeer,waitForIce,exchan
   try{
    const captured=await getMicrophone();
    if(disposed||closing){for(const t of captured.getTracks())t.stop();return;}
-   mic=captured;if(!mic.getAudioTracks().length)throw new Error("No microphone track");peer=createPeer();
+   mic=captured;if(!mic.getAudioTracks().length)throw new Error("No microphone track");
+   if(state.localMuted)for(const track of mic.getAudioTracks())track.enabled=false;
+   peer=createPeer();
    for(const track of mic.getAudioTracks())peer.addTrack(track,mic);
    peer.addEventListener("track",event=>{if(!disposed&&!closing&&event.track.kind==="audio"){try{detachAudio()}catch{}detachAudio=attachAudio(event.track)||(()=>{});}});
    peer.addEventListener("connectionstatechange",()=>{if(["failed","closed","disconnected"].includes(peer.connectionState)&&!disposed)dispose("connection-lost");});
@@ -72,5 +74,16 @@ export function createLiveConnection({getMicrophone,createPeer,waitForIce,exchan
    await peer.setRemoteDescription({type:"answer",sdp:result.sdp});
   }catch{dispose("startup-failed");}
  }
- return {start,end,dispose,getState:()=>({...state})};
+ // Mute is local FIRST: the microphone track is disabled immediately, so
+ // nothing is sent even before the provider acknowledges (documentation:
+ // server mute alone does not stop reflection to the sideband). The
+ // muted/unmuted acknowledgement then updates state.
+ function setMuted(muted){
+  if(disposed||closing)return false;
+  for(const track of mic?.getAudioTracks?.()||[]){try{track.enabled=!muted;}catch{}}
+  if(channel?.readyState==="open"&&started){try{channel.send(JSON.stringify({type:muted?CL.mute:CL.unmute}));}catch{}}
+  publish({...state,muted,localMuted:muted});
+  return true;
+ }
+ return {start,end,dispose,mute:()=>setMuted(true),unmute:()=>setMuted(false),getState:()=>({...state})};
 }

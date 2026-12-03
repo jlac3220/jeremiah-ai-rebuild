@@ -56,7 +56,7 @@ export function reduceLiveSession(state,event){
   case 'unmute':return {...state,muted:false};
   case 'error':return state.phase==='idle'?state:{...state,phase:'error',reason:event.reason||'connection-lost',captions:closeSpeaking(state.captions,true)};
   case 'ended':return {...state,phase:'ended',reason:state.phase==='error'?state.reason:(event.reason||'user-ended'),endedAt:event.at??null,muted:false,captions:closeSpeaking(state.captions,true)};
-  case 'reset':return initialLiveSession({mock:state.mock});
+  case 'reset':return initialLiveSession({mock:typeof event.mock==='boolean'?event.mock:state.mock});
   default:return state;
  }
 }
@@ -80,6 +80,7 @@ const REASONS={
  'cancelled-before-connect':'Cancelled before connecting. Nothing was started.',
  'connection-lost':'The connection dropped, so the conversation ended. Nothing is still listening.',
  'trial-expired':'The trial time limit was reached.',
+ 'start-failed':'The real conversation could not start. Nothing is listening.',
 };
 export function liveStatusText(state){
  const p=state.phase;

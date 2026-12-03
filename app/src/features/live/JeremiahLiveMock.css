@@ -20,7 +20,7 @@
 .jl-card{background:var(--jl-card);border:1px solid var(--jl-line);border-radius:20px;box-shadow:var(--jl-shadow);padding:16px 18px;margin:14px 0}
 .jl-eyebrow{margin:0 0 6px;color:var(--jl-blue);font:850 .72rem/1.5 var(--font-body,Inter,sans-serif);letter-spacing:.1em;text-transform:uppercase}
 .jl-eyebrow span{text-transform:none;letter-spacing:0;font-weight:600;color:var(--jl-muted)}
-.jl-consent h2{margin:0 0 8px;font:800 1.2rem/1.25 var(--font-display,Inter,sans-serif)}
+.jl-consent h2,.jl-real h2{margin:0 0 8px;font:800 1.2rem/1.25 var(--font-display,Inter,sans-serif)}
 .jl-consent ul{margin:0 0 12px;padding-left:20px;color:var(--jl-muted)}
 .jl-consent li{margin:4px 0}
 .jl-check,.jl-toggle{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:650}
@@ -56,3 +56,4 @@
 @media (max-width:380px){.jl-sim-grid{grid-template-columns:1fr}}
 .jl-hint{margin:8px 2px 0;color:var(--jl-muted);font-size:.92rem}
 @media (prefers-reduced-motion:reduce){.jl-stage::before{transition:none}}
+.jl-real .jl-quiet,.jl-real .jl-primary{margin-top:10px}

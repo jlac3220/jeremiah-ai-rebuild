@@ -3,6 +3,7 @@ import BrandLogo from '../../shared/brand/BrandLogo.jsx';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {initialLiveSession,reduceLiveSession,livePresenceMood,liveStatusText,isActivePhase} from './liveSession.js';
 import {createMockLiveTransport} from './mockLiveTransport.js';
+import {checkLiveAvailability,createRealLiveTransport,browserLiveAdapters} from './realLiveTransport.js';
 import './JeremiahLiveMock.css';
 
 // Jeremiah Live owner trial screen: MOCK PREVIEW (issue #91, assignment #81
@@ -11,12 +12,23 @@ import './JeremiahLiveMock.css';
 // request, no WebRTC, no network, no audio, no grading or progress. The
 // "Simulate" controls stand in for the learner's voice so the owner can see
 // interruption, delegation, standby and failure states truthfully labelled.
+// A real connection (realLiveTransport.js) is offered only after the owner
+// presses "Check real connection" and the server answers that Live is
+// available; with no route mounted, it always reports unavailable.
+const UNAVAILABLE={
+ 'gate-off':'Not available on this build. The server gate is off and no live route exists.',
+ 'owner-only':'Only the signed-in owner can start a real conversation.',
+ 'server-blocked':'The server is not ready for a real conversation yet.',
+ 'unreachable':'Could not reach the server.',
+ 'no-network':'Could not reach the server.',
+};
 export default function JeremiahLiveMock(){
  const [state,dispatch]=useReducer(reduceLiveSession,undefined,()=>initialLiveSession({mock:true}));
  const [captionsOn,setCaptionsOn]=useState(true);
  const [consented,setConsented]=useState(false);
  const [elapsed,setElapsed]=useState(0);
  const transport=useRef(null);
+ const [realCheck,setRealCheck]=useState({status:'unchecked'});
 
  useEffect(()=>()=>transport.current?.end(),[]);
  useEffect(()=>{
@@ -25,15 +37,21 @@ export default function JeremiahLiveMock(){
   return ()=>clearInterval(id);
  },[state.phase,state.startedAt]);
 
- const start=()=>{
+ const start=(real=false)=>{
+  real=real===true;
   transport.current?.end();
-  dispatch({type:'reset'});
+  dispatch({type:'reset',mock:!real});
   setElapsed(0);
-  transport.current=createMockLiveTransport({emit:dispatch});
+  transport.current=real?createRealLiveTransport({emit:dispatch,adapters:browserLiveAdapters()}):createMockLiveTransport({emit:dispatch});
   dispatch({type:'start'});
   transport.current.connect();
  };
  const end=()=>transport.current?.end();
+ const checkReal=async()=>{
+  setRealCheck({status:'checking'});
+  const r=await checkLiveAvailability();
+  setRealCheck(r.available?{status:'available'}:{status:'unavailable',reason:r.reason});
+ };
  const t=transport.current;
  const open=isActivePhase(state.phase);
  const live=open||state.phase==='connecting';
@@ -47,7 +65,8 @@ export default function JeremiahLiveMock(){
    <p>A natural spoken conversation about the Shema. Owner trial screen.</p>
   </header>
   <main className="jl-body">
-   <p className="jl-mock-note" role="note"><strong>Simulated.</strong> No microphone, no network and no real voice are connected. Every state on this screen comes from a scripted mock.</p>
+   {state.mock?<p className="jl-mock-note" role="note"><strong>Simulated.</strong> No microphone, no network and no real voice are connected. Every state on this screen comes from a scripted mock.</p>
+    :<p className="jl-mock-note" role="note"><strong>Real owner trial.</strong> Your microphone is connected while the conversation is open. Mute or End stops it at once.</p>}
 
    {state.phase==='idle'&&<section className="jl-card jl-consent" aria-labelledby="jl-consent-title">
     <p className="jl-eyebrow">Before you start</p>
@@ -57,7 +76,7 @@ export default function JeremiahLiveMock(){
      <li>In the real version, Jeremiah hears your microphone only after you press Start, and you can mute or end at any time.</li>
      <li>The app keeps no recording or transcript.</li>
     </ul>
-    <label className="jl-check"><input type="checkbox" checked={consented} onChange={e=>setConsented(e.target.checked)}/> I understand. Show me the mock conversation.</label>
+    <label className="jl-check"><input type="checkbox" checked={consented} onChange={e=>setConsented(e.target.checked)}/> {realCheck.status==='available'?'I understand. Jeremiah hears my microphone only after I press Start.':'I understand. Show me the mock conversation.'}</label>
    </section>}
 
    <section className={'jl-stage jl-phase-'+state.phase} aria-label="Conversation">
@@ -70,7 +89,7 @@ export default function JeremiahLiveMock(){
     </p>
 
     <div className="jl-controls">
-     {!live&&<button type="button" className="jl-primary" disabled={state.phase==='idle'&&!consented} onClick={start}>{state.phase==='idle'?'Start conversation':'Start again'}</button>}
+     {!live&&<button type="button" className="jl-primary" disabled={state.phase==='idle'&&!consented} onClick={()=>start(false)}>{state.phase==='idle'?'Start conversation':'Start again'}</button>}
      {live&&<button type="button" className="jl-quiet" aria-pressed={state.muted} onClick={()=>state.muted?t?.unmute():t?.mute()}>{state.muted?'Unmute':'Mute'}</button>}
      {live&&<button type="button" className="jl-end" onClick={end}>{state.phase==='connecting'?'Cancel':'End'}</button>}
     </div>
@@ -78,7 +97,7 @@ export default function JeremiahLiveMock(){
    </section>
 
    {captionsOn&&state.captions.length>0&&<section className="jl-card jl-captions" aria-label="Captions" aria-live="off">
-    <p className="jl-eyebrow">Captions <span>(mock text, not proof of audio)</span></p>
+    <p className="jl-eyebrow">Captions <span>({state.mock?'mock text, ':''}not proof of audio)</span></p>
     <ol>{state.captions.map((c,i)=><li key={i} className={'jl-line jl-'+c.who+(c.interrupted?' jl-cut':'')}>
      <span className="jl-who">{c.who==='you'?'You (simulated)':'Jeremiah'}</span>
      <span className="jl-text">{c.text}{c.interrupted&&<em> (stopped)</em>}</span>
@@ -86,7 +105,7 @@ export default function JeremiahLiveMock(){
     </li>)}</ol>
    </section>}
 
-   {open&&<section className="jl-card jl-sim" aria-label="Simulate">
+   {open&&state.mock&&<section className="jl-card jl-sim" aria-label="Simulate">
     <p className="jl-eyebrow">Simulate the learner</p>
     <div className="jl-sim-grid">
      <button type="button" className="jl-quiet" disabled={state.muted||state.phase!=='jeremiah-speaking'} onClick={()=>t?.speakOver()}>Speak over Jeremiah</button>
@@ -95,6 +114,15 @@ export default function JeremiahLiveMock(){
      <button type="button" className="jl-quiet" onClick={()=>t?.dropConnection()}>Drop the connection</button>
     </div>
     {state.muted&&<p className="jl-hint">Muted: the simulated voice is off too, just as a real muted microphone would be.</p>}
+   </section>}
+
+   {!live&&<section className="jl-card jl-real" aria-labelledby="jl-real-title">
+    <p className="jl-eyebrow">Real conversation</p>
+    <h2 id="jl-real-title">Owner trial with a real voice</h2>
+    <p className="jl-hint">Off until the server is approved and switched on. Checking sends one request to this site and nothing else; it never turns on your microphone.</p>
+    {realCheck.status!=='available'&&<button type="button" className="jl-quiet" disabled={realCheck.status==='checking'} onClick={checkReal}>{realCheck.status==='checking'?'Checking…':'Check real connection'}</button>}
+    {realCheck.status==='unavailable'&&<p className="jl-hint" role="status">{UNAVAILABLE[realCheck.reason]||UNAVAILABLE['server-blocked']}</p>}
+    {realCheck.status==='available'&&<button type="button" className="jl-primary" disabled={!consented} onClick={()=>start(true)}>Start real conversation</button>}
    </section>}
 
    {state.phase==='ended'&&state.interruptions>0&&<p className="jl-hint">Interruptions handled: {state.interruptions}.</p>}

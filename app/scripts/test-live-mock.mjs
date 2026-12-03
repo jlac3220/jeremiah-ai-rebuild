@@ -154,6 +154,21 @@ test('scope: the screen and mock make no microphone, WebRTC, network, storage, g
  assert.match(ui,/Local display only, not a spending limit/);
 });
 
+test('real transport: only after an explicit owner check says available; no automatic request',()=>{
+ const ui=code('src/features/live/JeremiahLiveMock.jsx');
+ assert.equal((ui.match(/checkLiveAvailability\(/g)||[]).length,1,'one call site');
+ assert.match(ui,/const checkReal=async\(\)=>\{[\s\S]*?checkLiveAvailability\(\)/);
+ assert.match(ui,/onClick=\{checkReal\}/,'only from a button press');
+ assert.match(ui,/realCheck\.status==='available'&&<button[^>]*disabled=\{!consented\}[^>]*onClick=\{\(\)=>start\(true\)\}/,'real start needs a yes from the server and consent');
+ assert.doesNotMatch(ui,/useEffect\([^)]*checkLiveAvailability/,'never on mount');
+ assert.doesNotMatch(ui,/onClick=\{start\}/,'a click event must never be read as start(real)');
+ assert.match(ui,/onClick=\{\(\)=>start\(false\)\}/,'mock start is explicit');
+ assert.match(ui,/real=real===true;/,'only a literal true selects the real transport');
+ assert.match(ui,/createRealLiveTransport\(\{emit:dispatch,adapters:browserLiveAdapters\(\)\}\)/);
+ const rt=code('src/features/live/realLiveTransport.js');
+ assert.doesNotMatch(rt,/jeremiah-speech|user-speech|caption|OPENAI|apiKey|localStorage/,'no invented speech/caption events, no keys');
+});
+
 test('isolation: #90 lesson visuals, shared presence and Practice are untouched by this screen',()=>{
  const css=code('src/features/live/JeremiahLiveMock.css');
  for(const sel of css.match(/(^|\})\s*[^@{}][^{}]*\{/g)||[]){

@@ -12,7 +12,7 @@ let passed=0;
 const tests=[];
 const test=(name,fn)=>tests.push([name,fn]);
 const sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
-const VERIFIED={...LIVE_PROTOCOL,verified:true}; // test double only
+const VERIFIED={...LIVE_PROTOCOL,verified:true,unverified:[]}; // test double only
 const flush=async()=>{for(let i=0;i<6;i++)await Promise.resolve();};
 
 // In-memory TEST DOUBLE of the durable atomic store contract. Single-threaded
@@ -42,7 +42,7 @@ function setup({config={},protocol=VERIFIED,store=memoryStore(),provider,teacher
  const deps={
   authorize:authorize||(req=>req?.owner?{principalId:'owner',owner:true,adult:true}:null),
   store,
-  provider:provider||{createSession:async offer=>{calls.create.push(offer);return {providerSessionId:'prov-'+calls.create.length,sdp:'v=0 answer'};},hangup:async id=>{calls.hangup.push(id);}},
+  provider:provider||{createSession:async offer=>{calls.create.push(offer);return {providerSessionId:'prov-'+calls.create.length,sdp:'v=0 answer'};},terminate:async id=>{calls.hangup.push(id);return {ended:true,usage:null};}},
   teacher:teacher||{ask:async q=>{calls.ask.push(q);return {status:'answered',answer:'Hear, O Israel: The LORD our God is one LORD (Deuteronomy 6:4).',sources:[{id:'OG1-S1',title:'The Shema'}],verdict:'strong',score:9,progress:{mastered:true}};}},
   newRef:()=>'ref-'+String(++n).padStart(16,'0'),
   clock:()=>t,
@@ -118,11 +118,11 @@ test('open: reserves worst-case active cost BEFORE the provider call; browser ge
  const x=setup();
  let reservedAtCall=null;
  x.broker; const s=x.store;
- const y=setup({store:s,provider:{createSession:async()=>{reservedAtCall=s.budgetUsed;return {providerSessionId:'prov-secret',sdp:'v=0 answer'};},hangup:async()=>{}}});
+ const y=setup({store:s,provider:{createSession:async()=>{reservedAtCall=s.budgetUsed;return {providerSessionId:'prov-secret',sdp:'v=0 answer'};},terminate:async()=>({ended:true,usage:null})}});
  const r=await y.broker.openSession({request:y.owner,sdp});
  assert.equal(r.ok,true);assert.equal(r.status,201);
  assert.equal(reservedAtCall,reservationCents(BROKER_DEFAULTS));
- assert.equal(reservationCents(BROKER_DEFAULTS),35,'300s at 5c/min = 25c + 10c backend allowance');
+ assert.equal(reservationCents(BROKER_DEFAULTS),37,'300s at 5c/min = 25c + 12c delegation allowance (12 x 1c)');
  assert.deepEqual(Object.keys(r).sort(),['expiresAt','ok','sdp','sessionRef','status']);
  assert.ok(!JSON.stringify(r).includes('prov-secret'));
  assert.equal(r.expiresAt,1_000_000+300_000);
@@ -145,23 +145,23 @@ test('budget: exhausted budget refuses before the provider is called',async()=>{
 });
 test('provider start timeout: reservation kept (uncertain), no retry, late session hung up',async()=>{
  let resolveLate;
- const x=setup({provider:{createSession:()=>new Promise(r=>resolveLate=r),hangup:async id=>x.calls.hangup.push(id)}});
+ const x=setup({provider:{createSession:()=>new Promise(r=>resolveLate=r),terminate:async id=>{x.calls.hangup.push(id);return {ended:true,usage:null};}}});
  const p=x.broker.openSession({request:x.owner,sdp});
  await flush();
  x.timers.find(t=>t.ms===BROKER_DEFAULTS.providerTimeoutMs).fn();
  const r=await p;
  assert.equal(r.status,502);assert.equal(r.reason,'provider-start-uncertain');
  const row=[...x.store.rows.values()][0];
- assert.equal(row.state,'uncertain');assert.equal(x.store.budgetUsed,35,'reservation not refunded on uncertainty');
+ assert.equal(row.state,'uncertain');assert.equal(x.store.budgetUsed,37,'reservation not refunded on uncertainty');
  resolveLate({providerSessionId:'late-1',sdp:'v=0'});await flush();
  assert.deepEqual(x.calls.hangup,['late-1']);
  assert.equal((await x.broker.openSession({request:x.owner,sdp})).status,429,'uncertain session still counts toward concurrency');
 });
 test('provider start failure or malformed answer: uncertain, partial session hung up',async()=>{
- const x=setup({provider:{createSession:async()=>({providerSessionId:'half'}),hangup:async id=>x.calls.hangup.push(id)}});
+ const x=setup({provider:{createSession:async()=>({providerSessionId:'half'}),terminate:async id=>{x.calls.hangup.push(id);return {ended:true,usage:null};}}});
  assert.equal((await x.broker.openSession({request:x.owner,sdp})).status,502);await flush();
  assert.deepEqual(x.calls.hangup,['half']);
- const y=setup({provider:{createSession:async()=>{throw new Error('500');},hangup:async()=>{}}});
+ const y=setup({provider:{createSession:async()=>{throw new Error('500');},terminate:async()=>({ended:true,usage:null})}});
  assert.equal((await y.broker.openSession({request:y.owner,sdp})).status,502);
 });
 test('hangup: owner closes; another principal cannot see or close the session',async()=>{
@@ -178,13 +178,13 @@ test('hangup: owner closes; another principal cannot see or close the session',a
 test('hangup works even when opening is disabled (closing must never be blocked)',async()=>{
  const x=setup();
  const {sessionRef}=await x.broker.openSession({request:x.owner,sdp});
- const off=setup({store:x.store,config:{enabled:false},protocol:LIVE_PROTOCOL,provider:{createSession:async()=>{throw 0;},hangup:async id=>off.calls.hangup.push(id)}});
+ const off=setup({store:x.store,config:{enabled:false},protocol:LIVE_PROTOCOL,provider:{createSession:async()=>{throw 0;},terminate:async id=>{off.calls.hangup.push(id);return {ended:true,usage:null};}}});
  assert.equal((await off.broker.hangup({request:off.owner,sessionRef})).state,'closed');
  assert.deepEqual(off.calls.hangup,['prov-1']);
 });
 test('failed hangup is reported unconfirmed and retried by the expiry watchdog',async()=>{
  let fails=1;
- const x=setup({provider:{createSession:async()=>({providerSessionId:'p',sdp:'v=0'}),hangup:async id=>{if(fails-->0)throw new Error('net');x.calls.hangup.push(id);}}});
+ const x=setup({provider:{createSession:async()=>({providerSessionId:'p',sdp:'v=0'}),terminate:async id=>{if(fails-->0)throw new Error('net');x.calls.hangup.push(id);return {ended:true,usage:null};}}});
  const {sessionRef}=await x.broker.openSession({request:x.owner,sdp});
  const h=await x.broker.hangup({request:x.owner,sessionRef});
  assert.equal(h.status,502);assert.equal(h.reason,'hangup-unconfirmed');
@@ -203,13 +203,37 @@ test('expiry watchdog hangs up sessions past the server deadline only',async()=>
 test('reconcile: settles from provider-confirmed usage; refuses open sessions and unconfirmed usage',async()=>{
  const x=setup();
  const {sessionRef}=await x.broker.openSession({request:x.owner,sdp});
- assert.equal((await x.broker.reconcile({sessionRef,usage:{activeSeconds:60,standbySeconds:60}})).reason,'session-still-open');
+ await x.broker.delegate({request:x.owner,sessionRef,question:'What is the Shema?'});
+ assert.equal((await x.broker.reconcile({sessionRef,usage:{seconds:120,activeSeconds:60,pausedSeconds:60}})).reason,'session-still-open');
  await x.broker.hangup({request:x.owner,sessionRef});
+ assert.equal(x.store.budgetUsed,37,'closed without session.closed usage: whole reservation kept');
  assert.equal((await x.broker.reconcile({sessionRef,usage:{activeSeconds:60}})).reason,'unconfirmed-usage');
- const r=await x.broker.reconcile({sessionRef,usage:{activeSeconds:60,standbySeconds:60,backendCents:3}});
- assert.equal(r.cents,10);assert.equal(r.overrun,false);assert.equal(x.store.budgetUsed,10);
- assert.equal(settledCents({activeSeconds:30,standbySeconds:0},BROKER_DEFAULTS),3);
- assert.equal(settledCents({activeSeconds:-1,standbySeconds:0},BROKER_DEFAULTS),null);
+ const r=await x.broker.reconcile({sessionRef,usage:{seconds:120,activeSeconds:60,pausedSeconds:60}});
+ assert.equal(r.cents,11,'conservative: paused billed at the active rate (2 min x 5c) + 1 delegation x 1c');
+ assert.equal(r.overrun,false);assert.equal(x.store.budgetUsed,11);
+});
+test('settlement is conservative: paused at active rate until confirmed, unexplained time as active, delegations counted',()=>{
+ assert.equal(settledCents({seconds:30,activeSeconds:30,pausedSeconds:0},BROKER_DEFAULTS),3);
+ assert.equal(settledCents({seconds:120,activeSeconds:60,pausedSeconds:60},BROKER_DEFAULTS),10);
+ assert.equal(settledCents({seconds:120,activeSeconds:60,pausedSeconds:60},{...BROKER_DEFAULTS,pausedBilledAtStandby:true}),7);
+ assert.equal(settledCents({seconds:180,activeSeconds:60,pausedSeconds:0},BROKER_DEFAULTS),15,'seconds not split by the provider count as active');
+ assert.equal(settledCents({seconds:60,activeSeconds:60,pausedSeconds:0},BROKER_DEFAULTS,{delegations:12}),17);
+ assert.equal(settledCents({seconds:300,activeSeconds:300,pausedSeconds:0},BROKER_DEFAULTS,{delegations:12}),reservationCents(BROKER_DEFAULTS),'worst case equals the reservation');
+ for(const bad of [{activeSeconds:30,pausedSeconds:0},{seconds:30,activeSeconds:-1,pausedSeconds:0},{seconds:30,activeSeconds:30},null])assert.equal(settledCents(bad,BROKER_DEFAULTS),null);
+});
+test('termination: confirmed session.closed usage settles immediately; SIP REST hangup never used',async()=>{
+ const x=setup({provider:{createSession:async()=>({providerSessionId:'prov-9',sdp:'v=0 answer'}),terminate:async id=>{x.calls.hangup.push(id);return {ended:true,confirmed:true,usage:{seconds:90,activeSeconds:60,pausedSeconds:30}};}}});
+ const {sessionRef}=await x.broker.openSession({request:x.owner,sdp});
+ assert.equal((await x.broker.hangup({request:x.owner,sessionRef})).state,'closed');
+ assert.equal(x.store.rows.get(sessionRef).state,'settled');assert.equal(x.store.budgetUsed,8);
+ const lost=setup({provider:{createSession:async()=>({providerSessionId:'prov-7',sdp:'v=0 answer'}),terminate:async()=>({confirmed:false,usage:null,reason:'close-timeout'})}});
+ const o=await lost.broker.openSession({request:lost.owner,sdp});
+ assert.equal((await lost.broker.hangup({request:lost.owner,sessionRef:o.sessionRef})).reason,'hangup-unconfirmed','no session.closed: never reported as a clean close');
+ assert.equal(lost.store.rows.get(o.sessionRef).state,'uncertain');
+ const b=createLiveBroker({provider:{createSession(){},hangup(){}},config:{enabled:true}});
+ assert.ok(b.blockers().includes('no-provider'),'a REST hangup() provider is not accepted');
+ assert.ok(createLiveBroker({config:{enabled:true,maxDelegationsPerSession:20}}).blockers().includes('budget-allowance-below-delegation-cap'));
+ assert.ok(setup({protocol:{...LIVE_PROTOCOL,verified:true}}).broker.blockers().includes('protocol-unverified'),'verified:true alone cannot open the gate while fields are unverified');
 });
 test('delegation: bounded, owner + active session only, teaching answer only (no verdict/score/progress)',async()=>{
  const x=setup();
