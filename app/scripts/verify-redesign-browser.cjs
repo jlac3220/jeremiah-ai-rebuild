@@ -57,6 +57,17 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
    assert.equal(await page.locator('.av-header .jv-presence .brand-flame img').count(),1,'flame presence');
    assert.equal(await page.locator('a.aj-talk').isVisible(),true,'Talk entry visible in preview');
    assert.equal(await page.locator('.av-starters button').count(),4);
+   const thread=page.getByRole('log',{name:'Conversation'});
+   assert.equal(await thread.evaluate(element=>element.scrollTop),0,'starter questions begin at the top');
+   if(!desktop){
+    await page.setViewportSize({...viewport,height:590});
+    const scroll=await thread.evaluate(element=>{
+     element.scrollTop=element.scrollHeight;
+     return element.scrollTop;
+    });
+    assert.ok(scroll>0,'starter questions can scroll on a short phone');
+    await page.setViewportSize(viewport);
+   }
    assert.equal(await page.locator('.av-drawer').isVisible(),desktop);
    if(desktop)assert.equal(await page.locator('.av-drawer').evaluate(d=>d.open),true);
    const box=await page.locator('.av-composer').boundingBox(),nav=await page.locator('nav[aria-label="Main navigation"]').boundingBox();

@@ -28,10 +28,13 @@ export default function AskJeremiahPage({onNavigate}){
  // Standards drawer: open beside the chat on desktop, collapsed elsewhere.
  const [drawerOpen,setDrawerOpen]=useState(()=>{try{return window.matchMedia('(min-width: 1100px)').matches;}catch{return false;}});
  const controller=useRef(null);
- const bottom=useRef(null);
+ const thread=useRef(null);
  const input=useRef(null);
  useEffect(()=>{try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(messages.slice(-30)));}catch{/* session storage optional */}},[messages]);
- useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth',block:'end'});},[messages,busy,error]);
+ useEffect(()=>{
+  const conversation=thread.current;
+  if(conversation)conversation.scrollTop=messages.length?conversation.scrollHeight:0;
+ },[messages,busy,error]);
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function send(text){
   const question=String(text||'').trim();
@@ -87,7 +90,7 @@ export default function AskJeremiahPage({onNavigate}){
      </div>
      {LIVE_MOCK_PREVIEW_BUILD&&<TalkEntry/>}
     </header>
-    <div className="aj-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+    <div ref={thread} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {!started&&<div className="aj-welcome av-welcome">
       <h2>What would you like to understand?</h2>
       <p>Ask in your own words, or begin with one of these.</p>
@@ -103,7 +106,6 @@ export default function AskJeremiahPage({onNavigate}){
      </article>)}
      {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is considering your question<span className="aj-typing-dots">···</span></span></div>}
      {error&&<div className="aj-error" role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={()=>{setMessages(prev=>prev.slice(0,-1));send(lastQuestion)}}>Try again</button></div>}
-     <div ref={bottom}/>
     </div>
     <div className="aj-composer av-composer">
      <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
