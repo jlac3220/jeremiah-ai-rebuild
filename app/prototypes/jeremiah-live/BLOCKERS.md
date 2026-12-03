@@ -1,9 +1,11 @@
 # Jeremiah Live: what still blocks a real session (Claude, #81 7382533372)
 
-**Live network stays unavailable.** Two independent locks are both closed:
+**Live network stays unavailable.** Four independent locks are all closed:
 
 - The server gate (`liveServerGate`) is off.
 - The broker's protocol gate needs `verified:true` **and** an empty `unverified` list.
+- **Learner safety** (#81 7383105978, see `SAFETY.md`). The safety layer must be accepted: owner-reviewed scripts plus an independent safety acceptance. Neither exists.
+- **Pre-playback authorization.** The provider cannot be shown to hold model audio until the server approves it, so `protocol.prePlaybackAuthorization` is false. The recommended route is the controlled speech path in `SAFETY.md`.
 
 No route is mounted under `app/api/`, so no preview or production deployment can serve Live.
 
@@ -61,7 +63,7 @@ No route is mounted under `app/api/`, so no preview or production deployment can
 These run in this order. Each one is a separate owner approval. None is done or authorized by this PR.
 
 1. Confirm unverified items 1–5 in the official reference, and record them in `protocol.mjs`. This is a reviewed change; it only clears the list.
-2. Codex independent safety review and Gemini design review of PR #94 and this PR.
+2. Codex independent safety review and Gemini design review of PR #94 and this PR. This includes **independent acceptance of the learner-safety layer** (`SAFETY.md`) and owner review of the fixed script wording.
 3. Choose hosting for the sideband and watchdog (see Hosting).
 4. Create a **separate** Upstash database, or approve `{jeremiah-live-trial}:<label>:` in the existing one. The pilot keys `{jeremiah-pilot-v1}:` are never touched either way.
 5. Set a trial budget in cents. The suggestion is 100¢, which is about 2 worst-case 5-minute sessions at the 37¢ reservation each.

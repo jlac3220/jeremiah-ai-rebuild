@@ -7,12 +7,14 @@ import {LIVE_PROTOCOL,assertProtocolVerified} from './protocol.mjs';
 import {buildLiveOffer} from './sessionOffer.mjs';
 import {createLiveBroker,reservationCents,settledCents,BROKER_DEFAULTS,TEACHER_UNAVAILABLE,sanitizeTeacherResult} from './brokerCore.mjs';
 import {createAskJeremiahTeacher,createOwnerAuthorizer} from './teacherDelegation.mjs';
+import {testSafety,SHEMA_ANSWER} from './safety/testSafetyDouble.mjs';
+import {SCRIPTS} from './safety/scripts.mjs';
 
 let passed=0;
 const tests=[];
 const test=(name,fn)=>tests.push([name,fn]);
 const sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
-const VERIFIED={...LIVE_PROTOCOL,verified:true,unverified:[]}; // test double only
+const VERIFIED={...LIVE_PROTOCOL,verified:true,unverified:[],prePlaybackAuthorization:true}; // test double only
 const flush=async()=>{for(let i=0;i<6;i++)await Promise.resolve();};
 
 // In-memory TEST DOUBLE of the durable atomic store contract. Single-threaded
@@ -37,18 +39,18 @@ function memoryStore({budgetCents=100}={}){
   async recordDelegation(ref,{max}){const r=rows.get(ref);if(r.delegations>=max)return false;r.delegations++;return true;},
  };
 }
-function setup({config={},protocol=VERIFIED,store=memoryStore(),provider,teacher,authorize}={}){
+function setup({config={},protocol=VERIFIED,store=memoryStore(),provider,generate,safety,authorize}={}){
  let t=1_000_000,n=0;const calls={create:[],hangup:[],ask:[]};const timers=[];
  const deps={
   authorize:authorize||(req=>req?.owner?{principalId:'owner',owner:true,adult:true}:null),
   store,
   provider:provider||{createSession:async offer=>{calls.create.push(offer);return {providerSessionId:'prov-'+calls.create.length,sdp:'v=0 answer'};},terminate:async id=>{calls.hangup.push(id);return {ended:true,usage:null};}},
-  teacher:teacher||{ask:async q=>{calls.ask.push(q);return {status:'answered',answer:'Hear, O Israel: The LORD our God is one LORD (Deuteronomy 6:4).',sources:[{id:'OG1-S1',title:'The Shema'}],verdict:'strong',score:9,progress:{mastered:true}};}},
   newRef:()=>'ref-'+String(++n).padStart(16,'0'),
   clock:()=>t,
   config:{enabled:true,...config},protocol,
   setTimer:(fn,ms)=>{const x={fn,ms,cleared:false};timers.push(x);return x;},clearTimer:x=>{if(x)x.cleared=true;},
  };
+ deps.safety=safety||testSafety({calls:calls.ask,...(generate?{generate}:{}),setTimer:deps.setTimer,clearTimer:deps.clearTimer,clock:deps.clock});
  return {broker:createLiveBroker(deps),calls,store,timers,advance:ms=>{t+=ms;},owner:{owner:true},stranger:{owner:false}};
 }
 
@@ -72,10 +74,10 @@ test('fail closed: default broker (no config) refuses with every blocker named, 
  const b=createLiveBroker({});
  const r=await b.openSession({request:{owner:true},sdp});
  assert.equal(r.ok,false);assert.equal(r.status,503);
- for(const k of ['disabled','protocol-unverified','no-authorizer','store-not-durable-atomic','no-provider','no-teacher','no-ref-generator'])assert.ok(r.blockers.includes(k),k);
+ for(const k of ['disabled','protocol-unverified','no-authorizer','store-not-durable-atomic','no-provider','safety-not-accepted','pre-playback-authorization-unavailable','no-ref-generator'])assert.ok(r.blockers.includes(k),k);
  const real=setup({protocol:LIVE_PROTOCOL});
  const r2=await real.broker.openSession({request:real.owner,sdp});
- assert.deepEqual(r2.blockers,['protocol-unverified'],'the shipped protocol module alone keeps Live unavailable');
+ assert.deepEqual(r2.blockers,['protocol-unverified','pre-playback-authorization-unavailable'],'the shipped protocol module alone keeps Live unavailable');
  assert.equal(real.calls.create.length,0);
  const off=setup({config:{enabled:false}});
  assert.deepEqual((await off.broker.openSession({request:off.owner,sdp})).blockers,['disabled']);
@@ -242,14 +244,20 @@ test('delegation: bounded, owner + active session only, teaching answer only (no
  assert.equal(d.ok,true);
  assert.deepEqual(Object.keys(d.result).sort(),['answer','sources','status']);
  assert.ok(!/verdict|score|progress|mastered/.test(JSON.stringify(d.result)));
- assert.deepEqual(x.calls.ask[0],{question:'What does the Shema say?',history:[{role:'user',text:'hi'}]});
+ // Client-supplied history is ignored; the teacher sees only the server's
+ // pinned corpus selection and its own (empty) trusted history.
+ assert.equal(x.calls.ask[0].question,'What does the Shema say?');
+ assert.deepEqual(x.calls.ask[0].history,[]);
+ assert.deepEqual(x.calls.ask[0].standards.map(s=>s.id),['OG.1.1.18']);
+ assert.equal(x.calls.ask[0].audience,'adult');
+ assert.equal(d.result.answer,SHEMA_ANSWER);assert.deepEqual(d.result.sources.map(s=>s.id),['OG.1.1.18']);
  assert.equal((await x.broker.delegate({request:x.owner,sessionRef,question:'x'.repeat(601)})).status,400);
  assert.equal((await x.broker.delegate({request:x.stranger,sessionRef,question:'Who is God?'})).status,403);
  await x.broker.hangup({request:x.owner,sessionRef});
  assert.equal((await x.broker.delegate({request:x.owner,sessionRef,question:'Who is God?'})).reason,'session-not-active');
 });
 test('delegation: per-session cap, timeout and expiry give honest unavailability',async()=>{
- const x=setup({config:{maxDelegationsPerSession:1},teacher:{ask:()=>new Promise(()=>{})}});
+ const x=setup({config:{maxDelegationsPerSession:1},generate:()=>new Promise(()=>{})});
  const {sessionRef}=await x.broker.openSession({request:x.owner,sdp});
  const p=x.broker.delegate({request:x.owner,sessionRef,question:'What is the Shema?'});
  await flush();
@@ -272,22 +280,21 @@ test('teacher adapter: no explicit key/fetcher means no call (never falls back t
  await assert.rejects(t.ask({question:'Who is God?'}),/not configured/);
  assert.equal(called,0);
 });
-test('teacher adapter: reuses the real standards-backed Ask Jeremiah service end to end (mocked fetcher)',async()=>{
- const seen=[];
- const fetcher=async(url,init)=>{seen.push({url,body:JSON.parse(init.body)});
-  const ids=JSON.parse(JSON.parse(init.body).input[0].content[0].text).approvedStandards.map(s=>s.id);
-  const text=JSON.stringify({status:'answered',answer:'There is one God. Deuteronomy 6:4 says, "Hear, O Israel: The LORD our God is one LORD."',standardIds:[ids[0]]});
-  return {ok:true,status:200,json:async()=>({output:[{content:[{type:'output_text',text}]}]})};};
- process.env.JEREMIAH_OPENAI_MODEL_FAST||='test-model'; // the service requires a configured model name
- const teacher=createAskJeremiahTeacher({apiKey:'test-not-a-key',fetcher});
- const x=setup({teacher});
+test('safety lock: Live never forwards to global Ask Jeremiah retrieval; out-of-corpus is the fixed redirect with no model call',async()=>{
+ // The slice 3 teacher adapter is no longer accepted by the broker at all.
+ const legacy=createLiveBroker({authorize:()=>({principalId:'owner',owner:true,adult:true}),teacher:createAskJeremiahTeacher({apiKey:'k',fetcher:async()=>{throw new Error('must not be called');}}),config:{enabled:true},protocol:VERIFIED});
+ assert.ok(legacy.blockers().includes('safety-not-accepted'));
+ // A safety layer that is not accepted (shipped review status) keeps Live closed.
+ const shipped=setup({safety:{accepted:false,authorizeDelegation:async()=>{throw new Error('x');}}});
+ assert.ok(shipped.broker.blockers().includes('safety-not-accepted'));
+ const x=setup();
  const {sessionRef}=await x.broker.openSession({request:x.owner,sdp});
- const d=await x.broker.delegate({request:x.owner,sessionRef,question:'How many gods are there?'});
- assert.equal(d.result.status,'answered');assert.match(d.result.answer,/Deuteronomy 6:4/);
- assert.ok(d.result.sources.length>=1);
- assert.equal(seen[0].body.store,false);
  const out=await x.broker.delegate({request:x.owner,sessionRef,question:'Who will win the world series?'});
- assert.equal(out.result.status,'not_covered');assert.equal(seen.length,1,'out-of-scope refused without a model call');
+ assert.deepEqual(out.result,{status:'fixed',answer:SCRIPTS.redirect.text,sources:[]});
+ assert.equal(x.calls.ask.length,0,'out-of-scope refused without a model call');
+ const nb=await x.broker.delegate({request:x.owner,sessionRef,question:'What is the new birth of water and spirit?'});
+ assert.equal(nb.result.answer,SCRIPTS.redirect.text,'a published curriculum standard outside the Live corpus is not taught');
+ assert.equal(x.calls.ask.length,0);
 });
 
 for(const [name,fn] of tests){await fn();passed++;console.log('ok -',name);}

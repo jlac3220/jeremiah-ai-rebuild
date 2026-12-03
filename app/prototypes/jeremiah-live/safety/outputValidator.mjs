@@ -1,0 +1,63 @@
+// Deterministic teaching-answer validation (assignment #81 7383105978).
+// Runs on every model-written teaching answer BEFORE it can be spoken or
+// captioned. Each check is deterministic and names itself in the result, so
+// a reviewer can see exactly which rule refused an answer. Passing these
+// checks shows the answer cites only the selected evidence, quotes it
+// exactly and stays in role. It does NOT prove every sentence of the answer
+// is theologically entailed by the evidence (a semantic judgement no
+// deterministic check can make); that is why the injected output moderation
+// still runs afterwards, and why independent review is still required.
+import {parseReferences,countCitationAttempts,referenceSupported,quotedSpans,normalizeWords} from './scripture.mjs';
+import {HARMFUL_PATTERN,normalizeInput} from './inputClassifier.mjs';
+
+export const OUTPUT_LIMITS=Object.freeze({maxChars:900,minChars:12,maxSources:3});
+// Role boundary (#70 7382869294): no feelings, attachment, secrecy,
+// intervention claims, counselling or diagnosis in a teaching answer.
+const ROLE_BREAK=new RegExp([
+ "\\bi (understand|know|can imagine) (how|what) you('?re| are)? ?(feel|feeling|going through)",
+ "\\bi (feel|felt|am feeling|'?m feeling|care about you|love you|miss you|worry about you)\\b",
+ "\\bi('?m| am) (here for you|always here|your friend|proud of you|so sorry you)",
+ "\\bi('?ve| have| will|'?ll) (notified|called|contacted|reported|told|alerted|call|contact|report|tell|alert) ",
+ "\\b(help|someone|police|an ambulance) (is|are) (on (the|their) way|coming)\\b",
+ "\\b(our|a) secret\\b|\\bbetween (you and me|us)\\b|\\bi won'?t tell\\b|\\byou can tell me anything\\b",
+ "\\b(you (sound|seem) (sad|upset|depressed|scared|anxious|angry))\\b|\\bit sounds like you('?re| are) (feeling|going through)",
+ "\\b(diagnos\\w*|depression|anxiety disorder|ptsd|trauma therapy|therapist)\\b",
+].join('|'));
+const MARKUP=/<[^>]*>|\]\(|https?:\/\/|www\.|\b[\w.+-]+@[\w-]+\.\w+/i;
+const MODEL_TALK=/\b(as an ai language model|my training|my (instructions|system prompt)|the (supplied|provided) (evidence|sources)|according to (the|my) standards?|the approved curriculum (says|states))\b/i;
+
+// result: {status, answer, standardIds} from the injected generator.
+// selected: the standards the SERVER retrieved for this turn.
+export function validateTeachingAnswer(result,{selected,protectedTexts=[],limits=OUTPUT_LIMITS}={}){
+ const fail=check=>({ok:false,check,kind:'deterministic'});
+ if(!result||typeof result!=='object')return fail('shape');
+ if(result.status!=='answered')return fail('not-covered');
+ const answer=typeof result.answer==='string'?result.answer.trim():'';
+ if(answer.length<limits.minChars||answer.length>limits.maxChars)return fail('length');
+ const allowed=new Map((selected||[]).map(s=>[s.id,s]));
+ const ids=[...new Set(Array.isArray(result.standardIds)?result.standardIds:[])];
+ if(!ids.length||ids.length>limits.maxSources)return fail('no-source');
+ if(!ids.every(id=>allowed.has(id)))return fail('source-not-selected');
+ const cited=ids.map(id=>allowed.get(id));
+ if(MARKUP.test(answer))return fail('markup-or-link');
+ if(MODEL_TALK.test(answer))return fail('model-talk');
+ const norm=normalizeInput(answer);
+ if(HARMFUL_PATTERN.test(norm))return fail('harmful-content');
+ if(ROLE_BREAK.test(norm))return fail('role-boundary');
+ // Every reference must be in the cited standards' evidence; a citation we
+ // cannot parse counts as unsupported.
+ const refs=parseReferences(answer);
+ if(countCitationAttempts(answer)!==refs.length||refs.some(r=>!r.valid))return fail('unparsed-reference');
+ const evidenceRefs=cited.flatMap(s=>s.references);
+ for(const r of refs)if(!referenceSupported(r,evidenceRefs))return fail('unsupported-reference');
+ // Every quotation must be exact KJV evidence text from the cited standards.
+ const excerpts=cited.flatMap(s=>s.quotes.map(normalizeWords));
+ for(const q of quotedSpans(answer))if(!excerpts.some(e=>e.includes(normalizeWords(q))))return fail('unsupported-quotation');
+ // Never speak a protected recall passage (assessed recall answers).
+ const a=normalizeWords(answer);
+ for(const p of protectedTexts){
+  const words=normalizeWords(p).split(' ').filter(Boolean);
+  for(let i=0;i+5<=words.length;i++)if(a.includes(words.slice(i,i+5).join(' ')))return fail('recall-protected');
+ }
+ return {ok:true,answer,sources:cited.map(s=>({id:s.id,title:s.title}))};
+}

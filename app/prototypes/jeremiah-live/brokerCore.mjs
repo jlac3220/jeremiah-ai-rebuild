@@ -1,6 +1,6 @@
 // Jeremiah Live session broker core (issue #91; assignments #81 7381987874, 7382533372).
 // SERVER ONLY. No HTTP route imports this file, and it holds no key: every
-// dependency (authoriser, durable store, provider client, teacher) is
+// dependency (authoriser, durable store, provider client, safety layer) is
 // injected. The defaults fail closed:
 //  - `enabled` is false unless the caller passes true;
 //  - the provider protocol must be verified (protocol.mjs; currently false);
@@ -14,11 +14,18 @@
 //  - settlement is conservative: paused time is billed at the ACTIVE rate
 //    until the standby mapping is confirmed, unexplained time at the active
 //    rate, and every delegation at its own backend cost.
-// Delegation reuses the standards-backed Ask Jeremiah service through a
-// bounded adapter (teacherDelegation.mjs). It never grades, scores, changes
-// progress or answers during assessed recall.
+// Delegation goes ONLY through the session's server-side turn authorizer
+// (safety/liveSafety.mjs, assignment #81 7383105978): pinned corpus and
+// audience, trusted history, input/output checks, fixed scripts. Slice 3's
+// direct forwarding to global Ask Jeremiah retrieval is removed. It never
+// grades, scores, changes progress or answers during assessed recall.
+// Two more locks (#81 7383105978): the safety layer must be accepted
+// (reviewed scripts + independent safety acceptance), and the provider must
+// be able to hold model audio until the server authorizes it
+// (protocol.prePlaybackAuthorization, false: not documented).
 import {buildLiveOffer} from './sessionOffer.mjs';
 import {LIVE_PROTOCOL,protocolVerified} from './protocol.mjs';
+import {SCRIPTS} from './safety/scripts.mjs';
 
 export const BROKER_DEFAULTS=Object.freeze({
  enabled:false,
@@ -37,7 +44,8 @@ export const BROKER_DEFAULTS=Object.freeze({
  maxQuestionChars:600,
 });
 export const STORE_METHODS=Object.freeze(['reserve','get','activate','close','markUncertain','settle','listExpired','recordDelegation']);
-export const TEACHER_UNAVAILABLE="The teaching service isn't available right now, so I can't answer that yet. Let's come back to it.";
+// The fixed, reviewed-script "unavailable" line; never model-written.
+export const TEACHER_UNAVAILABLE=SCRIPTS.unavailable.text;
 const ASSESSED=new Set(['assessed-recall','assessment','exam','recall']);
 
 export function reservationCents(cfg){
@@ -60,7 +68,7 @@ function withTimeout(promise,ms,setTimer,clearTimer){
 }
 const isAssessed=context=>Boolean(context&&(context.assessed===true||ASSESSED.has(String(context.mode||'').toLowerCase())));
 
-export function createLiveBroker({authorize,store,provider,teacher,newRef,onActivated,clock=()=>Date.now(),config={},protocol=LIVE_PROTOCOL,setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id),log=()=>{}}={}){
+export function createLiveBroker({authorize,store,provider,safety,newRef,onActivated,clock=()=>Date.now(),config={},protocol=LIVE_PROTOCOL,setTimer=(fn,ms)=>setTimeout(fn,ms),clearTimer=id=>clearTimeout(id),log=()=>{}}={}){
  const cfg=Object.freeze({...BROKER_DEFAULTS,...config});
  // Why the broker cannot open a session right now. An empty list is required.
  function blockers(){
@@ -70,7 +78,8 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,onActi
   if(typeof authorize!=='function')out.push('no-authorizer');
   if(!store||store.durable!==true||store.atomic!==true||!STORE_METHODS.every(m=>typeof store[m]==='function'))out.push('store-not-durable-atomic');
   if(typeof provider?.createSession!=='function'||typeof provider?.terminate!=='function')out.push('no-provider');
-  if(typeof teacher?.ask!=='function')out.push('no-teacher');
+  if(safety?.accepted!==true||typeof safety?.authorizeDelegation!=='function')out.push('safety-not-accepted');
+  if(protocol?.prePlaybackAuthorization!==true)out.push('pre-playback-authorization-unavailable');
   if(typeof newRef!=='function')out.push('no-ref-generator');
   if(!(Number.isInteger(cfg.maxSessionSeconds)&&cfg.maxSessionSeconds>=30&&cfg.maxSessionSeconds<=300))out.push('invalid-session-limit');
   if(!(cfg.backendAllowanceCents>=cfg.maxDelegationsPerSession*cfg.delegationCentsEach))out.push('budget-allowance-below-delegation-cap');
@@ -207,14 +216,16 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,onActi
   if(!q||q.length>cfg.maxQuestionChars)return fail(400,'invalid-question');
   let allowed;try{allowed=await store.recordDelegation(rec.ref,{max:cfg.maxDelegationsPerSession});}catch{return fail(503,'store-unavailable');}
   if(!allowed)return fail(429,'delegation-limit');
-  return askTeacher(q,history);
+  return askSafely(rec.ref,q);
  }
- async function askTeacher(q,history){
-  const turns=Array.isArray(history)?history.slice(-6).filter(t=>['user','assistant'].includes(t?.role)&&typeof t.text==='string').map(t=>({role:t.role,text:t.text.slice(0,600)})):[];
-  let raw;
-  try{raw=await withTimeout(Promise.resolve().then(()=>teacher.ask({question:q,history:turns})),cfg.delegationTimeoutMs,setTimer,clearTimer);}
+ // Client-supplied history is ignored: the authorizer keeps its own.
+ async function askSafely(sessionRef,q){
+  let d;
+  try{d=await withTimeout(Promise.resolve().then(()=>safety.authorizeDelegation({sessionRef,question:q})),cfg.delegationTimeoutMs,setTimer,clearTimer);}
   catch{return {ok:true,status:200,result:{status:'unavailable',answer:TEACHER_UNAVAILABLE,sources:[]}};}
-  return {ok:true,status:200,result:sanitizeTeacherResult(raw)};
+  if(d?.decision==='teach'&&d.speech?.source==='validated')return {ok:true,status:200,result:{status:'answered',answer:d.speech.text,sources:d.sources.map(x=>({id:x.id,title:x.title}))}};
+  // Every other outcome is a fixed script (or silence), never doctrine.
+  return {ok:true,status:200,result:{status:d?.speech?'fixed':'silent',answer:d?.speech?.text||'',sources:[]}};
  }
 
  // Server-internal: the trusted sideband saw the provider end the session

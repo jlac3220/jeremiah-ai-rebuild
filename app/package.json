@@ -54,6 +54,7 @@
     "test:live-mock": "node scripts/test-live-mock.mjs",
     "test:live-broker": "node prototypes/jeremiah-live/test-live.mjs && node prototypes/jeremiah-live/test-broker.mjs && node prototypes/jeremiah-live/test-redis-store.mjs",
     "test:live-e2e": "node prototypes/jeremiah-live/test-e2e.mjs",
+    "test:live-safety": "node prototypes/jeremiah-live/test-safety.mjs",
     "verify:lesson-signature-browser": "node scripts/verify-lesson-signature-browser.cjs",
     "capture:lesson-visual": "node scripts/capture-lesson-visual.cjs",
     "test:practice-home": "node scripts/test-practice-home.mjs",

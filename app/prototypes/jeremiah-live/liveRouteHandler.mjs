@@ -7,7 +7,7 @@
 // Two independent locks must both be open before a session can start:
 //  1. the server gate (liveServerGate): OFF unless the environment carries an
 //     explicit owner opt-in, outside production, with a positive budget;
-//  2. the broker's own blockers (protocol, store, provider, teacher, auth).
+//  2. the broker's own blockers (protocol, store, provider, safety layer, pre-playback authorization, auth).
 // With the gate off, every action answers 404 and nothing else runs.
 
 export const LIVE_GATE_OPT_IN='owner-approved-trial';

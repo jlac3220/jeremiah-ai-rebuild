@@ -121,6 +121,8 @@ jobs:
         run: npm run test:live-mock
       - name: Validate Jeremiah Live offline end-to-end
         run: npm run test:live-e2e
+      - name: Validate Jeremiah Live learner safety and standards-only gate
+        run: npm run test:live-safety
 
       - name: Build app
         run: npm run build
