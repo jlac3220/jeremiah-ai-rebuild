@@ -41,13 +41,14 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   Object.assign(process.env, env);
 
-  const { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview } = buildFlags(env);
+  const { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview } = buildFlags(env);
 
   return {
     define: {
       __OG1_BROWSER_SPEECH_DEFAULT__: JSON.stringify(browserSpeechByDefault),
       __CLASSROOM_TEST_ENTRY__: JSON.stringify(classroomTestEntry),
       __DISCUSSION_VOICE_PREVIEW__: JSON.stringify(discussionVoicePreview),
+      __LESSON_SIGNATURE_PREVIEW__: JSON.stringify(lessonSignaturePreview),
     },
     plugins: [react(), jeremiahApiPlugin()],
   };

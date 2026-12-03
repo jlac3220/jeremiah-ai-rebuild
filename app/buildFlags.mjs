@@ -25,5 +25,14 @@ export function buildFlags(env = {}) {
     env.VITE_OG1_EVALUATION !== "true" &&
     (env.VERCEL_ENV === "preview" || env.VITE_DISCUSSION_VOICE_PREVIEW === "true");
 
-  return { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview };
+  // Lesson signature presentation (lesson visual flow, owner #70 7358817616):
+  // presentation-only, same gate shape. Vercel preview builds or an explicit
+  // local VITE_LESSON_SIGNATURE_PREVIEW opt-in; never production, never the
+  // standalone pilot build.
+  const lessonSignaturePreview =
+    env.VERCEL_ENV !== "production" &&
+    env.VITE_OG1_EVALUATION !== "true" &&
+    (env.VERCEL_ENV === "preview" || env.VITE_LESSON_SIGNATURE_PREVIEW === "true");
+
+  return { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview };
 }

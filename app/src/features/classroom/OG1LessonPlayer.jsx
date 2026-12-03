@@ -34,6 +34,8 @@ import OG1ChapterGuide from './OG1ChapterGuide';
 import OG1OpeningExperience from './OG1OpeningExperience';
 import './OG1InteractiveExperience.css';
 import './JeremiahLessonTheme.css';
+import {lessonSignatureEnabled,signatureEyebrow} from './lessonSignature';
+import './OG1LessonSignature.css';
 
 // These are instructional purposes, not image IDs or keyword searches.
 // Broad worship may use broad imagery; specific evidence must match the
@@ -174,6 +176,8 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
  const [completionScreen,setCompletionScreen]=useState('exam');
  const [chapterMapOpen,setChapterMapOpen]=useState(false);
  const [revealed,setRevealed]=useState({});
+ // Presentation-only preview gate (lessonSignature.js); read once per mount.
+ const [signature]=useState(()=>lessonSignatureEnabled());
  const abort=useRef(null);
  const stageRef=useRef(null);
  const priorMove=useRef(move.id);
@@ -287,15 +291,11 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
  const writingAction=feedback?<button type="button" className="ogp-action" onClick={()=>onStateChange(old=>continueTeaching(old,content))}>Continue →</button>:<button type="button" className="ogp-action" onClick={check} disabled={thinking}>{thinking?'Checking…':move.assessmentRole==='memory_recall'?'Check my recitation':'Discuss my explanation'} →</button>;
  const writingProps={move,value:form.responseText||'',disabled:Boolean(feedback)||thinking,onChange:value=>change({responseText:value}),feedback,onReadBible:readVerse,actions:writingAction,usedSupport:Boolean(form.usedSupport),onUseSupport:()=>change({usedSupport:true})};
  const buttonText=current?.kind==='roadmap'?'Meet the four witnesses':current?.kind==='insight'?(move.id==='distinction-show'?'Finish the doctrinal investigation':move.id==='devotion-show'?'Bring the whole lesson together':'Carry this understanding forward'):current?.kind==='watch'?'Reflect on what you saw':current?.kind==='videoCheck'?'Continue to the activity':moment===total-1?'Continue to the next activity':current?.kind==='read'&&move.id==='learn'?'Meet the witnesses':current?.kind==='read'?'Investigate this passage':current?.kind==='teach'?'Uncover the next connection':'Continue the journey';
- return <div className={`ogp-page ogp-stage1 ogp-stage2 ogp-theme-${chapter} ogp-scene-${sceneClass}`}>
-  <OG1LessonToolbar standalone={standalone} narration={narration} narrationText={narrationText} onNavigate={onNavigate} onRestart={()=>setConfirmRestart(true)} chapters={content.lessonChapters} chapterNumber={chapterNumber} finish={finish} onOpenMap={()=>setChapterMapOpen(true)}/>
-  <div className="ogp-progress" role="progressbar" aria-label="OG.1 teaching coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={displayProgress}><span style={{width:displayProgress+'%'}}/></div>
-  {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span></div>}
-  {confirmRestart && <OG1RestartDialog onCancel={()=>setConfirmRestart(false)} onRestart={restart}/>}
-  <main className="ogp-shell" key={move.id}>
+ const compactHeader=<>
    <div className="ogp-compact-header">
     <div className="ogp-compact-heading">
-     <h1>{finish?location.title:chapterNumber===0?location.title:`Chapter ${chapterNumber} · ${CHAPTER_NAMES[chapterNumber-1]}`}</h1>
+     {signature&&<span className="ogp-compact-eyebrow" aria-hidden="true">{signatureEyebrow({finish,chapterNumber,total:CHAPTER_NAMES.length})}</span>}
+     <h1>{finish?location.title:chapterNumber===0?(signature&&location.title.includes(' · ')?<><span className="ogp-visually-hidden">{location.title.split(' · ')[0]+' · '}</span>{location.title.split(' · ').slice(1).join(' · ')}</>:location.title):signature?<><span className="ogp-visually-hidden">{`Chapter ${chapterNumber} · `}</span>{CHAPTER_NAMES[chapterNumber-1]}</>:`Chapter ${chapterNumber} · ${CHAPTER_NAMES[chapterNumber-1]}`}</h1>
     </div>
     <nav className="ogp-mini-timeline" aria-label="Five lesson chapters">
      <div className="ogp-mini-caption"><span>{finish?'CHAPTERS COVERED':'YOUR JOURNEY'}</span><strong>Up next: {location.next}</strong></div>
@@ -306,6 +306,21 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
      </li>)}</ol>
     </nav>
    </div>
+ </>;
+ return <div className={`ogp-page ogp-stage1 ogp-stage2${signature?' ogp-signature':''} ogp-theme-${chapter} ogp-scene-${sceneClass}`}>
+  {signature?<div className="ogs-hero">
+   <OG1LessonToolbar standalone={standalone} narration={narration} narrationText={narrationText} onNavigate={onNavigate} onRestart={()=>setConfirmRestart(true)} chapters={content.lessonChapters} chapterNumber={chapterNumber} finish={finish} onOpenMap={()=>setChapterMapOpen(true)}/>
+   <div className="ogs-hero-body">{compactHeader}</div>
+   {/* Truthful teaching coverage (same value and semantics as before), shown in the signature flame. */}
+   <div className="ogs-coverage"><span className="ogs-coverage-label" aria-hidden="true">{finish?'Teaching covered':'Teaching coverage'} · {displayProgress}%</span><div className="ogp-progress" role="progressbar" aria-label="OG.1 teaching coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={displayProgress}><span style={{width:displayProgress+'%'}}/></div></div>
+  </div>:<>
+  <OG1LessonToolbar standalone={standalone} narration={narration} narrationText={narrationText} onNavigate={onNavigate} onRestart={()=>setConfirmRestart(true)} chapters={content.lessonChapters} chapterNumber={chapterNumber} finish={finish} onOpenMap={()=>setChapterMapOpen(true)}/>
+  <div className="ogp-progress" role="progressbar" aria-label="OG.1 teaching coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={displayProgress}><span style={{width:displayProgress+'%'}}/></div>
+  </>}
+  {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span></div>}
+  {confirmRestart && <OG1RestartDialog onCancel={()=>setConfirmRestart(false)} onRestart={restart}/>}
+  <main className="ogp-shell" key={move.id}>
+   {!signature&&compactHeader}
    <OG1ChapterGuide expanded={chapterMapOpen} onClose={()=>setChapterMapOpen(false)} chapterNumber={chapterNumber} finish={finish} taskTitle={finish?location.title:move.title} next={location.next}/>
    {finish?(completionScreen==='survey'?<OG1PilotSurvey completed standalone={standalone} onDone={()=>onNavigate(standalone||window.sessionStorage.getItem('jeremiah-pilot-active')==='1'?ROUTES.PILOT:ROUTES.CLASSROOM_STUDY)}/>:completionScreen==='understanding'?<section className="ogp-finish ogp-finish--understanding" aria-labelledby="ogp-understanding-title">
  <div className="ogp-depth-report"><span className="ogp-understanding-eyebrow">YOUR LEARNING · OG.1</span><h1 id="ogp-understanding-title">Your Understanding</h1><p className="ogp-understanding-level">{finalRating.displayLabel}</p><p>Weighted performance: {finalRating.score===null?'Not assessed':finalRating.score+'%'} · Evidence coverage: {finalRating.coverage}%</p><p>{finalRating.levelDetermined?finalRating.meaning:finalRating.pendingMessage}</p><p>{finalRating.note}</p><div className="ogp-depth-report-list">{finalRating.standards.map(item=><div key={item.standardId}><strong>{item.standardId}</strong><span>{item.displayLabel}</span><small>Weighted performance: {item.score===null?'Not assessed':item.score+'%'} · Evidence coverage: {item.coverage}%</small>{item.recitationVerified!==null&&<small>Deuteronomy 6:4 KJV recitation: {item.recitationVerified?'Verified in the recall check':item.recitationAttempted?'Attempted; not yet verified':'Not yet attempted'}</small>}<p>{item.levelDetermined?item.meaning:item.pendingMessage}</p><small><strong>What you demonstrated:</strong> {item.evidence}</small><small><strong>What to work on next:</strong> {item.nextStep}</small></div>)}</div></div>

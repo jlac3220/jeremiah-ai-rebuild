@@ -113,6 +113,8 @@ jobs:
         run: npm run test:voice-lifecycle
       - name: Validate classroom-test-entry
         run: npm run test:classroom-test-entry
+      - name: Validate lesson-signature
+        run: npm run test:lesson-signature
 
       - name: Build app
         run: npm run build
