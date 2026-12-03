@@ -49,6 +49,9 @@ export const LIVE_PROTOCOL=Object.freeze({
   'whether usage.paused_seconds is billed at the standby rate (settlement bills it at the ACTIVE rate until confirmed)',
   'how backend/delegation charges are reported in usage (settlement adds our own backend allowance)',
   'storage and retention behaviour of store:false',
+  'any way to hold or approve model output audio (and captions) on the server BEFORE it plays to the learner; nothing documented found: WebRTC audio goes provider -> browser directly (prePlaybackAuthorization is false)',
+  'any session option that forbids the voice model from speaking content it did not receive from client delegation (instructions are not enforcement)',
+  'server-side access to final learner transcripts in time to classify input before the model responds',
  ]),
  endpoint:'/v1/live/sessions',
  model:'gpt-live-1.1',
@@ -66,6 +69,12 @@ export const LIVE_PROTOCOL=Object.freeze({
  // UNVERIFIED: left null so nothing can silently depend on a guess.
  sideband:Object.freeze({url:null}),
  delegation:Object.freeze({requestEvent:null,resultEvent:null}),
+ // Learner safety (#81 7383105978): direct generative audio may reach the
+ // learner only if the server can authorize it before playback. Nothing in
+ // the documentation-confirmed list provides that, so this stays false and
+ // the broker refuses to open a session. Only a reviewed change backed by
+ // the official reference AND a live validation may set it.
+ prePlaybackAuthorization:false,
  // SIP only (documentation-confirmed). Kept here so tests can prove it is never used for WebRTC.
  sipHangupPath:'/v1/live/sessions/{id}/hangup',
 });

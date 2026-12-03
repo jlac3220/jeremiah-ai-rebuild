@@ -5,8 +5,10 @@
 // until an owner-approved session is created through a gate that is off.
 //
 // Per session the host keeps one trusted sideband open (in this process) to:
-//  - relay delegation requests to the vetted teacher (when the event names
-//    are verified; protocol.delegation is null today, so relay stays off);
+//  - relay delegation requests to the session's turn authorizer
+//    (safety/liveSafety.mjs), which returns only validated or fixed text
+//    (when the event names are verified; protocol.delegation is null today,
+//    so relay stays off);
 //  - learn the final usage from session.closed, however the session ends;
 //  - end the session from the server (expiry watchdog, owner End).
 // If this process dies, termination falls back to attaching a fresh sideband
@@ -15,7 +17,7 @@ import {createLiveBroker,TEACHER_UNAVAILABLE} from './brokerCore.mjs';
 import {createLiveRouteHandler} from './liveRouteHandler.mjs';
 import {LIVE_PROTOCOL} from './protocol.mjs';
 
-export function createLiveHost({gate,authorize,store,providerClient,teacher,newRef,clock,config,protocol=LIVE_PROTOCOL,parseDelegation,formatDelegationResult,setTimer,clearTimer,log=()=>{}}={}){
+export function createLiveHost({gate,authorize,store,providerClient,safety,newRef,clock,config,protocol=LIVE_PROTOCOL,parseDelegation,formatDelegationResult,setTimer,clearTimer,log=()=>{}}={}){
  const sidebands=new Map();
  const canRelay=typeof parseDelegation==='function'&&typeof formatDelegationResult==='function';
  const provider=providerClient&&{
@@ -43,6 +45,6 @@ export function createLiveHost({gate,authorize,store,providerClient,teacher,newR
   });
   sidebands.set(providerSessionId,sb);
  }
- broker=createLiveBroker({authorize,store,provider,teacher,newRef,clock,config,protocol,onActivated:providerClient?onActivated:undefined,log,...(setTimer&&clearTimer?{setTimer,clearTimer}:{})});
+ broker=createLiveBroker({authorize,store,provider,safety,newRef,clock,config,protocol,onActivated:providerClient?onActivated:undefined,log,...(setTimer&&clearTimer?{setTimer,clearTimer}:{})});
  return Object.freeze({handle:createLiveRouteHandler({gate,broker}),broker,sweep:()=>broker.sweepExpired(),openSidebands:()=>sidebands.size});
 }

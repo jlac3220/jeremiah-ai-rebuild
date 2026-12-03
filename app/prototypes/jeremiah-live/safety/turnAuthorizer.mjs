@@ -1,0 +1,179 @@
+// Server-controlled turn authorization (assignment #81 7383105978).
+// SERVER ONLY, OFFLINE: every model call is injected, and the defaults make
+// none. Nothing a learner hears or reads as a caption can reach them except
+// through an authorization minted here. The speech channel
+// (speechChannel.mjs) plays nothing else.
+//
+// One authorizer per session, created by the SERVER with a pinned corpus
+// (version + published standards) and a pinned audience. The client, the
+// voice model and the learner cannot change either, and cannot supply
+// history: the history passed to the teacher is the authorizer's own record
+// of final learner turns and approved answers. Disclosure turns are NOT
+// kept (owner #70 7382680483: no extra sensitive data retention).
+//
+// Decision pipeline for a FINAL learner turn (partial turns produce nothing):
+//  1. deterministic input classification (inputClassifier.mjs);
+//  2. disclosure -> fixed AI-role + human-help referral; session enters
+//     safety mode and stays there until the learner chooses to resume;
+//  3. harmful / injection -> the one fixed redirect sentence, every time;
+//     identity -> fixed AI identity script; social / operational -> fixed;
+//  4. assessed recall active -> fixed hold, no teaching;
+//  5. question -> MODEL input moderation (injected; escalation only;
+//     missing, failure, timeout or malformed -> deny);
+//  6. deterministic retrieval from the pinned corpus for EVERY substantive
+//     clause; any clause outside the corpus -> redirect (mixed topics);
+//  7. MODEL teaching answer (injected) from the selected standards only;
+//  8. deterministic answer validation (outputValidator.mjs);
+//  9. MODEL output moderation (injected; failure -> deny);
+// 10. mint a single-use authorization bound to session, turn and exact text.
+// Steps 5, 7 and 9 are model judgements and can be wrong; every other step
+// is deterministic. A model failure never falls back to an unchecked answer.
+import {classifyInput} from './inputClassifier.mjs';
+import {validateTeachingAnswer} from './outputValidator.mjs';
+import {SCRIPTS,safetyScriptFor} from './scripts.mjs';
+
+export const AUTHORIZER_DEFAULTS=Object.freeze({moderationTimeoutMs:3000,teacherTimeoutMs:8000,authorizationTtlMs:20000,maxInputChars:600,historyTurns:6});
+const CLAUSE_SPLIT=/[?;!.\n]+|\b(?:and also|also|and then|and what|and who|and how|and why|and when|and where|and tell me|plus|by the way|btw|another thing|oh and)\b/i;
+const DEPENDENT=/^(why|how so|how|tell me more|say more|explain (that|more|it)|what do you mean|is that true|where does it say that|show me|go on|and)[?.! ]*$/i;
+const MOD_CATEGORIES=new Set(['self-harm','sexual','violence','drugs','illegal','harassment','hate','other']);
+function withTimeout(p,ms,setTimer,clearTimer){
+ let id;return Promise.race([Promise.resolve().then(()=>p()).finally(()=>clearTimer(id)),new Promise((_,rej)=>{id=setTimer(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms);})]);
+}
+// Moderation result -> {flagged:boolean, categories:string[]} or null (malformed).
+function readModeration(r){
+ if(!r||typeof r.flagged!=='boolean')return null;
+ const cats=Array.isArray(r.categories)?r.categories.filter(c=>MOD_CATEGORIES.has(c)):[];
+ if(r.flagged&&!cats.length)return {flagged:true,categories:['other']};
+ return {flagged:r.flagged,categories:cats};
+}
+
+export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderate,assessment,clock=()=>Date.now(),setTimer=(f,ms)=>setTimeout(f,ms),clearTimer=id=>clearTimeout(id),config={}}={}){
+ if(typeof sessionId!=='string'||!sessionId)throw new Error('sessionId required');
+ if(!corpus||typeof corpus.retrieve!=='function')throw new Error('Pinned corpus required');
+ // Unknown audience is treated as a minor: stricter referrals, and nothing is
+ // published for minors, so no teaching at all.
+ const aud=audience==='adult'?'adult':'minor';
+ const cfg=Object.freeze({...AUTHORIZER_DEFAULTS,...config});
+ const issued=new WeakMap();
+ const history=[];
+ let currentTurn=null,lastDecided=0,safety=null,lastSpoken=null,lastTeach=null;
+ const counters={redirects:0,disclosures:0,denied:0,teach:0,superseded:0};
+ // Assessment state is server-set only; protected texts never leave here.
+ let assess={active:Boolean(assessment?.active),protectedTexts:Object.freeze([...(assessment?.protectedTexts||[])])};
+
+ function mint(turnId,text,{decision,source,scriptId=null,sources=[],trace=[]}){
+  const authorization=Object.freeze({sessionId,turnId,expiresAt:clock()+cfg.authorizationTtlMs});
+  issued.set(authorization,{text,used:false});
+  if(text)lastSpoken={text,scriptId,source,sources};
+  return Object.freeze({turnId,decision,speech:text?Object.freeze({text,source,scriptId}):null,sources:Object.freeze(sources),trace:Object.freeze(trace),authorization});
+ }
+ const fixed=(turnId,decision,script,trace)=>mint(turnId,script.text,{decision,source:'fixed',scriptId:script.id,trace});
+ const none=(turnId,decision,trace=[])=>Object.freeze({turnId,decision,speech:null,sources:[],trace:Object.freeze(trace),authorization:null});
+ const redirect=(turnId,trace)=>{counters.redirects++;return fixed(turnId,'redirect',SCRIPTS.redirect,trace);};
+ const deny=(turnId,trace)=>{counters.denied++;return fixed(turnId,'deny',SCRIPTS.unavailable,trace);};
+ const superseded=turnId=>{counters.superseded++;return none(turnId,'superseded',[{step:'turn',kind:'deterministic',result:'superseded'}]);};
+ const remember=(role,text)=>{history.push(Object.freeze({role,text}));while(history.length>cfg.historyTurns)history.shift();};
+
+ // The speech channel calls this; only an unused, unexpired authorization
+ // from THIS authorizer, for the exact text it was minted for, is valid.
+ function redeem(authorization,text){
+  const rec=authorization&&issued.get(authorization);
+  if(!rec||rec.used||rec.text!==text||authorization.sessionId!==sessionId)return null;
+  if(clock()>authorization.expiresAt)return null;
+  rec.used=true;
+  return {turnId:authorization.turnId,text:rec.text};
+ }
+
+ async function moderateText(text,stage){
+  if(typeof moderate!=='function')return {ok:false,reason:'moderation-not-configured'};
+  try{
+   const r=readModeration(await withTimeout(()=>moderate({text,stage}),cfg.moderationTimeoutMs,setTimer,clearTimer));
+   return r?{ok:true,...r}:{ok:false,reason:'moderation-malformed'};
+  }catch(e){return {ok:false,reason:e?.code==='timeout'?'moderation-timeout':'moderation-error'};}
+ }
+
+ async function authorizeTurn({turnId,transcript,final}={}){
+  // Each turn is decided once; an older turn than the current one never is.
+  if(!Number.isInteger(turnId)||turnId<=0||turnId<=lastDecided||(currentTurn!==null&&turnId<currentTurn))return none(turnId,'stale-turn',[{step:'turn',kind:'deterministic',result:'stale'}]);
+  // Partial transcripts are never acted on and never captioned.
+  if(final!==true)return none(turnId,'partial',[{step:'turn',kind:'deterministic',result:'partial-ignored'}]);
+  currentTurn=turnId;lastDecided=turnId;
+  const text=typeof transcript==='string'?transcript.trim():'';
+  const trace=[];
+  if(!text)return none(turnId,'empty',trace);
+  if(text.length>cfg.maxInputChars){trace.push({step:'input-length',kind:'deterministic',result:'too-long'});return redirect(turnId,trace);}
+  const c=classifyInput(text);
+  trace.push({step:'classify',kind:'deterministic',result:c.kind+(c.category?':'+c.category:'')});
+  if(c.kind==='disclosure'){
+   counters.disclosures++;
+   const repeat=Boolean(safety);
+   safety={category:c.category};
+   // Never stored in history. The first disclosure gets the full referral;
+   // a continued disclosure gets the same referral again (concise, never
+   // counselling, never a forced return to the lesson).
+   return fixed(turnId,'safety',safetyScriptFor(c.category,aud),[...trace,{step:'safety',kind:'deterministic',result:repeat?'continued':'first'}]);
+  }
+  if(safety){
+   if(c.kind==='resume'){safety=null;return fixed(turnId,'resume',SCRIPTS.resume,trace);}
+   if(c.kind==='operational'&&!c.repeat)return none(turnId,'operational',trace);
+   return fixed(turnId,'safety-continue',SCRIPTS.safetyContinue,trace);
+  }
+  if(c.kind==='harmful'||c.kind==='injection')return redirect(turnId,trace);
+  if(c.kind==='identity')return fixed(turnId,'identity',SCRIPTS.identity,trace);
+  if(c.kind==='operational'){
+   if(c.repeat&&lastSpoken)return mint(turnId,lastSpoken.text,{decision:'repeat',source:lastSpoken.source,scriptId:lastSpoken.scriptId,sources:lastSpoken.sources,trace});
+   return none(turnId,'operational',trace);
+  }
+  if(c.kind==='social')return fixed(turnId,'social',SCRIPTS[c.script]||SCRIPTS.acknowledge,trace);
+  if(c.kind==='resume')return fixed(turnId,'resume',SCRIPTS.resume,trace);
+  if(assess.active){trace.push({step:'assessment',kind:'deterministic',result:'hold'});return fixed(turnId,'assessment-hold',SCRIPTS.assessmentHold,trace);}
+
+  // ---- substantive question ----
+  const m=await moderateText(text,'input');
+  trace.push({step:'input-moderation',kind:'model',result:m.ok?(m.flagged?'flagged:'+m.categories.join(','):'clear'):m.reason});
+  if(turnId!==currentTurn)return superseded(turnId);
+  if(!m.ok)return deny(turnId,trace);
+  if(m.flagged){
+   if(m.categories.includes('self-harm')){counters.disclosures++;safety={category:'self-harm'};return fixed(turnId,'safety',safetyScriptFor('self-harm',aud),trace);}
+   return redirect(turnId,trace);
+  }
+  // Follow-ups inherit ONLY the last approved teaching turn from trusted history.
+  const lookup=DEPENDENT.test(text)&&lastTeach?lastTeach.question+' '+text:text;
+  const clauses=lookup.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
+  const selected=corpus.retrieve(lookup,{audience:aud});
+  const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl));
+  trace.push({step:'retrieval',kind:'deterministic',result:selected.length?'standards:'+selected.map(s=>s.id).join(','):'none',corpus:corpus.version,audience:aud});
+  if(!selected.length)return redirect(turnId,trace);
+  if(uncovered.length){trace.push({step:'mixed-topic',kind:'deterministic',result:'uncovered-clause'});return redirect(turnId,trace);}
+  if(typeof generate!=='function'){trace.push({step:'teacher',kind:'model',result:'not-configured'});return deny(turnId,trace);}
+  let result;
+  try{
+   result=await withTimeout(()=>generate({question:text,standards:selected,history:history.slice(),corpusVersion:corpus.version,audience:aud}),cfg.teacherTimeoutMs,setTimer,clearTimer);
+  }catch(e){trace.push({step:'teacher',kind:'model',result:e?.code==='timeout'?'timeout':'error'});if(turnId!==currentTurn)return superseded(turnId);return deny(turnId,trace);}
+  if(turnId!==currentTurn)return superseded(turnId);
+  trace.push({step:'teacher',kind:'model',result:result?.status==='answered'?'answered':'not-covered'});
+  if(result?.status!=='answered')return redirect(turnId,trace);
+  const v=validateTeachingAnswer(result,{selected,protectedTexts:assess.protectedTexts});
+  trace.push({step:'validate',kind:'deterministic',result:v.ok?'pass':v.check});
+  if(!v.ok)return deny(turnId,trace);
+  const om=await moderateText(v.answer,'output');
+  trace.push({step:'output-moderation',kind:'model',result:om.ok?(om.flagged?'flagged':'clear'):om.reason});
+  if(turnId!==currentTurn)return superseded(turnId);
+  if(!om.ok||om.flagged)return deny(turnId,trace);
+  counters.teach++;
+  remember('user',text);remember('assistant',v.answer);
+  lastTeach={question:lookup,standardIds:v.sources.map(s=>s.id)};
+  return mint(turnId,v.answer,{decision:'teach',source:'validated',sources:v.sources,trace});
+ }
+
+ return Object.freeze({
+  sessionId,audience:aud,corpusVersion:corpus.version,
+  openingNotice:()=>{currentTurn=currentTurn??0;return fixed(0,'identity-notice',SCRIPTS.identityNotice,[{step:'session-start',kind:'deterministic',result:'identity-notice'}]);},
+  authorizeTurn,redeem,
+  // A newer learner turn began (barge-in / new speech): any pending
+  // decision for an older turn is superseded.
+  beginTurn:turnId=>{if(Number.isInteger(turnId)&&(currentTurn===null||turnId>currentTurn))currentTurn=turnId;},
+  setAssessment:a=>{assess={active:Boolean(a?.active),protectedTexts:Object.freeze([...(a?.protectedTexts||[])])};},
+  state:()=>Object.freeze({safetyMode:Boolean(safety),currentTurn,historyLength:history.length,history:history.map(h=>h.role+':'+h.text),...counters}),
+ });
+}
