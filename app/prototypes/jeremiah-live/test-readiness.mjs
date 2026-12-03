@@ -21,7 +21,7 @@ import {speechLockTwin} from './testSpeechLockTwin.mjs';
 import * as DS from './voice/durableState.mjs';
 import {VOICE_LEDGER} from './voice/voiceLedger.mjs';
 import {VOICE_PAID_APPROVAL,paidApprovalBlockers,ADAPTER_MODELS,SHARED_CAP_CENTS} from './voice/paidApproval.mjs';
-import {VOICE_SAFETY_ACCEPTANCE} from './voice/acceptance.mjs';
+import {VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST} from './voice/acceptance.mjs';
 import {voicePreviewGate} from './voice/voicePreviewGate.mjs';
 import {ttsRetirementBlockers} from './voice/voiceRouteHandler.mjs';
 import {SCRIPT_REVIEW} from './safety/scripts.mjs';
@@ -43,12 +43,16 @@ const SYNTH_APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approva
  voiceVerified:true,voiceEvidence:'test fixture only',models:{...ADAPTER_MODELS,teacher:TEACHER},pricing:PRICING,pricingEvidence:'test fixture only'});
 
 // ---------------- A. readiness: only the committed records remain ----------------
-test('A1: with a complete configuration, the ONLY closed locks are independent acceptance and the paid approval',async()=>{
+test('A1: with a complete configuration, the ONLY closed lock is the paid approval (owner private test in force; independent acceptance still false)',async()=>{
  const {activationReport}=await import('../../scripts/live-voice-activation-check.mjs');
  const r=activationReport(FULL_ENV,{now:NOW});
  assert.equal(r.ready,false);
  const closed=r.sections.flatMap(s=>s.blockers).sort();
- assert.deepEqual(closed,['no-independent-safety-acceptance','paid-not-approved']);
+ assert.deepEqual(closed,['paid-not-approved']);
+ assert.equal(r.records.safetyAcceptance.accepted,false);assert.equal(r.records.ownerPrivateTest.inForce,true);
+ // After the owner test expires, independent acceptance is required again.
+ const later=activationReport(FULL_ENV,{now:Date.parse(OWNER_PRIVATE_TEST.expiresAt)+1});
+ assert.ok(later.sections.flatMap(s=>s.blockers).includes('no-independent-safety-acceptance'));
  assert.ok(!JSON.stringify(r).includes('sk-test-never-printed'),'secrets never printed');
  // The shipped records themselves.
  assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);

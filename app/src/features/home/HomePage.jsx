@@ -42,7 +42,8 @@ export default function HomePage({onNavigate}) {
   setBibleReaderIntent(verse.reference,{returnRoute:ROUTES.HOME,source:'home-daily-scripture'});
   onNavigate(ROUTES.BIBLE_SUPPORT);
  }
- const primary=active?.mastered?'Review your lesson':active?.started?'Continue your lesson':'Begin your lesson';
+ // The single primary action on Home: resume (or start) the active lesson.
+ const primary=active?.mastered?'Review lesson':active?.started?'Resume lesson':'Start lesson';
  return <div className="ld-page ld-home jh-page jx-home">
   <div className="ld-content jx-shell">
    <header className="ld-header jh-header jx-header">
@@ -70,6 +71,11 @@ export default function HomePage({onNavigate}) {
      <span className="jx-stage-reference">DEUTERONOMY 6:4 <span aria-hidden="true">·</span> KJV</span>
      <div className="jx-stage-thread"><span>MOSES</span><span>ISAIAH</span><span>JESUS</span><span>APOSTLES</span></div>
     </div>
+   </section>
+
+   <section className="jx-daily" aria-labelledby="jx-daily-title">
+    <div className="jx-daily-lead"><span className="jx-eyebrow">FROM THE ORIGINAL JEREMIAH EXPERIENCE</span><h2 id="jx-daily-title">Today's Scripture</h2><p>A passage for today. Read the words, then open the chapter to understand their setting.</p></div>
+    <div className="jx-daily-passage"><span>{verse.reference.toUpperCase()} · KJV</span><blockquote>“{verse.text}”</blockquote><button type="button" onClick={openToday}>Read in context <ExperienceArrow/></button></div>
    </section>
 
    <section className="jx-paths" aria-labelledby="jx-paths-title">
@@ -100,11 +106,6 @@ export default function HomePage({onNavigate}) {
       <ExperienceArrow/>
      </button>
     </div>
-   </section>
-
-   <section className="jx-daily" aria-labelledby="jx-daily-title">
-    <div className="jx-daily-lead"><span className="jx-eyebrow">FROM THE ORIGINAL JEREMIAH EXPERIENCE</span><h2 id="jx-daily-title">Today's Scripture</h2><p>A passage for today. Read the words, then open the chapter to understand their setting.</p></div>
-    <div className="jx-daily-passage"><span>{verse.reference.toUpperCase()} · KJV</span><blockquote>“{verse.text}”</blockquote><button type="button" onClick={openToday}>Read in context <ExperienceArrow/></button></div>
    </section>
   </div>
  </div>;

@@ -162,6 +162,13 @@
 .pwj-home .pwj-own .pwj-sub{margin:0}
 .pwj-home .pwj-foot{padding:0 4px}
 .pwj-home .pwj-foot .pwj-note{margin:0 0 4px;font-size:.88rem}
+.pwj-home .pwj-howto{margin:0 0 4px;color:var(--pwj-muted);font-size:.88rem}
+.pwj-home .pwj-howto summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--pwj-accent)}
+.pwj-home .pwj-howto summary::-webkit-details-marker{display:none}
+.pwj-home .pwj-howto summary::before{content:'';width:.45em;height:.45em;margin-right:.6em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+.pwj-home .pwj-howto[open] summary::before{transform:rotate(45deg)}
+.pwj-home .pwj-howto .pwj-note+.pwj-note{margin-top:8px}
+.pwj-home .pwj-howto .pwj-fine{margin:8px 0 4px}
 .pwj-home .pwj-foot .pwj-link{display:block;color:var(--pwj-muted);font-size:.88rem;text-align:left}
 .pwj-home .pwj-foot .pwj-check-title{min-height:44px}
 @media (prefers-color-scheme:dark){.pwj-home .pwj-chips button[aria-pressed=true]{color:#0b1628}}

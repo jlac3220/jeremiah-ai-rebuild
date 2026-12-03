@@ -11,7 +11,8 @@ import {openAIRequest} from '../../server/openaiService.mjs';
 import {LIMIT_SCRIPT} from '../../server/pilotSecurity.mjs';
 import {SCRIPTS,FIXED_TEXTS,SCRIPT_REVIEW} from './safety/scripts.mjs';
 import {liveCorpus,SHEMA_ANSWER,TEST_REVIEW,TEST_ACCEPTANCE} from './safety/testSafetyDouble.mjs';
-import {VOICE_SAFETY_ACCEPTANCE} from './voice/acceptance.mjs';
+import {VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST,ownerPrivateTestBlockers,voiceRouteAcceptance} from './voice/acceptance.mjs';
+import {createLiveSafety} from './safety/liveSafety.mjs';
 import * as gateModule from './voice/voicePreviewGate.mjs';
 import {VOICE_PAID_APPROVAL,paidApprovalBlockers,configuredVoice,SHARED_CAP_CENTS} from './voice/paidApproval.mjs';
 import {createSpeaker} from './voice/voiceAdapters.mjs';
@@ -130,14 +131,14 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
 import {randomUUID} from 'node:crypto';
 const ledgerOn=(r,opts={})=>createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,speechReserve:a=>DS.reserveSpeech(r.evalFn,a),...opts});
 const TTS=()=>({model:'gpt-4o-mini-tts',speech:{voice:'marin',nonce:randomUUID()}});
-function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,...p}={}){
+function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,...p}={}){
  const prov=provider(p);const r=sharedRedis||redis();const pilot=[];
  // `afterReserve(url)` runs as the LAST step of each attempt's reservation
  // (after the ledger's own final check), i.e. in the microtask window
  // between the reservation resolving and openAIRequest calling fetcher.
  const wrap=o=>afterReserve?{...o,reserve:async(...a)=>{await o.reserve(...a);afterReserve(o.service);}}:o;
  const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus:liveCorpus(),
-  request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,paidApproval,now});
+  request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,...(ownerTest!==undefined?{ownerTest}:{}),paidApproval,now});
  async function call({method='POST',action,headers={},body}={}){
   const res={statusCode:0,headers:{},writes:[],setHeader(k,v){this.headers[k]=v;},write(b){this.writes.push(b);return true;},end(b){if(b!==undefined)this.body=b;this.ended=true;}};
   const req={method,url:'/api/jeremiah/live-voice?action='+action,headers:{host:'jv-abc.vercel.app',...headers},body};
@@ -180,20 +181,57 @@ test('route: non-owner gets 403 and nothing runs',async()=>{
 });
 
 // ---------------- release locks ----------------
-test('shipped state: owner-approved revised scripts, but no independent acceptance and no paid approval refuse every session, with zero provider calls',async()=>{
+test('shipped state: owner-approved revised scripts, no independent acceptance; without the owner private test it is closed, and the paid approval still refuses every session with zero provider calls',async()=>{
  assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);
- const r=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE});
+ const r=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE,ownerTest:null});
  const s=await r.call({method:'GET',action:'status'});
  assert.equal(s.status,200);assert.equal(s.json.available,false);
  // The owner approved the revised wording (#81 7387108258), so the script gate is open in the trusted adult US context; independent acceptance still keeps it closed.
  assert.ok(!s.json.blockers.includes('safety-scripts-unreviewed'));assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));
- const u=rig({review:{reviewed:false},acceptance:VOICE_SAFETY_ACCEPTANCE});
+ const u=rig({review:{reviewed:false},acceptance:VOICE_SAFETY_ACCEPTANCE,ownerTest:null});
  assert.ok((await u.call({method:'GET',action:'status'})).json.blockers.includes('safety-scripts-unreviewed'));
  assert.equal(VOICE_PAID_APPROVAL.approved,false);assert.equal(VOICE_PAID_APPROVAL.voiceVerified,false);
  const p=rig({paidApproval:VOICE_PAID_APPROVAL});assert.ok((await p.call({method:'GET',action:'status'})).json.blockers.includes('paid-not-approved'));
  assert.equal((await p.call({action:'open'})).status,503);assert.equal(p.prov.calls.length,0);
  const o=await r.call({action:'open'});assert.equal(o.status,503);assert.equal(o.json.reason,'not-ready');
  assert.equal(r.prov.calls.length,0);assert.equal(r.redis.kv.size,0,'nothing reserved');
+});
+// ---------------- owner private test (#81 7390915920 / 7390674693) ----------------
+test('owner private test: opens the safety lock for the voice route only, reported as owner-private-test and never as independent acceptance',async()=>{
+ assert.deepEqual(ownerPrivateTestBlockers(OWNER_PRIVATE_TEST,NOW),[]);
+ assert.equal(OWNER_PRIVATE_TEST.approvedBy,'owner');assert.equal(OWNER_PRIVATE_TEST.audience,'adult');
+ const r=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE});
+ const s=await r.call({method:'GET',action:'status'});
+ assert.ok(!s.json.blockers.includes('no-independent-safety-acceptance'));
+ assert.equal(s.json.acceptance.mode,'owner-private-test');assert.equal(s.json.acceptance.independentSafetyAcceptance,false);
+ assert.equal(s.json.acceptance.ownerPrivateTest.approvalRef,OWNER_PRIVATE_TEST.approvalRef);
+ // With the real (unapproved) paid record nothing is spent.
+ const p=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE,paidApproval:VOICE_PAID_APPROVAL});
+ assert.equal((await p.call({action:'open'})).status,503);assert.equal(p.prov.calls.length,0);
+ // With an owner paid approval the owner can actually talk (mock providers).
+ const ok=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE});
+ const o=await ok.call({action:'open'});assert.equal(o.status,200);assert.equal(o.json.decision,'identity-notice');
+ // Independent acceptance, when it exists, is reported as such.
+ const i=await rig().call({method:'GET',action:'status'});assert.equal(i.json.acceptance.mode,'independent');
+});
+test('owner private test: expired, too long, wrong scope, not owner, bad ref or absent -> closed again',async()=>{
+ const base=OWNER_PRIVATE_TEST;
+ assert.deepEqual(ownerPrivateTestBlockers(base,Date.parse(base.expiresAt)),['owner-test-expired']);
+ assert.deepEqual(ownerPrivateTestBlockers({...base,expiresAt:'2027-06-01T00:00:00Z'},NOW),['owner-test-expiry-too-long']);
+ assert.deepEqual(ownerPrivateTestBlockers({...base,audience:'minor'},NOW),['owner-test-scope']);
+ assert.deepEqual(ownerPrivateTestBlockers({...base,approvedBy:'chatgpt'},NOW),['owner-test-not-owner']);
+ assert.deepEqual(ownerPrivateTestBlockers({...base,approvalRef:'chat'},NOW),['owner-test-ref-invalid']);
+ assert.deepEqual(ownerPrivateTestBlockers({...base,authorized:false},NOW),['owner-test-not-authorized']);
+ assert.deepEqual(ownerPrivateTestBlockers(null,NOW),['owner-test-not-authorized']);
+ const after=rig({review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE,now:()=>Date.parse(base.expiresAt)+1,paidApproval:{...TEST_PAID_APPROVAL,expiresAt:'2026-12-31T00:00:00Z'}});
+ const s=await after.call({method:'GET',action:'status'});
+ assert.ok(s.json.blockers.includes('no-independent-safety-acceptance'));assert.equal(s.json.acceptance.mode,null);
+ assert.equal((await after.call({action:'open'})).status,503);assert.equal(after.prov.calls.length,0);
+ // voiceRouteAcceptance never claims independent acceptance.
+ assert.equal(voiceRouteAcceptance(VOICE_SAFETY_ACCEPTANCE,base,NOW).independentSafetyAcceptance,false);
+ // The Live relay/broker path (createLiveSafety with the plain record) is NOT opened by it.
+ const plain=createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:async()=>({flagged:false,categories:[]}),review:SCRIPT_REVIEW,acceptance:VOICE_SAFETY_ACCEPTANCE,context:{ownerVerified:true}});
+ assert.ok(plain.blockers.includes('no-independent-safety-acceptance'));
 });
 test('config blockers: missing key, model, prices or signing secret refuse before any call',async()=>{
  assert.deepEqual(configBlockers(ENV),[]);

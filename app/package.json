@@ -80,7 +80,9 @@
     "test:voice-lifecycle": "node --no-warnings=ExperimentalWarning scripts/test-voice-lifecycle.mjs && node scripts/test-voice-presence.mjs",
     "verify:discussion-voice-browser": "node scripts/verify-discussion-voice-browser.cjs",
     "test:classroom-test-entry": "node scripts/test-classroom-test-entry.mjs",
-    "verify:classroom-test-entry-browser": "node scripts/verify-classroom-test-entry-browser.cjs"
+    "verify:classroom-test-entry-browser": "node scripts/verify-classroom-test-entry-browser.cjs",
+    "test:hands-free": "node scripts/test-hands-free.mjs",
+    "verify:talk-with-jeremiah-browser": "node scripts/verify-talk-with-jeremiah-browser.cjs"
   },
   "dependencies": {
     "react": "^19.2.4",

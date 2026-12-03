@@ -2,13 +2,17 @@ import {useEffect,useRef,useState} from 'react';
 import BrandLogo from '../../shared/brand/BrandLogo.jsx';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {createVoicePreviewClient,latencySummary} from './voicePreviewClient.js';
+import {createTurnDetector,rms} from './handsFree.js';
 import './JeremiahLiveMock.css';
 
-// Jeremiah Live voice preview: owner-only, adult, Shema only (assignment #81
-// 7383683310; integration #81 7384207221: Marin voice, streamed approved audio). Reachable only at #live-voice in preview builds (liveRoute.js).
-// Push to talk: Jeremiah hears nothing until Talk is held, and the recording
-// stops when it is released. Every word Jeremiah speaks was approved by the
-// server's safety gate before the voice was generated. Nothing is stored.
+// "Talk with Jeremiah": owner-only, adult spoken conversation (assignments
+// #81 7383683310, 7384207221; hands-free #81 7390915920). Reachable only at
+// #live-voice in preview builds (liveRoute.js), linked from Ask Jeremiah.
+// Hands-free: after Start, the microphone listens; a turn starts when the
+// learner speaks and is sent after a short silence (handsFree.js). Speaking
+// while Jeremiah talks interrupts him. Mute stops listening; End stops the
+// microphone. Every word Jeremiah speaks was approved by the server's safety
+// gate before his voice was generated. Nothing is stored.
 const REASONS={
  'not-ready':'The server is not ready for a real conversation yet.',
  'owner-only':'Only the signed-in owner can use this preview.',
@@ -34,6 +38,7 @@ const BLOCKERS={
  'pricing-unverified':'Verified prices not yet recorded in the approval',
  'budget-exceeds-approval':'Budget setting is above the approved $3 cap',
  'teacher-model-not-approved':'Teacher model differs from the approved model',
+ 'owner-test-expired':'The owner’s private-test authorization has expired',
 };
 const MP4='audio/mp4';
 const nowMs=()=>performance.now();
@@ -57,7 +62,9 @@ function browserPlayer(){
   el.play().catch(()=>{});
   return {push(b){if(audio===el){queue.push(b);pump();}},end(){ended=true;pump();}};
  }
- return {stop,play,stream};
+ // True while Jeremiah's approved audio is audibly playing (echo guard).
+ const isPlaying=()=>Boolean(audio&&!audio.paused&&!audio.ended&&audio.currentTime>0);
+ return {stop,play,stream,isPlaying};
 }
 
 export default function JeremiahVoicePreview(){
@@ -67,52 +74,90 @@ export default function JeremiahVoicePreview(){
  const [error,setError]=useState('');
  const [stats,setStats]=useState(null);
  const [results,setResults]=useState([]);
- const client=useRef(null),rec=useRef(null),stream=useRef(null),started=useRef(0);
+ const [muted,setMuted]=useState(false);
+ const [hearing,setHearing]=useState(false);
+ const client=useRef(null),player=useRef(null),stream=useRef(null),rec=useRef(null),mic=useRef(null),mutedRef=useRef(false),phaseRef=useRef('checking');
  const canRecord=typeof window!=='undefined'&&typeof window.MediaRecorder!=='undefined'&&window.MediaRecorder.isTypeSupported?.(MP4);
+ const go=p=>{phaseRef.current=p;setPhase(p);};
 
  function emit(e){
-  if(e.type==='thinking')setPhase('thinking');
-  if(e.type==='talking')setPhase('listening');
-  if(e.type==='answer'){setLines(l=>[...l,...(e.entry.heard?[{who:'you',text:e.entry.heard}]:[]),...(e.entry.captions?[{who:'jeremiah',text:e.entry.captions,decision:e.entry.decision}]:[])]);setPhase('ready');}
-  if(e.type==='onset'){setPhase('speaking');setStats(latencySummary(client.current.results()));}
+  if(e.type==='thinking')go('thinking');
+  if(e.type==='talking')go('listening');
+  if(e.type==='answer'){setLines(l=>[...l,...(e.entry.heard?[{who:'you',text:e.entry.heard}]:[]),...(e.entry.captions?[{who:'jeremiah',text:e.entry.captions,decision:e.entry.decision}]:[])]);if(phaseRef.current!=='listening')go('ready');}
+  if(e.type==='onset'){if(phaseRef.current!=='listening')go('speaking');setStats(latencySummary(client.current.results()));}
   if(e.type==='answer'||e.type==='onset'||e.type==='discarded')setResults(client.current.results());
-  if(e.type==='error'){setError(REASONS[e.reason]||'Something went wrong ('+e.reason+').');setPhase('ready');}
-  if(e.type==='ended')setPhase('ended');
+  if(e.type==='error'){setError(REASONS[e.reason]||'Something went wrong ('+e.reason+').');if(phaseRef.current!=='listening')go('ready');}
+  if(e.type==='ended')go('ended');
  }
  useEffect(()=>{
-  client.current=createVoicePreviewClient({player:browserPlayer(),emit});
-  client.current.status().then(s=>{setStatus(s);setPhase(s.status===200&&s.available?'idle':'unavailable');}).catch(()=>setPhase('unavailable'));
-  return ()=>{client.current?.end();stream.current?.getTracks().forEach(t=>t.stop());};
+  player.current=browserPlayer();
+  client.current=createVoicePreviewClient({player:player.current,emit});
+  client.current.status().then(s=>{setStatus(s);go(s.status===200&&s.available?'idle':'unavailable');}).catch(()=>go('unavailable'));
+  return ()=>{stopListening();client.current?.end();};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
+
+ // ---- recording: one MediaRecorder per turn, started at the first voiced frame (pre-roll) ----
+ function beginRecording(){
+  if(rec.current||!stream.current)return;
+  const chunks=[];const r=new MediaRecorder(stream.current,{mimeType:MP4});
+  r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  r.onstop=()=>{if(r.keep){const speechEnd=nowMs();client.current.submit(new Blob(chunks,{type:MP4}),{speechEnd,recordingMs:r.ms});}};
+  r.keep=false;r.ms=0;r.start();rec.current=r;
+ }
+ function finishRecording(keep,ms=0){const r=rec.current;rec.current=null;if(!r)return;r.keep=keep;r.ms=ms;if(r.state!=='inactive')r.stop();}
+
+ // ---- microphone level loop -> turn detector ----
+ function startListening(){
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  const ctx=new Ctx();ctx.resume?.();
+  const src=ctx.createMediaStreamSource(stream.current);
+  const an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
+  const buf=new Float32Array(an.fftSize);const det=createTurnDetector();
+  const id=setInterval(()=>{
+   if(mutedRef.current||phaseRef.current==='ended')return;
+   an.getFloatTimeDomainData(buf);
+   const e=det.frame(rms(buf),nowMs(),{jeremiahSpeaking:player.current.isPlaying()});
+   if(!e)return;
+   if(e.type==='pending')beginRecording();
+   else if(e.type==='cancel'){finishRecording(false);}
+   else if(e.type==='start'){setHearing(true);client.current.beginTalking();}
+   else if(e.type==='end'){setHearing(false);finishRecording(true,e.durationMs);}
+   else if(e.type==='discard'){setHearing(false);finishRecording(false);if(phaseRef.current==='listening')go('ready');}
+  },20);
+  mic.current={ctx,id,det};
+ }
+ function stopListening(){
+  finishRecording(false);
+  if(mic.current){clearInterval(mic.current.id);mic.current.ctx.close?.().catch?.(()=>{});mic.current=null;}
+  stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setHearing(false);
+ }
 
  async function start(){
   setError('');
-  try{stream.current=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}
+  try{stream.current=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch{setError('Microphone permission is needed for a voice conversation.');return;}
-  setPhase('thinking');
+  go('thinking');
+  startListening();
   await client.current.open();
  }
- function talkDown(){
-  if(!stream.current||rec.current)return;
-  client.current.beginTalking();
-  const chunks=[];const r=new MediaRecorder(stream.current,{mimeType:MP4});
-  r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-  r.onstop=()=>{const speechEnd=nowMs();client.current.submit(new Blob(chunks,{type:MP4}),{speechEnd,recordingMs:speechEnd-started.current});};
-  started.current=nowMs();r.start();rec.current=r;
-  // Hard stop at 15 s (the server refuses longer turns).
-  setTimeout(()=>{if(rec.current===r)talkUp();},15000);
+ function toggleMute(){
+  const m=!mutedRef.current;mutedRef.current=m;setMuted(m);
+  if(m){finishRecording(false);mic.current?.det.reset();setHearing(false);if(phaseRef.current==='listening')go('ready');}
  }
- function talkUp(){const r=rec.current;rec.current=null;if(r&&r.state!=='inactive')r.stop();}
- function end(){talkUp();client.current.end();stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;}
+ function end(){stopListening();client.current.end();}
 
+ const ownerTest=status?.acceptance?.mode==='owner-private-test';
+ const statusText=muted&&!['idle','ended'].includes(phase)?'Microphone muted. Tap Unmute to talk.':{idle:'Ready when you are.',listening:'Listening…',thinking:'Jeremiah is preparing an answer…',speaking:'Jeremiah is speaking. Just talk to interrupt.',ready:'Listening. Ask your question.',ended:'Conversation ended.'}[phase];
  return <div className="jl">
   <header className="jl-head">
-   <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">Owner voice preview</span></div>
-   <h1>Jeremiah Live</h1>
-   <p>Owner-only spoken conversation about the Shema. Adult trial; not graded; nothing is stored.</p>
+   <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">{ownerTest?'Owner private test':'Owner voice preview'}</span></div>
+   <a className="jl-back" href="#askJeremiah" onClick={()=>{end();}}>← Ask Jeremiah</a>
+   <h1>Talk with Jeremiah</h1>
+   <p>A spoken conversation about the Shema (Deuteronomy 6:4, KJV). Just talk: Jeremiah listens, answers, and you can interrupt him. Adult owner trial; not graded; nothing is stored.</p>
   </header>
   <main className="jl-body">
-   <p className="jl-mock-note" role="note"><strong>Controlled speech.</strong> Jeremiah’s every sentence is checked and approved by the server before his voice is generated. Off-topic questions get one short redirect.</p>
+   <p className="jl-mock-note" role="note"><strong>Controlled speech.</strong> Jeremiah’s every sentence is checked and approved by the server before his voice is generated. Off-topic questions get one short redirect.{ownerTest&&<> <strong>Not independently accepted yet:</strong> this is the owner’s private test (until {new Date(status.acceptance.ownerPrivateTest.expiresAt).toLocaleDateString()}).</>}</p>
    {phase==='checking'&&<p className="jl-hint" role="status">Checking whether the preview is switched on…</p>}
    {phase==='unavailable'&&<section className="jl-card" aria-labelledby="jv-off">
     <p className="jl-eyebrow">Not available</p>
@@ -121,12 +166,12 @@ export default function JeremiahVoicePreview(){
     {status?.ledger&&<p className="jl-hint">Trial spend so far: ${status.ledger.usd.toFixed(2)} of ${status.caps?.usd?.toFixed(2)} ({status.ledger.attempts} provider calls).</p>}
    </section>}
    {phase!=='checking'&&phase!=='unavailable'&&<section className={'jl-stage jl-phase-'+phase} aria-label="Conversation">
-    <VoicePresence mood={phase==='speaking'?'speaking':phase==='listening'?'listening':phase==='thinking'?'thinking':phase==='ended'?'paused':'tap'}/>
-    <p className="jl-status" role="status" aria-live="polite">{{idle:'Ready when you are.',listening:'Listening… release to send.',thinking:'Jeremiah is preparing an answer…',speaking:'Jeremiah is speaking. Hold Talk to interrupt.',ready:'Hold Talk to speak.',ended:'Conversation ended.'}[phase]}</p>
+    <VoicePresence mood={muted&&phase!=='speaking'?'paused':phase==='speaking'?'speaking':(phase==='listening'||hearing)?'listening':phase==='thinking'?'thinking':phase==='ended'?'paused':phase==='ready'?'listening':'tap'}/>
+    <p className="jl-status" role="status" aria-live="polite">{statusText}</p>
     {!canRecord&&<p className="jl-hint">This browser can’t record MP4 audio. Use Safari or a current Chrome.</p>}
     <div className="jl-controls">
      {phase==='idle'&&<button type="button" className="jl-primary" disabled={!canRecord} onClick={start}>Start conversation</button>}
-     {['ready','speaking','listening','thinking'].includes(phase)&&<button type="button" className="jl-primary" onPointerDown={talkDown} onPointerUp={talkUp} onPointerLeave={talkUp} onKeyDown={e=>{if(e.key===' '&&!e.repeat){e.preventDefault();talkDown();}}} onKeyUp={e=>{if(e.key===' '){e.preventDefault();talkUp();}}}>{phase==='listening'?'Release to send':'Hold to talk'}</button>}
+     {['ready','speaking','listening','thinking'].includes(phase)&&<button type="button" className="jl-primary" aria-pressed={muted} onClick={toggleMute}>{muted?'Unmute':'Mute'}</button>}
      {phase!=='idle'&&phase!=='ended'&&<button type="button" className="jl-end" onClick={end}>End</button>}
     </div>
     {error&&<p className="jl-hint" role="alert">{error}</p>}
@@ -135,11 +180,11 @@ export default function JeremiahVoicePreview(){
     <p className="jl-eyebrow">Captions <span>(exactly the approved text)</span></p>
     <ol>{lines.map((c,i)=><li key={i} className={'jl-line jl-'+c.who}><span className="jl-who">{c.who==='you'?'You (as heard)':'Jeremiah'}</span><span className="jl-text">{c.text}</span>{c.decision&&<span className="jl-source">{c.decision}</span>}</li>)}</ol>
    </section>}
-   {results.some(r=>r.server)&&<section className="jl-card" aria-label="Response timing">
-    <p className="jl-eyebrow">Measured response time (real calls)</p>
-    {stats&&<p className="jl-hint">End of speech → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}</p>}
+   {results.some(r=>r.server)&&<details className="jl-card" aria-label="Response timing">
+    <summary className="jl-eyebrow">Measured response time (real calls)</summary>
+    {stats&&<p className="jl-hint">End of turn detected → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}. Add about 0.85 s of silence detection.</p>}
     <ol className="jl-timing">{results.filter(r=>r.turnId>0).map(r=><li key={r.turnId}><strong>Turn {r.turnId}</strong> · {r.decision} · {r.endToEndMs!=null?r.endToEndMs+' ms to audio':'no audio'}{r.server?.marks&&<span> · server: transcript {r.server.marks.transcriptFinal??'–'} · authorized {r.server.marks.authorized??'–'} · first TTS bytes {r.server.marks.ttsFirstBytes??'–'} · ready {r.server.marks.responseReady??'–'} ms{r.server.scriptCache==='hit'?' (cached script)':''}</span>}</li>)}</ol>
-   </section>}
+   </details>}
   </main>
  </div>;
 }
