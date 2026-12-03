@@ -36,6 +36,7 @@ import './OG1InteractiveExperience.css';
 import './JeremiahLessonTheme.css';
 import {lessonSignatureEnabled,signatureEyebrow} from './lessonSignature';
 import './OG1LessonSignature.css';
+import './OG1LessonSceneInteriors.css';
 
 // These are instructional purposes, not image IDs or keyword searches.
 // Broad worship may use broad imagery; specific evidence must match the
