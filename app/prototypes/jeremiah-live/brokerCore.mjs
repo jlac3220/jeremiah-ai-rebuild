@@ -1,4 +1,4 @@
-// Jeremiah Live session broker core (issue #91, assignment #81 7381987874).
+// Jeremiah Live session broker core (issue #91; assignments #81 7381987874, 7382533372).
 // SERVER ONLY. No HTTP route imports this file, and it holds no key: every
 // dependency (authoriser, durable store, provider client, teacher) is
 // injected. The defaults fail closed:
@@ -9,11 +9,16 @@
 //  - spend is reserved up front at the worst-case ACTIVE rate, atomically,
 //    before any provider call; uncertain starts and failed hangups keep the
 //    reservation until provider-confirmed usage reconciles it; no automatic retry.
+//  - termination goes through provider.terminate() (trusted sideband
+//    session.close -> session.closed). The SIP-only REST hangup is never used.
+//  - settlement is conservative: paused time is billed at the ACTIVE rate
+//    until the standby mapping is confirmed, unexplained time at the active
+//    rate, and every delegation at its own backend cost.
 // Delegation reuses the standards-backed Ask Jeremiah service through a
 // bounded adapter (teacherDelegation.mjs). It never grades, scores, changes
 // progress or answers during assessed recall.
 import {buildLiveOffer} from './sessionOffer.mjs';
-import {LIVE_PROTOCOL} from './protocol.mjs';
+import {LIVE_PROTOCOL,protocolVerified} from './protocol.mjs';
 
 export const BROKER_DEFAULTS=Object.freeze({
  enabled:false,
@@ -22,7 +27,9 @@ export const BROKER_DEFAULTS=Object.freeze({
  maxConcurrentGlobal:1,
  activeCentsPerMinute:5,   // $0.05/min active (issue #91)
  standbyCentsPerMinute:2,  // $0.02/min standby
- backendAllowanceCents:10, // backend/delegation charges are billed separately
+ backendAllowanceCents:12, // our own delegation calls (Ask Jeremiah), billed separately
+ delegationCentsEach:1,    // conservative per-delegation backend cost
+ pausedBilledAtStandby:false, // UNVERIFIED mapping: bill paused time at the active rate
  providerTimeoutMs:15000,
  hangupTimeoutMs:8000,
  delegationTimeoutMs:12000,
@@ -37,10 +44,14 @@ export function reservationCents(cfg){
  return Math.ceil(cfg.maxSessionSeconds/60*cfg.activeCentsPerMinute)+cfg.backendAllowanceCents;
 }
 // Settles from provider-confirmed usage only (never from a client timer).
-export function settledCents(usage,cfg){
+// usage: {seconds, activeSeconds, pausedSeconds} (protocol.readUsage shape).
+export function settledCents(usage,cfg,{delegations=0}={}){
  const ok=v=>Number.isFinite(v)&&v>=0;
- if(!usage||!ok(usage.activeSeconds)||!ok(usage.standbySeconds)||(usage.backendCents!==undefined&&!ok(usage.backendCents)))return null;
- return Math.ceil(usage.activeSeconds/60*cfg.activeCentsPerMinute+usage.standbySeconds/60*cfg.standbyCentsPerMinute+(usage.backendCents||0));
+ if(!usage||!ok(usage.seconds)||!ok(usage.activeSeconds)||!ok(usage.pausedSeconds)||!Number.isInteger(delegations)||delegations<0)return null;
+ // Time the provider counted but did not split is billed as active.
+ const unexplained=Math.max(0,usage.seconds-usage.activeSeconds-usage.pausedSeconds);
+ const pausedRate=cfg.pausedBilledAtStandby===true?cfg.standbyCentsPerMinute:cfg.activeCentsPerMinute;
+ return Math.ceil((usage.activeSeconds+unexplained)/60*cfg.activeCentsPerMinute+usage.pausedSeconds/60*pausedRate)+delegations*cfg.delegationCentsEach;
 }
 const fail=(status,reason)=>({ok:false,status,reason});
 function withTimeout(promise,ms,setTimer,clearTimer){
@@ -55,16 +66,17 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
  function blockers(){
   const out=[];
   if(cfg.enabled!==true)out.push('disabled');
-  if(protocol?.verified!==true)out.push('protocol-unverified');
+  if(!protocolVerified(protocol))out.push('protocol-unverified');
   if(typeof authorize!=='function')out.push('no-authorizer');
   if(!store||store.durable!==true||store.atomic!==true||!STORE_METHODS.every(m=>typeof store[m]==='function'))out.push('store-not-durable-atomic');
-  if(typeof provider?.createSession!=='function'||typeof provider?.hangup!=='function')out.push('no-provider');
+  if(typeof provider?.createSession!=='function'||typeof provider?.terminate!=='function')out.push('no-provider');
   if(typeof teacher?.ask!=='function')out.push('no-teacher');
   if(typeof newRef!=='function')out.push('no-ref-generator');
   if(!(Number.isInteger(cfg.maxSessionSeconds)&&cfg.maxSessionSeconds>=30&&cfg.maxSessionSeconds<=300))out.push('invalid-session-limit');
+  if(!(cfg.backendAllowanceCents>=cfg.maxDelegationsPerSession*cfg.delegationCentsEach))out.push('budget-allowance-below-delegation-cap');
   return out;
  }
- const closeReady=()=>typeof authorize==='function'&&store&&STORE_METHODS.every(m=>typeof store[m]==='function')&&typeof provider?.hangup==='function';
+ const closeReady=()=>typeof authorize==='function'&&store&&STORE_METHODS.every(m=>typeof store[m]==='function')&&typeof provider?.terminate==='function';
  async function principalOf(request){
   try{
    const p=await authorize(request);
@@ -82,17 +94,22 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
  }
  async function providerHangup(rec,reason){
   if(!rec.providerSessionId){await store.close(rec.ref,{reason,at:clock()});return true;}
-  try{
-   await withTimeout(provider.hangup(rec.providerSessionId),cfg.hangupTimeoutMs,setTimer,clearTimer);
-   await store.close(rec.ref,{reason,at:clock()});
+  let result;
+  try{result=await withTimeout(Promise.resolve().then(()=>provider.terminate(rec.providerSessionId)),cfg.hangupTimeoutMs,setTimer,clearTimer);}
+  catch{result=null;}
+  if(result?.ended===true){
+   // The provider confirmed the end. Settle now if it also gave full usage;
+   // otherwise keep the whole reservation (usage unconfirmed).
+   try{await store.close(rec.ref,{reason,at:clock(),usageConfirmed:Boolean(result.usage)});}catch{return false;}
+   if(result.usage&&(await reconcile({sessionRef:rec.ref,usage:result.usage})).ok)return true;
+   log('live.usage.unconfirmed',{ref:rec.ref,reason});
    return true;
-  }catch{
-   // Unknown whether the provider stopped billing: keep the reservation and
-   // let the watchdog retry; never report this as a clean close.
-   try{await store.markUncertain(rec.ref,{reason:'hangup-failed:'+reason,at:clock()});}catch{}
-   log('live.hangup.failed',{ref:rec.ref,reason});
-   return false;
   }
+  // Unknown whether the provider stopped billing: keep the reservation and
+  // let the watchdog retry; never report this as a clean close.
+  try{await store.markUncertain(rec.ref,{reason:'hangup-failed:'+reason,at:clock()});}catch{}
+  log('live.hangup.failed',{ref:rec.ref,reason});
+  return false;
  }
 
  async function openSession({request,sdp,context}={}){
@@ -115,12 +132,12 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
   catch(error){
    // The provider may still have created the session: keep the reservation,
    // hang up anything that arrives late, never retry automatically.
-   creating.then(late=>{if(late?.providerSessionId)Promise.resolve().then(()=>provider.hangup(late.providerSessionId)).catch(()=>{});},()=>{});
+   creating.then(late=>{if(late?.providerSessionId)Promise.resolve().then(()=>provider.terminate(late.providerSessionId)).catch(()=>{});},()=>{});
    try{await store.markUncertain(ref,{reason:error?.code==='timeout'?'start-timeout':'start-failed',at:clock()});}catch{}
    return fail(502,'provider-start-uncertain');
   }
   if(typeof created?.providerSessionId!=='string'||!created.providerSessionId||typeof created?.sdp!=='string'||!created.sdp){
-   if(created?.providerSessionId)Promise.resolve().then(()=>provider.hangup(created.providerSessionId)).catch(()=>{});
+   if(created?.providerSessionId)Promise.resolve().then(()=>provider.terminate(created.providerSessionId)).catch(()=>{});
    try{await store.markUncertain(ref,{reason:'start-invalid',at:clock()});}catch{}
    return fail(502,'provider-start-uncertain');
   }
@@ -144,13 +161,14 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
  // Server-internal: called with provider-confirmed usage only.
  async function reconcile({sessionRef,usage}={}){
   if(!closeReady())return fail(503,'live-unavailable');
-  const cents=settledCents(usage,cfg);
-  if(cents===null)return fail(400,'unconfirmed-usage');
   let rec;try{rec=await store.get(sessionRef);}catch{return fail(503,'store-unavailable');}
   if(!rec)return fail(404,'unknown-session');
   if(rec.state==='settled')return {ok:true,status:200,state:'settled',cents:rec.settledCents};
   if(['starting','active'].includes(rec.state))return fail(409,'session-still-open');
-  await store.settle(sessionRef,{cents,usage:{activeSeconds:usage.activeSeconds,standbySeconds:usage.standbySeconds,backendCents:usage.backendCents||0},overrun:cents>rec.reservedCents,at:clock()});
+  const cents=settledCents(usage,cfg,{delegations:Number(rec.delegations)||0});
+  if(cents===null)return fail(400,'unconfirmed-usage');
+  try{await store.settle(sessionRef,{cents,usage:{seconds:usage.seconds,activeSeconds:usage.activeSeconds,pausedSeconds:usage.pausedSeconds},overrun:cents>rec.reservedCents,at:clock()});}
+  catch{return fail(503,'store-unavailable');}
   return {ok:true,status:200,state:'settled',cents,overrun:cents>rec.reservedCents};
  }
 
@@ -169,12 +187,27 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
   if(blocked.length)return {...fail(503,'live-unavailable'),blockers:blocked};
   const {rec,error}=await ownedRecord(request,sessionRef);
   if(error)return error;
+  return delegateFor(rec,{question,history,context});
+ }
+ // Server-internal: a delegation request arriving on the TRUSTED sideband
+ // for a session this broker opened. No browser request is involved.
+ async function delegateTrusted({sessionRef,question,history,context}={}){
+  const blocked=blockers();
+  if(blocked.length)return {...fail(503,'live-unavailable'),blockers:blocked};
+  let rec;try{rec=await store.get(sessionRef);}catch{return fail(503,'store-unavailable');}
+  if(!rec)return fail(404,'unknown-session');
+  return delegateFor(rec,{question,history,context});
+ }
+ async function delegateFor(rec,{question,history,context}){
   if(rec.state!=='active'||clock()>=rec.expiresAt)return fail(409,'session-not-active');
   if(isAssessed(context))return fail(409,'assessment-active');
   const q=typeof question==='string'?question.trim():'';
   if(!q||q.length>cfg.maxQuestionChars)return fail(400,'invalid-question');
-  let allowed;try{allowed=await store.recordDelegation(sessionRef,{max:cfg.maxDelegationsPerSession});}catch{return fail(503,'store-unavailable');}
+  let allowed;try{allowed=await store.recordDelegation(rec.ref,{max:cfg.maxDelegationsPerSession});}catch{return fail(503,'store-unavailable');}
   if(!allowed)return fail(429,'delegation-limit');
+  return askTeacher(q,history);
+ }
+ async function askTeacher(q,history){
   const turns=Array.isArray(history)?history.slice(-6).filter(t=>['user','assistant'].includes(t?.role)&&typeof t.text==='string').map(t=>({role:t.role,text:t.text.slice(0,600)})):[];
   let raw;
   try{raw=await withTimeout(Promise.resolve().then(()=>teacher.ask({question:q,history:turns})),cfg.delegationTimeoutMs,setTimer,clearTimer);}
@@ -182,7 +215,8 @@ export function createLiveBroker({authorize,store,provider,teacher,newRef,clock=
   return {ok:true,status:200,result:sanitizeTeacherResult(raw)};
  }
 
- return Object.freeze({openSession,hangup,reconcile,sweepExpired,delegate,blockers,config:cfg});
+ const isOwner=async request=>Boolean(await principalOf(request));
+ return Object.freeze({openSession,hangup,reconcile,sweepExpired,delegate,delegateTrusted,isOwner,blockers,config:cfg});
 }
 
 // Only the teaching answer crosses back to the voice session: no verdicts,
