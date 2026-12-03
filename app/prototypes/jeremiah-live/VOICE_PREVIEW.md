@@ -50,10 +50,11 @@ browser: MSE / ManagedMediaSource starts playback on the first approved bytes (f
   - The build sandbox cannot reach the provider's documentation.
   - `voiceVerified` stays false, and that blocks paid calls, until someone records evidence from the current provider docs, or from the first approved call, in the approval record.
 - **If the provider rejects the voice at runtime** (a 4xx whose error names `voice` or `model`, or `model_not_found`; Codex #105):
+  - a 4xx with only a generic code, or with a missing or unknown `param`, is **not** classified: the lock is kept, as described below (Codex #107);
   - that turn keeps its approved captions with no audio;
   - a `voice-rejected` flag is written to Redis atomically with the lock release;
   - every instance then refuses further turns with `voice-rejected`. No other voice is tried and no more spend is made.
-  - Other request errors, such as `response_format`, `input`, 401, 429 or 5xx, do **not** disable the voice.
+  - Errors that explicitly name `response_format`, `input`, `speed` or `instructions`, and 401, 403, 429 or 5xx, do **not** disable the voice.
 
 ## Speech synthesis lock and owner recovery (Codex #105)
 
@@ -61,16 +62,25 @@ browser: MSE / ManagedMediaSource starts playback on the first approved bytes (f
 - **If the outcome cannot be confirmed,** the lock is left in place: the finish write failed, the process crashed mid-request, or a 4xx could not be classified. Every instance then refuses synthesis:
   - `voice_synthesis_busy` for the first 10 minutes;
   - then the `voice-lock-unconfirmed` readiness blocker.
-- **Owner recovery (manual, deliberate):**
-  1. Call `GET ?action=status` (owner-only). Read `speechLock.state` and `speechLock.value`.
-  2. Check the provider dashboard or logs for that time.
-     - If the voice **was** rejected, leave the lock and set the marker: `SET {jeremiah-pilot-v1}:live-voice:ledger:v1:voice-rejected:marin 1`.
-     - Otherwise run `ownerRecoverSpeechLock(evalFn,'marin',{expectedValue:<value>})`. This is a compare-and-delete on the exact value, so a newer lock is never removed. The same compare-and-delete can be done in the Upstash console. No route performs recovery.
+- **Owner recovery is offline and deliberate (Codex #107).** No route performs recovery.
+  1. Call `GET ?action=status` (owner-only). Read `speechLock.state`, `speechLock.value` and `speechLock.epoch`.
+  2. Run `ownerBeginSpeechRecovery(evalFn,'marin',{ref:'#81 <comment id>'})`. This sets `{jeremiah-pilot-v1}:live-voice:ledger:v1:speech-recovery:marin`, and from then on every instance refuses synthesis (`voice-lock-recovering`) before anything is charged. Provider speech calls are now off on every instance.
+  3. Wait until the lock is **at least 10 minutes old**. Every holder sends only within 2 minutes of taking the lock, and every speech fetch aborts within 60 seconds, so after 10 minutes no request can still be in flight.
+  4. Check the provider dashboard or logs for that time.
+     - If the voice **was** rejected, set the marker (`SET {jeremiah-pilot-v1}:live-voice:ledger:v1:voice-rejected:marin 1`) and leave the lock.
+     - Otherwise run `ownerRecoverSpeechLock(evalFn,'marin',{expectedValue:<value>})`. It is one atomic step. It deletes the lock **only** if recovery mode is on, the value matches exactly, and the lock is past the stale age. Otherwise it returns `not-in-recovery`, `mismatch` or `active`. On success it increments `speech-epoch:marin`.
+  5. Run `ownerEndSpeechRecovery(evalFn,'marin')`.
+  6. Check `status` again:
+     - `blockers` should be empty;
+     - `speechLock.epoch` should be one higher;
+     - warm instances that had halted resume by themselves, because they see the newer epoch and a free lock.
+     
+     If an instance still reports a halt blocker, redeploy (recycle) it.
 - **Limits:**
   - Synthesis is serialised per voice.
   - A Redis outage refuses all synthesis.
   - A failover that loses the latest write is not covered; the provider project budget is the external backstop.
-  - See CORRECTIONS.md, residual limitation 9.
+  - Recovery relies on caller clocks: the instance clocks for the lock time and the owner's clock for the age check. See CORRECTIONS.md, residual limitation 9.
 
 ## Locks: every one must open
 

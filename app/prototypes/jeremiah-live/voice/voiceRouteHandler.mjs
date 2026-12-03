@@ -37,11 +37,11 @@ import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing}
 import {VOICE_MODELS,createTranscriber,createModerator,createTeacher,createSpeaker} from './voiceAdapters.mjs';
 import {createVoicePipeline} from './voicePipeline.mjs';
 import {sealSession,openSession,newSessionId} from './sessionToken.mjs';
-import {createSessionProgress,readVoiceRejected,reserveSpeech,finishSpeech,newSpeechNonce,speechLockState} from './durableState.mjs';
+import {createSessionProgress,readVoiceRejected,reserveSpeech,finishSpeech,newSpeechNonce,speechLockState,readSpeechEpoch} from './durableState.mjs';
 
 const log=fields=>console.info(JSON.stringify({event:'live_voice',...fields}));
 const reasonOf=e=>{
- if(['trial_ceiling','voice_not_allowed','tts_voice_rejected','voice_rejection_unverified','voice_synthesis_busy','voice_lock_unconfirmed','voice_outcome_unconfirmed','voice_rejection_unpersisted','voice_lock_unpersisted','speech_lock_missing','approval_expired','model_not_approved','pricing_not_configured','ledger_misconfigured','missing_api_key','missing_teacher_model','tts_invalid','tts_text','teacher_malformed','blocked'].includes(e?.code))return e.code;
+ if(['trial_ceiling','voice_not_allowed','tts_voice_rejected','voice_rejection_unverified','voice_synthesis_busy','voice_lock_unconfirmed','voice_lock_recovering','voice_outcome_unconfirmed','voice_rejection_unpersisted','voice_lock_unpersisted','speech_lock_missing','approval_expired','model_not_approved','pricing_not_configured','ledger_misconfigured','missing_api_key','missing_teacher_model','tts_invalid','tts_text','teacher_malformed','blocked'].includes(e?.code))return e.code;
  if(e?.status===429)return 'budget_limit';
  if(e?.name==='OpenAIServiceError'&&/^[a-z_]{1,40}$/.test(String(e.code)))return 'provider_'+e.code;
  if(/^redis_[a-z0-9_]{1,30}$/.test(e?.code||''))return e.code;
@@ -79,7 +79,12 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  let voiceRejected=false;
  // Set when this instance could not CONFIRM a speech outcome (the durable
  // lock is then still held for every instance; the owner recovers it).
- let speechHalted=null;
+ // `haltEpoch` is the durable recovery epoch this instance had verified
+ // before the halting request. The halt clears ONLY when a NEWER epoch
+ // (a completed owner recovery) is read AND the lock is free; otherwise the
+ // instance stays halted until it is recycled (Codex #107 7389460202
+ // finding 4).
+ let speechHalted=null,haltEpoch=null;
  const voice=configuredVoice(env).voice;
  // `context` is minted per request, only after the owner check, from server
  // configuration alone (previewContext.mjs). Request data never feeds it.
@@ -114,19 +119,27 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  // every request: an unconfirmed lock blocks every instance until the owner
  // recovers it (VOICE_PREVIEW.md).
  async function voiceRejectionState(){
-  if(voiceRejected)return 'rejected';
+  if(voiceRejected)return {state:'rejected',epoch:null};
   const m=await readVoiceRejected(evalFn,voice);
-  if(m==='rejected'){voiceRejected=true;return m;}
-  if(m!=='clear')return m;
-  if(speechHalted)return 'halted';
-  const l=(await speechLockState(evalFn,voice,{now:now()})).state;
-  return l==='unconfirmed'?'lock-unconfirmed':l==='unknown'?'unknown':'clear';
+  if(m==='rejected'){voiceRejected=true;return {state:m,epoch:null};}
+  if(m!=='clear')return {state:m,epoch:null};
+  const epoch=await readSpeechEpoch(evalFn,voice);
+  if(epoch===null)return {state:'unknown',epoch:null};
+  const l=await speechLockState(evalFn,voice,{now:now()});
+  if(speechHalted){
+   // Verified recovery: a newer epoch than the one known before the halt,
+   // and a free lock with recovery mode ended.
+   if(haltEpoch!==null&&epoch>haltEpoch&&l.state==='free'&&l.recovering===false){log({action:'voice',reason:'halt-cleared-by-recovery',epoch});speechHalted=null;haltEpoch=null;}
+   else return {state:'halted',epoch};
+  }
+  const state=l.state==='unknown'?'unknown':l.recovering?'recovering':l.state==='unconfirmed'?'lock-unconfirmed':'clear';
+  return {state,epoch};
  }
  const HALT=new Set(['voice_outcome_unconfirmed','voice_rejection_unpersisted','voice_lock_unpersisted','voice_lock_unconfirmed']);
- async function afterSpeech(r){
+ async function afterSpeech(r,epoch){
   const e=r?.timing?.ttsError;
   if(e==='tts_voice_rejected'){voiceRejected=true;log({action:'voice',status:503,reason:e});return;}
-  if(HALT.has(e)){speechHalted=e;log({action:'voice',status:503,reason:e});}
+  if(HALT.has(e)){if(!speechHalted)haltEpoch=Number.isSafeInteger(epoch)?epoch:null;speechHalted=e;log({action:'voice',status:503,reason:e});}
  }
  const progress=createSessionProgress({evalFn});
  // NDJSON writer. begin() is only ever called from the speech sink, after
@@ -146,8 +159,8 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
    fail(reason){line({type:'error',ok:false,reason});res.end();},
   };
  }
- async function respond(res,w,r,token,logFields){
-  await afterSpeech(r);log({...logFields,status:200,decision:r.decision,streamed:Boolean(w?.begun),marks:r.timing.marks});
+ async function respond(res,w,r,token,logFields,epoch){
+  await afterSpeech(r,epoch);log({...logFields,status:200,decision:r.decision,streamed:Boolean(w?.begun),marks:r.timing.marks});
   if(w?.begun)w.done(payload(r,token,{withAudio:false}));else sendJson(res,200,payload(r,token));
  }
 
@@ -158,12 +171,12 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   if(!isOwner(req)){log({action,status:403});sendJson(res,403,{ok:false,reason:'owner-only'});return;}
   const context=trustedPreviewContext({env,ownerVerified:true});
   const pipeline=build(context);
-  const rejection=await voiceRejectionState();
-  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...ttsRetirementBlockers(paidApproval,now()),...(rejection==='rejected'?['voice-rejected']:rejection==='unknown'?['voice-rejection-unverified']:rejection==='lock-unconfirmed'?['voice-lock-unconfirmed']:rejection==='halted'?[speechHalted.replace(/_/g,'-')]:[])];
+  const {state:rejection,epoch}=await voiceRejectionState();
+  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...ttsRetirementBlockers(paidApproval,now()),...(rejection==='rejected'?['voice-rejected']:rejection==='unknown'?['voice-rejection-unverified']:rejection==='lock-unconfirmed'?['voice-lock-unconfirmed']:rejection==='recovering'?['voice-lock-recovering']:rejection==='halted'?[speechHalted.replace(/_/g,'-')]:[])];
   if(req.method==='GET'&&action==='status'){
    let ledger=null;try{ledger=await ledgerSnapshot(evalFn);}catch(e){blockers.push(reasonOf(e));}
    // Owner-only: the exact lock value is what ownerRecoverSpeechLock needs.
-   const speechLock=await speechLockState(evalFn,voice,{now:now()});
+   const speechLock={...await speechLockState(evalFn,voice,{now:now()}),epoch};
    sendJson(res,200,{ok:true,available:blockers.length===0,blockers,ledger,caps:{usd:g.caps.cents/100,attempts:g.caps.attempts},
     models:{transcribe:VOICE_MODELS.transcribe,moderation:VOICE_MODELS.moderation,teacher:env.JEREMIAH_OPENAI_MODEL_FAST||null,tts:VOICE_MODELS.tts,voice,voiceVerified:paidApproval?.voiceVerified===true},
     approval:{approved:paidApproval?.approved===true,expiresAt:paidApproval?.expiresAt||null,capUsd:(paidApproval?.capCents||0)/100},
@@ -182,7 +195,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     await progress.open(sessionId);
     const r=await pipeline.open({sessionId,stream:w});
     const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId,principal,state:r.state});
-    await respond(res,w,r,token,{action});return;
+    await respond(res,w,r,token,{action},epoch);return;
    }
    if(action==='turn'){
     const s=openSession({secret:env.PILOT_SESSION_SECRET,token:String(req.headers?.['x-live-session']||''),principal});
@@ -208,7 +221,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     try{
      const r=await pipeline.turn({sessionId:s.sessionId,state:s.state,turnId,audio,type,stream:w});
      const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId:s.sessionId,principal,state:r.state});
-     await respond(res,w,r,token,{action,ms});
+     await respond(res,w,r,token,{action,ms},epoch);
     }catch(e){
      // Undo the claim ONLY when nothing was decided (transcription failed
      // before the authorizer ran); otherwise the session stays advanced and
