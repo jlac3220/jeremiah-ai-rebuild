@@ -1,6 +1,7 @@
 import {og1Only} from './pilotCapabilities.mjs';
 import {withPilotService,pilotEnforced} from './pilotSecurity.mjs';
 import {openAIRequest} from './openaiService.mjs';
+import {isModelRetired} from './modelRetirement.mjs';
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -74,6 +75,33 @@ export function isAllowedNarrationText(text, env = process.env) {
 const AUDITION_TEXT = "Hear, O Israel: The LORD our God is one LORD.";
 const AUDITION_VOICES = new Set(["onyx", "cedar", "echo", "ash", "marin"]);
 
+// Every narration string the shipped app may request (freeze manifest,
+// scripts/narration-freeze-manifest.mjs). Practice lines are included even
+// while their env flag is off, because their committed clips use the same key.
+export function authoredNarrationTexts() {
+  return { lesson: [...allowedText], practice: [...practiceText] };
+}
+
+// Same key as the cache below and scripts/generate-practice-clips.mjs clipKey.
+export function narrationCacheKey(text, voice = NARRATOR.voice) {
+  return createHash("sha256").update(
+    JSON.stringify([NARRATOR.version, NARRATOR.model, voice, NARRATOR.speed, NARRATOR.instructions, text])
+  ).digest("hex");
+}
+
+// Asset protection (#81 7385780623). New audio is generated ONLY while the
+// narrator model is in service and the owner has not frozen narration.
+// Otherwise a cache miss serves no audio: the lesson keeps its on-screen
+// text and shows "Audio is unavailable right now" (useLessonNarration), and
+// cached / committed clips keep playing. There is no automatic re-voice,
+// no substitute model and no substitute voice.
+//   JEREMIAH_NARRATION_FROZEN=true   owner switch: serve cache only, now.
+export function narrationGenerationBlocker(env = process.env, now = Date.now()) {
+  if (env.JEREMIAH_NARRATION_FROZEN === "true") return "narration_frozen";
+  if (isModelRetired(NARRATOR.model, now)) return "narrator_model_retired";
+  return null;
+}
+
 const cacheDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".cache", "narration");
 const pending = new Map();
 const maxMemoryEntries = 100;
@@ -92,9 +120,7 @@ function replyJson(res, status, error) {
 const isMp3=bytes=>bytes.length>1000&&((bytes[0]===73&&bytes[1]===68&&bytes[2]===51)||(bytes[0]===255&&(bytes[1]&224)===224));
 
 async function getAudio(text, voice = NARRATOR.voice) {
-  const key = createHash("sha256").update(
-    JSON.stringify([NARRATOR.version, NARRATOR.model, voice, NARRATOR.speed, NARRATOR.instructions, text])
-  ).digest("hex");
+  const key = narrationCacheKey(text, voice);
   if (memory.has(key)) return { bytes: memory.get(key), key };
 
   if (!pending.has(key)) {
@@ -125,6 +151,14 @@ async function getAudio(text, voice = NARRATOR.voice) {
         } catch(error) {
           console.warn(JSON.stringify({event:'narration_cache_unavailable'}));
         }
+      }
+
+      const blocked = narrationGenerationBlocker();
+      if (blocked) {
+        const error = new Error("Narration audio is not available for this line.");
+        error.statusCode = 503;
+        error.code = blocked;
+        throw error;
       }
 
       const apiKey = process.env.OPENAI_API_KEY;

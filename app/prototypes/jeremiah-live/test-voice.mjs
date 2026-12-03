@@ -392,7 +392,9 @@ test('streaming STT (dormant, offline): transcription-only, push-to-talk session
  // Dormant: nothing outside tests imports it.
  const users=[];const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='node_modules'||e.name.startsWith('.'))continue;const p=d+'/'+e.name;if(e.isDirectory())walk(p);else if(/\.(m?js|jsx)$/.test(e.name)&&/streamingTranscription/.test(fs.readFileSync(p,'utf8')))users.push(p.split('/').pop());}};
  const root=new URL('../../',import.meta.url).pathname;for(const d of ['src','server','api','prototypes'])walk(root+d);
- assert.deepEqual(users.sort(),['test-voice.mjs'],'not wired into any route or page');
+ // Only the dormant integration layer (#81 7385780623) and tests use it; that
+// layer is itself unimported by any route or page (test-streaming-stt.mjs).
+ assert.deepEqual(users.sort(),['streamingSttIntegration.mjs','test-streaming-stt.mjs','test-voice.mjs'],'not wired into any route or page');
 });
 
 // ---------------- browser controller (fakes) ----------------
