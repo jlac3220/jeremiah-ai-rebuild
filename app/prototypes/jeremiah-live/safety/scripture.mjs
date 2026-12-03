@@ -56,63 +56,75 @@ export const normalizeWords=t=>String(t??'').toLowerCase().replace(/[’']/g,'')
 // Spans with no letters or digits are ignored. The validator checks every
 // span returned here; nothing is skipped for being short or single-quoted.
 export function quotedSpans(text){
- const t=String(text??'');const out=[];
- for(const m of t.matchAll(/["“]([^"“”]{1,600})["”]/g))out.push(m[1]);
- out.push(...singleQuoteScan(t).spans);
- return out.filter(q=>normalizeWords(q).length>0);
+ const r=quotationReadings(text);
+ return [...new Set(r.flat())];
 }
-// Single-quote delimiting (Codex #104 7387216202 finding 4). The old
-// patterns excluded the closing mark from the body, so an apostrophe inside
-// a quotation ('the LORD's word', ‘the LORD’s word’) stopped the match and
-// the whole quotation was silently skipped. Each ' ’ ‘ is now classified by
-// its neighbours:
+// Every consistent way of delimiting the quotations in `text` (Codex #105
+// 7388161206 finding 5). Each reading is the list of quoted spans (double
+// quotes plus that reading's single-quoted spans). [] when no reading is
+// consistent (the validator then refuses as ambiguous). The validator
+// requires EVERY reading to be fully supported, so a possessive can never
+// make a fabricated tail pass: if any consistent reading quotes it, it fails.
+export function quotationReadings(text){
+ const t=String(text??'');const dbl=[];
+ for(const m of t.matchAll(/["“]([^"“”]{1,600})["”]/g))dbl.push(m[1]);
+ const keep=q=>normalizeWords(q).length>0;
+ return singleQuoteScan(t).readings.map(r=>[...dbl,...r].filter(keep));
+}
+// Single-quote delimiting (Codex #104 7387216202 finding 4; Codex #105
+// 7388161206 finding 5). Each ' ’ ‘ is classified by its neighbours:
 //  - between two letters/digits (LORD's, don't, LORD’s): an apostrophe,
-//    part of the quoted text, never a delimiter;
+//    part of the text, never a delimiter;
 //  - ‘, or ' / ’ after start, whitespace or opening punctuation and before a
 //    non-space: an OPENER;
 //  - ' / ’ after a non-space and before end, whitespace or punctuation: a
-//    CLOSER. If that closer follows an "s" (prophets', Jesus') it may be a
-//    plural possessive inside the quotation: BOTH readings are kept, i.e.
-//    the text up to it is emitted as a span AND the span stays open. A prefix
-//    of a genuine KJV quotation is itself KJV text, so a true quotation
-//    still passes; a fabricated tail cannot hide behind the possessive.
-//    Outside a quotation an s' is a possessive.
-// Anything else fails closed (ambiguous: the validator refuses): a mark with
-// spaces on both sides, an opener inside an open single quotation, a closer
-// with nothing open (other than a possessive s'), ‘ inside a word, or a
-// quotation still open at the end of the text.
+//    CLOSER. After an "s" it may instead be a plural possessive:
+//     * s' followed by whitespace and a word (prophets' words, Jesus'
+//       teaching) is POSSESSIVE-SHAPED: inside an open quotation the scan
+//       FORKS into both readings (it closed / it is part of the quotation);
+//       outside a quotation it is a possessive;
+//     * s' followed by punctuation or the end (is', is'.) is a CLOSER only
+//       inside a quotation; outside one it cannot be a possessive and is a
+//       stray closer (inconsistent).
+// A reading becomes INCONSISTENT (dropped) on: a mark with spaces on both
+// sides, an opener inside an open quotation, a stray closer, ‘ inside a
+// word, a quotation longer than 600 characters, or a quotation still open
+// at the end. More than 16 live readings fails closed (no readings).
+// The result is `ambiguous` when no consistent reading remains; `spans` is
+// the union over consistent readings (for display/diagnostics only).
 const WORDCH=/[\p{L}\p{N}]/u;
 const OPEN_BEFORE=/[\s(\[{:;,—–\-"“]/u;
 const CLOSE_AFTER=/[\s.,;:!?)\]}—–\-"”]/u;
+const MAX_READINGS=16;
 export function singleQuoteScan(text){
- const t=String(text??'');const spans=[];
- // open: start index of the open quotation (-1 none). altClosed: an s' inside
- // it may have been the real closer (that reading's span is already emitted).
- let open=-1,altClosed=false,ambiguous=false;
- for(let i=0;i<t.length;i++){
+ const t=String(text??'');
+ let readings=[{open:-1,spans:[]}];
+ const dedupe=rs=>{const seen=new Map();for(const r of rs)seen.set(r.open+'\u0000'+r.spans.join('\u0001'),r);return [...seen.values()];};
+ for(let i=0;i<t.length&&readings.length;i++){
   const c=t[i];if(c!=="'"&&c!=='’'&&c!=='‘')continue;
   const prev=i>0?t[i-1]:'',next=i+1<t.length?t[i+1]:'';
-  if(WORDCH.test(prev)&&WORDCH.test(next)){if(c==='‘')ambiguous=true;continue;} // apostrophe
+  if(WORDCH.test(prev)&&WORDCH.test(next)){if(c==='‘')readings=[];continue;}  // apostrophe (‘ in a word: inconsistent)
   const atOpen=prev===''||OPEN_BEFORE.test(prev);
   const atClose=next===''||CLOSE_AFTER.test(next);
-  if(atOpen&&!atClose||c==='‘'&&atOpen){                    // opener
-   // Inside an open quotation only acceptable if an s' closed it in the other reading.
-   if(open>=0&&!altClosed)ambiguous=true;
-   open=i+1;altClosed=false;continue;
+  let out=[];
+  if(atOpen&&!atClose||c==='‘'&&atOpen){                        // opener
+   for(const r of readings)if(r.open<0)out.push({open:i+1,spans:r.spans});
+  }else if(c!=='‘'&&!atOpen&&atClose){                          // closer
+   const sBefore=/s/i.test(prev);
+   const possessiveShaped=sBefore&&/\s/u.test(next)&&WORDCH.test(t.slice(i+1).trimStart()[0]||'');
+   for(const r of readings){
+    if(r.open>=0){
+     if(i-r.open>600)continue;
+     out.push({open:-1,spans:[...r.spans,t.slice(r.open,i)]});
+     if(possessiveShaped)out.push(r);                          // also: possessive inside the quotation
+    }else if(possessiveShaped)out.push(r);                     // possessive outside a quotation
+   }
   }
-  if(c!=='‘'&&!atOpen&&atClose){                            // closer
-   const possessive=/s/i.test(prev);
-   if(open>=0){
-    if(i-open>600)ambiguous=true;
-    spans.push(t.slice(open,i));
-    if(possessive)altClosed=true;else{open=-1;altClosed=false;}
-   }else if(!possessive)ambiguous=true;                      // stray closer
-   continue;
-  }
-  ambiguous=true;                                           // spaced, or ‘ in an impossible place
+  readings=dedupe(out);
+  if(readings.length>MAX_READINGS)readings=[];
  }
- if(open>=0&&!altClosed)ambiguous=true;                     // unterminated quotation
- return {spans,ambiguous};
+ const consistent=readings.filter(r=>r.open<0).map(r=>r.spans);
+ return {readings:consistent,spans:[...new Set(consistent.flat())],ambiguous:consistent.length===0};
 }
 // Whole-word containment of normalized text (no partial-word matches: "is
 // on" is NOT inside "is one").

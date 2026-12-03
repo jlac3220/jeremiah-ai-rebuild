@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
 import {respClient} from './testRespClient.mjs';
 import * as DS from './voice/durableState.mjs';
+import {speechLockTwin} from './testSpeechLockTwin.mjs';
 import {createSessionProgress,readVoiceRejected,writeVoiceRejected} from './voice/durableState.mjs';
 import {LIMIT_SCRIPT} from '../../server/pilotSecurity.mjs';
 import {VOICE_LEDGER} from './voice/voiceLedger.mjs';
@@ -74,6 +75,44 @@ test('benchmark turns and shared cap (real Lua): durable per approval identity, 
  const ctx=authorizePaidBench({approval,env:{JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'k'},now:()=>Date.parse('2026-12-03T18:00:00Z'),evalFn:evalA});
  await assert.rejects(ctx.ledger.reserve(1,'tts'),e=>e.blockers?.[0]==='shared-cap-reached');
  const keys=await raw.cmd(['KEYS','*']);assert.ok(keys.every(k=>k.startsWith(VOICE_LEDGER.prefix)),'only live-voice keys were written');
+}));
+
+// Codex #105 7388161206 findings 2-4: the speech-lock scripts on REAL Lua,
+// and the JS twin used by the in-memory doubles gives the same answers.
+test('speech lock (real Lua): marker/lock checked before any charge; atomic finish; owner compare-and-delete; twin parity',()=>withRedis(async(evalA,evalB,raw)=>{
+ const kv=new Map();const twin=async(s,k,a)=>speechLockTwin(kv,s,k,a);
+ const keys=v=>[DS.DURABLE_KEYS.attempts,DS.DURABLE_KEYS.micros,DS.DURABLE_KEYS.voiceRejected(v),DS.DURABLE_KEYS.speechLock(v)];
+ const args=(nonce,now,micros=50_000,cap=3_000_000)=>[1500,VOICE_LEDGER.ttlSeconds,1,cap,VOICE_LEDGER.ttlSeconds,micros,nonce,now,DS.SPEECH_LOCK_STALE_MS];
+ const both=async(script,k,a)=>{const [x,y]=[await evalA(script,k,a),await twin(script,k,a)];assert.equal(String(x),String(y),'twin parity: '+a.join(','));return String(x);};
+ const N1='11111111-1111-4111-8111-111111111111',N2='22222222-2222-4222-8222-222222222222';
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('marin'),args(N1,1000)),'ok');
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('marin'),args(N2,2000)),'busy','another request holds the lock');
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('marin'),args(N2,1000+DS.SPEECH_LOCK_STALE_MS)),'unconfirmed');
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('marin'),args(N1,3000)),'ok','the holder may retry');
+ assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.attempts])),2,'busy/unconfirmed charged nothing');
+ assert.equal(await both(DS.SPEECH_FINISH,[DS.DURABLE_KEYS.voiceRejected('marin'),DS.DURABLE_KEYS.speechLock('marin')],[N2,'released',VOICE_LEDGER.ttlSeconds]),'not-owner');
+ assert.equal(await both(DS.SPEECH_FINISH,[DS.DURABLE_KEYS.voiceRejected('marin'),DS.DURABLE_KEYS.speechLock('marin')],[N1,'rejected',VOICE_LEDGER.ttlSeconds]),'rejected-recorded');
+ assert.equal(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('marin')]),null,'released with the marker, atomically');
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('marin'),args(N2,4000)),'rejected');
+ assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.attempts])),2,'a rejected voice is never charged');
+ // Ceiling: no charge and no lock.
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('cedar'),args(N1,1,4_000_000)),'ceiling');
+ assert.equal(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('cedar')]),null);
+ // Concurrency: 10 requests on two connections, exactly one takes the lock.
+ const out=await Promise.all([...Array(10)].map((_,i)=>(i%2?evalA:evalB)(DS.SPEECH_RESERVE,keys('sage'),args('0000000'+i+'-0000-4000-8000-000000000000',5000))));
+ assert.equal(out.filter(x=>x==='ok').length,1);assert.equal(out.filter(x=>x==='busy').length,9);
+ // Owner recovery: exact value only.
+ const v=await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('sage')]);
+ assert.equal(await DS.ownerRecoverSpeechLock(evalB,'sage',{expectedValue:'x|1'}),false);
+ assert.equal(await DS.ownerRecoverSpeechLock(evalB,'sage',{expectedValue:v}),true);
+ assert.equal(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('sage')]),null);
+ // The lock key has NO expiry (an unconfirmed outcome never silently clears).
+ await evalA(DS.SPEECH_RESERVE,keys('ash'),args(N1,1));
+ assert.equal(Number(await raw.cmd(['TTL',DS.DURABLE_KEYS.speechLock('ash')])),-1);
+ // Through the wrappers: a finish that cannot be written is reported, never swallowed.
+ await assert.rejects(DS.finishSpeech(async()=>{throw new Error('down');},{voice:'ash',nonce:N1,outcome:'rejected'}),e=>e.code==='voice_rejection_unpersisted');
+ await assert.rejects(DS.finishSpeech(evalA,{voice:'ash',nonce:N1,outcome:'uncertain'}),e=>e.code==='voice_outcome_unconfirmed');
+ assert.ok(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('ash')]),'uncertain keeps the lock');
 }));
 
 for(const [name,fn] of tests){const r=await fn();console.log(r==='skip'?'skip -':'ok -',name);if(r!=='skip')passed++;}

@@ -536,11 +536,50 @@ test('Codex #104 F4: single-quoted passages with apostrophes are checked; ambigu
   "Deuteronomy 6:4 calls him 'one LORD' and 'our God'.",                    // two spans
  ];
  for(const a of accepted)assert.equal(v(a).ok,true,a+' -> '+v(a).check);
- // Parser-level: every reading of an s' inside a quotation is checked.
- assert.deepEqual(singleQuoteScan("He said 'the prophets' words are lies'.").spans,['the prophets',"the prophets' words are lies"]);
- assert.deepEqual(singleQuoteScan("Deuteronomy 6:4 says, 'The LORD's word.'"),{spans:["The LORD's word."],ambiguous:false});
+ // Parser-level: every CONSISTENT reading of an s' inside a quotation is
+ // kept. Here closing at "prophets'" would leave "lies'." as a stray closer
+ // (an s' before punctuation cannot be a possessive), so the only consistent
+ // reading quotes the whole sentence, which the validator then refuses.
+ assert.deepEqual(singleQuoteScan("He said 'the prophets' words are lies'.").readings,[["the prophets' words are lies"]]);
+ assert.deepEqual(singleQuoteScan("Deuteronomy 6:4 says, 'The LORD's word.'"),{readings:[["The LORD's word."]],spans:["The LORD's word."],ambiguous:false});
  for(const t of ["'tis so","a ' b","said 'x","x' y"])assert.equal(singleQuoteScan(t).ambiguous,true,t);
- for(const t of ["Jesus' disciples","don't","the LORD’s house"])assert.deepEqual(singleQuoteScan(t),{spans:[],ambiguous:false},t);
+ for(const t of ["Jesus' disciples","don't","the LORD’s house"])assert.deepEqual(singleQuoteScan(t),{readings:[[]],spans:[],ambiguous:false},t);
+});
+// Codex #105 7388161206 finding 5: a valid KJV quotation ending in "s"
+// followed later by an ordinary possessive must pass; ambiguous wording that
+// could hide unsupported quoted text must still fail.
+test('Codex #105 F5: possessive after a valid KJV quotation ending in s; ambiguous possessives still fail closed',()=>{
+ const sel=liveCorpus().retrieve('What does the Shema say?',{audience:'adult'});
+ const v=answer=>validateTeachingAnswer({status:'answered',answer,standardIds:['OG.1.1.18']},{selected:sel});
+ const exact="Deuteronomy 6:4 says 'The LORD our God is', and Jesus' teaching reaffirms it.";
+ assert.deepEqual(singleQuoteScan(exact).readings,[['The LORD our God is']],'one consistent reading: the quotation closes at is\'');
+ assert.equal(v(exact).ok,true,'the exact Codex example -> '+v(exact).check);
+ const accepted=[
+  'Deuteronomy 6:4 says ‘The LORD our God is’, and Jesus’ teaching reaffirms it.',   // curly marks
+  "Deuteronomy 6:4 says 'The LORD our God is'. Jesus' teaching reaffirms it.",        // full stop after the quotation
+  "Deuteronomy 6:4 says 'Hear, O Israel: The LORD our God is one LORD', and the prophets' word agrees.",
+ ];
+ for(const a of accepted)assert.equal(v(a).ok,true,a+' -> '+v(a).check);
+ const refused=[
+  // A possessive-shaped s' inside the quotation: one reading quotes the fabricated tail.
+  "Deuteronomy 6:4 says 'The LORD our God is' God in three persons' words.",
+  "Deuteronomy 6:4 says 'The LORD our God is' and the apostles' teaching agrees.",
+  // An s' before punctuation outside a quotation cannot be a possessive.
+  "Deuteronomy 6:4 says 'The LORD our God is', three persons'.",
+  // A fabricated quotation after the possessive is still checked.
+  "Deuteronomy 6:4 says 'The LORD our God is', and Jesus' words 'God is three' agree.",
+  // Unterminated, nested, or a stray closer after the possessive.
+  "Deuteronomy 6:4 says 'The LORD our God is, and Jesus' teaching reaffirms it.",
+  "Deuteronomy 6:4 says 'The LORD our God is', and Jesus' teaching is three'.",
+ ];
+ for(const a of refused){const r=v(a);assert.equal(r.ok,false,a);assert.equal(r.check,'unsupported-quotation',a);}
+ // Possessives inside one quotation: inconsistent readings are pruned at the
+ // closing mark, leaving one reading that quotes it all; past 16 live
+ // readings the scan fails closed (no readings at all).
+ const few="He said '"+Array.from({length:5},()=>"the prophets' words").join(' ')+" are true'.";
+ assert.equal(singleQuoteScan(few).readings.length,1);assert.equal(v(few).ok,false);
+ const many="He said '"+Array.from({length:20},()=>"the prophets' words").join(' ')+" are true'.";
+ assert.equal(singleQuoteScan(many).ambiguous,true);assert.equal(v(many).check,'unsupported-quotation');
 });
 test('Codex #96 F1: delegated relay delivery redeems the single-use authorization (turn, expiry, text) before any text leaves',async()=>{
  let t=5_000;

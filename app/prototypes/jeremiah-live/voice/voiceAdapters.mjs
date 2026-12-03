@@ -19,6 +19,7 @@
 // transcripts, prompts, answers or keys.
 import {NARRATOR} from '../../../server/narrationHandler.mjs';
 import {TTS_VOICES,ADAPTER_MODELS} from './paidApproval.mjs';
+import {classifySpeechFailure} from './durableState.mjs';
 
 // The TTS VOICE is not here: it is server-configured (paidApproval.mjs
 // configuredVoice) and passed to createSpeaker explicitly. The models are
@@ -38,7 +39,7 @@ export function createTranscriber({apiKey,request,reserve,fetcher}){
   form.append('response_format','json');
   form.append('prompt',TRANSCRIBE_VOCABULARY);
   form.append('file',new Blob([audio],{type}),'turn.m4a');
-  const res=await request('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:bearer(apiKey),body:form},{service:'live-voice-transcribe',fetcher,reserve:()=>reserve('transcribe',{model:VOICE_MODELS.transcribe})});
+  const res=await request('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:bearer(apiKey),body:form},{service:'live-voice-transcribe',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('transcribe',{model:VOICE_MODELS.transcribe})});
   const data=await res.json();
   return typeof data?.text==='string'?data.text.replace(/\s+/g,' ').trim().slice(0,2000):'';
  };
@@ -88,7 +89,7 @@ export function createModerator({apiKey,request,reserve,fetcher}){
  need(apiKey,'missing_api_key');
  return async function moderate({text}){
   const body=JSON.stringify({model:VOICE_MODELS.moderation,input:text});
-  const res=await request('https://api.openai.com/v1/moderations',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-moderation',fetcher,reserve:()=>reserve('moderation',{model:VOICE_MODELS.moderation,body})});
+  const res=await request('https://api.openai.com/v1/moderations',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-moderation',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('moderation',{model:VOICE_MODELS.moderation,body})});
   const data=await res.json();
   // Malformed -> null -> the authorizer denies the turn.
   return mapModeration(Array.isArray(data?.results)?data.results[0]:null);
@@ -132,7 +133,7 @@ export function createTeacher({apiKey,model,request,reserve,fetcher}){
   const body=JSON.stringify({model,store:false,max_output_tokens:300,instructions:TEACHER_INSTRUCTIONS,
    input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
    text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:TEACHER_SCHEMA}}});
-  const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,reserve:()=>reserve('teacher',{model,body})});
+  const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
   const data=await res.json();
   let parsed;try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
   // Shape only; validation of content is the authorizer's job.
@@ -150,18 +151,44 @@ const isMp3=b=>b.length>3&&((b[0]===0x49&&b[1]===0x44&&b[2]===0x33)||(b[0]===0xf
 // client went away) stops reading. A provider rejection of the request (the
 // configured voice/model) is reported as tts_voice_rejected so the route can
 // stop TTS entirely instead of substituting another voice.
-export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900}){
+// Durable per-voice synthesis lock (Codex #105 7388161206 findings 2-4):
+// `speechLock.finish({nonce,outcome})` (durableState.finishSpeech bound to
+// Redis and the voice) runs as soon as the provider has answered, BEFORE any
+// audio is forwarded:
+//  - accepted: release;
+//  - a VERIFIED voice/model rejection (classifySpeechFailure): marker set and
+//    lock released atomically; reported as tts_voice_rejected;
+//  - any other failure: release, original error;
+//  - unclassifiable 4xx: the lock is KEPT (owner recovery), reported as
+//    voice_outcome_unconfirmed;
+//  - a finish write that cannot be confirmed: reported as
+//    voice_rejection_unpersisted / voice_lock_unpersisted; the lock stays
+//    held, so every instance refuses synthesis.
+export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900,speechLock,newNonce}){
  need(apiKey,'missing_api_key');
  if(!TTS_VOICES.includes(voice))throw Object.assign(new Error('voice_not_allowed'),{status:503,code:'voice_not_allowed'});
+ if(typeof speechLock?.finish!=='function'||typeof newNonce!=='function')throw Object.assign(new Error('speech_lock_missing'),{status:503,code:'speech_lock_missing'});
  return async function speak({text,onFirstBytes=()=>{},onChunk=null}){
   if(typeof text!=='string'||!text||text.length>maxChars)throw Object.assign(new Error('tts_text'),{code:'tts_text'});
   const body=JSON.stringify({model:VOICE_MODELS.tts,voice,input:text,instructions:NARRATOR.instructions,speed:NARRATOR.speed,response_format:'mp3'});
+  const nonce=newNonce();
+  // `held` is set by the ledger once the atomic reservation has taken this
+  // request's lock. If that reply was lost, held stays false and the lock
+  // (if it was taken) stays held: owner recovery, fail closed.
+  let held=false;
   let res;
-  try{res=await request('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-tts',fetcher,reserve:()=>reserve('tts',{model:VOICE_MODELS.tts,body})});}
+  try{res=await request('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-tts',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('tts',{model:VOICE_MODELS.tts,body,speech:{voice,nonce,onLocked:()=>{held=true;}}})});}
   catch(e){
-   if(e?.name==='OpenAIServiceError'&&['request_rejected','model_unavailable'].includes(e.code))throw Object.assign(new Error('tts_voice_rejected'),{code:'tts_voice_rejected'});
+   // Only an HTTP answer from the provider can classify; our own gates,
+   // network errors and timeouts are plain failures (released).
+   const outcome=e?.name==='OpenAIServiceError'?classifySpeechFailure(e.provider||null):'failed';
+   if(!held)throw e;                                // refused before our lock was taken: nothing to finish
+   await speechLock.finish({nonce,outcome});        // throws when unconfirmed/unpersisted
+   if(outcome==='rejected')throw Object.assign(new Error('tts_voice_rejected'),{code:'tts_voice_rejected'});
    throw e;
   }
+  // Confirm before forwarding a single byte; on failure drop the body unread.
+  try{await speechLock.finish({nonce,outcome:'accepted'});}catch(e){res.body?.cancel?.().catch?.(()=>{});throw e;}
   const chunks=[];let bytes=0,verified=false,pending=[];
   const forward=buf=>{
    if(!onChunk)return true;

@@ -37,11 +37,11 @@ import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing}
 import {VOICE_MODELS,createTranscriber,createModerator,createTeacher,createSpeaker} from './voiceAdapters.mjs';
 import {createVoicePipeline} from './voicePipeline.mjs';
 import {sealSession,openSession,newSessionId} from './sessionToken.mjs';
-import {createSessionProgress,readVoiceRejected,writeVoiceRejected} from './durableState.mjs';
+import {createSessionProgress,readVoiceRejected,reserveSpeech,finishSpeech,newSpeechNonce,speechLockState} from './durableState.mjs';
 
 const log=fields=>console.info(JSON.stringify({event:'live_voice',...fields}));
 const reasonOf=e=>{
- if(['trial_ceiling','voice_not_allowed','tts_voice_rejected','voice_rejection_unverified','approval_expired','model_not_approved','pricing_not_configured','ledger_misconfigured','missing_api_key','missing_teacher_model','tts_invalid','tts_text','teacher_malformed','blocked'].includes(e?.code))return e.code;
+ if(['trial_ceiling','voice_not_allowed','tts_voice_rejected','voice_rejection_unverified','voice_synthesis_busy','voice_lock_unconfirmed','voice_outcome_unconfirmed','voice_rejection_unpersisted','voice_lock_unpersisted','speech_lock_missing','approval_expired','model_not_approved','pricing_not_configured','ledger_misconfigured','missing_api_key','missing_teacher_model','tts_invalid','tts_text','teacher_malformed','blocked'].includes(e?.code))return e.code;
  if(e?.status===429)return 'budget_limit';
  if(e?.name==='OpenAIServiceError'&&/^[a-z_]{1,40}$/.test(String(e.code)))return 'provider_'+e.code;
  if(/^redis_[a-z0-9_]{1,30}$/.test(e?.code||''))return e.code;
@@ -77,48 +77,56 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  // Set when the provider rejects the configured voice: stops all TTS on this
  // instance until redeploy (no substitution, no repeated paid attempts).
  let voiceRejected=false;
+ // Set when this instance could not CONFIRM a speech outcome (the durable
+ // lock is then still held for every instance; the owner recovers it).
+ let speechHalted=null;
  const voice=configuredVoice(env).voice;
  // `context` is minted per request, only after the owner check, from server
  // configuration alone (previewContext.mjs). Request data never feeds it.
  function build(context){
-  // Before EVERY TTS attempt (retries included) the DURABLE voice-rejection
-  // marker is read from Redis, so a rejection seen by any instance stops all
-  // of them (Codex #99 finding 2). Unknown (Redis unreachable) fails closed.
-  // It runs as the ledger's preSend gate: after both reservations, and before
-  // the ledger's final synchronous expiry check (Codex #104 finding 1).
+  // The DURABLE voice-rejection marker and the per-voice synthesis lock are
+  // checked by the ledger's atomic speech reservation BEFORE any charge, on
+  // every TTS attempt and every instance (Codex #105 7388161206 findings 2
+  // and 4; Redis unreachable fails closed). This preSend gate only adds the
+  // instance's own stop flags.
   const voiceGate=async stage=>{
    if(stage!=='tts')return;
-   const m=voiceRejected?'rejected':await readVoiceRejected(evalFn,voice);
-   if(m==='rejected'){voiceRejected=true;throw Object.assign(new Error('tts_voice_rejected'),{status:503,code:'tts_voice_rejected'});}
-   if(m!=='clear')throw Object.assign(new Error('voice_rejection_unverified'),{status:503,code:'voice_rejection_unverified'});
+   if(voiceRejected)throw Object.assign(new Error('tts_voice_rejected'),{status:503,code:'tts_voice_rejected'});
+   if(speechHalted)throw Object.assign(new Error(speechHalted),{status:503,code:speechHalted});
   };
-  const reserve=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now,preSend:voiceGate});
+  const reserve=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now,preSend:voiceGate,speechReserve:args=>reserveSpeech(evalFn,args)});
   const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher};
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   return createVoicePipeline({corpus,review,acceptance,context,clock,scriptAudio,
    transcribe:lazy(()=>createTranscriber(base)),
    moderate:lazy(()=>createModerator(base)),
    generate:lazy(()=>createTeacher({...base,model:env.JEREMIAH_OPENAI_MODEL_FAST})),
-   speak:lazy(()=>createSpeaker({...base,voice,maxChars:VOICE_BOUNDS.ttsMaxChars})),
+   speak:lazy(()=>createSpeaker({...base,voice,maxChars:VOICE_BOUNDS.ttsMaxChars,newNonce:newSpeechNonce,
+    speechLock:{finish:({nonce,outcome})=>finishSpeech(evalFn,{voice,nonce,outcome})}})),
   });
  }
  const payload=(r,token,{withAudio=true}={})=>({ok:true,sessionToken:token,turnId:r.turnId,decision:r.decision,captions:r.captions,
   audio:withAudio&&r.audio?{type:'audio/mpeg',base64:r.audio.toString('base64')}:null,
   speechSource:r.speechSource,scriptId:r.scriptId,sources:r.sources,trace:r.trace,heard:r.heard,timing:r.timing});
 
- // The rejection is also recorded in Redis so every instance stops, not
- // just this one. Only the voice name is stored. It is READ before readiness
- // on every request and before every TTS attempt (see build above).
+ // The rejection marker is written by the speaker's atomic finish (marker +
+ // lock release in one step). Readiness reads the marker AND the lock on
+ // every request: an unconfirmed lock blocks every instance until the owner
+ // recovers it (VOICE_PREVIEW.md).
  async function voiceRejectionState(){
   if(voiceRejected)return 'rejected';
   const m=await readVoiceRejected(evalFn,voice);
-  if(m==='rejected')voiceRejected=true;
-  return m;
+  if(m==='rejected'){voiceRejected=true;return m;}
+  if(m!=='clear')return m;
+  if(speechHalted)return 'halted';
+  const l=(await speechLockState(evalFn,voice,{now:now()})).state;
+  return l==='unconfirmed'?'lock-unconfirmed':l==='unknown'?'unknown':'clear';
  }
+ const HALT=new Set(['voice_outcome_unconfirmed','voice_rejection_unpersisted','voice_lock_unpersisted','voice_lock_unconfirmed']);
  async function afterSpeech(r){
-  if(r?.timing?.ttsError!=='tts_voice_rejected')return;
-  voiceRejected=true;log({action:'voice',status:503,reason:'tts_voice_rejected'});
-  try{await writeVoiceRejected(evalFn,voice);}catch{/* instance flag still holds */}
+  const e=r?.timing?.ttsError;
+  if(e==='tts_voice_rejected'){voiceRejected=true;log({action:'voice',status:503,reason:e});return;}
+  if(HALT.has(e)){speechHalted=e;log({action:'voice',status:503,reason:e});}
  }
  const progress=createSessionProgress({evalFn});
  // NDJSON writer. begin() is only ever called from the speech sink, after
@@ -151,13 +159,15 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   const context=trustedPreviewContext({env,ownerVerified:true});
   const pipeline=build(context);
   const rejection=await voiceRejectionState();
-  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...ttsRetirementBlockers(paidApproval,now()),...(rejection==='rejected'?['voice-rejected']:rejection==='unknown'?['voice-rejection-unverified']:[])];
+  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...ttsRetirementBlockers(paidApproval,now()),...(rejection==='rejected'?['voice-rejected']:rejection==='unknown'?['voice-rejection-unverified']:rejection==='lock-unconfirmed'?['voice-lock-unconfirmed']:rejection==='halted'?[speechHalted.replace(/_/g,'-')]:[])];
   if(req.method==='GET'&&action==='status'){
    let ledger=null;try{ledger=await ledgerSnapshot(evalFn);}catch(e){blockers.push(reasonOf(e));}
+   // Owner-only: the exact lock value is what ownerRecoverSpeechLock needs.
+   const speechLock=await speechLockState(evalFn,voice,{now:now()});
    sendJson(res,200,{ok:true,available:blockers.length===0,blockers,ledger,caps:{usd:g.caps.cents/100,attempts:g.caps.attempts},
     models:{transcribe:VOICE_MODELS.transcribe,moderation:VOICE_MODELS.moderation,teacher:env.JEREMIAH_OPENAI_MODEL_FAST||null,tts:VOICE_MODELS.tts,voice,voiceVerified:paidApproval?.voiceVerified===true},
     approval:{approved:paidApproval?.approved===true,expiresAt:paidApproval?.expiresAt||null,capUsd:(paidApproval?.capCents||0)/100},
-    streaming:true,
+    streaming:true,speechLock,
     limits:{maxRecordingMs:VOICE_BOUNDS.maxRecordingMs}});
    return;
   }
