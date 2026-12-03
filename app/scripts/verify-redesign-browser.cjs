@@ -36,14 +36,19 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
   // Home: identity header with flame, one focus card, one lesson CTA, jump links.
   {const {ctx,page,log}=await open(preview,viewport);
    await page.goto(preview+'/#home');await page.getByRole('heading',{name:/Know the Word/}).waitFor();
-   assert.equal(await page.locator('.hv-hero .hv-flame img[src="/brand/jeremiah-flame.png"]').count(),1,'original flame');
+   assert.equal(await page.locator('.hv-hero .brand-logo img[src="/brand/jeremiah-flame.png"]').count(),1,'original flame');
    assert.equal(await page.getByRole('button',{name:/^(Start|Resume|Review) lesson/}).count(),1,'one lesson CTA');
    assert.equal(await page.locator('.hv-focus blockquote').count(),1);
    assert.equal(await page.locator('.hv-jump').count(),4);
-   assert.equal(await page.locator('.hv-rail').first().isVisible(),desktop,'reference columns on desktop only');
+   assert.equal(await page.locator('.hv-rail').count(),0,'no competing Scripture rails');
+   assert.equal(await page.locator('.hv-hero img[src="/brand/jeremiah-flame.png"]').count(),1,'one brand flame');
+   const hero=await page.locator('.hv-hero').boundingBox(), focus=await page.locator('.hv-focus').boundingBox(), next=await page.locator('.hv-focus-next').boundingBox(), scripture=await page.locator('.hv-focus-scripture').boundingBox();
+   assert.ok(focus.y>=hero.y+hero.height,'no hero/card overlap');
+   assert.ok(scripture.y>=next.y+next.height-1,'learning action precedes Scripture in a single column');
+   if(await page.locator('.hv-meter span').count())assert.equal(await page.locator('.hv-meter span').evaluate(e=>parseFloat(e.style.width)===0?e.getBoundingClientRect().width:0),0,'zero progress renders without a false fill');
    assert.ok(await overflow(page)<=1);assert.deepEqual(log.errors,[]);
    await page.getByRole('button',{name:/Open the Bible/}).click();assert.ok(page.url().endsWith('#bibleSupport'));
-   ok(`${vp}: Home identity header, focus card, single CTA, jump links${desktop?', reference columns':''}`);
+   ok(`${vp}: Home identity header, focus card, single CTA, jump links, single composition`);
    await ctx.close();}
 
   // Ask: flame presence, prompt cards, pinned composer, Talk entry (preview), drawer (desktop).
@@ -89,8 +94,9 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
   // Practice landing: header status from the real ledger, modules, disclosure; active session unaffected.
   {const {ctx,page,log}=await open(preview,viewport);
    await page.goto(preview+'/#practice');await page.locator('.pwj-landing').waitFor();
-   assert.match(await page.locator('.pwj-land-status').innerText(),/Blind Test · Locked[\s\S]*0 mastered · 0 in progress/);
-   assert.equal(await page.locator('.pwj-land-flame img[src="/brand/jeremiah-flame.png"]').count(),1);
+   assert.match(await page.locator('.pwj-blind').innerText(),/Blind Test[\s\S]*Locked[\s\S]*0 mastered · 0 in progress/);
+   assert.equal(await page.locator('.pwj-land-status').count(),0,'no redundant locked status in header');
+   assert.equal(await page.locator('.pwj-head img[src="/brand/jeremiah-flame.png"]').count(),1);
    assert.equal(await page.locator('.pwj-howto-card').evaluate(d=>d.open),false,'instructions collapsed');
    assert.ok(await page.locator('.pwj-topic').count()>=6);
    const cols=await page.locator('.pwj-home').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);
