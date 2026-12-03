@@ -2,7 +2,8 @@
 // Trusted script: fetched at the workflow commit and blob-verified.
 // Runs in the review job, which holds GEMINI_API_KEY and no GitHub token.
 //
-//   node gemini-images.mjs <shotsDir>   (reads context.txt from cwd)
+//   node gemini-images.mjs <shotsDir>   (reads context.txt from cwd; SHOTS_BATCH
+//   selects practice (default) or app-1..app-3)
 //
 // Sends context.txt plus the captured PNGs as inline_data image parts to the
 // Gemini generateContent REST API. No tools are declared, so the model can
@@ -13,15 +14,14 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { MAX_BYTES, SHA_RE, VIEWS } from './gemini-capture.mjs';
+import { MAX_BYTES, SHA_RE, VIEWS, APP_VIEWS, BATCH_RE, MAX_BATCH_IMAGES, viewsForBatch } from './gemini-capture.mjs';
 
-export const MAX_IMAGES = VIEWS.length;
+export const MAX_IMAGES = Math.max(VIEWS.length, MAX_BATCH_IMAGES);
 export const MAX_TOTAL_BYTES = 12 * 1024 * 1024;
 export const MAX_CONTEXT = 70000;
 export const DEFAULT_MODEL = 'gemini-2.5-flash';
 const MODEL_RE = /^gemini-[0-9a-z.-]{1,60}$/;
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const ALLOWED = new Map(VIEWS.map((v) => [v.name, v]));
 
 export function pickModel(value) {
   const m = String(value ?? '').trim() || DEFAULT_MODEL;
@@ -32,10 +32,20 @@ export function pickModel(value) {
 // Validate manifest + files. Only allow-listed view names, only real PNGs,
 // bounded count and size. Labels come from our own VIEWS table, never from
 // manifest free text, so the captured app can't inject prompt text.
-export function loadShots(dir, expectedSha, readFile = readFileSync, sizeOf = (p) => statSync(p).size) {
+//
+// App batches: only the batch's own views; a view whose status is not 'ok'
+// (unavailable, blank, gate, section-missing) is never sent as an image, but
+// is listed by name and status in `missing` so the reviewer is told plainly.
+export function loadShots(dir, expectedSha, readFile = readFileSync, sizeOf = (p) => statSync(p).size, batch = 'practice') {
   if (!SHA_RE.test(expectedSha ?? '')) throw new Error('expected sha missing or malformed');
+  if (!BATCH_RE.test(batch ?? '')) throw new Error('unknown screenshot batch');
+  const app = batch !== 'practice';
+  const ALLOWED = new Map(viewsForBatch(batch).map((v) => [v.name, v]));
+  const STATUS = new Set(['ok', 'unavailable', 'blank', 'gate', 'section-missing']);
+  const missing = [];
   const manifest = JSON.parse(readFile(join(dir, 'manifest.json'), 'utf8'));
   if (manifest?.sha !== expectedSha) throw new Error('manifest sha does not match the requested sha');
+  if (app && (manifest.mode !== 'app' || manifest.batch !== batch)) throw new Error('manifest batch does not match the requested batch');
   if (!Array.isArray(manifest.shots)) throw new Error('manifest has no shots');
   const out = [];
   const seen = new Set();
@@ -44,6 +54,10 @@ export function loadShots(dir, expectedSha, readFile = readFileSync, sizeOf = (p
     const view = ALLOWED.get(s?.name);
     if (!view || seen.has(view.name)) continue;
     seen.add(view.name);
+    if (app) {
+      const status = STATUS.has(s.status) ? s.status : 'unavailable';
+      if (status !== 'ok' || s.reached !== true) { missing.push({ name: view.name, status, view }); continue; }
+    }
     const path = join(dir, `${view.name}.png`);
     const size = sizeOf(path);
     if (size > MAX_BYTES || total + size > MAX_TOTAL_BYTES) continue;
@@ -54,18 +68,39 @@ export function loadShots(dir, expectedSha, readFile = readFileSync, sizeOf = (p
       name: view.name, state: view.state, scheme: view.scheme,
       viewport: `${view.width}x${view.height}`, reached: s.reached === true,
       clipped: s.clipped === true, data,
+      ...(app ? { route: `#${view.hash}`, title: view.title, status: 'ok' } : {}),
     });
-    if (out.length >= MAX_IMAGES) break;
+    if (out.length >= (app ? MAX_BATCH_IMAGES : VIEWS.length)) break;
+  }
+  if (app) {
+    // Anything in the batch absent from the manifest is reported, not invented.
+    for (const v of ALLOWED.values()) {
+      if (!seen.has(v.name)) missing.push({ name: v.name, status: 'not-captured', view: v });
+    }
   }
   if (!out.length) throw new Error('no valid screenshots');
+  if (app) out.missing = missing;
   return out;
 }
 
-export const label = (sha, s, i) =>
+export const label = (sha, s, i) => (s.route ? appLabel(sha, s, i) :
   `Screenshot ${i + 1}: ${s.name} — commit ${sha.slice(0, 12)}, route #practice, ` +
   `viewport ${s.viewport}, ${s.scheme} scheme, intended state "${s.state}"` +
   (s.state === 'landing' && !s.reached ? ' (WARNING: consent gate could not be passed; shows the gate instead)' : '') +
-  (s.clipped ? ' (page taller than 3000px; bottom clipped)' : '') + '.';
+  (s.clipped ? ' (page taller than 3000px; bottom clipped)' : '') + '.');
+
+// Labels come only from the trusted APP_VIEWS table, never from the manifest.
+function appLabel(sha, s, i) {
+  return `Screenshot ${i + 1}: ${s.name} — commit ${sha.slice(0, 12)}, route ${s.route} (${s.title}), ` +
+    `viewport ${s.viewport}, ${s.scheme} scheme, fresh synthetic storage; external media blocked, so ` +
+    'embedded video/photos may appear empty' + (s.clipped ? '; taller than 3000px, bottom clipped' : '') + '.';
+}
+
+export function missingText(missing = []) {
+  if (!missing.length) return '';
+  return 'These views in this batch are NOT shown (no image exists; do not describe them): ' +
+    missing.map((m) => `${m.name} (${m.view?.hash ? `#${m.view.hash}` : 'route'}: ${m.status})`).join('; ') + '.';
+}
 
 export function systemText(targetId) {
   return [
@@ -88,6 +123,8 @@ export function systemText(targetId) {
 export function buildRequest({ context, shots, sha, targetId }) {
   const parts = [{ text: `CONTEXT START\n${String(context).slice(0, MAX_CONTEXT)}\nCONTEXT END` }];
   parts.push({ text: `The following ${shots.length} images are actual screenshots of commit ${sha}.` });
+  const gap = missingText(shots.missing);
+  if (gap) parts.push({ text: gap });
   shots.forEach((s, i) => {
     parts.push({ text: label(sha, s, i) });
     parts.push({ inline_data: { mime_type: 'image/png', data: s.data.toString('base64') } });
@@ -116,7 +153,9 @@ export async function callGemini({ apiKey, model, request, fetchImpl = fetch }) 
 }
 
 export function viewsLine(sha, shots) {
-  return `${sha} ` + shots.map((s) => `${s.name}${s.state === 'landing' && !s.reached ? '(gate)' : ''}`).join(',');
+  const sent = shots.map((s) => `${s.name}${s.state === 'landing' && !s.reached && !s.route ? '(gate)' : ''}`);
+  const gaps = (shots.missing ?? []).map((m) => `${m.name}(unavailable)`);
+  return `${sha} ` + [...sent, ...gaps].join(',');
 }
 
 async function main() {
@@ -124,7 +163,8 @@ async function main() {
   if (!dir) { console.error('usage: gemini-images.mjs <shotsDir>'); process.exit(2); }
   const { SHOTS_SHA: sha, TARGET_ID: targetId } = process.env;
   if (!/^[1-9][0-9]{0,19}$/.test(targetId ?? '')) throw new Error('TARGET_ID missing');
-  const shots = loadShots(dir, sha);
+  const batch = process.env.SHOTS_BATCH || 'practice';
+  const shots = loadShots(dir, sha, readFileSync, (p) => statSync(p).size, batch);
   const request = buildRequest({ context: readFileSync('context.txt', 'utf8'), shots, sha, targetId });
   const text = await callGemini({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL, request });
   writeFileSync('summary.md', text);
