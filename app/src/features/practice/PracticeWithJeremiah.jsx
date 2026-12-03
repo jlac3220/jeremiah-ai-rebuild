@@ -471,7 +471,10 @@ export default function PracticeWithJeremiah(){
    <p className="pwj-sub">Any book, chapter and verses of the KJV.</p>
   </div>
 
-  <p className="pwj-note">Keep this screen on and the page open. Jeremiah speaks first, then listens. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
+  <details className="pwj-note" style={{textAlign: 'left'}}>
+   <summary style={{cursor: 'pointer', minHeight: 44, padding: '12px 0', fontWeight: 600}}>How to practice</summary>
+   <p style={{margin: '0 0 12px'}}>Keep this screen on and the page open. Jeremiah speaks first, then listens. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
+  </details>
   {view&&check}
   <footer className="pwj-foot">
    <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
