@@ -516,6 +516,7 @@ function BlindTestCard({ledger,onStart}){
    <h2 id="pwj-blind-title">Blind Test</h2>
    <span className="pwj-blind-status" data-unlocked={mastered.length>0}>{mastered.length?'Unlocked':'Locked'}</span>
   </div>
+  <p className="pwj-sub pwj-blind-count">{mastered.length} mastered · {building} in progress</p>
   {mastered.length?<>
    <p className="pwj-sub">{n} {n===1?'passage':'passages'} at random from your {mastered.length} mastered. You see only the reference: no reading, no hints.{review?` ${review} marked for review.`:''}</p>
    <div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onStart}>Start Blind Test</button></div>
