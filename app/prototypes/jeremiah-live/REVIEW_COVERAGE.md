@@ -36,7 +36,7 @@ Each slice is reviewed alone, so these checks need code from more than one PR:
 - **Fail closed end to end.** With the shipped records (`SCRIPT_REVIEW` provisional, `VOICE_SAFETY_ACCEPTANCE` false, `VOICE_PAID_APPROVAL` not approved), no route reaches a provider. This covers `voiceRouteHandler`, `voicePipeline`, `liveSafety` and the broker.
 - **Script approval scope.** The approval counts only inside a trusted owner, adult, US context minted from server config after the owner check (`safety/previewContext.mjs`). No request data feeds the locale.
 - **Only authorized text is spoken.** Every audio byte comes from text the turn authorizer approved, or from a fixed script, through `speechChannel`. Captions equal the spoken text.
-- **Owner only.** There is no password-free path. A non-owner gets 403 before any context, pipeline or reservation exists.
+- **Owner only.** The only password-free path is the server-verified owner passkey (`server/ownerPasskey.mjs`). A non-owner gets 403 before any context, pipeline or reservation exists.
 - **One $3 ledger.** The voice preview and the #97 benchmark share one cumulative ledger. Every paid attempt reserves an upper bound before the call.
 - **KJV and doctrine.** The corpus publishes only `OG.1.1.18` (the Shema) for adults at a pinned source hash. Scripture text is KJV and is checked verbatim. Teaching stays within the approved standards: Apostolic Oneness and continuity from the Old Testament to the New.
 - **No production effect.** The preview gate never opens on production, on `pilot.jeremiah.app` or with `PILOT_RELEASE_APPROVED=true`.

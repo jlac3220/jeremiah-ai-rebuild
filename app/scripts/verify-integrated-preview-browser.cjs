@@ -100,16 +100,16 @@ const VIEWPORTS=[['390px',{width:390,height:844}],['desktop',{width:1280,height:
   {const {ctx,page,log}=await open(preview,viewport,{[CONSENT]:consent,'jeremiah.lesson.narration.enabled':'false'});
    await page.goto(preview+'/#home');await page.locator('.app-nav').waitFor();
    const tabs=await page.locator('.app-nav button span').allInnerTexts();
-   assert.deepEqual(tabs.slice(0,3),['Home','Classroom','Practice']);
+   assert.deepEqual(tabs,['Home','Lessons','Practice','Ask Jeremiah','Bible']);
    assert.ok(await overflow(page)<=1);
    assert.equal(await page.locator('.app-shell .brand-flame img[src="/brand/jeremiah-flame.png"]').count()>0,true,'original flame on Home');
    await page.locator('.app-nav button',{hasText:'Practice'}).click();
    await page.getByText('Blind Test',{exact:true}).waitFor();
-   await page.locator('[data-preview-switch] a',{hasText:'Classroom'}).click();
-   await page.locator('.app-nav button[aria-current]',{hasText:'Classroom'}).waitFor();
+   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Lessons',exact:true}).click();
+   await page.locator('.app-nav button[aria-current]',{hasText:'Lessons'}).waitFor();
    await page.locator('.app-nav button',{hasText:'Practice'}).click();
    await page.getByText('Blind Test',{exact:true}).waitFor();
-   await page.locator('[data-preview-switch] a',{hasText:'Home'}).click();
+   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Home',exact:true}).click();
    await page.locator('.app-nav button[aria-current]',{hasText:'Home'}).waitFor();
    ok(`${vpName}: Home -> Practice -> Classroom -> Practice -> Home through the nav`);
    await page.goto(preview+'/?classroomTest=1#lesson');await page.reload();await page.locator('.ogp-page').waitFor();
@@ -124,7 +124,6 @@ const VIEWPORTS=[['390px',{width:390,height:844}],['desktop',{width:1280,height:
    await page.goto(production+'/#practice');await page.locator('.app-nav').waitFor();
    assert.equal(await page.locator('.pwj').count(),0);
    assert.equal(await page.locator('.app-nav button',{hasText:'Practice'}).count(),0);
-   assert.equal(await page.locator('[data-preview-switch]').count(),0);
    await page.goto(production+'/#live-voice');await page.reload();await page.locator('.app-nav').waitFor();
    assert.deepEqual(log.errors,[]);assert.deepEqual(log.live,[]);
    ok(`${vpName}: production build has no Practice tab/route and no Live screen`);
@@ -134,7 +133,6 @@ const VIEWPORTS=[['390px',{width:390,height:844}],['desktop',{width:1280,height:
   if(pilot){const {ctx,page,log}=await open(pilot,viewport,{[CONSENT]:consent});
    await page.goto(pilot+'/#practice');await page.waitForTimeout(1500);
    assert.equal(await page.locator('.pwj').count(),0);
-   assert.equal(await page.locator('[data-preview-switch]').count(),0);
    assert.equal(await page.locator('.app-nav button',{hasText:'Practice'}).count(),0);
    assert.deepEqual(log.errors,[]);
    ok(`${vpName}: standalone pilot build never shows Practice or preview navigation`);

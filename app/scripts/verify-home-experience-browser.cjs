@@ -13,9 +13,9 @@ const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
    await p.goto(base+'/#home');
    await p.getByRole('heading',{name:/Know the Word/}).waitFor();
    assert.equal(await p.getByRole('button',{name:/^(Start|Resume|Review) lesson/}).count(),1,'Only one direct lesson CTA');
-   assert.equal(await p.getByRole('navigation',{name:'Main navigation'}).getByRole('button').count(),7,'Seven distinct nav destinations (Practice added in #113)');
+   assert.deepEqual(await p.getByRole('navigation',{name:'Main navigation'}).getByRole('button').allTextContents(), ['Home','Lessons','Practice','Ask Jeremiah','Bible']);
    const labels=await p.getByRole('navigation',{name:'Main navigation'}).locator('button svg').count();
-   assert.equal(labels,7,'All seven nav icons use the same vector treatment');
+   assert.equal(labels,5,'All five nav icons use the same vector treatment');
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width,'Home horizontal overflow at '+width);
    assert.equal(await p.locator('.hv-rail').count(),0,'No competing rails');
    const hero=await p.locator('.hv-hero').boundingBox(),focus=await p.locator('.hv-focus').boundingBox();
@@ -29,11 +29,14 @@ const base=process.env.JEREMIAH_REVIEW_URL||'http://127.0.0.1:4184';
    await p.getByRole('button',{name:/Your learning journey/}).click();
    assert.ok(p.url().endsWith('#progress'),'Progress opens independently');
    await p.goto(base+'/#home');
+   await p.getByRole('button',{name:'Open profile'}).click();
+   assert.ok(p.url().endsWith('#profile'),'Profile opens from Home');
+   await p.goto(base+'/#home');
    await p.getByRole('button',{name:/Read in context/}).click();
    assert.ok(p.url().endsWith('#bibleSupport'),'Today’s passage opens the Bible');
    assert.deepEqual(errors,[],'No runtime errors');
    await p.close();
   }
-  console.log('PASS home experience: independent routes, daily Scripture, one lesson CTA, seven simple icons, 320/390/768/1440 widths');
+  console.log('PASS home experience: independent routes, daily Scripture, one lesson CTA, five simple icons, 320/390/768/1440 widths');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

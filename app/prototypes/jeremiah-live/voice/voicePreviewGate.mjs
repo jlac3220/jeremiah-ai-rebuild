@@ -24,7 +24,8 @@ export function voicePreviewGate(env={},req=null){
  return Object.freeze({enabled:reasons.length===0,reasons:Object.freeze(reasons),caps});
 }
 
-// There is deliberately NO password-free owner path. Owner decision (#81
-// 7384207221): "no password-free access unless independently verified owner
-// authentication". Owner access is Basic owner credentials or the owner
-// `verify` session only (server/liveVoiceHandler.mjs).
+// Owner access: Basic owner credentials, the owner `verify` session, or the
+// password-free owner PASSKEY (server/ownerPasskey.mjs, #81 7391842487 after
+// the owner's correction 7391641551). The passkey is a server-verified,
+// owner-specific proof on top of Vercel deployment protection, never
+// protection alone, and it exists only where this gate is enabled.

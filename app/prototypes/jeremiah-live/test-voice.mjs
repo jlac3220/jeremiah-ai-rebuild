@@ -168,10 +168,11 @@ test('gate: off by default, production, wrong branch, pilot host and no budget a
  for(const action of ['status','open','turn'])assert.equal((await r.call({action,method:action==='status'?'GET':'POST'})).status,404);
  assert.equal(r.prov.calls.length,0);
 });
-test('owner access: there is no password-free path (owner #81 7384207221)',()=>{
- assert.equal('voicePreviewOwner' in gateModule,false,'password-free helper removed');
+test('owner access: no unverified path; password-free only via the server-verified owner passkey (#81 7384207221, 7391641551)',()=>{
+ assert.equal('voicePreviewOwner' in gateModule,false,'deployment-protection-only helper stays removed');
  const comp=fs.readFileSync(new URL('../../server/liveVoiceHandler.mjs',import.meta.url),'utf8');
- assert.ok(/const isOwner=req=>ownerOnly\(req\);/.test(comp),'owner = Basic owner credentials or owner verify session only');
+ assert.ok(/const isOwner=req=>ownerOnly\(req\)\|\|passkeyVerified\.has\(req\);/.test(comp),'owner = Basic owner credentials, owner verify session, or a passkey session verified server-side on this request');
+ assert.ok(/if\(pk\.owner\)passkeyVerified\.add\(req\);/.test(comp),'only a server-side passkey verification marks the request');
  assert.ok(!/trustedOwner|NO_LOGIN/.test(comp));
 });
 test('route: non-owner gets 403 and nothing runs',async()=>{

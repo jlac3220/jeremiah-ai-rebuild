@@ -48,13 +48,13 @@ for i=1,n do if tonumber(redis.call('GET',KEYS[i]) or '0')+tonumber(ARGV[(i-1)*3
 for i=1,n do local v=redis.call('INCRBY',KEYS[i],ARGV[(i-1)*3+3]);if v==tonumber(ARGV[(i-1)*3+3]) then redis.call('EXPIRE',KEYS[i],ARGV[(i-1)*3+2]) end end
 return 0`;
 const positive=(name,fallback,max)=>{const value=process.env[name];if(value===undefined||value==='')return fallback;const n=Number(value);if(!Number.isSafeInteger(n)||n<=0)throw Object.assign(new Error('Usage limits are not configured correctly'),{code:'limits_config'});return Math.min(n,max);};
-function identity(req){
+function identity(req,secret=process.env.PILOT_SESSION_SECRET){
  const address=process.env.VERCEL==='1'?req.headers?.['x-vercel-forwarded-for']:req.socket?.remoteAddress;
- return createHmac('sha256',process.env.PILOT_SESSION_SECRET).update(new Date().toISOString().slice(0,10)+':'+(address||'unknown')).digest('hex');
+ return createHmac('sha256',secret).update(new Date().toISOString().slice(0,10)+':'+(address||'unknown')).digest('hex');
 }
-async function reserveLimits(service,req,s,paid=false,cost=0){
+async function reserveLimits(service,req,s,paid=false,cost=0,secret){
  const now=Date.now(),day=new Date(now).toISOString().slice(0,10),month=day.slice(0,7),prefix='{jeremiah-pilot-v1}:';
- const keys=paid?[prefix+'paid:day:'+day,prefix+'paid:month:'+month]:[prefix+service+':ip:'+identity(req)+':'+Math.floor(now/600000),prefix+service+':session:'+s.id+':'+Math.floor(now/3600000)];
+ const keys=paid?[prefix+'paid:day:'+day,prefix+'paid:month:'+month]:[prefix+service+':ip:'+identity(req,secret||process.env.PILOT_SESSION_SECRET)+':'+Math.floor(now/600000),prefix+service+':session:'+s.id+':'+Math.floor(now/3600000)];
  const args=paid?[positive('PILOT_MAX_DAILY_PROVIDER_CALLS',100,500),172800,1,positive('PILOT_MAX_MONTHLY_PROVIDER_CALLS',1000,5000),2_764_800,1]:[service==='access'?5:service==='transcribe'?60:30,660,1,service==='narration'?80:service==='transcribe'?60:service==='feedback'?10:30,3660,1];
  if(!paid){keys.push(prefix+service+':requests:day:'+day,prefix+service+':requests:month:'+month);args.push(positive('PILOT_MAX_DAILY_SERVICE_REQUESTS',1000,5000),172800,1,positive('PILOT_MAX_MONTHLY_SERVICE_REQUESTS',10000,50000),2_764_800,1);}
  if(paid){keys.push(prefix+'spend:day:'+day,prefix+'spend:month:'+month);args.push(positive('PILOT_DAILY_BUDGET_CENTS',300,1000)*10000,172800,cost,positive('PILOT_MONTHLY_BUDGET_CENTS',1000,1000)*10000,2_764_800,cost);}
@@ -78,7 +78,7 @@ export const providerContextActive=()=>Boolean(context.getStore());
 export function remainingProviderTime(){return Math.max(0,Math.min(20_000,(context.getStore()?.deadline||Date.now()+20_000)-Date.now()));}
 // costMicros: a caller that prices its own request (audio transcription is
 // billed per minute, not per JSON token) passes a verified upper bound.
-export async function reserveProviderCall({body,costMicros}={}){const current=context.getStore();if(current)await reserveLimits(current.service,current.req,current.s,true,Number.isSafeInteger(costMicros)&&costMicros>0?costMicros:providerReservation(body));}
+export async function reserveProviderCall({body,costMicros}={}){const current=context.getStore();if(current)await reserveLimits(current.service,current.req,current.s,true,Number.isSafeInteger(costMicros)&&costMicros>0?costMicros:providerReservation(body),current.secret);}
 // Fixed, secret-free code naming why the shared gate is closed. Values and
 // lengths of secrets are never reported, only presence/threshold.
 export function gateClosedReason(req){
@@ -96,7 +96,13 @@ export function gateClosedReason(req){
 // that stands in for the owner session. Only the transcribe route passes it,
 // for the password-free isolated preview test; the closed/signing and Redis
 // limit gates still apply unchanged.
-export async function withPilotService(req,res,service,work,{onReason,exposeReason=false,trustedOwner}={}){
+// opts.verifiedOwner: {secret} passed ONLY by the live-voice route after it
+// verified the owner's passkey session server-side (ownerPasskey.mjs) on the
+// opted-in preview. It stands in for the pilot mode/session (the preview has
+// no pilot password or PILOT_SESSION_SECRET) and supplies the server-generated
+// secret for usage hashing. Same-origin checks, the Redis service limits and
+// the paid-budget context apply unchanged.
+export async function withPilotService(req,res,service,work,{onReason,exposeReason=false,trustedOwner,verifiedOwner}={}){
  let code='';const note=c=>{code=c;try{onReason?.(c);}catch{}};
  const refuse=(status,body)=>sendJson(res,status,exposeReason&&code?{...body,reason:code}:body);
  const {og1Only}=await import('./pilotCapabilities.mjs');
@@ -104,6 +110,12 @@ export async function withPilotService(req,res,service,work,{onReason,exposeReas
  if(!pilotEnforced())return work();
  if(req.headers?.['sec-fetch-site']==='cross-site'){sendJson(res,403,{error:'Same-origin access required.'});return;}
  const origin=req.headers?.origin;if(origin){try{if(new URL(origin).host!==req.headers.host){sendJson(res,403,{error:'Same-origin access required.'});return;}}catch{sendJson(res,403,{error:'Same-origin access required.'});return;}}
+ const passkeyOwner=typeof verifiedOwner?.secret==='string'&&verifiedOwner.secret.length>=32;
+ if(passkeyOwner){
+  const current={id:'00000000-0000-0000-0000-0000000000ae',scope:'verify'};let reserved=false;
+  try{await reserveLimits(service,req,current,false,0,verifiedOwner.secret);reserved=true;return await context.run({service,req,s:current,secret:verifiedOwner.secret,deadline:Date.now()+45_000},work);}
+  catch(error){note(!reserved&&/^[a-z0-9_]{1,40}$/.test(error?.code||'')?error.code:reserved?'service_exception':'gate_error');res.setHeader('Retry-After',error.status===429?'600':'60');refuse(error.status===429?429:503,{error:error.status===429?error.message:'Pilot services are temporarily unavailable. Please retry shortly.'});return;}
+ }
  const m=mode(req),s=session(req);
  if(!signingReady()||m==='closed'){note(gateClosedReason(req)||'closed');refuse(503,{error:'The pilot is closed while services are verified.'});return;}
  const preview=!authorized(req,m,s)&&m==='verify'&&Boolean(trustedOwner?.(req));

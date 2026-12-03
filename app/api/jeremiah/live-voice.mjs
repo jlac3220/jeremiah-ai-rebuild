@@ -2,6 +2,15 @@
 // (assignment #81 7383683310). 404 unless the owner opts this preview
 // deployment in (voicePreviewGate.mjs); production and the pilot host never
 // serve it. See app/prototypes/jeremiah-live/VOICE_PREVIEW.md.
+// `?action=passkey-*` is the password-free owner passkey (#81 7391842487,
+// server/ownerPasskey.mjs). It shares this function to stay within the
+// project's function count.
 import {handleLiveVoice} from '../../server/liveVoiceHandler.mjs';
+import {handleOwnerPasskey,redisPasskeyStore} from '../../server/ownerPasskey.mjs';
+import {redisEval} from '../../server/pilotSecurity.mjs';
 
-export default async function handler(req,res){await handleLiveVoice(req,res);}
+export default async function handler(req,res){
+ const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
+ if(action.startsWith('passkey-')){await handleOwnerPasskey(req,res,{store:redisPasskeyStore(redisEval)});return;}
+ await handleLiveVoice(req,res);
+}

@@ -16,5 +16,7 @@ export const NAV_ITEMS = [
 export const PRACTICE_NAV_ID = 'practice';
 const PRACTICE_ITEM = { id: PRACTICE_NAV_ID, label: 'Practice', path: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3' };
 export function navItems(withPractice = practiceEnabled()) {
-  return withPractice ? [NAV_ITEMS[0], NAV_ITEMS[1], PRACTICE_ITEM, ...NAV_ITEMS.slice(2)] : NAV_ITEMS;
+  if (!withPractice) return NAV_ITEMS;
+  const [home, classroom, , , bible, ask] = NAV_ITEMS;
+  return [home, { ...classroom, label: 'Lessons' }, PRACTICE_ITEM, { ...ask, label: 'Ask Jeremiah' }, bible];
 }
