@@ -1,26 +1,11 @@
-/* Practice landing redesign (Gemini #87 7391225412, Practice spec). Scoped
-   to .pwj-landing, the home screen only: consent, active recall, Blind Test
-   rounds and results keep their existing design. Blue gradient header with
-   the original flame and the device's real Blind Test status; standards as
-   module cards; "How Practice works" as a disclosure card; a two-column grid
-   on desktop. */
+/* Practice landing only: a compact identity header, today's exercise first, and a separate Blind Test card. */
 .pwj-landing{--pl-gold:#d97706;--pl-navy:#0f172a}
-.pwj-landing .pwj-head{position:relative;overflow:hidden;isolation:isolate;padding:14px 16px 30px;border-radius:0 0 28px 28px;
+.pwj-landing .pwj-head{position:relative;overflow:hidden;isolation:isolate;padding:14px 16px 20px;border-radius:0 0 28px 28px;
  background:radial-gradient(ellipse 60% 80% at 85% 10%,#3b82f633,transparent 70%),linear-gradient(160deg,#0b1a42 0%,#1e3a8a 60%,#2350c4 100%)}
-.pwj-land-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;max-width:640px;margin:22px auto 0}
-.pwj-land-flame{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;
- background:radial-gradient(circle at 50% 38%,#ffffff2e,#ffffff0a 70%);box-shadow:0 0 0 1px #ffffff33,0 0 0 9px #ffffff0d,0 10px 26px #0006}
-.pwj-land-flame .brand-flame,.pwj-land-flame .brand-flame img{width:40px;height:40px}
+.pwj-land-head{display:block;max-width:640px;margin:16px auto 0}
 .pwj-landing .pwj-land-head h1{margin:2px 0 4px;max-width:none;font-size:clamp(1.7rem,6.4vw,2.5rem)}
 .pwj-landing .pwj-land-head p{margin:0;max-width:none}
 .pwj-landing .pwj-land-head p:last-child{font-size:.92rem}
-.pwj-landing .pwj-land-head .pwj-land-over{margin-bottom:2px;color:#fde68a;font-size:.66rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
-.pwj-land-status{grid-column:1 / -1;display:flex;align-items:center;gap:12px;width:100%;margin-top:4px;padding:12px 14px;border:1px solid #ffffff2e;border-radius:16px;background:#ffffff14;color:#fff!important;text-align:left;backdrop-filter:blur(6px)}
-.pwj-land-status:hover{background:#ffffff1f}
-.pwj-land-dot{flex:none;width:12px;height:12px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 4px #94a3b833}
-.pwj-land-status[data-unlocked=true] .pwj-land-dot{background:#fbbf24;box-shadow:0 0 0 4px #fbbf2440}
-.pwj-land-status strong{display:block;font-size:.92rem;line-height:1.3}
-.pwj-land-status small{display:block;color:#cfdcf7;font-size:.8rem}
 
 .pwj-landing .pwj-body{max-width:640px}
 .pwj-landing .pwj-home,.pwj-col-main,.pwj-col-side{display:grid;gap:16px;align-content:start;min-width:0}
@@ -32,6 +17,7 @@
 /* Blind Test card: status first */
 .pwj-landing .pwj-blind{position:relative;border-inline-start:4px solid #cbd5e1}
 .pwj-landing .pwj-blind:has([data-unlocked=true]){border-inline-start-color:#fbbf24}
+.pwj-blind-count{font-size:.82rem;font-weight:700;margin:6px 0}
 
 /* Standards as module cards */
 .pwj-landing .pwj-topic-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -58,12 +44,8 @@
 
 /* Desktop: two columns, modules beside the day's practice */
 @media(min-width:960px){
- .pwj-landing .pwj-head{padding:16px 32px 34px}
+ .pwj-landing .pwj-head{padding:16px 32px 22px}
  .pwj-landing .pwj-head-bar,.pwj-land-head{max-width:1080px}
- .pwj-land-head{grid-template-columns:auto minmax(0,1fr) minmax(0,320px);gap:20px}
- .pwj-land-flame{width:88px;height:88px}
- .pwj-land-flame .brand-flame,.pwj-land-flame .brand-flame img{width:48px;height:48px}
- .pwj-land-status{grid-column:auto;margin:0}
  .pwj-landing .pwj-body{max-width:1080px;padding:24px 32px 0}
  .pwj-landing .pwj-home{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:start}
  .pwj-landing .pwj-home>.pwj-notice,.pwj-landing .pwj-home>.pwj-result{grid-column:1 / -1}
@@ -73,7 +55,5 @@
  .pwj-landing .pwj-topic-tag{grid-column:2;justify-self:start}
 }
 @media(max-width:480px){
- .pwj-land-head{gap:12px;margin-top:16px}
- .pwj-land-flame{width:56px;height:56px;box-shadow:0 0 0 1px #ffffff33,0 0 0 6px #ffffff0d,0 8px 20px #0006}
- .pwj-land-flame .brand-flame,.pwj-land-flame .brand-flame img{width:32px;height:32px}
+ .pwj-land-head{margin-top:12px}
 }
