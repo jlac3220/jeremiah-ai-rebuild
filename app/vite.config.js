@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   Object.assign(process.env, env);
 
-  const { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview } = buildFlags(env);
+  const { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview, liveMockPreview } = buildFlags(env);
 
   return {
     define: {
@@ -49,6 +49,7 @@ export default defineConfig(({ mode }) => {
       __CLASSROOM_TEST_ENTRY__: JSON.stringify(classroomTestEntry),
       __DISCUSSION_VOICE_PREVIEW__: JSON.stringify(discussionVoicePreview),
       __LESSON_SIGNATURE_PREVIEW__: JSON.stringify(lessonSignaturePreview),
+      __LIVE_MOCK_PREVIEW__: JSON.stringify(liveMockPreview),
     },
     plugins: [react(), jeremiahApiPlugin()],
   };

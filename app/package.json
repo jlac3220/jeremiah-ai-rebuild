@@ -51,6 +51,8 @@
     "test:standalone-pilot": "node scripts/test-standalone-pilot.mjs",
     "test:practice": "node scripts/test-practice-engine.mjs",
     "test:lesson-signature": "node scripts/test-lesson-signature.mjs",
+    "test:live-mock": "node scripts/test-live-mock.mjs",
+    "test:live-broker": "node prototypes/jeremiah-live/test-live.mjs && node prototypes/jeremiah-live/test-broker.mjs",
     "verify:lesson-signature-browser": "node scripts/verify-lesson-signature-browser.cjs",
     "capture:lesson-visual": "node scripts/capture-lesson-visual.cjs",
     "test:practice-home": "node scripts/test-practice-home.mjs",

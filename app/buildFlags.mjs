@@ -34,5 +34,13 @@ export function buildFlags(env = {}) {
     env.VITE_OG1_EVALUATION !== "true" &&
     (env.VERCEL_ENV === "preview" || env.VITE_LESSON_SIGNATURE_PREVIEW === "true");
 
-  return { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview };
+  // Jeremiah Live mock owner screen (#live-mock, issue #91): mock transport
+  // only, no microphone/network. Same gate shape; never production, never the
+  // standalone pilot build.
+  const liveMockPreview =
+    env.VERCEL_ENV !== "production" &&
+    env.VITE_OG1_EVALUATION !== "true" &&
+    (env.VERCEL_ENV === "preview" || env.VITE_LIVE_MOCK_PREVIEW === "true");
+
+  return { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview, liveMockPreview };
 }
