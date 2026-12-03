@@ -123,6 +123,8 @@ jobs:
         run: npm run test:live-e2e
       - name: Validate Jeremiah Live learner safety and standards-only gate
         run: npm run test:live-safety
+      - name: Validate Jeremiah Live latency instrumentation (offline, no paid calls)
+        run: npm run test:live-latency
 
       - name: Build app
         run: npm run build
