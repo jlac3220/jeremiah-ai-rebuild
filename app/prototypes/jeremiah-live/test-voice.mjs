@@ -756,9 +756,14 @@ test('Codex #105 F2: a failed durable rejection write blocks every fresh instanc
  const st=await b.call({method:'GET',action:'status'});
  assert.ok(st.json.blockers.includes('voice-lock-unconfirmed'));assert.equal(st.json.speechLock.state,'unconfirmed');
  assert.equal((await b.call({action:'open'})).status,503);
- // Owner recovery: compare-and-delete on the exact value seen; a wrong value removes nothing.
- assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:'someone-else|1'}),false);
- assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:st.json.speechLock.value}),true);
+ // Offline owner recovery (Codex #107 F3): recovery mode first, then a
+ // compare-and-delete on the exact value seen; a wrong value removes nothing.
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:st.json.speechLock.value,now:t}),'not-in-recovery');
+ await DS.ownerBeginSpeechRecovery(shared.evalFn,'marin',{ref:'#81 test'});
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:'someone-else|1',now:t}),'mismatch');
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:st.json.speechLock.value,now:t}),'recovered');
+ assert.ok((await b.call({method:'GET',action:'status'})).json.blockers.includes('voice-lock-recovering'),'nothing synthesizes until recovery mode ends');
+ await DS.ownerEndSpeechRecovery(shared.evalFn,'marin');
  const c=rig({sharedRedis:shared,now:()=>t});const oc=await c.open();
  assert.equal(oc.status,200);assert.ok(oc.json.audio,'recovered: synthesis resumes on a fresh instance');
  // A crash between send and finish (lock taken, never finished) behaves the same.
@@ -769,6 +774,69 @@ test('Codex #105 F2: a failed durable rejection write blocks every fresh instanc
  const e=rig({sharedRedis:s3});const oe=await e.open();
  assert.equal(oe.json.timing.ttsError,'voice_lock_unpersisted');assert.equal(oe.json.audio,null,'no audio forwarded without a confirmed finish');
  assert.ok(s3.kv.has(lockKey));
+});
+// Codex #107 7389460202 findings 3 and 4: offline recovery cannot delete an
+// active lock; a late rejection still sets the marker; warm halted
+// instances resume only after a verified recovery epoch.
+test('Codex #107 F3: recovery needs recovery mode and a lock past the stale age; recovery mode refuses before any charge; a late rejection still records the marker',async()=>{
+ const r=redis();const lockKey=DS.DURABLE_KEYS.speechLock('marin'),markerKey=DS.DURABLE_KEYS.voiceRejected('marin');
+ const N=randomUUID();
+ await DS.reserveSpeech(r.evalFn,{voice:'marin',nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
+ const v=r.kv.get(lockKey);
+ await DS.ownerBeginSpeechRecovery(r.evalFn,'marin',{ref:'#81 test'});
+ // The request may still be in flight: recovery refuses, at every age below stale.
+ for(const age of [0,1000,DS.SPEECH_SEND_WINDOW_MS+DS.SPEECH_FETCH_TIMEOUT_MS,DS.SPEECH_LOCK_STALE_MS-1])
+  assert.equal(await DS.ownerRecoverSpeechLock(r.evalFn,'marin',{expectedValue:v,now:NOW+age}),'active',String(age));
+ assert.equal(r.kv.get(lockKey),v,'an active lock is never deleted');
+ // The stale age is beyond the holder's send window plus its fetch timeout.
+ assert.ok(DS.SPEECH_LOCK_STALE_MS>DS.SPEECH_SEND_WINDOW_MS+DS.SPEECH_FETCH_TIMEOUT_MS);
+ // The holder may not (re)send after its window: refused, no charge, lock kept.
+ const before=r.kv.get(VOICE_LEDGER.prefix+'attempts');
+ await assert.rejects(DS.reserveSpeech(r.evalFn,{voice:'marin',nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW+DS.SPEECH_SEND_WINDOW_MS+1}),e=>e.code==='voice_lock_recovering');
+ await DS.ownerEndSpeechRecovery(r.evalFn,'marin');
+ await assert.rejects(DS.reserveSpeech(r.evalFn,{voice:'marin',nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW+DS.SPEECH_SEND_WINDOW_MS+1}),e=>e.code==='voice_lock_unconfirmed');
+ assert.equal(r.kv.get(VOICE_LEDGER.prefix+'attempts'),before);assert.equal(r.kv.get(lockKey),v);
+ // Recovery mode: every new request is refused BEFORE any charge, even with a free voice.
+ const r2=redis();await DS.ownerBeginSpeechRecovery(r2.evalFn,'marin',{ref:'#81 test'});
+ await assert.rejects(DS.reserveSpeech(r2.evalFn,{voice:'marin',nonce:randomUUID(),attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW}),e=>e.code==='voice_lock_recovering');
+ assert.equal(r2.kv.get(VOICE_LEDGER.prefix+'attempts'),undefined);assert.equal(r2.kv.has(lockKey),false);
+ const x=rig({sharedRedis:r2});const ox=await x.call({action:'open'});assert.equal(ox.status,503);assert.ok(ox.json.blockers.includes('voice-lock-recovering'));
+ assert.equal(x.prov.calls.filter(c=>c.kind==='tts').length,0);
+ await assert.rejects(DS.ownerBeginSpeechRecovery(r2.evalFn,'marin',{ref:''}),e=>e.code==='recovery_ref_required');
+ // A late VERIFIED rejection (the lock no longer ours) still sets the marker.
+ const r3=redis();
+ assert.equal(await DS.finishSpeech(r3.evalFn,{voice:'marin',nonce:randomUUID(),outcome:'rejected'}),'rejected-recorded');
+ assert.ok(r3.kv.has(markerKey),'marker written without lock ownership');
+ // ...but a non-owner never releases someone else's lock.
+ const r4=redis();const N4=randomUUID();await DS.reserveSpeech(r4.evalFn,{voice:'marin',nonce:N4,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
+ assert.equal(await DS.finishSpeech(r4.evalFn,{voice:'marin',nonce:randomUUID(),outcome:'accepted'}),'not-owner');
+ assert.ok(r4.kv.get(lockKey).startsWith(N4+'|'));
+});
+test('Codex #107 F4: a halted warm instance resumes only after a verified recovery epoch and a free lock',async()=>{
+ const shared=redis();let t=NOW;const lockKey=DS.DURABLE_KEYS.speechLock('marin');
+ shared.hook=async s=>{if(s===DS.SPEECH_FINISH)throw new Error('redis down');};
+ const a=rig({sharedRedis:shared,now:()=>t});
+ const o=await a.open();assert.equal(o.json.timing.ttsError,'voice_lock_unpersisted');shared.hook=null;
+ const halted=async()=>(await a.call({method:'GET',action:'status'})).json.blockers.includes('voice-lock-unpersisted');
+ assert.ok(await halted());
+ // Lock removed WITHOUT the recovery procedure (no epoch change): still halted.
+ const v=shared.kv.get(lockKey);shared.kv.delete(lockKey);
+ assert.ok(await halted(),'a free lock alone does not clear the halt');
+ shared.kv.set(lockKey,v);
+ // Proper recovery: mode on, compare-and-delete past stale (epoch +1).
+ t=NOW+DS.SPEECH_LOCK_STALE_MS+1;
+ await DS.ownerBeginSpeechRecovery(shared.evalFn,'marin',{ref:'#81 test'});
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:v,now:t}),'recovered');
+ assert.equal(await DS.readSpeechEpoch(shared.evalFn,'marin'),1);
+ assert.ok(await halted(),'still halted while recovery mode is on');
+ await DS.ownerEndSpeechRecovery(shared.evalFn,'marin');
+ const st=await a.call({method:'GET',action:'status'});
+ assert.deepEqual(st.json.blockers,[],'the SAME warm instance resumes after verified recovery');
+ assert.equal(st.json.speechLock.epoch,1);
+ const o2=await a.open();assert.equal(o2.status,200);assert.ok(o2.json.audio);
+ // Epoch unreadable: readiness fails closed.
+ shared.hook=async s=>{if(s===DS.MARKER_GET)throw new Error('down');};
+ assert.equal((await a.call({action:'open'})).status,503);shared.hook=null;
 });
 test('Codex #105 F3: only a verified voice/model rejection sets the global marker; other failures do not; unclassifiable 4xx fails closed',async()=>{
  const markerKey=DS.DURABLE_KEYS.voiceRejected('marin'),lockKey=DS.DURABLE_KEYS.speechLock('marin');
@@ -784,6 +852,13 @@ test('Codex #105 F3: only a verified voice/model rejection sets the global marke
   [{status:400},'uncertain'],                      // unparseable body
   [{status:400,body:{error:{message:'x'}}},'uncertain'], // no code or param we recognise
   [{status:404,body:{}},'uncertain'],
+  // Codex #107 F2: a generic code without an allow-listed unrelated param
+  // does not say what was rejected: the lock is kept.
+  [{status:400,body:{error:{code:'invalid_value'}}},'uncertain'],
+  [{status:400,body:{error:{code:'invalid_value',param:'something_new'}}},'uncertain'],
+  [{status:400,body:{error:{code:'invalid_request_error'}}},'uncertain'],
+  [{status:400,body:{error:{code:'unsupported_value',param:null}}},'uncertain'],
+  [{status:422,body:{error:{code:'unsupported_parameter'}}},'uncertain'],
  ];
  for(const [failure,expected] of cases){
   const r=rig({ttsFailure:failure});const o=await r.open();const tag=JSON.stringify(failure);

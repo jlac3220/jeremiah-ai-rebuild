@@ -39,7 +39,7 @@
 import {MOD_CATEGORIES_MAP,TEACHER_SCHEMA,teacherInstructions} from './realShapes.mjs';
 import {VOICE_PAID_APPROVAL,SHARED_CAP_CENTS,TTS_VOICES,ADAPTER_MODELS,approvalIdentity,approvalLive,approvedPrice} from '../voice/paidApproval.mjs';
 import {VOICE_LEDGER,VOICE_BOUNDS} from '../voice/voiceLedger.mjs';
-import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD,reserveSpeech,finishSpeech,newSpeechNonce,classifySpeechFailure,speechFailureFacts} from '../voice/durableState.mjs';
+import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD,reserveSpeech,finishSpeech,newSpeechNonce,classifySpeechFailure,speechFailureFacts,SPEECH_FETCH_TIMEOUT_MS} from '../voice/durableState.mjs';
 import {mapModeration} from '../voice/voiceAdapters.mjs';
 import {LIMIT_SCRIPT} from '../../../server/pilotSecurity.mjs';
 import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
@@ -94,7 +94,7 @@ export function authorizePaidBench({approval=VOICE_PAID_APPROVAL,env=process.env
 }
 
 const PAID_STAGES=new Set(['stt','teacher','tts','fixture','prerender']);
-const SPEECH_BLOCKER=Object.freeze({tts_voice_rejected:'voice-rejected',voice_synthesis_busy:'voice-synthesis-busy',voice_lock_unconfirmed:'voice-lock-unconfirmed',trial_ceiling:'shared-cap-reached',speech_lock_missing:'speech-lock-missing',voice_rejection_unverified:'voice-rejection-unverified',voice_outcome_unconfirmed:'speech-outcome-unconfirmed',voice_rejection_unpersisted:'voice-rejection-unpersisted',voice_lock_unpersisted:'voice-lock-unpersisted'});
+const SPEECH_BLOCKER=Object.freeze({tts_voice_rejected:'voice-rejected',voice_synthesis_busy:'voice-synthesis-busy',voice_lock_unconfirmed:'voice-lock-unconfirmed',voice_lock_recovering:'voice-lock-recovering',trial_ceiling:'shared-cap-reached',speech_lock_missing:'speech-lock-missing',voice_rejection_unverified:'voice-rejection-unverified',voice_outcome_unconfirmed:'speech-outcome-unconfirmed',voice_rejection_unpersisted:'voice-rejection-unpersisted',voice_lock_unpersisted:'voice-lock-unpersisted'});
 const SPEECH_STAGES=new Set(['tts','fixture','prerender']);
 // Durable shared ledger, bound to the approval identity.
 export function createLedger({approval,approvalId,evalFn,now=()=>Date.now()}){
@@ -201,7 +201,9 @@ export function createRealProviders({ctx,fetcher,time,fixtures={},vadHangoverMs=
   const nonce=newSpeechNonce();
   await ledger.reserveSpeech(micros,what,a.voice,nonce);
   let res;
-  try{ledger.beforeSend();res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})}});}
+  // Bounded fetch (Codex #107 7389460202 finding 3): a lock past the stale
+  // age can never still have this request waiting on the provider.
+  try{ledger.beforeSend();res=await fetcher(base+path,{...init,headers:{...auth,...(init.headers||{})},signal:AbortSignal.timeout(SPEECH_FETCH_TIMEOUT_MS)});}
   catch(e){await ledger.finishSpeech(a.voice,nonce,'failed');throw e;}   // no provider answer: nothing was rejected
   if(res.ok){await ledger.finishSpeech(a.voice,nonce,'accepted');return res;}
   // Only a rejection that NAMES the voice or model is global (Codex #105

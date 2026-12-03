@@ -40,7 +40,7 @@ All tests are offline. Run them from `app/`. `test-durable.mjs` (part of `npm ru
 - A missing, unknown, non-string or contradictory value is malformed, and the turn is denied.
 
 (d) Finding 5:
-- `scripture.quotedSpans` returns every span: double, curly double, curly single and word-bounded straight single quotes, of any length.
+- `scripture.quotedSpans` returns every span of any length. Since #107, only double quotes (straight or curly) delimit a quotation, and any other single quote mark refuses the answer (see the #107 section).
 - `outputValidator` validates each span with whole-word matching (`containsWords`; "is on" no longer matches "is one").
 - The only exception is a quoted vocabulary term of a cited standard.
 - Unbalanced double quotes are refused.
@@ -160,6 +160,27 @@ Built on pinned #105 head `b3ff004`. #104/#105 heads are untouched.
 
 **Simplification considered:** removing the benchmark synthesis paths entirely. They were kept because the owner-approved #97 plan depends on fixtures and prerender. Instead, every synthesis path now goes through the same single lock, with one code path in `realHarness.mjs`.
 
+## #107 follow-up (Codex 7389460202, run 47182929830; assignment #81 7389485146)
+
+Built on pinned #107 head `c1a4e0e`. #104, #105 and #107 heads are untouched. Where ChatGPT offered a simpler option, it was taken.
+
+| # | Finding | Fix | Tests |
+|---|---|---|---|
+| 1 (blocking) | An overlong single-quote reading was dropped, so a fabricated tail could pass | **Simplified.** `scripture.quotationSpans` replaces the multi-reading scan. Quotations are delimited by **double quotes only** (straight or curly). They are paired left to right with **no length limit**, which also closes the same skip for an over-600-character double-quoted span. A single quote mark is allowed only as an apostrophe inside a word (`LORD's`, `don't`) or as a plural possessive (`s'` plus a space and a letter). Any other single quote refuses the answer. There is exactly one reading, so no interpretation can be discarded. The work is one linear pass. The teacher prompt now asks for double quotation marks. | `test-safety.mjs` "Codex #107 F1": 18 refused, including every earlier single-quote exploit and the Codex whitespace exploit in single and double quotes. 8 accepted, including the Codex #105 example in double quotes and a long exact KJV quotation. Parser cases and a linear-time check are included. |
+| 2 (blocking) | A generic 4xx code with an unknown or missing `param` released the lock | `classifySpeechFailure` returns `failed` for a 4xx **only** when the parsed `error.param` is one of `input`, `response_format`, `speed` or `instructions` (`UNRELATED_SPEECH_PARAMS`). A code alone (`invalid_value`, `invalid_request_error`, `unsupported_value`, `unsupported_parameter`), or a missing or unknown param, is `uncertain`: the lock is kept. | `test-voice.mjs` "Codex #105 F3", with 5 new generic-code cases; `test-latency.mjs` "Codex #105 F3", with 3 benchmark cases |
+| 3 (important) | Owner recovery could delete an active lock | Recovery is **offline**. `ownerBeginSpeechRecovery` sets a durable recovery flag, and from then on `SPEECH_RESERVE` refuses every instance (`voice_lock_recovering`) before any charge. `SPEECH_RECOVER` is one atomic step. It deletes the lock **only** if three conditions hold: recovery mode is on, the value matches exactly, and the lock is older than `SPEECH_LOCK_STALE_MS` (10 minutes). Otherwise it returns `not-in-recovery`, `mismatch` or `active`. Requests are bounded too. A holder may (re)send only within `SPEECH_SEND_WINDOW_MS` (2 minutes) of taking the lock; a later retry returns `unconfirmed` and the lock is kept. Every speech fetch is aborted within `SPEECH_FETCH_TIMEOUT_MS` (60 seconds; the preview already caps it at 20 seconds, and the benchmark now passes an abort signal). So a lock past the stale age has no request in flight. Separately, a verified rejection **always** writes the marker, even after its request lost the lock. | `test-voice.mjs` "Codex #107 F3"; `test-latency.mjs` "Codex #105 F2" (offline recovery on the benchmark path); `test-durable.mjs` on **real Lua** with twin parity (mode, mismatch, active, recovered, epoch, send window, late marker) |
+| 4 (important) | Warm halted preview instances stayed halted after recovery | A successful recovery increments a durable **recovery epoch**. Each request's readiness reads that epoch. A halt records the epoch read before the halting request. The halt clears **only** when three things are true: a newer epoch is read, the lock is free, and recovery mode has ended. Otherwise the instance must be recycled. An unreadable epoch fails closed. | `test-voice.mjs` "Codex #107 F4": still halted when the lock is merely deleted or recovery mode is still on; the same warm instance resumes after verified recovery; unreadable epoch gives 503 |
+
+**Mutation checks:** 12 targeted reverts were applied one at a time, and every one makes a suite fail:
+- quotations: the single-quote refusal and double-quote pairing;
+- classifier: on both the preview and benchmark paths;
+- recovery script: its age check and its mode check;
+- recovery mode in the reservation, the send window, and the late-rejection marker;
+- the warm-instance resume and its epoch condition;
+- the benchmark fetch timeout.
+
+**Simplification considered:** removing the optional benchmark synthesis. It was kept, as for #105, because the owner-approved #97 plan depends on fixtures and prerender. All synthesis still uses the one lock, so the recovery rules cover it.
+
 ## Cross-slice interactions
 
 - **Moderation shapes:** the voice adapter's strict mapping feeds the authorizer's strict reading (`flagged` plus known categories). An adapter `null` is malformed at both layers, so the decision is deny.
@@ -183,13 +204,15 @@ Built on pinned #105 head `b3ff004`. #104/#105 heads are untouched.
 3. **Audio bound:** it admits only MPEG-4 Audio AAC (LC, or SBR/PS over LC) and assumes standard decoding (at most 1024 core-rate frames per access unit), and that the provider decodes only the referenced samples. Implicit SBR is still bounded at the core rate, so it over-estimates. Neither has been verified against the provider's decoder (no paid call).
 4. **Safety mode is per session.** Opening a new session starts without safety mode. The preview is owner-only and adult, and a new session starts with the identity notice.
 5. **A failure after a decision**, such as sealing the token, leaves the session advanced, and the learner must reopen. This is deliberate (fail closed).
-6. **Strict parsing can deny legitimate content.** If the provider adds or renames moderation fields, turns are denied until the mapping is updated. Positional single-quote parsing refuses ambiguous marks, such as a leading elision ('tis), a dropped-g (goin') or a spaced quote mark, even in a valid answer. Both fail closed.
+6. **Strict parsing can deny legitimate content.** If the provider adds or renames moderation fields, turns are denied until the mapping is updated. Since #107, any single quote mark that is not a word-internal apostrophe or an `s'`-plus-word possessive refuses the answer: a single-quoted quotation, a leading elision ('tis), a dropped-g (goin'), or a possessive before punctuation (the prophets'.). These all fail closed, and the teacher prompt asks for double quotes.
 7. **The Live relay stays off:** `protocol.delegation` is unverified, and `prePlaybackAuthorization` is false. The redemption fix is tested offline only.
 8. **The voice-rejection marker has no automatic expiry in practice** (a 10-year TTL). Clearing it is a manual owner action (ACTIVATION_CHECKLIST.md).
 9. **Distributed outage limits of the speech lock (Codex #105):**
    - The lock serialises synthesis per voice across every instance. Concurrent preview and benchmark synthesis gets `voice_synthesis_busy`, which fails closed.
    - A Redis outage refuses all synthesis (`voice_rejection_unverified`).
-   - A lock left by a crash, a lost finish reply or an unclassifiable 4xx needs explicit owner recovery. Availability is traded for no repeat spend.
+   - A lock left by a crash, a lost finish reply or an unclassifiable 4xx needs explicit **offline** owner recovery (#107): recovery mode, then a wait of at least 10 minutes from the lock time, then compare-and-delete. Availability is traded for no repeat spend.
+   - The quiescence proof rests on three things: the holder's send window, the fetch timeout, and the instances' clocks. The lock time and the recovery check both use caller clocks, not Redis `TIME`. An instance or owner clock skewed by more than about 7 minutes (the margin) could weaken it. Recovery mode still blocks every new request.
+   - A halted warm instance resumes only after a verified recovery epoch. If the epoch key were lost in a failover, it stays halted until it is recycled; this fails closed.
    - A Redis failover that loses the most recent write (asynchronous replication) could lose a just-written marker or lock. The provider project budget remains the external backstop.
    - Classification relies on the provider's `error.param` and `error.code`. If the provider changes them, the result becomes `uncertain`, which keeps the lock: it fails closed, it is never misclassified as clear.
-10. **Single-quote readings:** text with more than 16 simultaneous readings fails closed, and so does a genuine KJV quotation with an internal plural possessive directly before punctuation. Prose *outside* quotation marks is governed by the other validator checks, not by the quotation check.
+10. **Quotation delimiting (#107):** only double-quoted text is checked as a quotation. Unquoted prose is governed by the other validator checks (references, protected recall, harmful content), not by the quotation check. Single-quote quotations are no longer supported at all; this replaces the #104/#105 reading scan and its 16-reading bound.

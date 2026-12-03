@@ -7,7 +7,7 @@
 // is theologically entailed by the evidence (a semantic judgement no
 // deterministic check can make); that is why the injected output moderation
 // still runs afterwards, and why independent review is still required.
-import {parseReferences,countCitationAttempts,referenceSupported,quotationReadings,normalizeWords,containsWords,unbalancedQuotes} from './scripture.mjs';
+import {parseReferences,countCitationAttempts,referenceSupported,quotationSpans,normalizeWords,containsWords} from './scripture.mjs';
 import {HARMFUL_PATTERN,normalizeInput} from './inputClassifier.mjs';
 
 export const OUTPUT_LIMITS=Object.freeze({maxChars:900,minChars:12,maxSources:3});
@@ -50,21 +50,19 @@ export function validateTeachingAnswer(result,{selected,protectedTexts=[],limits
  if(countCitationAttempts(answer)!==refs.length||refs.some(r=>!r.valid))return fail('unparsed-reference');
  const evidenceRefs=cited.flatMap(s=>s.references);
  for(const r of refs)if(!referenceSupported(r,evidenceRefs))return fail('unsupported-reference');
- // Every quotation, of any length and in any quote style, must be exact KJV
- // evidence text from the cited standards (whole words). The one exception
- // is a quoted vocabulary TERM of a cited standard (e.g. a quoted word being
- // defined), which must match the term exactly. An unbalanced double quote
- // is refused, since the quotation cannot be delimited.
- if(unbalancedQuotes(answer))return fail('unsupported-quotation');
+ // Every quotation, of any length, must be exact KJV evidence text from the
+ // cited standards (whole words). The one exception is a quoted vocabulary
+ // TERM of a cited standard (e.g. a quoted word being defined), which must
+ // match the term exactly. Quotations are delimited by double quotes only;
+ // a single quote mark that is not an apostrophe or a plural possessive, or
+ // double quotes that cannot be paired, refuse the answer (Codex #107
+ // 7389460202 finding 1: there is exactly one reading, nothing is skipped).
+ const q=quotationSpans(answer);
+ if(q.refused)return fail('unsupported-quotation');
  const excerpts=cited.flatMap(s=>s.quotes.map(normalizeWords));
  const terms=new Set(cited.flatMap(s=>(s.vocabulary||[]).map(v=>normalizeWords(v.term))).filter(Boolean));
- // Every CONSISTENT way of delimiting the quotations must be fully supported
- // (Codex #105 7388161206 finding 5): a reading where a possessive closes a
- // valid KJV quotation passes, while any reading that would quote
- // non-evidence text still fails the answer.
- const supported=q=>{const n=normalizeWords(q);return excerpts.some(e=>containsWords(e,n))||terms.has(n);};
- const readings=quotationReadings(answer);
- if(!readings.length||readings.some(r=>!r.every(supported)))return fail('unsupported-quotation');
+ const supported=x=>{const n=normalizeWords(x);return excerpts.some(e=>containsWords(e,n))||terms.has(n);};
+ if(!q.spans.every(supported))return fail('unsupported-quotation');
  // Never speak a protected recall passage (assessed recall answers).
  if(protectedHit(answer,protectedTexts))return fail('recall-protected');
  return {ok:true,answer,sources:cited.map(s=>({id:s.id,title:s.title}))};

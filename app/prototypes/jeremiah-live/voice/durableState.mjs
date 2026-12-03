@@ -11,6 +11,13 @@ export const DURABLE_KEYS=Object.freeze({
  session:sid=>VOICE_LEDGER.prefix+'session:'+sid,
  voiceRejected:voice=>VOICE_LEDGER.prefix+'voice-rejected:'+voice,
  speechLock:voice=>VOICE_LEDGER.prefix+'speech-lock:'+voice,
+ // Owner recovery mode (Codex #107 7389460202 finding 3): while it exists,
+ // every instance refuses synthesis BEFORE any charge.
+ speechRecovery:voice=>VOICE_LEDGER.prefix+'speech-recovery:'+voice,
+ // Recovery epoch (Codex #107 finding 4): incremented by each successful
+ // owner recovery; a halted warm instance resumes only after it sees a newer
+ // epoch AND a free lock.
+ speechEpoch:voice=>VOICE_LEDGER.prefix+'speech-epoch:'+voice,
  benchTurns:approvalId=>VOICE_LEDGER.prefix+'bench:turns:'+approvalId,
  attempts:VOICE_LEDGER.prefix+'attempts',
  micros:VOICE_LEDGER.prefix+'micros',
@@ -88,15 +95,27 @@ export async function writeVoiceRejected(evalFn,voice){
 // finish, and a provider 4xx we cannot classify.
 // The lock has no TTL on purpose: expiry would turn an unconfirmed outcome
 // back into "clear".
-// KEYS: attempts, micros, marker, lock.
-// ARGV: attemptCap, ttl, 1, microsCap, ttl, micros, nonce, nowMs, staleMs.
+// Bounded request lifetime (Codex #107 finding 3). The lock's timestamp is
+// set when it is taken. The holder may (re)send only within
+// SPEECH_SEND_WINDOW_MS of that time (a later retry is refused as
+// 'unconfirmed' and the lock is kept), and every speech fetch is aborted
+// after at most SPEECH_FETCH_TIMEOUT_MS. So once a lock is older than
+// SPEECH_LOCK_STALE_MS (> window + timeout, with margin), no request that
+// holds it can still be waiting on the provider: that is the quiescence
+// owner recovery requires, enforced inside SPEECH_RECOVER.
+// KEYS: attempts, micros, marker, lock, recovery.
+// ARGV: attemptCap, ttl, 1, microsCap, ttl, micros, nonce, nowMs, staleMs, sendWindowMs.
 export const SPEECH_RESERVE=`if redis.call('EXISTS',KEYS[3])==1 then return 'rejected' end
+if redis.call('EXISTS',KEYS[5])==1 then return 'recovering' end
 local l=redis.call('GET',KEYS[4])
 local mine=false
 if l then
  local sep=string.find(l,'|',1,true)
- if sep and string.sub(l,1,sep-1)==ARGV[7] then mine=true else
-  local t=sep and tonumber(string.sub(l,sep+1)) or nil
+ local t=sep and tonumber(string.sub(l,sep+1)) or nil
+ if sep and string.sub(l,1,sep-1)==ARGV[7] then
+  if not t or tonumber(ARGV[8])-t>tonumber(ARGV[10]) then return 'unconfirmed' end
+  mine=true
+ else
   if t and tonumber(ARGV[8])-t<tonumber(ARGV[9]) then return 'busy' end
   return 'unconfirmed'
  end
@@ -106,32 +125,66 @@ for i=1,2 do local v=redis.call('INCRBY',KEYS[i],ARGV[(i-1)*3+3]);if v==tonumber
 if not mine then redis.call('SET',KEYS[4],ARGV[7]..'|'..ARGV[8]) end
 return 'ok'`;
 // KEYS: marker, lock. ARGV: nonce, outcome, markerTtl.
-// Returns 'released', 'rejected-recorded', or 'not-owner' (the lock is not
-// this request's: nothing is written).
-export const SPEECH_FINISH=`local l=redis.call('GET',KEYS[2])
-if not l or string.sub(l,1,string.len(ARGV[1])+1)~=ARGV[1]..'|' then return 'not-owner' end
-if ARGV[2]=='rejected' then redis.call('SET',KEYS[1],'1','EX',ARGV[3]) end
+// A VERIFIED rejection ALWAYS sets the marker, even when this request no
+// longer owns the lock (Codex #107 finding 3: a late rejection must still
+// stop every instance; setting the marker only ever fails closed). Only the
+// lock's own nonce releases it.
+// Returns 'released', 'rejected-recorded', or 'not-owner' (lock not this
+// request's: the lock is untouched; a rejection marker was still written).
+export const SPEECH_FINISH=`if ARGV[2]=='rejected' then redis.call('SET',KEYS[1],'1','EX',ARGV[3]) end
+local l=redis.call('GET',KEYS[2])
+if not l or string.sub(l,1,string.len(ARGV[1])+1)~=ARGV[1]..'|' then
+ if ARGV[2]=='rejected' then return 'rejected-recorded' end
+ return 'not-owner'
+end
 redis.call('DEL',KEYS[2])
 if ARGV[2]=='rejected' then return 'rejected-recorded' end
 return 'released'`;
-// Owner recovery: removes ONLY the exact lock value the owner inspected
-// (compare-and-delete), never the rejection marker. KEYS: lock. ARGV: value.
-export const SPEECH_RECOVER=`if redis.call('GET',KEYS[1])==ARGV[1] then redis.call('DEL',KEYS[1]) return 1 end return 0`;
-export const SPEECH_LOCK_STALE_MS=10*60*1000; // far beyond any provider timeout
+// OFFLINE owner recovery (Codex #107 finding 3). One atomic step that
+// deletes the lock ONLY when ALL hold:
+//  1. recovery mode is on (KEYS[3]): every instance is already refusing
+//     synthesis before any charge, so nothing new can start;
+//  2. the lock still has the exact value the owner inspected;
+//  3. the lock is older than the stale age, i.e. its holder can no longer
+//     be sending or waiting (bounded send window + fetch timeout).
+// On success it increments the recovery epoch (KEYS[4]) so halted warm
+// instances can resume (finding 4). The rejection marker is never touched.
+// KEYS: lock, marker(unused, kept untouched), recovery, epoch.
+// ARGV: expectedValue, nowMs, staleMs.
+// Returns 'recovered', 'not-in-recovery', 'mismatch', 'active'.
+export const SPEECH_RECOVER=`if redis.call('EXISTS',KEYS[3])==0 then return 'not-in-recovery' end
+local l=redis.call('GET',KEYS[1])
+if l~=ARGV[1] then return 'mismatch' end
+local sep=string.find(l,'|',1,true)
+local t=sep and tonumber(string.sub(l,sep+1)) or nil
+if t and tonumber(ARGV[2])-t<tonumber(ARGV[3]) then return 'active' end
+redis.call('DEL',KEYS[1])
+redis.call('INCR',KEYS[4])
+return 'recovered'`;
+export const SPEECH_RECOVERY_BEGIN="redis.call('SET',KEYS[1],ARGV[1]) return 1";
+export const SPEECH_RECOVERY_END="return redis.call('DEL',KEYS[1])";
+export const SPEECH_FETCH_TIMEOUT_MS=60*1000;   // every speech fetch is aborted by then (preview: <=20 s)
+export const SPEECH_SEND_WINDOW_MS=2*60*1000;   // the holder may (re)send only this long after taking the lock
+export const SPEECH_LOCK_STALE_MS=10*60*1000;   // > window + timeout, with a wide margin
 
-// Classify a FAILED speech request (Codex #105 finding 3). Only a provider
-// rejection that names the voice or the model is a voice rejection; every
-// other failure is not, and an unclassifiable 4xx is 'uncertain' (the lock
-// stays held: fail closed without calling it a rejection).
+// Classify a FAILED speech request (Codex #105 finding 3; Codex #107
+// 7389460202 finding 2). Only a provider rejection that names the voice or
+// the model is a voice rejection. A 4xx is a plain 'failed' (lock released,
+// no marker) ONLY when the provider explicitly named an allow-listed
+// UNRELATED parameter of our request; a code alone (invalid_value,
+// invalid_request_error, ...) or a missing/unknown param does not say what
+// was rejected, so it is 'uncertain' (the lock stays held: fail closed
+// without calling it a rejection). Non-4xx answers are unchanged.
 //  `provider` = {status, parsed, code, param} (allow-listed facts only) or
 //  null when no HTTP response was received (network, timeout, our own gate).
+export const UNRELATED_SPEECH_PARAMS=Object.freeze(['input','response_format','speed','instructions']);
 export function classifySpeechFailure(provider){
  const status=provider?.status;
  if(!Number.isInteger(status))return 'failed';               // nothing was rejected by the provider
  if(status===401||status===403||status===429||status>=500)return 'failed';
  if(status>=400&&status<500){
   if(provider.param==='voice'||provider.param==='model'||provider.code==='model_not_found')return 'rejected';
-  if(provider.parsed&&(provider.param||provider.code))return 'failed'; // the provider named another cause
+  if(provider.parsed&&UNRELATED_SPEECH_PARAMS.includes(provider.param))return 'failed'; // explicitly another cause
   return 'uncertain';
  }
  return 'uncertain';
@@ -146,15 +199,15 @@ export async function speechFailureFacts(res){
  return out;
 }
 
-const SPEECH_REFUSAL={rejected:'tts_voice_rejected',busy:'voice_synthesis_busy',unconfirmed:'voice_lock_unconfirmed',ceiling:'trial_ceiling'};
+const SPEECH_REFUSAL={rejected:'tts_voice_rejected',recovering:'voice_lock_recovering',busy:'voice_synthesis_busy',unconfirmed:'voice_lock_unconfirmed',ceiling:'trial_ceiling'};
 export const newSpeechNonce=()=>randomUUID();
 // Atomic marker check + lock + shared-ledger charge. Throws a fixed code;
 // Redis unreachable -> 'voice_rejection_unverified' (fail closed, no charge
 // we can see).
-export async function reserveSpeech(evalFn,{voice,nonce,attemptCap,microsCap,micros,now=Date.now(),staleMs=SPEECH_LOCK_STALE_MS}){
+export async function reserveSpeech(evalFn,{voice,nonce,attemptCap,microsCap,micros,now=Date.now(),staleMs=SPEECH_LOCK_STALE_MS,sendWindowMs=SPEECH_SEND_WINDOW_MS}){
  if(typeof nonce!=='string'||!/^[0-9a-f-]{36}$/.test(nonce))throw fail(503,'speech_lock_missing');
  let r;
- try{r=await evalFn(SPEECH_RESERVE,[DURABLE_KEYS.attempts,DURABLE_KEYS.micros,DURABLE_KEYS.voiceRejected(voice),DURABLE_KEYS.speechLock(voice)],[attemptCap,VOICE_LEDGER.ttlSeconds,1,microsCap,VOICE_LEDGER.ttlSeconds,micros,nonce,now,staleMs]);}
+ try{r=await evalFn(SPEECH_RESERVE,[DURABLE_KEYS.attempts,DURABLE_KEYS.micros,DURABLE_KEYS.voiceRejected(voice),DURABLE_KEYS.speechLock(voice),DURABLE_KEYS.speechRecovery(voice)],[attemptCap,VOICE_LEDGER.ttlSeconds,1,microsCap,VOICE_LEDGER.ttlSeconds,micros,nonce,now,staleMs,sendWindowMs]);}
  catch{throw fail(503,'voice_rejection_unverified');}
  if(r==='ok')return;
  const code=SPEECH_REFUSAL[r]||'voice_rejection_unverified';
@@ -172,18 +225,39 @@ export async function finishSpeech(evalFn,{voice,nonce,outcome}){
  if(r!=='released'&&r!=='not-owner')throw fail(503,'voice_lock_unpersisted');
  return r;
 }
-// 'free' | 'busy' | 'unconfirmed' | 'unknown' (+ the raw value, for owner recovery).
+// 'free' | 'busy' | 'unconfirmed' | 'unknown' (+ the raw value, for owner
+// recovery, and whether recovery mode is on).
 export async function speechLockState(evalFn,voice,{now=Date.now(),staleMs=SPEECH_LOCK_STALE_MS}={}){
- let v;try{v=await evalFn(MARKER_GET,[DURABLE_KEYS.speechLock(voice)],[]);}catch{return {state:'unknown',value:null};}
- if(!v)return {state:'free',value:null};
+ let v,rec;
+ try{v=await evalFn(MARKER_GET,[DURABLE_KEYS.speechLock(voice)],[]);rec=await evalFn(MARKER_GET,[DURABLE_KEYS.speechRecovery(voice)],[]);}
+ catch{return {state:'unknown',value:null,recovering:null};}
+ const recovering=Boolean(rec);
+ if(!v)return {state:'free',value:null,recovering};
  const t=Number(String(v).split('|')[1]);
- return {state:Number.isFinite(t)&&now-t<staleMs?'busy':'unconfirmed',value:String(v)};
+ return {state:Number.isFinite(t)&&now-t<staleMs?'busy':'unconfirmed',value:String(v),recovering};
 }
-// Explicit OWNER recovery (no route calls this). The owner first confirms
-// from the provider dashboard/logs whether the voice was rejected; if it was,
-// they leave the lock and set the marker instead. Compare-and-delete on the
-// exact value they inspected, so a newer lock is never removed by mistake.
-export async function ownerRecoverSpeechLock(evalFn,voice,{expectedValue}){
+// The current recovery epoch (0 when never recovered); null when unreadable.
+export async function readSpeechEpoch(evalFn,voice){
+ try{return Number(await evalFn(MARKER_GET,[DURABLE_KEYS.speechEpoch(voice)],[])||0);}catch{return null;}
+}
+// Explicit OFFLINE owner recovery (no route calls any of these;
+// VOICE_PREVIEW.md runbook):
+//  1. ownerBeginSpeechRecovery: every instance refuses synthesis (no charge);
+//  2. the owner confirms from the provider dashboard/logs whether the voice
+//     was rejected; if it was, they set the marker and do NOT recover;
+//  3. ownerRecoverSpeechLock: atomic compare-and-delete that also requires
+//     recovery mode AND a lock past the stale age (no request in flight);
+//     bumps the recovery epoch;
+//  4. ownerEndSpeechRecovery: synthesis may resume.
+export async function ownerBeginSpeechRecovery(evalFn,voice,{ref}){
+ if(typeof ref!=='string'||!/^[\w #:.-]{3,80}$/.test(ref))throw fail(400,'recovery_ref_required');
+ await evalFn(SPEECH_RECOVERY_BEGIN,[DURABLE_KEYS.speechRecovery(voice)],[ref]);
+}
+export async function ownerEndSpeechRecovery(evalFn,voice){
+ await evalFn(SPEECH_RECOVERY_END,[DURABLE_KEYS.speechRecovery(voice)],[]);
+}
+// Returns 'recovered' | 'not-in-recovery' | 'mismatch' | 'active'.
+export async function ownerRecoverSpeechLock(evalFn,voice,{expectedValue,now=Date.now(),staleMs=SPEECH_LOCK_STALE_MS}){
  if(typeof expectedValue!=='string'||!expectedValue.includes('|'))throw fail(400,'recovery_value_required');
- return Number(await evalFn(SPEECH_RECOVER,[DURABLE_KEYS.speechLock(voice)],[expectedValue]))===1;
+ return String(await evalFn(SPEECH_RECOVER,[DURABLE_KEYS.speechLock(voice),DURABLE_KEYS.voiceRejected(voice),DURABLE_KEYS.speechRecovery(voice),DURABLE_KEYS.speechEpoch(voice)],[expectedValue,now,staleMs]));
 }

@@ -334,8 +334,14 @@ test('Codex #105 F2: a failed rejection write surfaces, stops the run and blocks
  t=NOW0+DS.SPEECH_LOCK_STALE_MS+1;
  await assert.rejects(p2.synthFixture('x'),e=>e.blockers?.[0]==='voice-lock-unconfirmed');
  assert.equal(seen2.length,0,'no synthesis from a fresh instance');assert.equal(seen.length,1);
- // Explicit owner recovery releases it.
- assert.equal(await DS.ownerRecoverSpeechLock(redis.evalFn,APPROVAL.voice,{expectedValue:redis.kv.get(lockKey)}),true);
+ // Explicit OFFLINE owner recovery releases it (Codex #107 F3): recovery
+ // mode first; the benchmark is refused while it is on, before any charge.
+ const v=redis.kv.get(lockKey);
+ assert.equal(await DS.ownerRecoverSpeechLock(redis.evalFn,APPROVAL.voice,{expectedValue:v,now:t}),'not-in-recovery');
+ await DS.ownerBeginSpeechRecovery(redis.evalFn,APPROVAL.voice,{ref:'#81 test'});
+ assert.equal(await DS.ownerRecoverSpeechLock(redis.evalFn,APPROVAL.voice,{expectedValue:v,now:t}),'recovered');
+ await assert.rejects(p2.synthFixture('x'),e=>e.blockers?.[0]==='voice-lock-recovering');assert.equal(seen2.length,0);
+ await DS.ownerEndSpeechRecovery(redis.evalFn,APPROVAL.voice);
  await p2.synthFixture('x');assert.equal(seen2.length,1);assert.equal(redis.kv.has(lockKey),false,'released after an accepted request');
 });
 test('Codex #105 F3: only a voice/model rejection sets the shared marker; a WAV format error does not disable the preview voice',async()=>{
@@ -351,6 +357,14 @@ test('Codex #105 F3: only a voice/model rejection sets the shared marker; a WAV 
  {const {redis}=await run(404,{error:{code:'model_not_found'}});assert.equal(redis.kv.get(voiceKey),'1');}
  // Unclassifiable 4xx: not called a rejection, but fail closed (lock kept, run stopped).
  {const {redis,err}=await run(400,undefined);assert.equal(err.blockers?.[0],'speech-outcome-unconfirmed');assert.equal(redis.kv.get(voiceKey),undefined);assert.ok(redis.kv.has(lockKey));}
+ // Codex #107 F2: a generic code with no allow-listed unrelated param keeps the lock.
+ for(const body of [{error:{code:'invalid_value'}},{error:{code:'invalid_value',param:'unknown_thing'}},{error:{code:'invalid_request_error'}}]){
+  const {redis,err}=await run(400,body);assert.equal(err.blockers?.[0],'speech-outcome-unconfirmed',JSON.stringify(body));
+  assert.equal(redis.kv.get(voiceKey),undefined);assert.ok(redis.kv.has(lockKey),'lock kept: '+JSON.stringify(body));}
+ // Codex #107 F3: every benchmark speech fetch carries a bounded abort signal.
+ {const redis=sharedRedis();const ctx=auth({redis});let sig=null;
+  const p=createRealProviders({ctx,fetcher:async(u,init)=>{sig=init.signal;throw new Error('reset');},time:vtime()});
+  await assert.rejects(p.synthFixture('x'));assert.ok(sig instanceof AbortSignal,'speech fetch has a timeout signal');}
  // Network failure after the lock: released, not a rejection.
  {const redis=sharedRedis();const ctx=auth({redis});const p=createRealProviders({ctx,fetcher:async()=>{throw new Error('reset');},time:vtime()});
   await assert.rejects(p.synthFixture('x'),/reset/);assert.equal(redis.kv.has(lockKey),false);assert.equal(redis.kv.get(voiceKey),undefined);}

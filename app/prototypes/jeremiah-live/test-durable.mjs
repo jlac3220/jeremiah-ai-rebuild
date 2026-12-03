@@ -81,8 +81,8 @@ test('benchmark turns and shared cap (real Lua): durable per approval identity, 
 // and the JS twin used by the in-memory doubles gives the same answers.
 test('speech lock (real Lua): marker/lock checked before any charge; atomic finish; owner compare-and-delete; twin parity',()=>withRedis(async(evalA,evalB,raw)=>{
  const kv=new Map();const twin=async(s,k,a)=>speechLockTwin(kv,s,k,a);
- const keys=v=>[DS.DURABLE_KEYS.attempts,DS.DURABLE_KEYS.micros,DS.DURABLE_KEYS.voiceRejected(v),DS.DURABLE_KEYS.speechLock(v)];
- const args=(nonce,now,micros=50_000,cap=3_000_000)=>[1500,VOICE_LEDGER.ttlSeconds,1,cap,VOICE_LEDGER.ttlSeconds,micros,nonce,now,DS.SPEECH_LOCK_STALE_MS];
+ const keys=v=>[DS.DURABLE_KEYS.attempts,DS.DURABLE_KEYS.micros,DS.DURABLE_KEYS.voiceRejected(v),DS.DURABLE_KEYS.speechLock(v),DS.DURABLE_KEYS.speechRecovery(v)];
+ const args=(nonce,now,micros=50_000,cap=3_000_000)=>[1500,VOICE_LEDGER.ttlSeconds,1,cap,VOICE_LEDGER.ttlSeconds,micros,nonce,now,DS.SPEECH_LOCK_STALE_MS,DS.SPEECH_SEND_WINDOW_MS];
  const both=async(script,k,a)=>{const [x,y]=[await evalA(script,k,a),await twin(script,k,a)];assert.equal(String(x),String(y),'twin parity: '+a.join(','));return String(x);};
  const N1='11111111-1111-4111-8111-111111111111',N2='22222222-2222-4222-8222-222222222222';
  assert.equal(await both(DS.SPEECH_RESERVE,keys('marin'),args(N1,1000)),'ok');
@@ -101,11 +101,32 @@ test('speech lock (real Lua): marker/lock checked before any charge; atomic fini
  // Concurrency: 10 requests on two connections, exactly one takes the lock.
  const out=await Promise.all([...Array(10)].map((_,i)=>(i%2?evalA:evalB)(DS.SPEECH_RESERVE,keys('sage'),args('0000000'+i+'-0000-4000-8000-000000000000',5000))));
  assert.equal(out.filter(x=>x==='ok').length,1);assert.equal(out.filter(x=>x==='busy').length,9);
- // Owner recovery: exact value only.
+ // Offline owner recovery (Codex #107 F3/F4): recovery mode, exact value,
+ // and a lock past the stale age; bumps the epoch. Twin parity throughout.
  const v=await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('sage')]);
- assert.equal(await DS.ownerRecoverSpeechLock(evalB,'sage',{expectedValue:'x|1'}),false);
- assert.equal(await DS.ownerRecoverSpeechLock(evalB,'sage',{expectedValue:v}),true);
+ kv.set(DS.DURABLE_KEYS.speechLock('sage'),v);
+ const rk=['sage'].flatMap(x=>[DS.DURABLE_KEYS.speechLock(x),DS.DURABLE_KEYS.voiceRejected(x),DS.DURABLE_KEYS.speechRecovery(x),DS.DURABLE_KEYS.speechEpoch(x)]);
+ const stale=5000+DS.SPEECH_LOCK_STALE_MS;
+ assert.equal(await both(DS.SPEECH_RECOVER,rk,[v,stale,DS.SPEECH_LOCK_STALE_MS]),'not-in-recovery');
+ await both(DS.SPEECH_RECOVERY_BEGIN,[DS.DURABLE_KEYS.speechRecovery('sage')],['#81 test']);
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('sage'),args(N1,stale+1)),'recovering','recovery mode refuses before any charge');
+ assert.equal(await both(DS.SPEECH_RECOVER,rk,['x|1',stale,DS.SPEECH_LOCK_STALE_MS]),'mismatch');
+ assert.equal(await both(DS.SPEECH_RECOVER,rk,[v,stale-1,DS.SPEECH_LOCK_STALE_MS]),'active','a lock younger than stale may still be in flight');
+ assert.equal(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('sage')]),v);
+ assert.equal(await both(DS.SPEECH_RECOVER,rk,[v,stale,DS.SPEECH_LOCK_STALE_MS]),'recovered');
  assert.equal(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('sage')]),null);
+ assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.speechEpoch('sage')])),1);assert.equal(await DS.readSpeechEpoch(evalA,'sage'),1);
+ assert.equal(String(await both(DS.SPEECH_RECOVERY_END,[DS.DURABLE_KEYS.speechRecovery('sage')],[])),'1');
+ // The holder's send window: a retry after it is refused, no charge, lock kept.
+ const before=Number(await raw.cmd(['GET',DS.DURABLE_KEYS.attempts]));
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('elm'),args(N1,100)),'ok');
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('elm'),args(N1,100+DS.SPEECH_SEND_WINDOW_MS)),'ok','retry inside the window');
+ assert.equal(await both(DS.SPEECH_RESERVE,keys('elm'),args(N1,101+DS.SPEECH_SEND_WINDOW_MS)),'unconfirmed','retry after the window');
+ assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.attempts])),before+2);
+ // A late verified rejection without lock ownership still writes the marker.
+ assert.equal(await both(DS.SPEECH_FINISH,[DS.DURABLE_KEYS.voiceRejected('elm'),DS.DURABLE_KEYS.speechLock('elm')],[N2,'rejected',VOICE_LEDGER.ttlSeconds]),'rejected-recorded');
+ assert.equal(await raw.cmd(['GET',DS.DURABLE_KEYS.voiceRejected('elm')]),'1');
+ assert.ok(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('elm')]),'the holder\'s lock is untouched');
  // The lock key has NO expiry (an unconfirmed outcome never silently clears).
  await evalA(DS.SPEECH_RESERVE,keys('ash'),args(N1,1));
  assert.equal(Number(await raw.cmd(['TTL',DS.DURABLE_KEYS.speechLock('ash')])),-1);
