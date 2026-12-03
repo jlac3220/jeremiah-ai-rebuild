@@ -4,6 +4,8 @@ import {isStandalonePilot} from './features/pilot/standalonePilot';
 import {isPracticeRoute} from './features/practice/practiceRoute';
 import {isLiveMockRoute,isLiveVoiceRoute} from './features/live/liveRoute.js';
 import AppShell from "./app/AppShell";
+import RouteErrorBoundary from "./app/RouteErrorBoundary";
+import PreviewSwitch from "./app/PreviewSwitch";
 
 const PracticeWithJeremiah=lazy(()=>import('./features/practice/PracticeWithJeremiah.jsx'));
 const JeremiahLiveMock=lazy(()=>import('./features/live/JeremiahLiveMock.jsx'));
@@ -23,8 +25,8 @@ export default function App() {
     return ()=>window.removeEventListener('hashchange',sync);
   },[pilot]);
   if(pilot)return <OG1EvaluationApp/>;
-  if(liveVoice)return <Suspense fallback={null}><JeremiahVoicePreview/></Suspense>;
-  if(liveMock)return <Suspense fallback={null}><JeremiahLiveMock/></Suspense>;
-  if(practice)return <Suspense fallback={null}><PracticeWithJeremiah/></Suspense>;
-  return <AppShell />;
+  if(liveVoice)return <RouteErrorBoundary key="live-voice" name="Jeremiah Live"><Suspense fallback={null}><JeremiahVoicePreview/></Suspense></RouteErrorBoundary>;
+  if(liveMock)return <RouteErrorBoundary key="live-mock" name="Jeremiah Live"><Suspense fallback={null}><JeremiahLiveMock/></Suspense></RouteErrorBoundary>;
+  if(practice)return <><PreviewSwitch current="practice"/><RouteErrorBoundary key="practice" name="Practice"><Suspense fallback={null}><PracticeWithJeremiah/></Suspense></RouteErrorBoundary></>;
+  return <RouteErrorBoundary key="shell" name="Jeremiah"><AppShell /></RouteErrorBoundary>;
 }

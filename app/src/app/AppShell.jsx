@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import AppRouter from './AppRouter';
 import { MAIN_NAV_ROUTES, ROUTES } from './routes';
 import BottomNav from '../shared/layout/BottomNav';
+import { PRACTICE_NAV_ID } from '../shared/layout/navItems';
 import { clearBibleReaderIntent } from '../core/bible/bibleReaderIntent';
 import { getLearningDashboard } from '../core/classroom/learningDashboard';
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../core/classroom/classroomSessionData';
@@ -29,6 +30,8 @@ export default function AppShell() {
     window.scrollTo(0, 0);
   }
   function navigateFromNav(route) {
+    // Practice lives outside the shell (App.jsx); the hash switches to it.
+    if (route === PRACTICE_NAV_ID) { window.location.hash = PRACTICE_NAV_ID; return; }
     if (route === ROUTES.BIBLE_SUPPORT) clearBibleReaderIntent();
     if (route === ROUTES.CLASSROOM) {
       const active = getLearningDashboard().active;
