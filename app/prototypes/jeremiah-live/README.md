@@ -1,5 +1,7 @@
 # Jeremiah Live — offline engineering foundation
 
+**Activation readiness (#81 7389831940):** see `READINESS.md`, which has the consolidated acceptance matrix, the provider facts still to verify, the config and approval order, the owner-only runbook and the timeout-free recovery procedure. Run `npm run test:live-readiness`.
+
 Issue #91; isolated from approved PR #90. No server or API route, no microphone request on import, no OpenAI credentials or live API call. Run the dependency-free checks from `app/`: `npm run test:live-broker` (transport + broker) and `npm run test:live-mock` (mock owner screen).
 
 Slice 2 (Claude, #81 7381987874):
