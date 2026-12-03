@@ -94,8 +94,9 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
   // Practice landing: header status from the real ledger, modules, disclosure; active session unaffected.
   {const {ctx,page,log}=await open(preview,viewport);
    await page.goto(preview+'/#practice');await page.locator('.pwj-landing').waitFor();
-   assert.match(await page.locator('.pwj-land-status').innerText(),/Blind Test · Locked[\s\S]*0 mastered · 0 in progress/);
-   assert.equal(await page.locator('.pwj-land-flame img[src="/brand/jeremiah-flame.png"]').count(),1);
+   assert.match(await page.locator('.pwj-blind').innerText(),/Blind Test[\s\S]*Locked[\s\S]*0 mastered · 0 in progress/);
+   assert.equal(await page.locator('.pwj-land-status').count(),0,'no redundant locked status in header');
+   assert.equal(await page.locator('.pwj-head img[src="/brand/jeremiah-flame.png"]').count(),1);
    assert.equal(await page.locator('.pwj-howto-card').evaluate(d=>d.open),false,'instructions collapsed');
    assert.ok(await page.locator('.pwj-topic').count()>=6);
    const cols=await page.locator('.pwj-home').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);
