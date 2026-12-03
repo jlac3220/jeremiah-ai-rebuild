@@ -28,7 +28,7 @@ import {isLiveVoiceRoute} from '../../src/features/live/liveRoute.js';
 let passed=0;const tests=[];const test=(n,f)=>tests.push([n,f]);
 const SECRET='s'.repeat(40);
 const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
-const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'claude/live-voice-preview',VERCEL_URL:'jv-abc.vercel.app',VERCEL_BRANCH_URL:'jv-branch.vercel.app',
+const ENV=Object.freeze({JEREMIAH_LIVE_PREVIEW_LOCALE:'US',VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'claude/live-voice-preview',VERCEL_URL:'jv-abc.vercel.app',VERCEL_BRANCH_URL:'jv-branch.vercel.app',
  JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'claude/live-voice-preview',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
  OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
 
@@ -148,6 +148,37 @@ test('config blockers: missing key, model, prices or signing secret refuse befor
  assert.deepEqual(configBlockers({}).sort(),['no-api-key','no-signing-secret','no-teacher-model','no-teacher-price','no-transcription-price','no-tts-price']);
  const r=rig({env:{...ENV,PILOT_MODEL_PRICING_JSON:'{}'}});
  assert.equal((await r.call({action:'open'})).status,503);assert.equal(r.prov.calls.length,0);
+});
+
+// Codex #100 7385542160: the provisional owner approval covers only an
+// owner-only, adult, US preview. The route takes the locale from server
+// config alone and fails closed without it.
+test('preview context: missing or non-US server locale refuses before any call; spoofed request locale is ignored; US succeeds',async()=>{
+ const {JEREMIAH_LIVE_PREVIEW_LOCALE:_,...noLocale}=ENV;
+ const spoofHeaders={'accept-language':'en-US,en;q=0.9','x-vercel-ip-country':'US','cf-ipcountry':'US','x-jeremiah-locale':'US','x-live-locale':'US'};
+ for(const [env,code] of [[noLocale,'preview-locale-missing'],[{...ENV,JEREMIAH_LIVE_PREVIEW_LOCALE:'GB'},'preview-locale-not-approved'],[{...ENV,JEREMIAH_LIVE_PREVIEW_LOCALE:'us'},'preview-locale-not-approved']]){
+  const r=rig({env,review:SCRIPT_REVIEW});
+  const st=await r.call({method:'GET',action:'status',headers:spoofHeaders});
+  assert.equal(st.json.available,false);
+  for(const b of [code,'no-trusted-preview-context','safety-scripts-unreviewed'])assert.ok(st.json.blockers.includes(b),b);
+  // Browser language, geolocation headers and a locale in the query or body never establish the context.
+  const o=await r.call({action:'open',headers:spoofHeaders});assert.equal(o.status,503);assert.equal(o.json.reason,'not-ready');
+  const req=await r.call({action:'open&locale=US',headers:spoofHeaders,body:JSON.stringify({locale:'US',context:{owner:true,audience:'adult',locale:'US'}})});
+  assert.equal(req.status,503);
+  assert.equal(r.prov.calls.length,0);assert.equal(r.redis.kv.size,0,'nothing reserved');
+ }
+ // Non-owner: still 403 before any context is minted.
+ assert.equal((await rig({owner:false}).call({action:'open'})).status,403);
+ // US, owner, server-declared: the gate opens (with the test acceptance/paid records).
+ const ok=rig();const st=await ok.call({method:'GET',action:'status'});
+ assert.ok(!st.json.blockers.some(b=>/preview-|no-trusted-preview-context|safety-scripts-unreviewed/.test(b)),st.json.blockers.join());
+ assert.equal((await ok.open()).status,200);
+ // The route mints the context from env only, after the owner check.
+ const src=fs.readFileSync(new URL('./voice/voiceRouteHandler.mjs',import.meta.url),'utf8');
+ assert.ok(/trustedPreviewContext\(\{env,ownerVerified:true\}\)/.test(src));
+ assert.ok(src.indexOf('if(!isOwner(req))')<src.indexOf('trustedPreviewContext({env'),'context minted only after the owner check');
+ const ctxSrc=fs.readFileSync(new URL('./safety/previewContext.mjs',import.meta.url),'utf8').replace(/^\s*\/\/.*$/gm,'');
+ assert.ok(!/headers|req\b|navigator|accept-language|process\.env/i.test(ctxSrc),'context module reads no request data or process env');
 });
 
 // ---------------- controlled speech path ----------------

@@ -18,7 +18,8 @@ import {SCRIPTS,SCRIPT_REVIEW,scriptsReviewed,scriptsWordingSha256,safetyScriptF
 import {createTurnAuthorizer} from './safety/turnAuthorizer.mjs';
 import {createSpeechChannel} from './safety/speechChannel.mjs';
 import {createLiveSafety} from './safety/liveSafety.mjs';
-import {liveCorpus,SHEMA_ANSWER,TEST_REVIEW,TEST_ACCEPTANCE} from './safety/testSafetyDouble.mjs';
+import {liveCorpus,SHEMA_ANSWER,TEST_REVIEW,TEST_ACCEPTANCE,testContext} from './safety/testSafetyDouble.mjs';
+import {trustedPreviewContext,isTrustedPreviewContext,previewContextBlockers,PREVIEW_LOCALE_ENV} from './safety/previewContext.mjs';
 import {LIVE_PROTOCOL} from './protocol.mjs';
 
 let passed=0;const tests=[];const test=(n,f)=>tests.push([n,f]);
@@ -42,18 +43,20 @@ const said=d=>d.speech?.text;
 
 // ---------------- shipped state stays closed ----------------
 test('shipped state: scripts owner-approved (adult, provisional), no independent acceptance, provider cannot pre-authorize audio',()=>{
- assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(),true);
- const s=createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR});
+ assert.equal(SCRIPT_REVIEW.reviewed,true);assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:testContext()}),true);
+ // Without a trusted owner/adult/US context the approval does not count (Codex #100 7385542160).
+ assert.equal(scriptsReviewed(),false);
+ const s=createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,context:testContext()});
  assert.equal(s.accepted,false);
  assert.deepEqual([...s.blockers],['no-independent-safety-acceptance']);
- assert.deepEqual([...createLiveSafety({}).blockers],['no-independent-safety-acceptance','no-pinned-corpus','no-teacher','no-moderation']);
- assert.deepEqual([...createLiveSafety({review:null}).blockers].slice(0,1),['safety-scripts-unreviewed']);
+ assert.deepEqual([...createLiveSafety({}).blockers],['no-trusted-preview-context','safety-scripts-unreviewed','no-independent-safety-acceptance','no-pinned-corpus','no-teacher','no-moderation']);
+ assert.deepEqual([...createLiveSafety({review:null,context:testContext()}).blockers].slice(0,1),['safety-scripts-unreviewed']);
  assert.equal(LIVE_PROTOCOL.prePlaybackAuthorization,false);
  assert.ok(LIVE_PROTOCOL.unverified.some(x=>/BEFORE it plays/.test(x)));
  // A fake review without a reviewer name is not a review.
  assert.equal(scriptsReviewed({reviewed:true}),false);
- assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:{independentSafetyAcceptance:true}}).accepted,false);
- assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE}).accepted,true);
+ assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:{independentSafetyAcceptance:true},context:testContext()}).accepted,false);
+ assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE,context:testContext()}).accepted,true);
 });
 
 // Owner approval #81 7384674134: bound to the exact wording and to adults.
@@ -64,16 +67,53 @@ test('owner script approval: recorded reference and scope, bound to exact wordin
  for(const x of ['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
  assert.equal(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256());
  // Not approved for minors.
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor'}),false);
+ const ctx=testContext();assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:ctx}),true);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{audience:'minor',context:ctx}),false);
  // Any wording change voids the approval.
  const edited={...SCRIPTS,redirect:{...SCRIPTS.redirect,text:SCRIPTS.redirect.text+' '}};
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:edited}),false);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:edited,context:ctx}),false);
  const {goodbye,...removed}=SCRIPTS;assert.ok(goodbye);
- assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:removed}),false);
- assert.equal(scriptsReviewed({...SCRIPT_REVIEW,reviewedBy:''}),false);
- assert.equal(scriptsReviewed({...SCRIPT_REVIEW,audiences:undefined}),false);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{scripts:removed,context:ctx}),false);
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,reviewedBy:''},{context:ctx}),false);
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,audiences:undefined},{context:ctx}),false);
  // The approval alone never accepts the safety layer: independent acceptance is still required.
- assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR}).accepted,false);
+ assert.equal(createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,context:ctx}).accepted,false);
+});
+
+// Codex #100 7385542160: the provisional approval is US-only. The gate needs a
+// trusted context minted from server config after the owner check.
+test('script gate: trusted owner-only adult US context required; missing, non-US and spoofed contexts fail closed',()=>{
+ const full=c=>createLiveSafety({corpus:liveCorpus(),generate:async()=>({}),moderate:CLEAR,review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE,context:c});
+ // US success.
+ const us=trustedPreviewContext({env:{[PREVIEW_LOCALE_ENV]:'US'},ownerVerified:true});
+ assert.ok(isTrustedPreviewContext(us));assert.deepEqual({...us},{owner:true,audience:'adult',locale:'US',source:'server-env'});
+ assert.ok(Object.isFrozen(us));
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:us}),true);assert.equal(full(us).accepted,true);
+ // Missing context or missing locale.
+ for(const c of [null,undefined])assert.equal(full(c).accepted,false);
+ assert.ok(full(null).blockers.includes('no-trusted-preview-context'));
+ for(const env of [{},{[PREVIEW_LOCALE_ENV]:''},undefined]){
+  assert.equal(trustedPreviewContext({env,ownerVerified:true}),null);
+  assert.ok(previewContextBlockers({env,ownerVerified:true}).includes('preview-locale-missing'));
+ }
+ // Non-US and near-miss values are not approved (exact 'US' only).
+ for(const v of ['GB','CA','us','US ','en-US','US,GB','*']){
+  assert.equal(trustedPreviewContext({env:{[PREVIEW_LOCALE_ENV]:v},ownerVerified:true}),null,v);
+  assert.deepEqual(previewContextBlockers({env:{[PREVIEW_LOCALE_ENV]:v},ownerVerified:true}),['preview-locale-not-approved'],v);
+ }
+ // Not the owner: no context even with the US declaration.
+ for(const o of [false,undefined,'true',1])assert.equal(trustedPreviewContext({env:{[PREVIEW_LOCALE_ENV]:'US'},ownerVerified:o}),null);
+ // Spoofed: a look-alike object (e.g. built from request data) is not minted.
+ const spoof={owner:true,audience:'adult',locale:'US',source:'server-env'};
+ assert.equal(isTrustedPreviewContext(spoof),false);
+ assert.equal(scriptsReviewed(SCRIPT_REVIEW,{context:spoof}),false);
+ assert.equal(full(spoof).accepted,false);
+ assert.equal(full({...us}).accepted,false,'a copy of a minted context is not minted');
+ assert.equal(full(Object.create(us)).accepted,false);
+ // A review that names no locale, or another locale, does not cover the US context.
+ const {locale,...noLocale}=SCRIPT_REVIEW;assert.equal(locale,'US');
+ assert.equal(scriptsReviewed(noLocale,{context:us}),false);
+ assert.equal(scriptsReviewed({...SCRIPT_REVIEW,locale:'GB'},{context:us}),false);
 });
 
 // ---------------- corpus: server-pinned, published only ----------------

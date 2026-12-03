@@ -34,6 +34,13 @@ Each turn goes through one server-side pipeline, `safety/turnAuthorizer.mjs`. No
 - The redirect and the adult referral are the owner's wording, verbatim.
 - The other scripts were proposed by Claude.
 - `SCRIPT_REVIEW` records the owner's **provisional approval** (#81 7384674134) of the current wording for the owner-only, adult, US voice preview only. It is bound to the exact wording by `wordingSha256` and to the adult audience, so any text change or a minor audience voids it. It is not approval of a minor or public rollout, not the independent safety acceptance, not provider verification and not activation. 988/911 are US-only.
+- **The approval only counts inside a trusted preview context** (`safety/previewContext.mjs`, Codex finding #100 7385542160). The script gate (`scriptsReviewed`) and the safety lock (`createLiveSafety`) both fail closed unless the context is all of these:
+  - **owner:** minted by the route only after the owner check passes (Basic owner credentials or the owner `verify` session);
+  - **adult:** the audience is pinned to adult by the server, never read from the learner;
+  - **US:** the owner's server-side declaration `JEREMIAH_LIVE_PREVIEW_LOCALE`, which must be exactly `US`.
+
+  Locale is **never** inferred from `Accept-Language`, the browser's language, IP-geolocation headers such as `x-vercel-ip-country`, the query string, the body or any other request data. Only a context minted by `trustedPreviewContext` counts: a look-alike object, a copy of a minted one, or a review record with no locale or another locale is rejected. A missing locale (`preview-locale-missing`), any other value (`preview-locale-not-approved`, including `us`, `en-US` and `GB`) or no context (`no-trusted-preview-context`) keeps the route at 503 before any provider call.
+  - What "US" means here: the owner declares that this owner-only preview is used in the United States, where the 988/911 wording applies. It is a deployment declaration by the owner, not detection. Any other locale needs its own reviewed wording and a new owner approval.
 
 **Corpus.** `safety/liveCorpusManifest.mjs` publishes exactly `OG.1.1.18`, the Shema (the #91 first slice), for adults at a pinned `og.json` sha256. Nothing is published for minors.
 

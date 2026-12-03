@@ -27,11 +27,11 @@ import {createStageClock,stageDurations} from './stageClock.mjs';
 
 const hash=async text=>{const {createHash}=await import('node:crypto');return createHash('sha256').update(text).digest('hex');};
 
-export function createVoicePipeline({corpus,transcribe,speak,generate,moderate,review,acceptance,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
+export function createVoicePipeline({corpus,transcribe,speak,generate,moderate,review,acceptance,context=null,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
  // Fixed scripts never change, so their audio is cached per warm instance
  // (the caller owns the Map): a redirect, referral or identity line plays
  // with no TTS wait. Only FIXED script text is ever cached.
- const probe=createLiveSafety({corpus,generate,moderate,review,acceptance});
+ const probe=createLiveSafety({corpus,generate,moderate,review,acceptance,context});
  const blockers=[...probe.blockers];
  if(typeof transcribe!=='function')blockers.push('no-transcriber');
  if(typeof speak!=='function')blockers.push('no-speaker');
@@ -39,7 +39,7 @@ export function createVoicePipeline({corpus,transcribe,speak,generate,moderate,r
  // Per-request safety with instrumented model calls. A fresh layer per
  // request keeps concurrent requests' timings apart.
  function instrumented(stages){
-  return createLiveSafety({corpus,review,acceptance,
+  return createLiveSafety({corpus,review,acceptance,context,
    moderate:async args=>{try{return await moderate(args);}finally{stages.mark(args.stage==='output'?'outputModerationEnd':'inputModerationEnd');}},
    generate:async args=>{stages.mark('retrievalEnd');try{return await generate(args);}finally{stages.mark('teacherEnd');}},
   });

@@ -6,17 +6,22 @@
 // (`moderate`) are injected and are mocks in every test.
 //
 // `accepted` is the release lock. It is true only when ALL of these hold:
-//  - the fixed scripts carry an owner review (scripts.mjs, false today);
+//  - the fixed scripts carry an owner review (scripts.mjs) that covers a
+//    trusted owner-only, adult, US preview context (previewContext.mjs);
 //  - an independent safety acceptance record is passed in (none exists);
 //  - a pinned corpus, a teacher and a moderation check are all injected.
 // The broker refuses to open a session while `accepted` is false, and also
 // while the provider cannot hold audio for authorization (protocol.mjs).
 import {SCRIPT_REVIEW,scriptsReviewed} from './scripts.mjs';
+import {isTrustedPreviewContext} from './previewContext.mjs';
 import {createTurnAuthorizer} from './turnAuthorizer.mjs';
 
-export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,acceptance=null,clock,setTimer,clearTimer,config}={}){
+export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,acceptance=null,context=null,clock,setTimer,clearTimer,config}={}){
  const blockers=[];
- if(!scriptsReviewed(review))blockers.push('safety-scripts-unreviewed');
+ // The owner approval is provisional and scoped (owner-only, adult, US):
+ // without a trusted preview context it does not count (previewContext.mjs).
+ if(!isTrustedPreviewContext(context))blockers.push('no-trusted-preview-context');
+ if(!scriptsReviewed(review,{audience:'adult',context}))blockers.push('safety-scripts-unreviewed');
  if(acceptance?.independentSafetyAcceptance!==true||typeof acceptance?.reviewer!=='string'||!acceptance.reviewer)blockers.push('no-independent-safety-acceptance');
  if(!corpus||typeof corpus.retrieve!=='function')blockers.push('no-pinned-corpus');
  if(typeof generate!=='function')blockers.push('no-teacher');
