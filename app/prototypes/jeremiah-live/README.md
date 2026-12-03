@@ -1,6 +1,14 @@
 # Jeremiah Live — offline engineering foundation
 
-Issue #91; isolated from approved PR #90. No application route, no microphone request on import, no OpenAI credentials or live API call. Run the dependency-free mock contract checks with `node app/prototypes/jeremiah-live/test-live.mjs` from repository root.
+Issue #91; isolated from approved PR #90. No server or API route, no microphone request on import, no OpenAI credentials or live API call. Run the dependency-free checks from `app/`: `npm run test:live-broker` (transport + broker) and `npm run test:live-mock` (mock owner screen).
+
+Slice 2 (Claude, #81 7381987874):
+- `protocol.mjs` holds every provider string. It is marked **UNVERIFIED** and gates every provider path.
+- `brokerCore.mjs` is the server-only, fail-closed broker covering auth, budget, concurrency, expiry, hangup, reconciliation and bounded delegation.
+- `teacherDelegation.mjs` connects the broker to Ask Jeremiah and the pilot owner check.
+- The mock-first owner screen is at `#live-mock` in preview builds only (`src/features/live/`).
+
+See `BLOCKERS.md` for what still stands between this and a real session.
 
 The session contract targets GPT-Live-1.1 via the documented unified WebRTC SDP exchange. Marin is a provisional audition voice, not a product decision. Only a trusted server can create the provider session; the browser receives an opaque server-owned session reference and SDP answer. The client supports a single user-initiated connection, startup timeout, graceful close and remote hangup fallback. Protocol events establish connection and final usage; captions are not evidence of audible speech. The local timer is NOT a financial enforcement boundary.
 

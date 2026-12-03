@@ -1,0 +1,9 @@
+// Jeremiah Live mock screen route (issue #91). Reachable only at #live-mock,
+// and only in builds where buildFlags().liveMockPreview is true: Vercel
+// preview builds or an explicit local VITE_LIVE_MOCK_PREVIEW=true. Never in
+// production, never on the standalone pilot host, not linked from any lesson.
+/* global __LIVE_MOCK_PREVIEW__ */
+export const LIVE_MOCK_PREVIEW_BUILD=typeof __LIVE_MOCK_PREVIEW__!=='undefined'&&__LIVE_MOCK_PREVIEW__===true;
+export function isLiveMockRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
+ return enabled===true&&String(hash).replace(/^#\/?/,'')==='live-mock';
+}

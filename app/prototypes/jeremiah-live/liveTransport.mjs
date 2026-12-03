@@ -1,15 +1,18 @@
 // EXPERIMENT ONLY: injected WebRTC transport. No live endpoint, no auto-start.
 // A trusted backend must enforce auth, spend reservation, expiry and hangup.
+// Event names come from protocol.mjs and are UNVERIFIED (see that file).
+import {LIVE_PROTOCOL} from './protocol.mjs';
+const EV=LIVE_PROTOCOL.serverEvents,CL=LIVE_PROTOCOL.clientEvents;
 export function initialLiveState(){return {phase:"connecting",usageSeconds:0,finalUsageConfirmed:false,muted:false};}
 export function reduceLiveEvent(state,event){
  if(!event || typeof event.type!=="string" || state.phase==="ended") return state;
  switch(event.type){
- case "session.started":return state.phase==="connecting"?{...state,phase:"connected"}:state;
- case "session.input_audio.muted":return {...state,muted:true};
- case "session.input_audio.unmuted":return {...state,muted:false};
- case "session.usage.updated":return Number.isFinite(event.usage?.seconds)&&event.usage.seconds>=state.usageSeconds?{...state,usageSeconds:event.usage.seconds}:state;
- case "session.closed":return {...state,phase:"ended",finalUsageConfirmed:Number.isFinite(event.usage?.seconds)&&event.usage.seconds>=state.usageSeconds,usageSeconds:Number.isFinite(event.usage?.seconds)?Math.max(state.usageSeconds,event.usage.seconds):state.usageSeconds};
- case "error":return {...state,error:"Live session reported an error."};
+ case EV.started:return state.phase==="connecting"?{...state,phase:"connected"}:state;
+ case EV.muted:return {...state,muted:true};
+ case EV.unmuted:return {...state,muted:false};
+ case EV.usage:return Number.isFinite(event.usage?.seconds)&&event.usage.seconds>=state.usageSeconds?{...state,usageSeconds:event.usage.seconds}:state;
+ case EV.closed:return {...state,phase:"ended",finalUsageConfirmed:Number.isFinite(event.usage?.seconds)&&event.usage.seconds>=state.usageSeconds,usageSeconds:Number.isFinite(event.usage?.seconds)?Math.max(state.usageSeconds,event.usage.seconds):state.usageSeconds};
+ case EV.error:return {...state,error:"Live session reported an error."};
  default:return state;
  }
 }
@@ -24,15 +27,16 @@ export function createLiveConnection({getMicrophone,createPeer,waitForIce,exchan
   if(disposed){requestHangup();return;}
   disposed=true;closing=true;clearTimer(deadline);clearTimer(readyTimer);clearTimer(finalTimer);releaseMic();
   try{detachAudio()}catch{}try{channel?.close()}catch{}try{peer?.close()}catch{}
-  if(state.phase!=="ended")publish({...state,phase:"ended",reason,finalUsageConfirmed:false});
+  // A graceful close keeps why it began (e.g. trial-expired); closeIssue records how it ended.
+  if(state.phase!=="ended"){const graceful=state.phase==="closing"&&state.reason;publish({...state,phase:"ended",reason:graceful?state.reason:reason,...(graceful&&reason!==state.reason?{closeIssue:reason}:{}),finalUsageConfirmed:false});}
   requestHangup();
  }
  function end(reason="user-ended"){
   if(disposed||closing)return;
   closing=true;releaseMic();try{detachAudio()}catch{}
   if(channel?.readyState==="open"&&started){
-   publish({...state,phase:"closing"});
-   try{channel.send(JSON.stringify({type:"session.close"}));finalTimer=setTimer(()=>dispose("finalization-unconfirmed"),3000);return;}catch{}
+   publish({...state,phase:"closing",reason});
+   try{channel.send(JSON.stringify({type:CL.close}));finalTimer=setTimer(()=>dispose("finalization-unconfirmed"),3000);return;}catch{}
   }
   dispose(reason);
  }
@@ -50,14 +54,14 @@ export function createLiveConnection({getMicrophone,createPeer,waitForIce,exchan
    for(const track of mic.getAudioTracks())peer.addTrack(track,mic);
    peer.addEventListener("track",event=>{if(!disposed&&!closing&&event.track.kind==="audio"){try{detachAudio()}catch{}detachAudio=attachAudio(event.track)||(()=>{});}});
    peer.addEventListener("connectionstatechange",()=>{if(["failed","closed","disconnected"].includes(peer.connectionState)&&!disposed)dispose("connection-lost");});
-   channel=peer.createDataChannel("oai-events");
+   channel=peer.createDataChannel(LIVE_PROTOCOL.dataChannel);
    channel.addEventListener("close",()=>{if(!disposed)dispose("channel-closed");});
    channel.addEventListener("message",({data})=>{
     if(disposed)return;
     let event;try{event=JSON.parse(data)}catch{return;}
-    if(event.type==="session.started"){if(closing)return;started=true;clearTimer(readyTimer);}
+    if(event.type===EV.started){if(closing)return;started=true;clearTimer(readyTimer);}
     const next=reduceLiveEvent(state,event);if(next!==state)publish(next);
-    if(event.type==="session.closed")dispose("provider-closed");
+    if(event.type===EV.closed)dispose("provider-closed");
    });
    await peer.setLocalDescription(await peer.createOffer());if(disposed||closing)return;
    await waitForIce(peer);if(disposed||closing)return;
