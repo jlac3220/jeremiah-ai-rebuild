@@ -78,6 +78,10 @@ jobs:
         run: npm run test:pilot-services
       - name: Owner passkey (password-free owner identity for the voice preview)
         run: npm run test:owner-passkey
+      - name: Owner passkey Lua scripts on a real Redis (atomic activate / counter / revoke)
+        run: |
+          command -v redis-server >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq redis-server)
+          npm run test:owner-passkey-redis
 
       - name: Verify standalone OG.1 scope
         run: npm run test:standalone-pilot

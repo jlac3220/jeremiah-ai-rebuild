@@ -49,6 +49,7 @@
     "test:vercel": "node scripts/test-vercel-pilot.mjs",
     "test:pilot-services": "node scripts/test-pilot-service-gates.mjs",
     "test:owner-passkey": "node scripts/test-owner-passkey.mjs",
+    "test:owner-passkey-redis": "node scripts/test-owner-passkey-redis.mjs",
     "test:standalone-pilot": "node scripts/test-standalone-pilot.mjs",
     "test:practice": "node scripts/test-practice-engine.mjs",
     "test:lesson-signature": "node scripts/test-lesson-signature.mjs",

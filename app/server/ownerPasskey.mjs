@@ -8,22 +8,36 @@
 // sufficient. The passkey adds an owner-specific proof that this server
 // verifies itself.
 //
-// Trust chain:
-//  1. Enrollment is possible only (a) on the opted-in preview deployment of the
-//     configured branch (voicePreviewGate: never production, never the pilot
-//     host, never with the pilot released), (b) on that branch's stable
-//     VERCEL_BRANCH_URL host (the passkey's relying party), (c) while
-//     JEREMIAH_OWNER_PASSKEY_ENROLL_UNTIL is in the future (at most 48 h
-//     ahead). Only someone with the Vercel project's settings access can set
-//     it, (d) while no passkey exists. Enrollment is ONE-SHOT: the first
-//     credential is written with SET NX and every later enrollment is
-//     refused until it is deliberately revoked in Redis.
+// Trust chain (owner-specific bootstrap, #81 7392026113 / 7392317926):
+//  1. A device can only STAGE a passkey: (a) on the opted-in preview
+//     deployment of the configured branch (voicePreviewGate: never
+//     production, never the pilot host, never with the pilot released),
+//     (b) on that branch's stable VERCEL_BRANCH_URL host (the passkey's
+//     relying party), (c) while JEREMIAH_OWNER_PASSKEY_ENROLL_UNTIL is in the
+//     future (at most 48 h ahead), (d) while no passkey is active, (e) at most
+//     PASSKEY_LIMITS.maxPendingPerDay times. A staged passkey grants NOTHING:
+//     no cookie, no session, no Talk. The device is shown its public-key
+//     fingerprint (a hash of the PUBLIC key: not a secret, not a password).
+//  2. The ENROLLMENT GRANT is owner-specific and one-time: the owner, on the
+//     same device, copies that fingerprint into the Vercel Preview variable
+//     JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT and redeploys. Writing a
+//     project variable requires the owner's Vercel project access, which a
+//     visitor who merely reaches the preview does not have. Only the staged
+//     credential whose public key matches is promoted, atomically, once,
+//     and only while the window is still open. A first-come visitor can
+//     stage keys but cannot make the owner's approved fingerprint match
+//     their key (128-bit SHA-256 prefix).
+//  3. Revocation writes a permanent tombstone for that fingerprint and
+//     deletes the credential in one Redis script, so the same approval can
+//     never re-activate it and a racing login cannot write it back
+//     (the sign-counter update is a compare-and-set that fails when the
+//     credential is gone or changed).
 //     (Reaching the preview at all still requires the owner's Vercel login.)
-//  2. Every Talk session needs a fresh passkey assertion with user
+//  4. Every Talk session needs a fresh passkey assertion with user
 //     verification. It yields a short-lived HttpOnly cookie scoped to
 //     /api/jeremiah, HMAC-signed with a secret GENERATED SERVER-SIDE in Redis
 //     for this branch (never returned, logged or placed in GitHub).
-//  3. The cookie names the enrolled credential; revoking the credential
+//  5. The cookie names the enrolled credential; revoking the credential
 //     revokes every cookie.
 // Challenges are single-use (GETDEL) and expire after 5 minutes. The
 // signature counter is checked to detect cloned authenticators.
@@ -31,7 +45,7 @@ import {createHash,createHmac,createPublicKey,randomBytes,timingSafeEqual,verify
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
 
-export const PASSKEY_LIMITS=Object.freeze({challengeTtlSec:300,sessionTtlSec:8*3600,maxEnrollAheadMs:48*3600*1000,maxBodyBytes:16000});
+export const PASSKEY_LIMITS=Object.freeze({challengeTtlSec:300,sessionTtlSec:8*3600,maxEnrollAheadMs:48*3600*1000,maxBodyBytes:16000,pendingTtlSec:24*3600,maxPendingPerDay:5});
 const COOKIE='jeremiah_owner_pk';
 const b64u=buf=>Buffer.from(buf).toString('base64url');
 const fromB64u=s=>{if(typeof s!=='string'||!/^[A-Za-z0-9_-]*$/.test(s))throw fail('encoding');return Buffer.from(s,'base64url');};
@@ -89,6 +103,16 @@ export function parseAuthData(buf){
  return out;
 }
 
+// Public-key fingerprint: 128-bit SHA-256 prefix of the canonical public JWK,
+// shown as 8 groups of 4 hex digits. It identifies a key; it unlocks nothing.
+export function keyFingerprint(jwk){
+ const canon=jwk?.kty==='EC'?{crv:jwk.crv,kty:'EC',x:jwk.x,y:jwk.y}:jwk?.kty==='RSA'?{e:jwk.e,kty:'RSA',n:jwk.n}:null;
+ if(!canon)throw fail('cose');
+ return sha256(JSON.stringify(canon)).toString('hex').slice(0,32);
+}
+export const formatFingerprint=fp=>fp.match(/.{4}/g).join('-');
+export function normalizeFingerprint(v){const h=String(v||'').toLowerCase().replace(/[\s-]/g,'');return /^[0-9a-f]{32}$/.test(h)?h:'';}
+
 // ---------- configuration (server env only; request data never opens it) ----------
 export function passkeyConfig(env,req,now=Date.now()){
  const gate=voicePreviewGate(env,req);
@@ -97,9 +121,9 @@ export function passkeyConfig(env,req,now=Date.now()){
  const enabled=gate.enabled&&/^[a-z0-9.-]+\.vercel\.app$/.test(rpId)&&host===rpId;
  const until=Date.parse(env.JEREMIAH_OWNER_PASSKEY_ENROLL_UNTIL||'');
  const enrollWindow=Number.isFinite(until)&&until>now&&until-now<=PASSKEY_LIMITS.maxEnrollAheadMs;
- return {enabled,rpId,origin:'https://'+rpId,enrollWindow,branch:env.VERCEL_GIT_COMMIT_REF||''};
+ return {enabled,rpId,origin:'https://'+rpId,enrollWindow,approvedFp:normalizeFingerprint(env.JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT),branch:env.VERCEL_GIT_COMMIT_REF||''};
 }
-const keysFor=branch=>{const p='{jeremiah-pilot-v1}:owner-passkey:v1:'+sha256(String(branch)).toString('hex').slice(0,16)+':';return {cred:p+'credential',secret:p+'signing-secret',chal:c=>p+'challenge:'+c};};
+const keysFor=branch=>{const p='{jeremiah-pilot-v1}:owner-passkey:v1:'+sha256(String(branch)).toString('hex').slice(0,16)+':';return {cred:p+'credential',secret:p+'signing-secret',chal:c=>p+'challenge:'+c,pending:fp=>p+'pending:'+fp,pendingCount:p+'pending-count',revoked:fp=>p+'revoked:'+fp};};
 
 // ---------- storage: Redis via the pilot's EVAL, or an injected test store ----------
 export function redisPasskeyStore(evalFn){
@@ -108,11 +132,30 @@ export function redisPasskeyStore(evalFn){
   set:(k,v)=>evalFn("return redis.call('SET',KEYS[1],ARGV[1])",[k],[v]),
   setNX:(k,v,ttl)=>evalFn(ttl?"return redis.call('SET',KEYS[1],ARGV[1],'NX','EX',ARGV[2]) and 1 or 0":"return redis.call('SET',KEYS[1],ARGV[1],'NX') and 1 or 0",[k],ttl?[v,ttl]:[v]).then(r=>Number(r)===1),
   getDel:k=>evalFn("local v=redis.call('GET',KEYS[1]);if v then redis.call('DEL',KEYS[1]) end;return v",[k],[]).then(v=>v??null),
+  // 1 staged, 2 already staged, 0 over the per-day limit.
+  stagePending:(pendingKey,countKey,value,ttl,max)=>evalFn(STAGE_LUA,[pendingKey,countKey],[value,ttl,max]).then(Number),
+  // 1 promoted, 0 refused (revoked, already active, or nothing staged).
+  activate:(credKey,pendingKey,revokedKey)=>evalFn(ACTIVATE_LUA,[credKey,pendingKey,revokedKey],[]).then(Number),
+  // 1 updated/unchanged, 0 credential gone or replaced, -1 counter not increasing.
+  bumpCount:(credKey,id,count)=>evalFn(BUMP_LUA,[credKey],[id,count]).then(Number),
+  // 1 revoked, 0 nothing (or a different credential) active.
+  revoke:(credKey,revokedKey,id,at)=>evalFn(REVOKE_LUA,[credKey,revokedKey],[id,at]).then(Number),
  };
 }
+// Each script runs atomically in Redis; all keys share the {jeremiah-pilot-v1} slot.
+const STAGE_LUA="local n=redis.call('INCR',KEYS[2]);if n==1 then redis.call('EXPIRE',KEYS[2],ARGV[2]) end;if n>tonumber(ARGV[3]) then return 0 end;if redis.call('SET',KEYS[1],ARGV[1],'NX','EX',ARGV[2]) then return 1 end;return 2";
+const ACTIVATE_LUA="if redis.call('EXISTS',KEYS[3])==1 or redis.call('EXISTS',KEYS[1])==1 then return 0 end;local p=redis.call('GET',KEYS[2]);if not p then return 0 end;redis.call('SET',KEYS[1],p);redis.call('DEL',KEYS[2]);return 1";
+const BUMP_LUA="local raw=redis.call('GET',KEYS[1]);if not raw then return 0 end;local c=cjson.decode(raw);if c.id~=ARGV[1] then return 0 end;local n=tonumber(ARGV[2]);local o=tonumber(c.signCount) or 0;if (n>0 or o>0) and n<=o then return -1 end;if n~=o then c.signCount=n;redis.call('SET',KEYS[1],cjson.encode(c)) end;return 1";
+const REVOKE_LUA="local raw=redis.call('GET',KEYS[1]);if not raw then return 0 end;local c=cjson.decode(raw);if c.id~=ARGV[1] then return 0 end;redis.call('SET',KEYS[2],ARGV[2]);redis.call('DEL',KEYS[1]);return 1";
+// Offline twin of the Redis store: same semantics, each operation completes
+// without an intervening await, i.e. atomically like the Lua scripts.
 export function memoryPasskeyStore(){
  const m=new Map();
- return {map:m,get:async k=>m.get(k)??null,set:async(k,v)=>{m.set(k,v);return 'OK';},setNX:async(k,v)=>{if(m.has(k))return false;m.set(k,v);return true;},getDel:async k=>{const v=m.get(k)??null;m.delete(k);return v;}};
+ return {map:m,get:async k=>m.get(k)??null,set:async(k,v)=>{m.set(k,v);return 'OK';},setNX:async(k,v)=>{if(m.has(k))return false;m.set(k,v);return true;},getDel:async k=>{const v=m.get(k)??null;m.delete(k);return v;},
+  stagePending:async(pk,ck,v,ttl,max)=>{const n=Number(m.get(ck)||0)+1;m.set(ck,String(n));if(n>max)return 0;if(m.has(pk))return 2;m.set(pk,v);return 1;},
+  activate:async(ck,pk,rk)=>{if(m.has(rk)||m.has(ck)||!m.has(pk))return 0;m.set(ck,m.get(pk));m.delete(pk);return 1;},
+  bumpCount:async(ck,id,n)=>{const raw=m.get(ck);if(!raw)return 0;const c=JSON.parse(raw);if(c.id!==id)return 0;const o=Number(c.signCount)||0;if((n>0||o>0)&&n<=o)return -1;if(n!==o)m.set(ck,JSON.stringify({...c,signCount:n}));return 1;},
+  revoke:async(ck,rk,id,at)=>{const raw=m.get(ck);if(!raw)return 0;if(JSON.parse(raw).id!==id)return 0;m.set(rk,at);m.delete(ck);return 1;}};
 }
 
 // Server-generated, branch-scoped signing secret. Never leaves the server.
@@ -160,16 +203,33 @@ export async function verifyRegistration({store,cfg,credential,now=Date.now()}){
  if(!same(ad.rpIdHash.toString('hex'),sha256(cfg.rpId).toString('hex')))throw fail('rp-id');
  if(!ad.up||!ad.uv)throw fail('user-verification');
  if(!ad.at||!ad.credId)throw fail('attestation');
- // Attestation statements are not needed: trust comes from the enrollment
- // window, not from the device maker. The key is tested before storing.
+ // Attestation statements are not needed: trust comes from the owner's
+ // fingerprint approval, not from the device maker. The key is tested first.
  createPublicKey({key:ad.key.jwk,format:'jwk'});
- const record={id:b64u(ad.credId),alg:ad.key.alg,jwk:ad.key.jwk,signCount:ad.signCount,createdAt:new Date(now).toISOString()};
- const stored=await store.setNX(keysFor(cfg.branch).cred,JSON.stringify(record));
- if(!stored)throw fail('already-enrolled');
- return record;
+ const fp=keyFingerprint(ad.key.jwk);
+ const record={id:b64u(ad.credId),alg:ad.key.alg,jwk:ad.key.jwk,fp,signCount:ad.signCount,createdAt:new Date(now).toISOString()};
+ const k=keysFor(cfg.branch);
+ if(await readCredential(store,cfg.branch))throw fail('already-enrolled');
+ // STAGED only: nothing is granted until the owner approves this fingerprint.
+ const staged=await store.stagePending(k.pending(fp),k.pendingCount,JSON.stringify(record),PASSKEY_LIMITS.pendingTtlSec,PASSKEY_LIMITS.maxPendingPerDay);
+ if(staged===0)throw fail('too-many-pending');
+ return {...record,pending:true};
+}
+// Promote the staged credential the owner approved (env fingerprint), once.
+export async function activateApproved({store,cfg}){
+ if(!cfg.approvedFp||!cfg.enrollWindow)return false;
+ const k=keysFor(cfg.branch);
+ return (await store.activate(k.cred,k.pending(cfg.approvedFp),k.revoked(cfg.approvedFp)))===1;
+}
+// Revoke the active passkey: tombstone its fingerprint and delete it, atomically.
+export async function revokeOwnerPasskey({store,branch,now=Date.now()}){
+ const cred=await readCredential(store,branch);if(!cred)return false;
+ const k=keysFor(branch),fp=cred.fp||keyFingerprint(cred.jwk);
+ return (await store.revoke(k.cred,k.revoked(fp),cred.id,new Date(now).toISOString()))===1;
 }
 export async function loginOptions({store,cfg}){
- const cred=await readCredential(store,cfg.branch);
+ let cred=await readCredential(store,cfg.branch);
+ if(!cred&&await activateApproved({store,cfg}))cred=await readCredential(store,cfg.branch);
  if(!cred)throw fail('not-enrolled');
  const challenge=b64u(randomBytes(32));
  await store.setNX(keysFor(cfg.branch).chal(challenge),'login',PASSKEY_LIMITS.challengeTtlSec);
@@ -192,7 +252,11 @@ export async function verifyLogin({store,cfg,credential}){
  const ok=cred.alg===-7?verifySig('sha256',data,{key,dsaEncoding:'der'},fromB64u(r.signature)):verifySig('sha256',data,key,fromB64u(r.signature));
  if(!ok)throw fail('signature');
  if((ad.signCount>0||cred.signCount>0)&&ad.signCount<=cred.signCount)throw fail('sign-count');
- if(ad.signCount!==cred.signCount)await store.set(keysFor(cfg.branch).cred,JSON.stringify({...cred,signCount:ad.signCount}));
+ // Compare-and-set: fails if the credential was revoked or replaced meanwhile,
+ // so a racing login can never write a revoked credential back.
+ const bumped=await store.bumpCount(keysFor(cfg.branch).cred,cred.id,ad.signCount);
+ if(bumped===0)throw fail('not-enrolled');
+ if(bumped!==1)throw fail('sign-count');
  return cred;
 }
 
@@ -235,11 +299,16 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
   if(req.method==='GET'&&action==='status'){
    const cred=await readCredential(store,cfg.branch);
    const v=await verifyOwnerPasskeySession(req,{env,store,now:now()});
-   sendJson(res,200,{available:true,enrolled:Boolean(cred),enrollOpen:!cred&&cfg.enrollWindow,verified:v.owner});return;
+   sendJson(res,200,{available:true,enrolled:Boolean(cred),enrollOpen:!cred&&cfg.enrollWindow,approvalSet:!cred&&cfg.enrollWindow&&Boolean(cfg.approvedFp),verified:v.owner});return;
   }
   if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed'});return;}
   if(req.headers?.['sec-fetch-site']==='cross-site'||req.headers?.origin!==cfg.origin){sendJson(res,403,{ok:false,reason:'same-origin'});return;}
   if(action==='logout'){res.setHeader('Set-Cookie',clearCookie);sendJson(res,200,{ok:true});return;}
+  if(action==='revoke'){
+   if(!(await verifyOwnerPasskeySession(req,{env,store,now:now()})).owner){sendJson(res,401,{ok:false,reason:'owner-required'});return;}
+   const revoked=await revokeOwnerPasskey({store,branch:cfg.branch,now:now()});
+   res.setHeader('Set-Cookie',clearCookie);log({action,status:200});sendJson(res,200,{ok:true,revoked});return;
+  }
   if(action==='register-options'){
    if(!cfg.enrollWindow||await readCredential(store,cfg.branch)){sendJson(res,403,{ok:false,reason:'enroll-closed'});return;}
    sendJson(res,200,{ok:true,publicKey:await registrationOptions({store,cfg})});return;
@@ -249,8 +318,8 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
   if(action==='register'){
    if(!cfg.enrollWindow){sendJson(res,403,{ok:false,reason:'enroll-closed'});return;}
    const cred=await verifyRegistration({store,cfg,credential:body?.credential,now:now()});
-   res.setHeader('Set-Cookie',sessionCookie(await ownerSigningSecret(store,cfg.branch),cred.id,now()));
-   log({action,status:200});sendJson(res,200,{ok:true,enrolled:true,verified:true});return;
+   // No cookie: a staged passkey is not the owner until the fingerprint is approved.
+   log({action,status:202});sendJson(res,202,{ok:true,pending:true,enrolled:false,verified:false,fingerprint:formatFingerprint(cred.fp)});return;
   }
   if(action==='login'){
    const cred=await verifyLogin({store,cfg,credential:body?.credential});
@@ -260,7 +329,7 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
   sendJson(res,400,{ok:false,reason:'action'});
  }catch(e){
   const reason=/^[a-z-]{1,30}$/.test(e?.reason||'')?e.reason:/^redis_[a-z0-9_]{1,30}$/.test(e?.code||'')?e.code:'failed';
-  const status=reason==='not-enrolled'?404:reason==='already-enrolled'?409:/^redis_/.test(reason)||reason==='failed'||reason==='secret-unavailable'?503:401;
+  const status=reason==='not-enrolled'?404:reason==='already-enrolled'||reason==='too-many-pending'?409:/^redis_/.test(reason)||reason==='failed'||reason==='secret-unavailable'?503:401;
   log({action,status,reason});sendJson(res,status,{ok:false,reason});
  }
 }

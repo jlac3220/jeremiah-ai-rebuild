@@ -93,6 +93,7 @@ export default function JeremiahVoicePreview(){
  // Password-free owner check (passkey); shown only where the server offers it.
  const [owner,setOwner]=useState(null);
  const [ownerBusy,setOwnerBusy]=useState(false);
+ const [pendingFp,setPendingFp]=useState('');
  const passkey=useRef(null);
  function refresh(){
   return Promise.all([passkey.current.status().catch(()=>({available:false})),client.current.status()])
@@ -100,7 +101,7 @@ export default function JeremiahVoicePreview(){
  }
  async function ownerStep(kind){
   setOwnerBusy(true);setError('');
-  try{await (kind==='enroll'?passkey.current.enroll():passkey.current.verify());await refresh();}
+  try{const r=await (kind==='enroll'?passkey.current.enroll():passkey.current.verify());if(r?.pending&&r.fingerprint)setPendingFp(r.fingerprint);await refresh();}
   catch(e){setError(e?.name==='NotAllowedError'?'Passkey check was cancelled.':'Passkey check failed ('+(e?.reason||e?.name||'error')+').');}
   finally{setOwnerBusy(false);}
  }
@@ -181,7 +182,8 @@ export default function JeremiahVoicePreview(){
     {status?.blockers?.length?<ul>{status.blockers.map(b=><li key={b}>{BLOCKERS[b]||b}</li>)}</ul>:owner?.available&&!owner.verified?<p className="jl-hint">Only the owner can talk here. Confirm it’s you with this device’s passkey (Face ID, Touch ID or device PIN). No password.</p>:<p className="jl-hint">This deployment does not serve the voice preview.</p>}
     {owner?.available&&!owner.verified&&<div className="jl-controls">
      {!passkeySupported()?<p className="jl-hint">This browser can’t use passkeys. Use Safari or a current Chrome.</p>
-      :owner.enrolled?<button type="button" className="jl-primary" disabled={ownerBusy} onClick={()=>ownerStep('verify')}>Verify it’s you (passkey)</button>
+      :owner.enrolled||owner.approvalSet?<button type="button" className="jl-primary" disabled={ownerBusy} onClick={()=>ownerStep('verify')}>Verify it’s you (passkey)</button>
+      :pendingFp?<div className="jl-hint" role="status"><p>Passkey created on this device, but it does nothing until you approve it. Its fingerprint (not a secret) is:</p><p><strong data-testid="owner-fingerprint">{pendingFp}</strong></p><p>In Vercel, set the Preview variable <code>JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT</code> to exactly this fingerprint for this branch, redeploy, then return here and verify.</p></div>
       :owner.enrollOpen?<button type="button" className="jl-primary" disabled={ownerBusy} onClick={()=>ownerStep('enroll')}>Set up owner passkey on this device</button>
       :<p className="jl-hint">Owner passkey setup is closed.</p>}
     </div>}

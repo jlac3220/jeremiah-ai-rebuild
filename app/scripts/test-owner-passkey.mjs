@@ -3,7 +3,7 @@
 // device. No network, no Redis, no provider.
 import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign as signData} from 'node:crypto';
-import {handleOwnerPasskey,memoryPasskeyStore,verifyOwnerPasskeySession,passkeyConfig,decodeCbor,PASSKEY_LIMITS} from '../server/ownerPasskey.mjs';
+import {handleOwnerPasskey,memoryPasskeyStore,verifyOwnerPasskeySession,passkeyConfig,decodeCbor,PASSKEY_LIMITS,verifyLogin,revokeOwnerPasskey,redisPasskeyStore} from '../server/ownerPasskey.mjs';
 import {withPilotService} from '../server/pilotSecurity.mjs';
 import {handleLiveVoice} from '../server/liveVoiceHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
@@ -26,12 +26,12 @@ function cbor(v){
 const b64u=b=>Buffer.from(b).toString('base64url');
 const sha=b=>createHash('sha256').update(b).digest();
 
-function authenticator({rpId=HOST,kind='ec'}={}){
+function authenticator({rpId=HOST,kind='ec',name='owner'}={}){
  const {privateKey,publicKey}=kind==='rsa'?generateKeyPairSync('rsa',{modulusLength:2048}):generateKeyPairSync('ec',{namedCurve:'P-256'});
  const jwk=publicKey.export({format:'jwk'});
  const cose=kind==='rsa'?new Map([[1,3],[3,-257],[-1,Buffer.from(jwk.n,'base64url')],[-2,Buffer.from(jwk.e,'base64url')]])
   :new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(jwk.x,'base64url')],[-3,Buffer.from(jwk.y,'base64url')]]);
- const credId=Buffer.from('owner-device-credential-'+kind);
+ const credId=Buffer.from(name+'-device-credential-'+kind);
  let count=0;
  const flags=({up=true,uv=true,at=false})=>(up?1:0)|(uv?4:0)|(at?0x40:0);
  const authData=(o={},rp=rpId)=>{const c=Buffer.alloc(4);c.writeUInt32BE(o.count??count);return Buffer.concat([sha(rp),Buffer.from([flags(o)]),c,...(o.at?[Buffer.alloc(16),Buffer.from([0,credId.length]),credId,cbor(cose)]:[])]);};
@@ -78,28 +78,67 @@ await test('enrollment window: closed when unset, past, or more than 48 h ahead'
  for(const until of ['',new Date(NOW-1).toISOString(),new Date(NOW+PASSKEY_LIMITS.maxEnrollAheadMs+60_000).toISOString(),'garbage']){
   const store=memoryPasskeyStore(),env=baseEnv({JEREMIAH_OWNER_PASSKEY_ENROLL_UNTIL:until});
   const s=await call({env,store,method:'GET',action:'status'});
-  assert.deepEqual(s.body,{available:true,enrolled:false,enrollOpen:false,verified:false});
+  assert.deepEqual(s.body,{available:true,enrolled:false,enrollOpen:false,approvalSet:false,verified:false});
   assert.equal((await call({env,store,action:'register-options'})).status,403);
  }
 });
 
 const store=memoryPasskeyStore(),env=baseEnv(),dev=authenticator();
-let ownerCookie;
-await test('owner enrolls once with user verification and gets an owner cookie; no secret is ever returned',async()=>{
+let ownerCookie,ownerFp;
+const stage=async(st,e,d)=>{const o=await call({env:e,store:st,action:'register-options'});assert.equal(o.status,200,JSON.stringify(o.body));return call({env:e,store:st,action:'register',body:{credential:d.create(o.body.publicKey)}});};
+const loginAs=async(st,e,d)=>{const o=await call({env:e,store:st,action:'login-options'});if(o.status!==200)return o;return call({env:e,store:st,action:'login',body:{credential:d.get(o.body.publicKey)}});};
+const credKeys=st=>[...st.map.keys()].filter(k=>k.endsWith(':credential'));
+
+await test('first-visitor bootstrap is closed: a staged passkey (owner or attacker) grants no cookie, no session, no activation',async()=>{
  const o=await call({env,store,action:'register-options'});
- assert.equal(o.status,200);assert.equal(o.body.publicKey.rp.id,HOST);assert.equal(o.body.publicKey.authenticatorSelection.userVerification,'required');
- const r=await call({env,store,action:'register',body:{credential:dev.create(o.body.publicKey)}});
- assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.verified,true);
- ownerCookie=cookieOf(r);
+ assert.equal(o.body.publicKey.rp.id,HOST);assert.equal(o.body.publicKey.authenticatorSelection.userVerification,'required');
+ const attacker=authenticator({name:'attacker'});
+ const ra=await stage(store,env,attacker);
+ assert.equal(ra.status,202);assert.equal(ra.body.pending,true);assert.equal(ra.headers['set-cookie'],undefined,'no cookie for a staged key');
+ const r=await stage(store,env,dev);
+ assert.equal(r.status,202,JSON.stringify(r.body));assert.equal(r.body.verified,false);assert.equal(r.headers['set-cookie'],undefined);
+ assert.match(r.body.fingerprint,/^[0-9a-f]{4}(-[0-9a-f]{4}){7}$/);assert.notEqual(r.body.fingerprint,ra.body.fingerprint);
+ ownerFp=r.body.fingerprint;
+ assert.equal(credKeys(store).length,0,'nothing active');
+ assert.equal((await loginAs(store,env,attacker)).body.reason,'not-enrolled','no approval: attacker cannot activate');
+ assert.equal((await loginAs(store,env,dev)).body.reason,'not-enrolled','no approval: even the owner device is not active');
+ assert.equal((await call({env,store,method:'GET',action:'status'})).body.enrolled,false);
+});
+
+await test('only the owner-approved fingerprint is promoted; the attacker staged first and still cannot log in',async()=>{
+ const attacker=authenticator({name:'attacker'});
+ const envA=baseEnv({JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:ownerFp});
+ assert.equal((await call({env:envA,store,method:'GET',action:'status'})).body.approvalSet,true);
+ assert.equal((await loginAs(store,envA,attacker)).body.reason,'unknown-credential','approval activates the owner key only');
+ const r=await loginAs(store,envA,dev);assert.equal(r.status,200,JSON.stringify(r.body));
+ ownerCookie=cookieOf(r);Object.assign(env,{JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:ownerFp});
  assert.match(r.headers['set-cookie'],/HttpOnly; Secure; SameSite=Strict; Path=\/api\/jeremiah; Max-Age=28800/);
  const secret=[...store.map].find(([k])=>k.endsWith(':signing-secret'))[1];
  assert.ok(secret.length>=32);assert.ok(!JSON.stringify(r).includes(secret));
  assert.equal((await call({env,store,method:'GET',action:'status',cookie:ownerCookie})).body.verified,true);
+ assert.equal([...store.map.keys()].filter(k=>k.includes(':pending:')).length,1,'owner pending consumed; attacker pending left to expire');
 });
 
-await test('enrollment is one-shot: a second device is refused even inside the window',async()=>{
+await test('approval needs the window still open, a well-formed fingerprint, and a staged key',async()=>{
+ const s=memoryPasskeyStore(),d=authenticator({name:'w'});
+ const r=await stage(s,env,d);const fp=r.body.fingerprint;
+ for(const extra of [{JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:fp,JEREMIAH_OWNER_PASSKEY_ENROLL_UNTIL:''},{JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:'1234'},{JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:fp.replace(/^./,c=>c==='0'?'1':'0')}])
+  assert.equal((await loginAs(s,baseEnv(extra),d)).body.reason,'not-enrolled',JSON.stringify(extra));
+ assert.equal(credKeys(s).length,0);
+ const s2=memoryPasskeyStore();
+ assert.equal((await loginAs(s2,baseEnv({JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:fp}),d)).body.reason,'not-enrolled','approval before staging activates nothing');
+ assert.equal((await loginAs(s,baseEnv({JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:fp.toUpperCase().replace(/-/g,' ')}),d)).status,200,'case/separators normalized');
+});
+
+await test('staging is limited per day (enrollment flooding fails closed, never open)',async()=>{
+ const s=memoryPasskeyStore();
+ for(let i=0;i<PASSKEY_LIMITS.maxPendingPerDay;i++)assert.equal((await stage(s,env,authenticator({name:'f'+i}))).status,202);
+ const r=await stage(s,env,authenticator({name:'over'}));assert.equal(r.status,409);assert.equal(r.body.reason,'too-many-pending');
+});
+
+await test('enrollment is one-shot: once active, every further staging is refused even inside the window',async()=>{
  assert.deepEqual((await call({env,store,action:'register-options'})).body,{ok:false,reason:'enroll-closed'});
- const st=await call({env,store,method:'GET',action:'status'});assert.equal(st.body.enrolled,true);assert.equal(st.body.enrollOpen,false);
+ const st=await call({env,store,method:'GET',action:'status'});assert.equal(st.body.enrolled,true);assert.equal(st.body.enrollOpen,false);assert.equal(st.body.approvalSet,false);
 });
 
 await test('login with the enrolled passkey yields a valid owner session',async()=>{
@@ -155,10 +194,42 @@ await test('a different branch gets a different secret and credential namespace'
 
 await test('RSA (RS256) authenticators are supported',async()=>{
  const s=memoryPasskeyStore(),d=authenticator({kind:'rsa'});
- const o=await call({env,store:s,action:'register-options'});
- assert.equal((await call({env,store:s,action:'register',body:{credential:d.create(o.body.publicKey)}})).status,200);
- const l=await call({env,store:s,action:'login-options'});
- assert.equal((await call({env,store:s,action:'login',body:{credential:d.get(l.body.publicKey)}})).status,200);
+ const r=await stage(s,env,d);assert.equal(r.status,202);
+ assert.equal((await loginAs(s,baseEnv({JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:r.body.fingerprint}),d)).status,200);
+});
+
+await test('revocation: tombstone + delete; the same approval cannot re-activate; owner-only HTTP revoke',async()=>{
+ const s=memoryPasskeyStore(),d=authenticator({name:'rv'});
+ const fp=(await stage(s,env,d)).body.fingerprint,e=baseEnv({JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:fp});
+ const l=await loginAs(s,e,d);assert.equal(l.status,200);const ck=cookieOf(l);
+ assert.equal((await call({env:e,store:s,action:'revoke'})).status,401,'anonymous revoke refused');
+ const rv=await call({env:e,store:s,action:'revoke',cookie:ck});assert.equal(rv.status,200);assert.equal(rv.body.revoked,true);
+ assert.equal(credKeys(s).length,0);
+ assert.equal(await verifyOwnerPasskeySession({headers:{host:HOST,cookie:ck}},{env:e,store:s,now:NOW}).then(v=>v.owner),false);
+ // Same device re-stages the same key under the same approval: tombstone refuses it.
+ assert.equal((await stage(s,e,d)).status,202);
+ assert.equal((await loginAs(s,e,d)).body.reason,'not-enrolled','revoked fingerprint never re-activates');
+});
+
+await test('race: a login in flight when the passkey is revoked cannot write it back (atomic compare-and-set)',async()=>{
+ const s=memoryPasskeyStore(),d=authenticator({name:'race'});
+ const fp=(await stage(s,env,d)).body.fingerprint,e=baseEnv({JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT:fp});
+ assert.equal((await loginAs(s,e,d)).status,200);
+ const o=await call({env:e,store:s,action:'login-options'});const credential=d.get(o.body.publicKey);
+ // Revoke between the login's read and its counter write.
+ const raced={...s,bumpCount:async(...a)=>{await revokeOwnerPasskey({store:s,branch:BRANCH,now:NOW});return s.bumpCount(...a);}};
+ const cfg=passkeyConfig(e,{headers:{host:HOST}},NOW);
+ await assert.rejects(verifyLogin({store:raced,cfg,credential}),e=>e.reason==='not-enrolled');
+ assert.equal(credKeys(s).length,0,'revocation stands');
+ // A concurrent replacement (different id) also defeats a stale counter write.
+ assert.equal(await s.bumpCount('k-missing','x',5),0);
+});
+
+await test('Redis store sends each multi-step operation as ONE atomic EVAL script',async()=>{
+ const calls=[];const st=redisPasskeyStore(async(script,keys,args)=>{calls.push({script,keys,args});return 1;});
+ await st.stagePending('p','c','v',10,5);await st.activate('c','p','r');await st.bumpCount('c','id',3);await st.revoke('c','r','id','t');
+ assert.equal(calls.length,4);
+ assert.match(calls[1].script,/EXISTS',KEYS\[3\]/);assert.match(calls[2].script,/c\.id~=ARGV\[1\]/);assert.match(calls[2].script,/n<=o then return -1/);assert.match(calls[3].script,/SET',KEYS\[2\].*DEL',KEYS\[1\]/);
 });
 
 await test('registration without user verification or from another origin is refused and enrolls nothing',async()=>{

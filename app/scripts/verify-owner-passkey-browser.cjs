@@ -1,4 +1,4 @@
-// Owner passkey in a real browser (#81 7391842487): Chromium's virtual
+// Owner passkey in a real browser (#81 7391842487, owner-approved bootstrap 7392317926): Chromium's virtual
 // authenticator (user verification on) against the REAL server code in
 // server/ownerPasskey.mjs, on a simulated https *.vercel.app preview host.
 // Offline: pages come from the local preview build, no network, no Redis
@@ -55,20 +55,37 @@ const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg
  await setup.waitFor();await page.screenshot({path:path.resolve(__dirname,'../docs/screenshots/owner-passkey-setup-390.png')});assert.equal(await page.getByLabel(/password/i).count(),0,'no password field');
  ok('locked preview offers one-time owner passkey setup; no password field');
  await setup.click();
+ const fpEl=page.getByTestId('owner-fingerprint');await fpEl.waitFor();
+ const fp=(await fpEl.textContent()).trim();assert.match(fp,/^[0-9a-f]{4}(-[0-9a-f]{4}){7}$/);
+ assert.equal((await ctx.cookies(ORIGIN+'/api/jeremiah/live-voice')).some(x=>x.name==='jeremiah_owner_pk'),false,'staging grants no cookie');
+ assert.equal(await page.getByRole('button',{name:'Start conversation'}).count(),0,'staging does not unlock Talk');
+ await page.screenshot({path:path.resolve(__dirname,'../docs/screenshots/owner-passkey-pending-390.png')});
+ ok('passkey staged with user verification: fingerprint shown, no cookie, Talk stays locked');
+
+ // A different (attacker) fingerprint approved: the owner's staged key is not promoted.
+ env.JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT='0000-0000-0000-0000-0000-0000-0000-0000';
+ await page.reload();const verify0=page.getByRole('button',{name:'Verify it’s you (passkey)'});await verify0.waitFor();await verify0.click();
+ await page.getByRole('alert').waitFor();assert.match(await page.getByRole('alert').textContent(),/not-enrolled/);
+ ok('a non-matching approved fingerprint activates nothing (not-enrolled)');
+
+ // Owner approves THIS device's fingerprint (Vercel variable + redeploy, simulated).
+ env.JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT=fp;
+ await page.reload();
+ const verify1=page.getByRole('button',{name:'Verify it’s you (passkey)'});await verify1.waitFor();await verify1.click();
  await page.getByRole('button',{name:'Start conversation'}).waitFor();
  const cookies=await ctx.cookies(ORIGIN+'/api/jeremiah/live-voice');
  const c=cookies.find(x=>x.name==='jeremiah_owner_pk');
  assert.ok(c&&c.httpOnly&&c.secure&&c.sameSite==='Strict'&&c.path==='/api/jeremiah');
  assert.equal(await page.evaluate(()=>document.cookie.includes('jeremiah_owner_pk')),false,'page script cannot read the owner cookie');
- ok('passkey enrolled with user verification; HttpOnly Secure SameSite=Strict owner cookie; Talk unlocks');
+ ok('owner-approved fingerprint activates once; HttpOnly Secure SameSite=Strict owner cookie; Talk unlocks');
 
  await ctx.clearCookies();await page.reload();
  const verify=page.getByRole('button',{name:'Verify it’s you (passkey)'});
  await verify.waitFor();
- assert.equal(await page.getByRole('button',{name:'Set up owner passkey on this device'}).count(),0,'enrollment is closed after the first passkey');
+ assert.equal(await page.getByRole('button',{name:'Set up owner passkey on this device'}).count(),0,'enrollment is closed after activation');
  await verify.click();
  await page.getByRole('button',{name:'Start conversation'}).waitFor();
- ok('new session: setup is closed (one-shot); passkey verification alone unlocks Talk');
+ ok('new session: setup is closed; passkey verification alone unlocks Talk');
 
  // Any further enrollment is refused by the server.
  const reg=await serverCall((q,s)=>pk.handleOwnerPasskey(q,s,{env,store}),{headers:()=>({origin:ORIGIN}),method:()=>'POST',url:()=>ORIGIN+'/api/jeremiah/live-voice?action=passkey-register-options',postData:()=>null});
