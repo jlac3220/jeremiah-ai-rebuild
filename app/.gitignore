@@ -35,3 +35,7 @@ dist-ssr
 
 # Private pilot survey responses: never commit these files.
 .pilot-data/
+
+# Python bytecode (e.g. from test:crawler)
+__pycache__/
+*.pyc
