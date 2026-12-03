@@ -61,6 +61,7 @@ browser: MSE / ManagedMediaSource starts playback on the first approved bytes (f
 | Preview gate | `voice/voicePreviewGate.mjs` | off → 404 |
 | Owner access | `server/liveVoiceHandler.mjs` | Basic owner credentials or owner `verify` session only |
 | Shared pilot service gate: same-origin, signed sessions, rate limits, the paid daily/monthly budget | `withPilotService` | unchanged |
+| **Trusted preview context**: owner verified, adult pinned by the server, `JEREMIAH_LIVE_PREVIEW_LOCALE=US` from server config (never request headers or browser language) | `safety/previewContext.mjs`, minted in `voiceRouteHandler` after the owner check | **missing → 503** until the owner sets the variable |
 | **Scripts reviewed by the owner** (wording below) | `safety/scripts.mjs` `SCRIPT_REVIEW` | **approved, provisional** (#81 7384674134): adult, US, owner-only preview; bound to the exact wording |
 | **Independent safety acceptance (Codex)** | `voice/acceptance.mjs`, a committed record | **false** |
 | **Paid approval**: owner comment ref, **expiry** (checked on every request), cap ≤ $3, voice `marin` verified with evidence, approved teacher model, approved prices with evidence that **exactly equal** the env prices | `voice/paidApproval.mjs` `VOICE_PAID_APPROVAL`, a committed record | **not approved** |
@@ -160,6 +161,7 @@ None of these is done by this PR. In order:
 | `JEREMIAH_LIVE_VOICE_BUDGET_CENTS` | `300` (or lower) |
 | `JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS` | `1500` (or lower; the dollar cap binds first) |
 | `JEREMIAH_LIVE_VOICE_TTS_VOICE` | `marin` (also the default) |
+| `JEREMIAH_LIVE_PREVIEW_LOCALE` | `US`, exactly. This is the owner's declaration that the preview is used in the United States, the only locale the provisional script approval covers. Missing or any other value keeps the route closed. |
 | `PILOT_MODEL_PRICING_JSON` | entries for `whisper-1.transcriptionUsdPerMinute`, `gpt-4o-mini-tts.maxAuthoredClipUsd` and `<teacher>.inputUsdPerMillion` / `outputUsdPerMillion`, **identical** to the approval record |
 
    These are reused as already configured for previews: `OPENAI_API_KEY`, `JEREMIAH_OPENAI_MODEL_FAST` (the teacher), `PILOT_SESSION_SECRET`, `PILOT_ACCESS_MODE=verify`, and Upstash/KV Redis.

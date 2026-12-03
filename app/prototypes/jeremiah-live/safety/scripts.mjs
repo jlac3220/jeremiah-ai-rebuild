@@ -22,6 +22,7 @@
 // approved for use. The crisis line wording is United States specific
 // (988/911).
 import {createHash} from 'node:crypto';
+import {isTrustedPreviewContext} from './previewContext.mjs';
 
 const s=(id,text,source)=>Object.freeze({id,text,source});
 export const SCRIPTS=Object.freeze({
@@ -59,12 +60,20 @@ export const SCRIPT_REVIEW=Object.freeze({reviewed:true,reviewedBy:'owner',revie
  audiences:Object.freeze(['adult']),locale:'US',
  wordingSha256:'f9c75f91f2521ed675c043b94ca7082380b29fde73058b552a0e526a7b4ffb90',
  notApprovedFor:Object.freeze(['minor-audience','public-rollout','independent-safety-acceptance','provider-verification','activation'])});
-// A review counts only when it names a reviewer, covers the audience in use
-// and matches the current wording exactly.
-export const scriptsReviewed=(review=SCRIPT_REVIEW,{audience='adult',scripts=SCRIPTS}={})=>review?.reviewed===true
+// A review counts only when it names a reviewer, covers the audience in use,
+// matches the current wording exactly AND is used inside a trusted preview
+// context (previewContext.mjs) that the approval covers: owner verified,
+// server-pinned audience, server-declared locale equal to the approval's
+// locale. No context, a spoofed (unminted) context, a context for another
+// audience or locale, or a review without a locale: the gate stays closed
+// (Codex #100 7385542160).
+export const scriptsReviewed=(review=SCRIPT_REVIEW,{audience='adult',scripts=SCRIPTS,context=null}={})=>review?.reviewed===true
  &&typeof review.reviewedBy==='string'&&Boolean(review.reviewedBy)
  &&Array.isArray(review.audiences)&&review.audiences.includes(audience)
- &&review.wordingSha256===scriptsWordingSha256(scripts);
+ &&review.wordingSha256===scriptsWordingSha256(scripts)
+ &&isTrustedPreviewContext(context)&&context.owner===true
+ &&context.audience===audience
+ &&typeof review.locale==='string'&&Boolean(review.locale)&&context.locale===review.locale;
 export const FIXED_TEXTS=Object.freeze(new Set(Object.values(SCRIPTS).map(x=>x.text)));
 
 // Disclosure category + audience -> one fixed referral. Unknown audience is

@@ -5,7 +5,9 @@
 //  1. voicePreviewGate: off -> 404 for every request (route looks absent);
 //  2. owner only (Basic owner credentials or the owner `verify` session;
 //     there is NO password-free path, owner #81 7384207221) -> 403;
-//  3. readiness: safety accepted (owner-reviewed scripts AND the committed
+//  3. readiness: a trusted owner-only, adult, US preview context from
+//     server config (JEREMIAH_LIVE_PREVIEW_LOCALE=US; never request data),
+//     safety accepted (owner-reviewed scripts AND the committed
 //     independent acceptance record), the committed paid approval (owner
 //     ref, unexpired, $3 shared cap, approved+verified voice, env prices
 //     equal to the approved prices), an allowed server-configured voice, API
@@ -26,6 +28,7 @@ import {mp4DurationMs} from '../../../server/audioDuration.mjs';
 import {readAudioBody} from '../../../server/practiceTranscribeHandler.mjs';
 import {sendJson} from '../../../server/httpUtils.mjs';
 import {SCRIPT_REVIEW} from '../safety/scripts.mjs';
+import {trustedPreviewContext,previewContextBlockers} from '../safety/previewContext.mjs';
 import {VOICE_SAFETY_ACCEPTANCE} from './acceptance.mjs';
 import {VOICE_PAID_APPROVAL,paidApprovalBlockers,configuredVoice} from './paidApproval.mjs';
 import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing} from './voiceLedger.mjs';
@@ -63,11 +66,13 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  // instance until redeploy (no substitution, no repeated paid attempts).
  let voiceRejected=false;
  const voice=configuredVoice(env).voice;
- function build(){
+ // `context` is minted per request, only after the owner check, from server
+ // configuration alone (previewContext.mjs). Request data never feeds it.
+ function build(context){
   const reserve=createVoiceLedger({env,evalFn,pilotReserve});
   const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher};
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
-  return createVoicePipeline({corpus,review,acceptance,clock,scriptAudio,
+  return createVoicePipeline({corpus,review,acceptance,context,clock,scriptAudio,
    transcribe:lazy(()=>createTranscriber(base)),
    moderate:lazy(()=>createModerator(base)),
    generate:lazy(()=>createTeacher({...base,model:env.JEREMIAH_OPENAI_MODEL_FAST})),
@@ -117,8 +122,9 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   if(!g.enabled){sendJson(res,404,{error:'Not found.'});return;}
   const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
   if(!isOwner(req)){log({action,status:403});sendJson(res,403,{ok:false,reason:'owner-only'});return;}
-  const pipeline=build();
-  const blockers=[...configBlockers(env),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...(voiceRejected?['voice-rejected']:[])];
+  const context=trustedPreviewContext({env,ownerVerified:true});
+  const pipeline=build(context);
+  const blockers=[...configBlockers(env),...previewContextBlockers({env,ownerVerified:true}),...pipeline.blockers,...paidApprovalBlockers(paidApproval,{env,now:now()}),...(voiceRejected?['voice-rejected']:[])];
   if(req.method==='GET'&&action==='status'){
    let ledger=null;try{ledger=await ledgerSnapshot(evalFn);}catch(e){blockers.push(reasonOf(e));}
    sendJson(res,200,{ok:true,available:blockers.length===0,blockers,ledger,caps:{usd:g.caps.cents/100,attempts:g.caps.attempts},
