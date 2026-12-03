@@ -24,6 +24,12 @@
 #          1-day artifact. `review` sends them as inline image parts to the
 #          Gemini REST API via trusted gemini-images.mjs (still no tools, key
 #          only in that step). The label trigger stays text-only.
+# Whole-app batches (owner request, #81 comment 7388171486): screenshots_batch
+#          = app-1 | app-2 | app-3 captures every shipped hash route (mobile
+#          390 + desktop 1280) in the same no-permission capture job, writes
+#          the full manifest, and sends only that batch (<= 8 images) to
+#          Gemini. Routes a commit does not ship are labelled unavailable and
+#          never sent. Default `practice` is the original #practice set.
 name: gemini-review
 
 on:
@@ -46,9 +52,14 @@ on:
         type: string
         default: ''
       screenshots_sha:
-        description: 'Optional: 40-char commit SHA to build and screenshot (#practice) for Gemini (needs issue_number)'
+        description: 'Optional: 40-char commit SHA to build and screenshot for Gemini (needs issue_number)'
         type: string
         default: ''
+      screenshots_batch:
+        description: 'Screenshot set: practice (original #practice views) or app-1/app-2/app-3 (whole-app batches)'
+        type: choice
+        options: [practice, app-1, app-2, app-3]
+        default: practice
 
 permissions: {}
 
@@ -76,6 +87,7 @@ jobs:
       number: ${{ steps.ctx.outputs.number }}
       target_id: ${{ steps.ctx.outputs.target_id }}
       shots_sha: ${{ steps.shots.outputs.sha }}
+      shots_batch: ${{ steps.shots.outputs.batch }}
     steps:
       # No checkout action: its auth cleanup runs `git submodule foreach`, which
       # fails on the historical reference/current-app gitlink (no .gitmodules).
@@ -130,16 +142,20 @@ jobs:
           EVENT: ${{ github.event_name }}
           NUM: ${{ steps.ctx.outputs.number }}
           SHOTS: ${{ inputs.screenshots_sha }}
+          BATCH: ${{ inputs.screenshots_batch }}
         run: |
           set -euo pipefail
           if [ "$EVENT" != "workflow_dispatch" ] || [ -z "${SHOTS:-}" ]; then
-            echo "sha=" >> "$GITHUB_OUTPUT"; exit 0
+            echo "sha=" >> "$GITHUB_OUTPUT"; echo "batch=" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          BATCH="${BATCH:-practice}"
+          case "$BATCH" in practice|app-1|app-2|app-3) ;; *) echo "bad screenshots_batch"; exit 1;; esac
           case "$SHOTS" in *[!0-9a-f]*) echo "screenshots_sha must be lowercase hex"; exit 1;; esac
           [ "${#SHOTS}" -eq 40 ] || { echo "screenshots_sha must be 40 characters"; exit 1; }
           [ -n "${NUM:-}" ] || { echo "screenshots_sha needs issue_number"; exit 1; }
           [ "$(gh api "repos/$REPO/commits/$SHOTS" --jq .sha)" = "$SHOTS" ] || { echo "commit not found"; exit 1; }
           echo "sha=$SHOTS" >> "$GITHUB_OUTPUT"
+          echo "batch=$BATCH" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: context
@@ -220,7 +236,8 @@ jobs:
       - name: Capture screenshots
         env:
           SHOTS: ${{ needs.gather.outputs.shots_sha }}
-        run: node work/trusted/gemini-capture.mjs work/src/app/dist shots "$SHOTS"
+          BATCH: ${{ needs.gather.outputs.shots_batch }}
+        run: node work/trusted/gemini-capture.mjs work/src/app/dist shots "$SHOTS" "$BATCH"
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
@@ -328,6 +345,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
           SHOTS_SHA: ${{ needs.gather.outputs.shots_sha }}
+          SHOTS_BATCH: ${{ needs.gather.outputs.shots_batch }}
           TARGET_ID: ${{ needs.gather.outputs.target_id }}
         run: |
           set -euo pipefail

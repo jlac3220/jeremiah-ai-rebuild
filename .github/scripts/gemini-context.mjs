@@ -104,14 +104,19 @@ export function validateReply(reply, targetId) {
 
 // Optional provenance footer for screenshot reviews: "<sha> view,view(gate),...".
 // Strictly shaped, so nothing free-form from the review job reaches the post.
-const VIEWS_RE = /^([0-9a-f]{40}) ([a-z-]{1,40}(?:\(gate\))?(?:,[a-z-]{1,40}(?:\(gate\))?){0,9})$/;
+// App batches (names start "app-") may also carry "(unavailable)" markers.
+const VIEWS_RE = /^([0-9a-f]{40}) ([a-z-]{1,40}(?:\((?:gate|unavailable)\))?(?:,[a-z-]{1,40}(?:\((?:gate|unavailable)\))?){0,9})$/;
 export function screenshotFooter(views) {
   const v = String(views ?? '').trim();
   if (!v) return '';
   const m = VIEWS_RE.exec(v);
   if (!m) throw new Error('malformed screenshot views line');
-  const list = m[2].split(',').map((x) => `\`${x}\``).join(', ');
-  return `\n_Screenshots reviewed: commit \`${m[1].slice(0, 12)}\`, \`#practice\`, local build with synthetic data: ${list}._\n`;
+  const names = m[2].split(',');
+  const app = names.every((x) => x.startsWith('app-'));
+  if (!app && names.some((x) => x.startsWith('app-') || x.endsWith('(unavailable)'))) throw new Error('malformed screenshot views line');
+  const list = names.map((x) => `\`${x}\``).join(', ');
+  const scope = app ? 'app routes' : '\`#practice\`';
+  return `\n_Screenshots reviewed: commit \`${m[1].slice(0, 12)}\`, ${scope}, local build with synthetic data: ${list}._\n`;
 }
 
 export async function gather(env, fetchImpl = fetch) {
