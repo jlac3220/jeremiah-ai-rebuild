@@ -26,7 +26,7 @@ import {classifySpeechFailure} from './durableState.mjs';
 // defined once in paidApproval.mjs so the approval is bound to them.
 export const VOICE_MODELS=ADAPTER_MODELS;
 // Fixed general KJV spelling help (same rule as Practice): names no verse.
-export const TRANSCRIBE_VOCABULARY='KJV English: thee, thou, thy, thine, ye, hath, shalt, saith, unto, doth, art, wherefore, begotten, Israel, LORD.';
+export const TRANSCRIBE_VOCABULARY='KJV English: thee, thou, thy, thine, ye, hath, shalt, saith, unto, doth, art, wherefore, begotten, Israel, LORD. Shema, echad, Deuteronomy.';
 const bearer=apiKey=>({Authorization:'Bearer '+apiKey});
 const need=(v,code)=>{if(!v)throw Object.assign(new Error(code),{status:503,code});return v;};
 

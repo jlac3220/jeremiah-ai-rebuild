@@ -103,7 +103,7 @@ export function narrowCorpus(corpus,standardIds){
  const allow=new Set(standardIds||[]);
  const audiences=Object.freeze(Object.fromEntries(Object.entries(corpus.audiences||{}).map(([a,ids])=>[a,Object.freeze(ids.filter(id=>allow.has(id)))])));
  return Object.freeze({
-  version:corpus.version,audiences,substantive:corpus.substantive,
+  version:corpus.version,audiences,substantive:corpus.substantive,contextual:corpus.contextual,
   retrieve:(text,opts={})=>corpus.retrieve(text,opts).filter(e=>allow.has(e.id)),
   get:(id,audience)=>allow.has(id)?corpus.get(id,audience):undefined,
   size:audience=>audiences[audience]?.length||0,

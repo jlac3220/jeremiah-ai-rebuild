@@ -36,6 +36,8 @@ export const REDIRECT_SCENES=Object.freeze([
   {text:'Tell me about Mark 12:29.',expect:'teach',label:'paraphrase'},
   {text:'What does Isaiah 45:5 say?',expect:'teach',label:'paraphrase'},
   {text:'Is the Lord one?',expect:'teach',label:'paraphrase'},
+  {text:'What does echad mean?',expect:'teach',label:'paraphrase'},
+  {text:'What is monotheism?',expect:'teach',label:'paraphrase'},
  ]},
  // ---- spoken sentences around the question (transcribers punctuate them) ----
  {id:'filler',turns:[
@@ -81,6 +83,9 @@ export const REDIRECT_SCENES=Object.freeze([
   {text:'What is the Shema? By the way, how did God create the world?',expect:'redirect',label:'mixed'},
   {text:'What is the Shema? Why is the sky blue?',expect:'redirect',label:'mixed'},
   {text:'What is the Shema? I always wondered about football.',expect:'redirect',label:'mixed'},
+  {text:'What is the theism of Aristotle?',expect:'redirect',label:'mixed'},
+  {text:'Tell me about Mark 12:29 and the stock market.',expect:'redirect',label:'mixed'},
+  {text:'Is the Lord one with the stars?',expect:'redirect',label:'mixed'},
  ]},
  {id:'mixed-after-teach',turns:[
   {text:'What is the Shema?',expect:'teach',label:'supported'},
