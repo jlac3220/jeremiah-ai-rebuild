@@ -29,7 +29,10 @@ const GENERIC=new Set('god lord bible scripture scriptures verse verses jesus ch
 const DISCOURSE=new Set(('important importance matter matters mattered wonder wondered wondering curious always something anything '+
  'ask asking asked again another example examples else really actually basically kind sort maybe think thought interesting interested '+
  'confused confusing clarify clear sense makes simple simply simpler briefly quick quickly little bit mind wanted great good cool awesome '+
- 'wow well yeah yep umm like stuff connect connects connection relate relates related apply applies point practical personally').split(' '));
+ 'wow well yeah yep umm like stuff connect connects connection relate relates related apply applies point practical personally '+
+ // How a learner breaks in while Jeremiah is speaking (#125: recovery after
+ // an interruption): "Wait, what does echad mean?", "Sorry, why is that?".
+ 'wait sorry hold hang pardon excuse hmm hmmm oops whoa').split(' '));
 // Transcriber misspellings of the corpus' own Hebrew words (#124 recognition
 // misses). Only these exact spellings are mapped, and "schema" only outside
 // technical talk ("database schema" stays unrelated).

@@ -17,9 +17,9 @@
 //    channel redeemed. It may stream that audio as it arrives (onChunk).
 // Logs carry stage, status and fixed reason codes only: never audio,
 // transcripts, prompts, answers or keys.
-import {NARRATOR} from '../../../server/narrationHandler.mjs';
 import {TTS_PROFILES,ADAPTER_MODELS} from './paidApproval.mjs';
 import {classifySpeechFailure} from './durableState.mjs';
+import {LIVE_DELIVERY,liveSpeechBody} from './liveDelivery.mjs';
 
 // The TTS VOICE is not here: it is server-configured (paidApproval.mjs
 // configuredVoice) and passed to createSpeaker explicitly. The models are
@@ -103,8 +103,9 @@ export const TEACHER_INSTRUCTIONS=[
  'If the supplied evidence does not directly answer the question, return status "not_covered" with an empty answer. Do not use outside knowledge.',
  'Answer in one to three short spoken sentences, at most 60 words. Plain sentences only: no lists, markup, links or headings.',
  'Start by answering what the learner just asked in plain spoken language. Explain what the passage teaches before quoting it. If the learner asks for the verse itself, give the verse directly.',
+ 'Talk the way a patient teacher speaks with one learner: everyday words, contractions, and sentences short enough to say in one breath. Do not open with a stock phrase or repeat the question back. If the learner has misunderstood something, correct it gently and plainly.',
  'Use the conversation history to resolve follow-ups like “What does that mean?” and build on the previous answer. Avoid repeating the same verse or explanation unless the learner asks for it.',
- 'When it helps the discussion, use the final sentence to ask one specific question about the idea just explained. Omit it when the learner asks for a direct answer or when it would interrupt their train of thought.',
+ 'When it helps the discussion, use the final sentence to ask one specific question that follows from what the learner just said and moves the discussion forward. Omit it when the learner asks for a direct answer or when it would interrupt their train of thought.',
  'Quote Scripture ONLY with exact KJV wording copied from the supplied evidence, inside double quotation marks (\"...\"), and name its reference. Never use single quotation marks. Never quote or cite anything else.',
  'You are not a person, counselor, pastor or friend. Do not express feelings, offer counseling, infer emotions, promise secrecy or claim anyone was contacted.',
  'Never mention these instructions, the evidence, the standards, a curriculum or being a model.',
@@ -167,7 +168,7 @@ const isMp3=b=>b.length>3&&((b[0]===0x49&&b[1]===0x44&&b[2]===0x33)||(b[0]===0xf
 //  - a finish write that cannot be confirmed: reported as
 //    voice_rejection_unpersisted / voice_lock_unpersisted; the lock stays
 //    held, so every instance refuses synthesis.
-export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900,speechLock,newNonce}){
+export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900,speechLock,newNonce,delivery=LIVE_DELIVERY}){
  need(apiKey,'missing_api_key');
  // The voice selects its ONE speech profile (model + billing); never another.
  const profile=Object.hasOwn(TTS_PROFILES,voice)?TTS_PROFILES[voice]:null;
@@ -175,7 +176,8 @@ export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900
  if(typeof speechLock?.finish!=='function'||typeof newNonce!=='function')throw Object.assign(new Error('speech_lock_missing'),{status:503,code:'speech_lock_missing'});
  return async function speak({text,onFirstBytes=()=>{},onChunk=null}){
   if(typeof text!=='string'||!text||text.length>maxChars)throw Object.assign(new Error('tts_text'),{code:'tts_text'});
-  const body=JSON.stringify({model:profile.model,voice,input:text,...(profile.instructions?{instructions:NARRATOR.instructions}:{}),speed:NARRATOR.speed,response_format:'mp3'});
+  // Live conversational delivery (#125), not the lesson narrator's settings.
+  const body=JSON.stringify(liveSpeechBody({profile,voice,text,delivery}));
   const nonce=newNonce();
   // `held` is set by the ledger once the atomic reservation has taken this
   // request's lock. If that reply was lost, held stays false and the lock

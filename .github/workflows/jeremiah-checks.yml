@@ -131,6 +131,8 @@ jobs:
         run: npm run test:live-safety
       - name: Validate Jeremiah Live redirect diagnosis fixtures (offline, no paid calls)
         run: npm run test:live-redirects
+      - name: Validate Jeremiah Live conversation demo and delivery profile (offline, no paid calls)
+        run: npm run test:live-conversation
       - name: Validate Jeremiah Live latency instrumentation (offline, no paid calls)
         run: npm run test:live-latency
       - name: Validate Jeremiah Live owner voice preview (offline, mocked providers)
