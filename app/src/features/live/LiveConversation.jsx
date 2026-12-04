@@ -59,13 +59,23 @@ const nowMs=()=>performance.now();
 // starts on the first approved bytes; without MSE it buffers the same bytes
 // and plays them when the stream ends.
 function browserPlayer(){
- let audio=null,url=null;
- const stop=()=>{if(audio){audio.pause();audio.onplaying=null;audio=null;}if(url){URL.revokeObjectURL(url);url=null;}};
+ const onIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const reusable=onIOS?new Audio():null;
+ let audio=null,url=null,generation=0;
+ function prepare(){
+  if(!reusable)return;
+  stop();
+  // Unlock the same audio element during the user's Start gesture.
+  audio=reusable;
+  audio.src='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+  audio.play().catch(()=>{});
+ }
+ const stop=()=>{generation++;if(audio){audio.pause();audio.onplaying=null;audio=null;}if(url){URL.revokeObjectURL(url);url=null;}};
  const onceOnPlaying=(el,fn)=>{let once=false;el.onplaying=()=>{if(!once){once=true;fn();}};};
- function play(bytes,{onPlaying}){stop();url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));audio=new Audio(url);onceOnPlaying(audio,onPlaying);return audio.play().catch(()=>{});}
+ function play(bytes,{onPlaying}){stop();url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));audio=reusable||new Audio();audio.src=url;onceOnPlaying(audio,onPlaying);return audio.play().catch(()=>{});}
  function stream({onPlaying}){
   const MS=typeof window!=='undefined'?(window.ManagedMediaSource||window.MediaSource):null;
-  if(!MS||!MS.isTypeSupported?.('audio/mpeg')){const parts=[];return {push:b=>parts.push(b),end:()=>{if(parts.length){const n=parts.reduce((a,p)=>a+p.length,0),all=new Uint8Array(n);let o=0;for(const p of parts){all.set(p,o);o+=p.length;}play(all,{onPlaying});}}};}
+  if(onIOS||!MS||!MS.isTypeSupported?.('audio/mpeg')){const parts=[];const streamGeneration=generation;return {push:b=>parts.push(b),end:()=>{if(parts.length&&streamGeneration===generation){const n=parts.reduce((a,p)=>a+p.length,0),all=new Uint8Array(n);let o=0;for(const p of parts){all.set(p,o);o+=p.length;}play(all,{onPlaying});}}};}
   stop();
   const ms=new MS(),el=new Audio();el.disableRemotePlayback=true;url=URL.createObjectURL(ms);el.src=url;audio=el;onceOnPlaying(el,onPlaying);
   const queue=[];let sb=null,ended=false;
@@ -76,7 +86,7 @@ function browserPlayer(){
  }
  // True while Jeremiah's approved audio is audibly playing (echo guard).
  const isPlaying=()=>Boolean(audio&&!audio.paused&&!audio.ended&&audio.currentTime>0);
- return {stop,play,stream,isPlaying};
+ return {prepare,stop,play,stream,isPlaying};
 }
 
 const SURFACE_OFF={
@@ -195,6 +205,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   setVoiceOff('');startListening();return true;
  }
  async function start({voice=true}={}){
+  player.current.prepare();
   setError('');setLines([]);setResults([]);setStats(null);mutedRef.current=false;setMuted(false);
   if(voice)await openMic();else setVoiceOff('Voice is off for this conversation. You can turn it on at any time.');
   go('thinking');
