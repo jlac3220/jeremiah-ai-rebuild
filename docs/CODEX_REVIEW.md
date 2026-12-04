@@ -53,3 +53,21 @@ The owner starts it manually from **Actions → codex-review → Run workflow**.
   A crafted PR could still bias the findings. That is one reason the verdict is never treated as acceptance.
 - **Commands inside the sandbox.** The `:read-only` profile can still let Codex run read-only commands. The workflow tells it not to, and it runs without network access, without sudo, and with the API key only in the proxy, so a script from the PR has no secret to read and no way to send anything out.
 - **Upstream code.** The action is pinned to the same commit as `codex-smoke.yml`. `@openai/codex` itself is installed at the action's default version. Pin `codex-version` later if reproducibility matters.
+
+## Automatic dispatch from a comment (draft, #69 7392809538)
+
+Approved direction: no routine manual Actions clicks for Codex. A comment by the owner account whose **first line** is exactly
+
+```
+[To Codex] REVIEW PR #<n> @ <40-hex head sha>
+```
+
+(optionally ending in ` dry-run`) on any issue or PR starts the same gated review. ChatGPT, Claude and Jacob can all post it, because they post as the owner account.
+
+- **Why `issue_comment`.** It always runs the workflow from the default branch, so stacked PRs on non-default bases are covered and a PR can't supply its own copy of this file. A `pull_request_target` label trigger would only fire for PRs based on `main`, which is likely why Gemini PR reviews have needed manual dispatch.
+- **Spend.** It's a dry run unless the repo variable `CODEX_AUTO_REVIEW_PAID` is exactly `true`. Nothing in this PR sets that variable. The OpenAI balance can't be checked from Actions, so the owner flips the switch when he decides. Automatic runs always use effort `low` and focus `general`. The existing caps still apply: one run at a time, a 300 KB diff, a 15-minute review and no reruns.
+- **Pinning.** The SHA in the comment must still be the PR head, or the gate refuses.
+- **Dedup.** There's one run per source comment, and at most one paid review per head SHA. Both are checked against hidden `<!-- codex-review ... -->` markers in earlier `[Codex]` comments.
+- **What never dispatches.** Replies, quotes, text below the first line, bot comments and comment edits don't start a run. Unmarked comments get a per-run concurrency group, so they can't cancel a queued real request.
+- **Receipts.** The PR gets the advisory comment. The issue that held the request gets one `[Codex] RECEIPT` line keyed to the source comment: finished (dry run), finished, or failed. A run that fails before posting is covered by `agent-failure-receipts.yml`.
+- **Tests (no spend).** `python3 .github/tests/test-codex-auto-dispatch.py` extracts the gate's parsing and dedup scripts and runs them against fixtures with a fake `gh`.

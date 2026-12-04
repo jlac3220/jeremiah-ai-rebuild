@@ -23,9 +23,30 @@
 #          review job 15 min; effort low|medium; one run at a time; reruns
 #          refused. The hard dollar cap is the OpenAI project budget (see docs).
 # The existing codex-smoke.yml is unchanged and independent.
+#
+# Automatic dispatch (owner decision #69 7392809538, assignment 7392812438):
+#   A comment by the repo owner account whose FIRST LINE is exactly
+#     [To Codex] REVIEW PR #<n> @ <40-hex head sha>
+#   (optionally followed by " dry-run") on any issue or PR starts the same
+#   gated review with no manual Actions click. issue_comment workflows always
+#   run from the default branch, so stacked PRs on non-default bases are
+#   covered and a PR cannot supply its own copy of this file.
+#   - Pinning: the SHA in the comment must still be the PR head.
+#   - Spend: dry run unless the repo variable CODEX_AUTO_REVIEW_PAID is
+#     exactly 'true'. That variable is the owner's switch; the OpenAI
+#     balance cannot be verified from Actions, so it stays unset (dry) until
+#     the owner decides. Auto runs always use effort low, focus general.
+#   - Dedup: one run per source comment, and at most one PAID review per
+#     head SHA (checked against hidden markers in prior [Codex] comments).
+#   - Unmarked comments, replies and bot comments never dispatch; they join a
+#     per-run concurrency group so they cannot cancel a queued real request.
+#   - Receipt: report also posts one line, keyed to the source comment, on
+#     the issue that held the request (if that is not the PR itself).
 name: codex-review
 
 on:
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -54,35 +75,81 @@ on:
 permissions: {}
 
 concurrency:
-  group: jeremiah-codex-review
+  group: "${{ (github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '[To Codex] REVIEW PR #')) && 'jeremiah-codex-review' || format('codex-ignored-{0}', github.run_id) }}"
   cancel-in-progress: false
 
 jobs:
   gate:
     if: >-
-      github.actor == github.repository_owner &&
-      github.triggering_actor == github.repository_owner &&
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
-      github.run_attempt == 1
+      github.run_attempt == 1 &&
+      ((github.event_name == 'workflow_dispatch' &&
+        github.actor == github.repository_owner &&
+        github.triggering_actor == github.repository_owner &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+       (github.event_name == 'issue_comment' &&
+        github.event.comment.user.login == github.repository_owner &&
+        github.event.comment.author_association == 'OWNER' &&
+        startsWith(github.event.comment.body, '[To Codex] REVIEW PR #')))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       contents: read
       pull-requests: read
+      issues: read
     outputs:
       pr: ${{ steps.v.outputs.pr }}
       head_sha: ${{ steps.v.outputs.head_sha }}
       base_sha: ${{ steps.v.outputs.base_sha }}
       files: ${{ steps.v.outputs.files }}
       diff_bytes: ${{ steps.v.outputs.diff_bytes }}
+      dry_run: ${{ steps.req.outputs.dry_run }}
+      effort: ${{ steps.req.outputs.effort }}
+      focus: ${{ steps.req.outputs.focus }}
+      source_issue: ${{ steps.req.outputs.source_issue }}
+      source_comment: ${{ steps.req.outputs.source_comment }}
+      skip: ${{ steps.dedup.outputs.skip }}
     steps:
+      - name: Resolve the request (manual inputs or one marked owner comment)
+        id: req
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_PR: ${{ inputs.pr_number }}
+          IN_SHA: ${{ inputs.head_sha }}
+          IN_DRY: ${{ inputs.dry_run }}
+          IN_EFFORT: ${{ inputs.effort }}
+          IN_FOCUS: ${{ inputs.focus }}
+          BODY: ${{ github.event.comment.body }}
+          SRC_ISSUE: ${{ github.event.issue.number }}
+          SRC_COMMENT: ${{ github.event.comment.id }}
+          PAID_SWITCH: ${{ vars.CODEX_AUTO_REVIEW_PAID }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ]; then
+            pr="$IN_PR"; sha="$IN_SHA"; dry="$IN_DRY"; effort="$IN_EFFORT"; focus="$IN_FOCUS"
+            src_issue=""; src_comment=""
+          else
+            # Only the first line counts; anything else in the comment is ignored.
+            first="${BODY%%$'\n'*}"; first="${first%$'\r'}"
+            re='^\[To Codex\] REVIEW PR #([1-9][0-9]{0,6}) @ ([0-9a-f]{40})( dry-run)?[[:space:]]*$'
+            [[ "$first" =~ $re ]] || { echo "::error::first line is not '[To Codex] REVIEW PR #<n> @ <40-hex sha>'" >&2; exit 1; }
+            pr="${BASH_REMATCH[1]}"; sha="${BASH_REMATCH[2]}"
+            if [ -n "${BASH_REMATCH[3]}" ] || [ "$PAID_SWITCH" != true ]; then dry=true; else dry=false; fi
+            effort=low; focus=general
+            [[ "$SRC_ISSUE" =~ ^[1-9][0-9]*$ && "$SRC_COMMENT" =~ ^[1-9][0-9]*$ ]] || exit 1
+            src_issue="$SRC_ISSUE"; src_comment="$SRC_COMMENT"
+          fi
+          [[ "$dry" =~ ^(true|false)$ ]] || exit 1
+          [[ "$effort" =~ ^(low|medium)$ ]] || exit 1
+          [[ "$focus" =~ ^(general|safety-gates|cost-controls|doctrine-content)$ ]] || exit 1
+          printf 'pr=%s\nhead_sha=%s\ndry_run=%s\neffort=%s\nfocus=%s\nsource_issue=%s\nsource_comment=%s\n' \
+            "$pr" "$sha" "$dry" "$effort" "$focus" "$src_issue" "$src_comment" >> "$GITHUB_OUTPUT"
       - name: Validate inputs, PR state and pinned SHA
         id: v
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ inputs.pr_number }}
-          SHA: ${{ inputs.head_sha }}
+          PR: ${{ steps.req.outputs.pr }}
+          SHA: ${{ steps.req.outputs.head_sha }}
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]{0,6}$ ]] || { echo "::error::pr_number must be a positive integer"; exit 1; }
@@ -102,9 +169,32 @@ jobs:
           [ "$bytes" -le 300000 ] || { echo "::error::diff is $bytes bytes, over the 300000 cap; split the PR or review a narrower slice"; exit 1; }
           { echo "pr=$PR"; echo "head_sha=$SHA"; echo "base_sha=$base"
             echo "files=$files"; echo "diff_bytes=$bytes"; } >> "$GITHUB_OUTPUT"
+      - name: Deduplicate (one run per source comment, one paid review per SHA)
+        id: dedup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.req.outputs.pr }}
+          SHA: ${{ steps.req.outputs.head_sha }}
+          DRY: ${{ steps.req.outputs.dry_run }}
+          SRC_COMMENT: ${{ steps.req.outputs.source_comment }}
+        run: |
+          set -euo pipefail
+          markers="$(for page in 1 2 3 4 5 6 7 8 9 10; do
+            out="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100&page=$page" \
+              --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
+            [ -n "$out" ] || break; printf '%s\n' "$out"; done | grep -o '<!-- codex-review [^>]* -->' || true)"
+          skip=false
+          if [ -n "$SRC_COMMENT" ] && grep -qF "source=$SRC_COMMENT " <<<"$markers"; then
+            echo "::notice::source comment $SRC_COMMENT was already handled"; skip=true
+          elif [ "$DRY" = false ] && grep -qF "sha=$SHA mode=paid" <<<"$markers"; then
+            echo "::notice::a paid review of $SHA already exists"; skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
   source:
     needs: gate
+    if: ${{ needs.gate.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -143,7 +233,7 @@ jobs:
 
   review:
     needs: [gate, source]
-    if: ${{ !inputs.dry_run }}
+    if: ${{ needs.gate.outputs.dry_run == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -169,7 +259,7 @@ jobs:
           model: ${{ vars.CODEX_REVIEW_MODEL }}
           permission-profile: ":read-only"
           safety-strategy: drop-sudo
-          effort: ${{ inputs.effort }}
+          effort: ${{ needs.gate.outputs.effort }}
           working-directory: snap
           output-schema: |
             {
@@ -214,7 +304,7 @@ jobs:
             the repository. Do not attempt network access. If you cannot review within
             these limits, return verdict "unable_to_review" and say why.
 
-            Focus area: ${{ inputs.focus }}.
+            Focus area: ${{ needs.gate.outputs.focus }}.
             Look for: correctness bugs; security issues (secrets exposure, auth bypass,
             injection, unsafe workflow triggers or permissions); bypasses of owner gates,
             safety gates, approval locks, cost caps or kill switches; paid API calls
@@ -230,6 +320,7 @@ jobs:
     timeout-minutes: 3
     permissions:
       pull-requests: write
+      issues: write  # receipt on the issue that held an automatic request
     steps:
       - name: Post one advisory comment on the PR
         env:
@@ -241,11 +332,13 @@ jobs:
           BASE_SHA: ${{ needs.gate.outputs.base_sha }}
           FILES: ${{ needs.gate.outputs.files }}
           DIFF_BYTES: ${{ needs.gate.outputs.diff_bytes }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ needs.gate.outputs.dry_run }}
+          SRC_ISSUE: ${{ needs.gate.outputs.source_issue }}
+          SRC_COMMENT: ${{ needs.gate.outputs.source_comment }}
           REVIEW_RESULT: ${{ needs.review.result }}
           RESULT: ${{ needs.review.outputs.result }}
-          EFFORT: ${{ inputs.effort }}
-          FOCUS: ${{ inputs.focus }}
+          EFFORT: ${{ needs.gate.outputs.effort }}
+          FOCUS: ${{ needs.gate.outputs.focus }}
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
@@ -275,5 +368,26 @@ jobs:
             body="$(printf '[Codex] REVIEW (advisory) — verdict: `%s`\n\n%s · effort %s · focus %s\n%s\n\n%s\n\n%s\n\n_Advisory only. This is not acceptance, approval or merge authorization; the owner decides._' \
               "$verdict" "$hdr" "$EFFORT" "$FOCUS" "$moved" "$summary" "$findings")"
           fi
-          body="${body:0:60000}"
-          gh api "repos/$REPO/issues/$PR/comments" -f body="$body" --jq .html_url
+          if [ "$DRY_RUN" = true ]; then mode=dry; else mode=paid; fi
+          if [ -n "$SRC_COMMENT" ]; then
+            [[ "$SRC_COMMENT" =~ ^[1-9][0-9]*$ && "$SRC_ISSUE" =~ ^[1-9][0-9]*$ ]] || exit 1
+            source_note="Requested automatically by comment $SRC_COMMENT on #$SRC_ISSUE."
+          else
+            source_note="Requested by manual workflow dispatch."
+          fi
+          marker="<!-- codex-review source=${SRC_COMMENT:-dispatch} sha=$HEAD_SHA mode=$mode run=$RUN_ID -->"
+          body="${body:0:59000}"
+          body="$(printf '%s\n\n%s\n%s' "$body" "$source_note" "$marker")"
+          url="$(gh api "repos/$REPO/issues/$PR/comments" -f body="$body" --jq .html_url)"
+          echo "$url"
+          # Terminal receipt keyed to the source comment, on the issue that asked.
+          if [ -n "$SRC_COMMENT" ] && [ "$SRC_ISSUE" != "$PR" ]; then
+            case "$body" in
+              "[Codex] REVIEW DRY RUN"*) state="finished (dry run, no OpenAI call)";;
+              "[Codex] REVIEW FAILED"*) state="failed";;
+              *) state="finished";;
+            esac
+            receipt="$(printf '[Codex] RECEIPT for comment %s: %s. PR #%s at `%s`: %s\n\n<!-- codex-receipt source=%s run=%s -->' \
+              "$SRC_COMMENT" "$state" "$PR" "${HEAD_SHA:0:7}" "$url" "$SRC_COMMENT" "$RUN_ID")"
+            gh api "repos/$REPO/issues/$SRC_ISSUE/comments" -f body="$receipt" --jq .html_url
+          fi
