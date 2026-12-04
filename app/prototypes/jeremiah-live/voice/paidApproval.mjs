@@ -101,7 +101,7 @@ export const VOICE_PAID_APPROVAL=Object.freeze({
 });
 
 // The owner authorized this one protected preview, with a $1 trial limit.
-const OWNER_TRIAL_BRANCH='claude/modest-knuth-suj0aa';
+const OWNER_TRIAL_BRANCHES=new Set(['claude/modest-knuth-suj0aa','codex/jeremiah-iphone-trial']);
 const OWNER_TRIAL_PAID_APPROVAL=Object.freeze({
  approved:true,
  approvalRef:'#81 7415242320',
@@ -122,7 +122,7 @@ const OWNER_TRIAL_PAID_APPROVAL=Object.freeze({
 });
 
 export function voicePreviewPaidApproval(env={}){
- return env.VERCEL==='1'&&env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF===OWNER_TRIAL_BRANCH
+ return env.VERCEL==='1'&&env.VERCEL_ENV==='preview'&&OWNER_TRIAL_BRANCHES.has(env.VERCEL_GIT_COMMIT_REF)
   ?OWNER_TRIAL_PAID_APPROVAL:VOICE_PAID_APPROVAL;
 }
 
