@@ -32,7 +32,7 @@ import {sendJson} from '../../../server/httpUtils.mjs';
 import {SCRIPT_REVIEW} from '../safety/scripts.mjs';
 import {trustedPreviewContext,previewContextBlockers} from '../safety/previewContext.mjs';
 import {VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST,voiceRouteAcceptance} from './acceptance.mjs';
-import {VOICE_PAID_APPROVAL,paidApprovalBlockers,configuredVoice} from './paidApproval.mjs';
+import {voicePreviewPaidApproval,paidApprovalBlockers,configuredVoice} from './paidApproval.mjs';
 import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
 import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing} from './voiceLedger.mjs';
 import {VOICE_MODELS,createTranscriber,createModerator,createTeacher,createSpeaker} from './voiceAdapters.mjs';
@@ -86,7 +86,7 @@ async function readSmallJson(req){
  return t?JSON.parse(t):null;
 }
 
-export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner',corpus,request,fetcher=fetch,evalFn,pilotReserve,review=SCRIPT_REVIEW,acceptance=VOICE_SAFETY_ACCEPTANCE,ownerTest=OWNER_PRIVATE_TEST,paidApproval=VOICE_PAID_APPROVAL,now=()=>Date.now(),clock}){
+export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner',corpus,request,fetcher=fetch,evalFn,pilotReserve,review=SCRIPT_REVIEW,acceptance=VOICE_SAFETY_ACCEPTANCE,ownerTest=OWNER_PRIVATE_TEST,paidApproval=voicePreviewPaidApproval(env),now=()=>Date.now(),clock}){
  const scriptAudio=new Map();
  // Set when the provider rejects the configured voice: stops all TTS on this
  // instance until redeploy (no substitution, no repeated paid attempts).

@@ -65,6 +65,19 @@ test('A1: with a complete configuration, the ONLY closed lock is the paid approv
  assert.equal(VOICE_PAID_APPROVAL.pricing,null);assert.equal(VOICE_PAID_APPROVAL.capCents,SHARED_CAP_CENTS);assert.equal(SHARED_CAP_CENTS,300);
  assert.equal(SCRIPT_REVIEW.wordingSha256,'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f');
 });
+test('owner trial approval is confined to the designated preview and $1',async()=>{
+ const {activationReport}=await import('../../scripts/live-voice-activation-check.mjs');
+ const branch='claude/modest-knuth-suj0aa';
+ const env={...FULL_ENV,VERCEL_GIT_COMMIT_REF:branch,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:branch,
+  JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'100',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna',
+  PILOT_MODEL_PRICING_JSON:JSON.stringify({'whisper-1':{transcriptionUsdPerMinute:0.006},
+   'tts-1':{usdPerMillionChars:15},'gpt-6-luna':{inputUsdPerMillion:0.10,outputUsdPerMillion:0.50}})};
+ const report=activationReport(env,{now:Date.parse('2026-12-04T15:00:00Z')});
+ assert.equal(report.ready,true,JSON.stringify(report.sections));
+ assert.equal(report.records.paidApproval.capCents,100);
+ assert.equal(activationReport({...env,VERCEL_ENV:'production'},{now:NOW}).records.paidApproval.approved,false);
+ assert.equal(activationReport(env,{now:Date.parse('2026-12-10T20:00:00Z')}).ready,false);
+});
 test('A2: a synthetic owner approval that names the adapter models, verified voice and EQUAL prices clears the paid lock; each deviation re-closes it',()=>{
  assert.deepEqual(paidApprovalBlockers(SYNTH_APPROVAL,{env:FULL_ENV,now:NOW}),[]);
  assert.deepEqual(ttsRetirementBlockers(SYNTH_APPROVAL,NOW),[]);

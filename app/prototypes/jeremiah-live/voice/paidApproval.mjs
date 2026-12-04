@@ -100,6 +100,32 @@ export const VOICE_PAID_APPROVAL=Object.freeze({
  benchmark:Object.freeze({approved:false,maxTurns:120}),
 });
 
+// The owner authorized this one protected preview, with a $1 trial limit.
+const OWNER_TRIAL_BRANCH='claude/modest-knuth-suj0aa';
+const OWNER_TRIAL_PAID_APPROVAL=Object.freeze({
+ approved:true,
+ approvalRef:'#81 7415242320',
+ approvedBy:'owner',
+ expiresAt:'2026-12-10T20:00:00Z',
+ capCents:100,
+ voice:'onyx',
+ voiceVerified:true,
+ voiceEvidence:'https://developers.openai.com/api/docs/guides/text-to-speech',
+ models:Object.freeze({transcribe:'whisper-1',moderation:'omni-moderation-latest',tts:'tts-1',teacher:'gpt-6-luna'}),
+ pricing:Object.freeze({
+  'whisper-1':Object.freeze({transcriptionUsdPerMinute:0.006}),
+  'tts-1':Object.freeze({usdPerMillionChars:15}),
+  'gpt-6-luna':Object.freeze({inputUsdPerMillion:0.10,outputUsdPerMillion:0.50}),
+ }),
+ pricingEvidence:'https://developers.openai.com/api/docs/models/whisper-1, https://developers.openai.com/api/docs/models/tts-1, https://developers.openai.com/api/docs/models/gpt-6-luna',
+ benchmark:Object.freeze({approved:false,maxTurns:120}),
+});
+
+export function voicePreviewPaidApproval(env={}){
+ return env.VERCEL==='1'&&env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF===OWNER_TRIAL_BRANCH
+  ?OWNER_TRIAL_PAID_APPROVAL:VOICE_PAID_APPROVAL;
+}
+
 // Stable identity of an approval record: sha256 of its canonical JSON. The
 // benchmark's durable turn counter is keyed by it, so replaying the same
 // approval cannot reset its limits (Codex #97 finding 2).

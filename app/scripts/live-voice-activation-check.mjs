@@ -18,7 +18,7 @@ import {createApprovedCorpus} from '../prototypes/jeremiah-live/safety/approvedC
 import {LIVE_CORPUS_MANIFEST} from '../prototypes/jeremiah-live/safety/liveCorpusManifest.mjs';
 import {CURRICULUM_STUDIES} from '../src/core/classroom/content/curriculumContent.js';
 import {VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST,voiceRouteAcceptance,ownerPrivateTestBlockers} from '../prototypes/jeremiah-live/voice/acceptance.mjs';
-import {VOICE_PAID_APPROVAL,paidApprovalBlockers} from '../prototypes/jeremiah-live/voice/paidApproval.mjs';
+import {voicePreviewPaidApproval,paidApprovalBlockers} from '../prototypes/jeremiah-live/voice/paidApproval.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {configBlockers,ttsRetirementBlockers} from '../prototypes/jeremiah-live/voice/voiceRouteHandler.mjs';
 import {createVoicePipeline} from '../prototypes/jeremiah-live/voice/voicePipeline.mjs';
@@ -46,6 +46,7 @@ export function redactedEnv(env){
 
 export function activationReport(env,{now=Date.now()}={}){
  const gate=voicePreviewGate(env,null);
+ const paidApproval=voicePreviewPaidApproval(env);
  const context=trustedPreviewContext({env,ownerVerified:true});
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const never=async()=>{throw new Error('activation check makes no provider call');};
@@ -54,11 +55,11 @@ export function activationReport(env,{now=Date.now()}={}){
   {lock:'1. Preview gate (env; 404 when closed)',blockers:[...gate.reasons]},
   {lock:'2. Trusted owner-only adult US context',blockers:previewContextBlockers({env,ownerVerified:true}),note:'Owner identity is checked per request by the route; this assumes a verified owner.'},
   {lock:'3. Safety layer (scripts review, corpus, independent acceptance or the owner private test)',blockers:[...pipeline.blockers],note:'Acceptance mode: '+(pipeline.acceptanceMode||'none')+' (the owner private test is NOT independent acceptance).'},
-  {lock:'4. Committed paid approval and env prices',blockers:paidApprovalBlockers(VOICE_PAID_APPROVAL,{env,now})},
-  {lock:'5. TTS model retirement',blockers:ttsRetirementBlockers(VOICE_PAID_APPROVAL,now)},
+  {lock:'4. Committed paid approval and env prices',blockers:paidApprovalBlockers(paidApproval,{env,now})},
+  {lock:'5. TTS model retirement',blockers:ttsRetirementBlockers(paidApproval,now)},
   {lock:'6. Server configuration',blockers:configBlockers(env)},
  ];
- const stt={lock:'Optional: streaming STT (dormant; not wired)',blockers:streamingSttBlockers({sttApproval:STREAMING_STT_APPROVAL,paidApproval:VOICE_PAID_APPROVAL,env,now,context})};
+ const stt={lock:'Optional: streaming STT (dormant; not wired)',blockers:streamingSttBlockers({sttApproval:STREAMING_STT_APPROVAL,paidApproval:paidApproval,env,now,context})};
  return {
   ready:sections.every(s=>s.blockers.length===0),
   checkedAt:new Date(now).toISOString(),
@@ -67,7 +68,7 @@ export function activationReport(env,{now=Date.now()}={}){
    scriptReview:{reviewed:SCRIPT_REVIEW?.reviewed===true,ref:SCRIPT_REVIEW?.approvalRef??SCRIPT_REVIEW?.reviewedBy??null},
    safetyAcceptance:{accepted:VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance===true,reviewer:VOICE_SAFETY_ACCEPTANCE.reviewer},
    ownerPrivateTest:{inForce:ownerPrivateTestBlockers(OWNER_PRIVATE_TEST,now).length===0,ref:OWNER_PRIVATE_TEST.approvalRef,expiresAt:OWNER_PRIVATE_TEST.expiresAt,blockers:ownerPrivateTestBlockers(OWNER_PRIVATE_TEST,now)},
-   paidApproval:{approved:VOICE_PAID_APPROVAL.approved===true,ref:VOICE_PAID_APPROVAL.approvalRef,expiresAt:VOICE_PAID_APPROVAL.expiresAt,capCents:VOICE_PAID_APPROVAL.capCents,models:VOICE_PAID_APPROVAL.models,voice:VOICE_PAID_APPROVAL.voice,voiceVerified:VOICE_PAID_APPROVAL.voiceVerified},
+   paidApproval:{approved:paidApproval.approved===true,ref:paidApproval.approvalRef,expiresAt:paidApproval.expiresAt,capCents:paidApproval.capCents,models:paidApproval.models,voice:paidApproval.voice,voiceVerified:paidApproval.voiceVerified},
    streamingStt:{approved:STREAMING_STT_APPROVAL.approved===true,model:STREAMING_STT_APPROVAL.model,handsFree:STREAMING_STT_APPROVAL.handsFree===true},
    retirements:MODEL_RETIREMENTS,
   },
