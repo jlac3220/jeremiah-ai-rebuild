@@ -451,7 +451,9 @@ await test('route is off by default and separate from the pilot and assessment',
  assert.equal(isPracticeRoute('#practice',{VITE_PRACTICE_WITH_JEREMIAH:'true'}),true);
  assert.equal(isPracticeRoute('#lesson',{VITE_PRACTICE_WITH_JEREMIAH:'true'}),false);
  const app=fs.readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
- assert.ok(app.indexOf('if(pilot)return <OG1EvaluationApp/>')<app.indexOf('if(practice)'),'pilot host is checked first');
+ const pilotReturn=app.search(/if\s*\(pilot\)\s*return\s*<OG1EvaluationApp\s*\/>/);
+ const practiceReturn=app.search(/if\s*\(practice\)\s*return\b/);
+ assert.ok(pilotReturn>=0&&practiceReturn>pilotReturn,'pilot host is checked first');
  assert.ok(/!pilot&&isPracticeRoute()/.test(app));
  const src=['../src/core/practice/recallSession.js','../src/core/practice/practiceController.js','../src/core/practice/spacedRepetition.js','../src/features/practice/PracticeWithJeremiah.jsx','../src/features/practice/practiceVoice.js']
   .map(f=>fs.readFileSync(new URL(f,import.meta.url),'utf8')).join('\n');

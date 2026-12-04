@@ -261,3 +261,32 @@ From #81 7384055728:
 ## Not changed
 
 The pilot, production, Ask Jeremiah, Practice, Classroom and narration are unchanged.
+
+## Live Jeremiah in Ask, Lessons and Scripture Practice (#81 7412625248)
+
+The owner reaffirmed (#91 7412509786) that Live Jeremiah belongs inside Lessons, Scripture Practice and Ask Jeremiah. All three surfaces now use **the same gated, server-authorized conversation**. The client is `src/features/live/LiveConversation.jsx`: `#live-voice` uses it for Ask, and `LiveTalkSheet.jsx` opens it from the OG.1 lesson player and Practice. Each surface sends an explicit context when the session opens. The server validates the context, can only use it to **narrow** the session, and seals it in the signed session token (`safety/surfaceContext.mjs`).
+
+| Surface | Context sent at `open` | Server rule | What is live today |
+|---|---|---|---|
+| Ask | `{kind:'ask'}` (also the default) | Whole published corpus (approved teaching standards) | OG.1.1.18, adult |
+| Lessons | `{kind:'lesson',lessonId,step}` | Only the lesson's standards that Live publishes. `step:'assessment'` (graded responses, exit exam) applies the authorizer's **assessment hold**: no teaching | `OG.1.LESSON.18` → OG.1.1.18 only. OG.1.2–5.18 are not published to Live, so Jeremiah redirects questions about them |
+| Practice | `{kind:'practice',passage,mode}` | Only a published passage's standards. `mode:'recall'` applies the **assessment hold** and protects the passage's KJV text (from the server, never the request), so Jeremiah never says it for the learner | `Deuteronomy 6:4` only. Every other passage is `surface-unavailable` |
+
+- **Refusal.** An unknown or unpublished lesson or passage, an unknown step or mode, or a malformed body gets `422 surface-unavailable` before anything is spent. A token whose surface is missing or no longer published gets `409 surface-unavailable`. The session is never widened to Ask or to unrestricted voice.
+- **Typed turns.** A `text/plain` turn of at most 500 characters enters the **same** session. It goes through the same authorizer, moderation, validation, ledger and approved speech; only transcription is skipped. A typed disclosure gets the same fixed referral and is never echoed back.
+- **Client recovery.**
+  - If the microphone is refused, stops, or the browser can't record, voice turns off with a plain message. Typing continues in the same session, and *Try voice again* re-opens the microphone.
+  - *Type instead* starts a typed-only conversation.
+  - After *End*, *Start a new conversation* is offered.
+  - In Practice, the session is paused before Talk opens during a recall.
+- **Not changed.**
+  - Gate, owner check, readiness and blockers, the paid approval, the $3 ledger, the speech lock, the voice and the AI identity notice.
+  - Production builds show no Live entry anywhere.
+- **Not done (blockers).**
+  - The teacher prompt receives the narrowed standards but no lesson-step or passage instruction text. Adding any would change paid-model behaviour, which needs a paid, owner-approved test.
+  - The lesson step and practice mode are declared by the owner's own page. Server-side lesson progress doesn't exist; lesson state is browser-local.
+  - Hosted voice still needs the owner-only preview configuration (gate opt-in, owner passkey, `JEREMIAH_LIVE_PREVIEW_LOCALE=US`, the owner's paid approval).
+
+Tests:
+- `npm run test:live-voice` covers the surface, assessment, recall and typed-turn rules against the real route, with mock providers.
+- `npm run verify:live-surfaces-browser` covers each surface in Chromium with simulated responses. It checks a spoken turn, an interruption, spoken and typed follow-ups, mute and unmute, end and restart, microphone-refused recovery, a refused surface, the recall hold and an unpublished passage.
