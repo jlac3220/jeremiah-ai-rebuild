@@ -35,20 +35,20 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
   const desktop=viewport.width>=1180;
   // Home: identity header with flame, one focus card, one lesson CTA, jump links.
   {const {ctx,page,log}=await open(preview,viewport);
-   await page.goto(preview+'/#home');await page.getByRole('heading',{name:/Know the Word/}).waitFor();
-   assert.equal(await page.locator('.hv-hero .brand-logo img[src="/brand/jeremiah-flame.png"]').count(),1,'original flame');
+   await page.goto(preview+'/#home');await page.getByRole('heading',{name:'Jeremiah',level:1}).waitFor();
+   assert.equal(await page.locator('.hv-masthead .brand-logo img[src="/brand/jeremiah-flame.png"]').count(),1,'original flame');
    assert.equal(await page.getByRole('button',{name:/^(Start|Resume|Review) lesson/}).count(),1,'one lesson CTA');
    assert.equal(await page.locator('.hv-focus blockquote').count(),1);
-   assert.equal(await page.locator('.hv-jump').count(),4);
+   assert.equal(await page.locator('.hv-jumps').count(),0,'navigation stays in the tabs');
    assert.equal(await page.locator('.hv-rail').count(),0,'no competing Scripture rails');
-   assert.equal(await page.locator('.hv-hero img[src="/brand/jeremiah-flame.png"]').count(),1,'one brand flame');
-   const hero=await page.locator('.hv-hero').boundingBox(), focus=await page.locator('.hv-focus').boundingBox(), next=await page.locator('.hv-focus-next').boundingBox(), scripture=await page.locator('.hv-focus-scripture').boundingBox();
+   assert.equal(await page.locator('.hv-masthead img[src="/brand/jeremiah-flame.png"]').count(),1,'one brand flame');
+   const hero=await page.locator('.hv-masthead').boundingBox(), focus=await page.locator('.hv-focus').boundingBox(), next=await page.locator('.hv-focus-next').boundingBox(), scripture=await page.locator('.hv-focus-scripture').boundingBox();
    assert.ok(focus.y>=hero.y+hero.height,'no hero/card overlap');
-   assert.ok(scripture.y>=next.y+next.height-1,'learning action precedes Scripture in a single column');
+   assert.ok(next.y>=scripture.y+scripture.height-1,'Today’s Verse precedes the next lesson');
    if(await page.locator('.hv-meter span').count())assert.equal(await page.locator('.hv-meter span').evaluate(e=>parseFloat(e.style.width)===0?e.getBoundingClientRect().width:0),0,'zero progress renders without a false fill');
    assert.ok(await overflow(page)<=1);assert.deepEqual(log.errors,[]);
-   await page.getByRole('button',{name:/Open the Bible/}).click();assert.ok(page.url().endsWith('#bibleSupport'));
-   ok(`${vp}: Home identity header, focus card, single CTA, jump links, single composition`);
+   await page.getByRole('button',{name:/Read in context/}).click();assert.ok(page.url().endsWith('#bibleSupport'));
+   ok(`${vp}: Home identity header, focus card, single CTA, verse-first composition`);
    await ctx.close();}
 
   // Ask: flame presence, prompt cards, pinned composer, Talk entry (preview), drawer (desktop).
@@ -125,7 +125,7 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
  if(production){const {ctx,page,log}=await open(production,{width:390,height:844});
   await page.goto(production+'/#askJeremiah');await page.locator('.av-chat').waitFor();
   assert.equal(await page.locator('a.aj-talk').count(),0,'no Talk entry in production');
-  await page.goto(production+'/#home');await page.getByRole('heading',{name:/Know the Word/}).waitFor();
+  await page.goto(production+'/#home');await page.getByRole('heading',{name:'Jeremiah',level:1}).waitFor();
   assert.deepEqual(log.errors,[]);
   ok('production build: redesigned Ask has no Talk entry; Home renders');
   await ctx.close();}

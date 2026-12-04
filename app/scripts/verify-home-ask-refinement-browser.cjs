@@ -38,15 +38,15 @@ const NAV=['Home','Lessons','Practice','Ask Jeremiah','Bible'];
  for(const [vp,viewport] of PHONES){
   // Home: one filled primary action; other paths are quiet text links.
   {const {ctx,page,log}=await open(preview,viewport);
-   await page.goto(preview+'/#home');await page.getByRole('heading',{name:/Know the Word/}).waitFor();
+   await page.goto(preview+'/#home');await page.getByRole('heading',{name:'Jeremiah',level:1}).waitFor();
    assert.deepEqual(await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button').allTextContents(),NAV,'approved five-tab order');
    assert.equal(await page.getByRole('button',{name:/^(Start|Resume|Review) lesson/}).count(),1,'one lesson CTA');
    const filled=await page.locator('.hv-home button').evaluateAll(bs=>bs.filter(b=>{
     const bg=getComputedStyle(b).backgroundColor;return bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent'&&b.getBoundingClientRect().width>0;
    }).map(b=>b.className));
    assert.deepEqual(filled,['hv-primary'],'the lesson button is the only filled action on Home');
-   assert.equal(await page.locator('.hv-jump').count(),4);
-   for(const b of await page.locator('.hv-jump').all()){
+   assert.equal(await page.locator('.hv-jumps').count(),0,'navigation stays in the tabs');
+   for(const b of await page.locator('.hv-link').all()){
     assert.equal(await b.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)','secondary path is a text link, not a card');
     assert.ok((await b.boundingBox()).height>=44,'44px touch target');
    }
@@ -54,8 +54,8 @@ const NAV=['Home','Lessons','Practice','Ask Jeremiah','Bible'];
    assert.ok(cta.y+cta.height<=viewport.height-80,'primary action is visible above the nav without scrolling');
    assert.ok(await overflow(page)<=1);assert.deepEqual(log.errors,[]);
    await shot(page,'home-'+vp);
-   await page.getByRole('button',{name:/Your learning journey/}).click();assert.ok(page.url().endsWith('#progress'));
-   ok(`${vp}: Home has one primary action above the nav, quiet text-link paths, approved five tabs`);
+   await page.getByRole('button',{name:/View progress/}).click();assert.ok(page.url().endsWith('#progress'));
+   ok(`${vp}: Home has one primary action above the nav, quiet secondary links, approved five tabs`);
    await ctx.close();}
 
   // Ask: composer-first layout, typed first turn and follow-up, scroll, voice copy.

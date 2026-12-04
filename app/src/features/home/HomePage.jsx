@@ -26,8 +26,6 @@ function scriptureForToday() {
  return DAILY_SCRIPTURES[day%DAILY_SCRIPTURES.length];
 }
 
-function ExperienceArrow(){return <span className="jx-arrow" aria-hidden="true">↗</span>;}
-
 export default function HomePage({onNavigate}) {
  const data=getLearningDashboard();
  const active=data.active;
@@ -48,61 +46,36 @@ export default function HomePage({onNavigate}) {
  return <div className="ld-page ld-home jh-page jx-home hv-home">
   <div className="hv-frame">
    <div className="hv-column">
-    <header className="hv-hero">
-     <div className="hv-topline">
-      <BrandLogo/>
+    <header className="hv-masthead">
+     <h1><BrandLogo/></h1>
       <button type="button" className="hv-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
       </button>
-     </div>
-     <p className="hv-overline">KING JAMES BIBLE <span aria-hidden="true">·</span> APOSTLES’ DOCTRINE</p>
-     <h1 id="jx-hero-title">Know the Word. <em>Understand why.</em></h1>
-     <p className="hv-intro">From Moses to the apostles, Jeremiah guides you from reading to understanding.</p>
     </header>
 
-    <section className="hv-focus" aria-label="Learning dashboard">
-     <div className="hv-focus-next">
-      <h2 className="hv-label">YOUR NEXT STEP</h2>
-      {active&&<div className="hv-lesson">
-       <span className="hv-lesson-mark" aria-hidden="true">{active.content.standardId?.split('.').slice(0,2).join('.')||'01'}</span>
-       <span><strong>{active.content.standardTitle}</strong><small>{active.started?(active.move?.title||'Your place is saved'):'Start with the first confession'}{' · '}{active.percent}% covered</small></span>
-      </div>}
-      {active&&<div className="hv-meter" role="img" aria-label={`${active.percent}% covered`}><span style={{width:`${Math.max(0,Math.min(100,active.percent))}%`}}/></div>}
-      <button type="button" className="hv-primary" onClick={openLesson}>{primary} <ExperienceArrow/></button>
-     </div>
+    <section className="hv-focus" aria-labelledby="jx-daily-title">
      <div className="hv-focus-scripture">
-      <h2 id="jx-daily-title" className="hv-label">TODAY’S SCRIPTURE</h2>
+      <h2 id="jx-daily-title" className="hv-label">Today’s Verse</h2>
       <blockquote>“{verse.text}”</blockquote>
-      <div className="hv-ref-row"><span className="hv-ref">{verse.reference} <i>KJV</i></span><button type="button" className="hv-link" onClick={openToday}>Read in context <ExperienceArrow/></button></div>
+      <div className="hv-ref-row"><span className="hv-ref">{verse.reference} <i>KJV</i></span><button type="button" className="hv-link" onClick={openToday}>Read in context</button></div>
      </div>
     </section>
 
-    {/* Quiet secondary paths (Gemini #87 7394934487): text links, not competing
-        cards. The five tabs below remain the main way around the app. */}
-    <nav className="hv-jumps" aria-labelledby="jx-paths-title">
-     <h2 id="jx-paths-title" className="hv-section-title">Or go to</h2>
-     <div className="hv-jump-grid">
-      <JumpLink icon="ask" title="Ask Jeremiah" note="Ask a question from Scripture" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}/>
-      <JumpLink icon="bible" title="Open the Bible" note="Read any chapter in the KJV" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}/>
-      <JumpLink icon="study" title="Explore the studies" note="See the full path of study" onClick={()=>onNavigate(ROUTES.CLASSROOM)}/>
-      <JumpLink icon="grow" title="Your learning journey" note="The ground you have covered" onClick={()=>onNavigate(ROUTES.PROGRESS)}/>
+    <section className="hv-next" aria-labelledby="jx-next-title">
+     <div className="hv-focus-next">
+      <h2 id="jx-next-title" className="hv-label">Your next lesson</h2>
+      {active&&<div className="hv-lesson">
+       <span className="hv-lesson-mark" aria-hidden="true">{active.content.standardId?.split('.').slice(0,2).join('.')||'01'}</span>
+       <span><strong>{active.content.standardTitle}</strong><small>{active.started&&(active.move?.title||'Your place is saved')}</small></span>
+      </div>}
+      {active?.percent>0&&<div className="hv-meter" role="img" aria-label={`${active.percent}% covered`}><span style={{width:`${Math.max(0,Math.min(100,active.percent))}%`}}/></div>}
+      <div className="hv-actions">
+       <button type="button" className="hv-primary" onClick={openLesson}>{primary}</button>
+       <button type="button" className="hv-link" onClick={()=>onNavigate(ROUTES.PROGRESS)}>View progress</button>
+      </div>
      </div>
-    </nav>
+    </section>
    </div>
   </div>
  </div>;
-}
-
-const JUMP_ICONS={
- ask:'M4 5h16v11H9l-5 4z',
- bible:'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z',
- study:'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
- grow:'M5 20V11M12 20V5M19 20v-6'
-};
-function JumpLink({icon,title,note,onClick}){
- return <button type="button" className={'hv-jump hv-jump-'+icon} onClick={onClick}>
-  <span className="hv-jump-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={JUMP_ICONS[icon]}/></svg></span>
-  <span className="hv-jump-copy"><strong>{title}</strong><small className="hv-sr">{note}</small></span>
-  <span className="hv-chevron" aria-hidden="true">›</span>
- </button>;
 }
