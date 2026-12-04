@@ -559,6 +559,31 @@ test('client: route is preview-build only; turns are serialized with the newest 
  assert.deepEqual(latencySummary(f.c.results()),{n:1,p50:910,p90:910,p95:910,max:910});
 });
 
+test('client: restarting plays the new opening and ignores the previous session response',async()=>{
+ let release;
+ const gate=new Promise(r=>{release=r;});
+ const opening=token=>({json:{sessionToken:token,decision:'identity-notice',captions:'hi',audio:AUDIO}});
+ const f=fakeClient([
+  opening('old-open'),
+  {wait:gate,json:{sessionToken:'old-turn',decision:'teach',captions:'old answer',audio:AUDIO}},
+  opening('new-open'),
+  {json:{sessionToken:'new-turn',decision:'teach',captions:'new answer',audio:AUDIO}},
+ ]);
+ assert.equal((await f.c.open()).played,true);
+ const oldTurn=f.c.submitText('old question');
+ await Promise.resolve();
+ assert.equal(f.sent.length,2);
+ f.c.end();
+ assert.equal((await f.c.open()).played,true,'the greeting is playable again at turn zero');
+ release();
+ assert.equal(await oldTurn,null,'a late result from the old session is ignored');
+ assert.equal((await f.c.submitText('new question')).played,true);
+ assert.equal(f.sent[3].headers['X-Live-Session'],'new-open');
+ assert.equal(f.sent[3].headers['X-Live-Turn'],'1');
+ assert.deepEqual(f.c.results().map(r=>r.captions),['hi','new answer']);
+ assert.equal(f.played.length,3);
+});
+
 test('owner trial report (#81 7414709458): hands-free, interruption, follow-up and end-of-speech latency per device; counts and timings only',async()=>{
  const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
  assert.equal(deviceClass(IPHONE),'iphone-safari');

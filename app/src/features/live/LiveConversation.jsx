@@ -107,6 +107,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   navigator.clipboard.writeText(text).then(()=>setReportNote('Trial report copied. Paste it into #81.'),()=>setReportNote(text));
  }
  const client=useRef(null),player=useRef(null),stream=useRef(null),rec=useRef(null),mic=useRef(null),mutedRef=useRef(false),phaseRef=useRef('checking'),typedRef=useRef(null);
+ const openingRef=useRef(false);
  const canRecord=typeof window!=='undefined'&&typeof window.MediaRecorder!=='undefined'&&window.MediaRecorder.isTypeSupported?.(MP4);
  const go=p=>{phaseRef.current=p;setPhase(p);};
  const surfaceKey=JSON.stringify(surface||{kind:'ask'});
@@ -168,7 +169,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   const an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
   const buf=new Float32Array(an.fftSize);const det=createTurnDetector();
   const id=setInterval(()=>{
-   if(mutedRef.current||phaseRef.current==='ended')return;
+   if(mutedRef.current||!['ready','speaking','listening','thinking'].includes(phaseRef.current)||openingRef.current)return;
    an.getFloatTimeDomainData(buf);
    const e=det.frame(rms(buf),nowMs(),{jeremiahSpeaking:player.current.isPlaying()});
    if(!e)return;
@@ -195,10 +196,14 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   setVoiceOff('');startListening();return true;
  }
  async function start({voice=true}={}){
-  setError('');setLines([]);setResults([]);setStats(null);mutedRef.current=false;setMuted(false);
-  if(voice)await openMic();else setVoiceOff('Voice is off for this conversation. You can turn it on at any time.');
-  go('thinking');
-  await client.current.open(surface);
+  if(openingRef.current)return;
+  openingRef.current=true;
+  try{
+   setError('');setLines([]);setResults([]);setStats(null);mutedRef.current=false;setMuted(false);
+   if(voice)await openMic();else setVoiceOff('Voice is off for this conversation. You can turn it on at any time.');
+   go('thinking');
+   await client.current.open(surface);
+  }finally{openingRef.current=false;}
  }
  async function retryVoice(){setError('');if(await openMic()&&phaseRef.current==='ready')go('ready');}
  function toggleMute(){
