@@ -52,7 +52,7 @@ const BLOCKERS={
  'teacher-model-not-approved':'Teacher model differs from the approved model',
  'owner-test-expired':'The owner’s private-test authorization has expired',
 };
-const MP4='audio/mp4';
+const MP4='audio/mp4;codecs=mp4a.40.2';
 const nowMs=()=>performance.now();
 // Plays only audio the server returned for the current turn. stream() uses
 // Media Source Extensions (ManagedMediaSource on iOS 17.1+) so playback
@@ -119,6 +119,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   if(e.type==='answer'||e.type==='onset'||e.type==='discarded')setResults(client.current.results());
   if(e.type==='error'){
    if(e.reason==='surface-unavailable'){stopListening();go('surface-off');return;}
+   if(e.reason==='duration-unverified'){stopListening();setVoiceOff('Jeremiah could not read this microphone recording. You can type your question or try voice again.');go('ready');return;}
    setError(REASONS[e.reason]||'Something went wrong ('+e.reason+').');
    if(e.turnId===undefined&&phaseRef.current==='thinking'){stopListening();go('idle');return;}
    if(phaseRef.current!=='listening')go('ready');
@@ -241,7 +242,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   {!['checking','unavailable','surface-off'].includes(phase)&&<section className={'jl-stage jl-phase-'+phase} aria-label="Conversation">
    <VoicePresence mood={muted&&phase!=='speaking'?'paused':phase==='speaking'?'speaking':(phase==='listening'||hearing)?'listening':phase==='thinking'?'thinking':phase==='ended'?'paused':phase==='ready'?(voiceOff?'typing':'listening'):'tap'}/>
    <p className="jl-status" role="status" aria-live="polite">{statusText}</p>
-   {!canRecord&&phase==='idle'&&<p className="jl-hint">This browser can’t record MP4 audio. You can still type to Jeremiah.</p>}
+   {!canRecord&&phase==='idle'&&<p className="jl-hint">This browser can’t record AAC audio. You can still type to Jeremiah.</p>}
    <div className="jl-controls">
     {(phase==='idle'||phase==='ended')&&<button type="button" className="jl-primary" disabled={!canRecord} onClick={()=>start()}>{phase==='ended'?'Start a new conversation':'Start conversation'}</button>}
     {(phase==='idle'||phase==='ended')&&<button type="button" className="jl-quiet" onClick={()=>start({voice:false})}>Type instead</button>}
