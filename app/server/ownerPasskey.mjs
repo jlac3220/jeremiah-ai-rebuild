@@ -123,7 +123,7 @@ export function passkeyConfig(env,req,now=Date.now()){
  const enrollWindow=Number.isFinite(until)&&until>now&&until-now<=PASSKEY_LIMITS.maxEnrollAheadMs;
  return {enabled,rpId,origin:'https://'+rpId,enrollWindow,approvedFp:normalizeFingerprint(env.JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT),branch:env.VERCEL_GIT_COMMIT_REF||''};
 }
-const keysFor=branch=>{const p='{jeremiah-pilot-v1}:owner-passkey:v1:'+sha256(String(branch)).toString('hex').slice(0,16)+':';return {cred:p+'credential',secret:p+'signing-secret',chal:c=>p+'challenge:'+c,pending:fp=>p+'pending:'+fp,pendingCount:p+'pending-count',revoked:fp=>p+'revoked:'+fp};};
+const keysFor=branch=>{const p='{jeremiah-pilot-v1}:owner-passkey:v1:'+sha256(branch==='codex/jeremiah-iphone-trial'?branch+':reenrollment-1':String(branch)).toString('hex').slice(0,16)+':';return {cred:p+'credential',secret:p+'signing-secret',chal:c=>p+'challenge:'+c,pending:fp=>p+'pending:'+fp,pendingCount:p+'pending-count',revoked:fp=>p+'revoked:'+fp};};
 
 // ---------- storage: Redis via the pilot's EVAL, or an injected test store ----------
 export function redisPasskeyStore(evalFn){
@@ -189,7 +189,7 @@ async function consumeChallenge(store,branch,b64,purpose){
 export async function registrationOptions({store,cfg}){
  const challenge=b64u(randomBytes(32));
  await store.setNX(keysFor(cfg.branch).chal(challenge),'register',PASSKEY_LIMITS.challengeTtlSec);
- return {challenge,rp:{id:cfg.rpId,name:'Jeremiah owner preview'},user:{id:b64u(Buffer.from('jeremiah-owner')),name:'owner',displayName:'Jeremiah owner'},
+ return {challenge,rp:{id:cfg.rpId,name:'Jeremiah owner preview'},user:{id:b64u(Buffer.from(cfg.branch==='codex/jeremiah-iphone-trial'?'jeremiah-owner-iphone-2':'jeremiah-owner')),name:cfg.branch==='codex/jeremiah-iphone-trial'?'iphone-owner':'owner',displayName:cfg.branch==='codex/jeremiah-iphone-trial'?'Jeremiah iPhone owner':'Jeremiah owner'},
   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:cfg.branch==='codex/jeremiah-iphone-trial'?{authenticatorAttachment:'platform',residentKey:'required',requireResidentKey:true,userVerification:'required'}:{residentKey:'preferred',userVerification:'required'},attestation:'none',timeout:120000};
 }
 export async function verifyRegistration({store,cfg,credential,now=Date.now()}){
@@ -235,7 +235,7 @@ export async function loginOptions({store,cfg}){
  await store.setNX(keysFor(cfg.branch).chal(challenge),'login',PASSKEY_LIMITS.challengeTtlSec);
  const onIPhonePreview=cfg.branch==='codex/jeremiah-iphone-trial';
  const credential={type:'public-key',id:cred.id};
- return {challenge,rpId:cfg.rpId,allowCredentials:onIPhonePreview?[]:[credential],userVerification:'required',timeout:120000,...(onIPhonePreview?{hints:['client-device']}:{})};
+ return {challenge,rpId:cfg.rpId,allowCredentials:[credential],userVerification:'required',timeout:120000,...(onIPhonePreview?{hints:['client-device']}:{})};
 }
 export async function verifyLogin({store,cfg,credential}){
  const r=credential?.response;
