@@ -24,13 +24,24 @@ export const HANDS_FREE_DEFAULTS=Object.freeze({
  minSpeechMs:380,      // less voiced time than this is noise: discarded
  maxTurnMs:14500,      // the server refuses turns over 15 s
  floorAlpha:0.04,      // noise-floor adaptation (only on non-voice frames)
+ // Candidate, OFF (0) in the live client: while a BARGE-IN is pending
+ // (Jeremiah's audio playing), tolerate this many ms of non-voice frames
+ // (syllable dips) before cancelling. Turn starts outside playback are
+ // unaffected. Evaluated only in the offline comparison (#81 7418310357,
+ // prototypes/jeremiah-live/STT_COMPARISON.md).
+ bargeInGapMs:0,
+ // Candidate, ON (true) in the live client: adapt the noise floor while
+ // Jeremiah's audio plays. The floor then tracks his echo, which raises the
+ // barge-in threshold (speakingRatio x floor). false freezes the floor
+ // during playback. Offline comparison only.
+ adaptFloorDuringPlayback:true,
 });
 
 export function createTurnDetector(options={}){
  const c={...HANDS_FREE_DEFAULTS,...options};
  let floor=c.minLevel/c.ratio;
  let state='idle';            // idle | pending | speaking
- let pendingSince=0,turnStart=0,lastVoice=0,voicedMs=0,lastT=null;
+ let pendingSince=0,turnStart=0,lastVoice=0,voicedMs=0,lastT=null,pendingQuietMs=0;
  const threshold=speaking=>speaking?Math.max(c.speakingMinLevel,floor*c.speakingRatio):Math.max(c.minLevel,floor*c.ratio);
  return {
   // level: RMS 0..1, t: monotonic ms, jeremiahSpeaking: his audio is playing.
@@ -44,13 +55,18 @@ export function createTurnDetector(options={}){
   frame(level,t,{jeremiahSpeaking=false}={}){
    const dt=lastT===null?0:Math.max(0,Math.min(200,t-lastT));lastT=t;
    const voice=Number.isFinite(level)&&level>threshold(jeremiahSpeaking&&state!=='speaking');
-   if(!voice&&state!=='speaking')floor=floor+(Math.max(0,Math.min(level||0,0.2))-floor)*c.floorAlpha;
+   if(!voice&&state!=='speaking'&&(c.adaptFloorDuringPlayback||!jeremiahSpeaking))floor=floor+(Math.max(0,Math.min(level||0,0.2))-floor)*c.floorAlpha;
    if(state==='idle'){
-    if(voice){state='pending';pendingSince=t;return {type:'pending'};}
+    if(voice){state='pending';pendingSince=t;pendingQuietMs=0;return {type:'pending'};}
     return null;
    }
    if(state==='pending'){
-    if(!voice){state='idle';return {type:'cancel'};}
+    if(!voice){
+     pendingQuietMs+=dt;
+     if(!jeremiahSpeaking||pendingQuietMs>c.bargeInGapMs){state='idle';return {type:'cancel'};}
+     return null;
+    }
+    pendingQuietMs=0;
     if(t-pendingSince>=(jeremiahSpeaking?c.bargeInHoldMs:c.startHoldMs)){
      state='speaking';turnStart=pendingSince;lastVoice=t;voicedMs=t-pendingSince;
      return {type:'start',bargeIn:Boolean(jeremiahSpeaking)};

@@ -421,7 +421,7 @@ test('dormancy: no route or app code imports the latency harness; only the real 
  const importers=[];
  const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='node_modules'||e.name.startsWith('.'))continue;const p=path.join(d,e.name);if(e.isDirectory())walk(p);else if(/\.(m?js|jsx)$/.test(e.name)&&/latency\//.test(fs.readFileSync(p,'utf8'))&&/import[^;]*latency\//.test(fs.readFileSync(p,'utf8')))importers.push(path.relative(here,p));}};
  walk(path.join(here,'..','..','src'));walk(path.join(here,'..','..','server'));walk(path.join(here,'..','..','api'));walk(here);
- assert.deepEqual(importers.filter(p=>!p.startsWith('latency/')).sort(),['bench-latency-real.mjs','bench-latency.mjs','test-durable.mjs','test-latency.mjs']);
+ assert.deepEqual(importers.filter(p=>!p.startsWith('latency/')).sort(),['bench-latency-real.mjs','bench-latency.mjs','bench-stt-compare.mjs','stt-compare/scenes.mjs','stt-compare/simulate.mjs','test-durable.mjs','test-latency.mjs']);
 });
 
 for(const [n,f] of tests){await f();passed++;console.log('ok -',n);}
