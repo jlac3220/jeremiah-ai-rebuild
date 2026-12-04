@@ -7,7 +7,7 @@ Assignment #81 7385780623, item 4. **Nothing in this file has been done.** No en
 
 Today it reports **NOT READY**: the preview gate is off, the locale is unset, the revised geography-neutral scripts await owner approval of their new wording hash, the safety layer has no independent acceptance, the paid approval is not approved, and the configuration is missing.
 
-> **Update, #81 7414709458:** the speech model now depends on the voice, and only a character-billed profile can activate. Use `voice:'ash'` with `tts:'tts-1'` and price key `usdPerMillionChars`. Marin (`gpt-4o-mini-tts`) is refused with `tts-cost-bound-unenforceable` because its cost has no pre-call ceiling. Where the rows below say Marin, `gpt-4o-mini-tts` or `maxAuthoredClipUsd`, read them with this in mind. The current shortest plan is in `TRIAL_READINESS.md`.
+> **Update, #81 7414709458:** the speech model now depends on the voice, and only a character-billed profile can activate. Use `voice:'onyx'` with `tts:'tts-1'` and price key `usdPerMillionChars`. Marin (`gpt-4o-mini-tts`) is refused with `tts-cost-bound-unenforceable` because its cost has no pre-call ceiling. Where the rows below say Marin, `gpt-4o-mini-tts` or `maxAuthoredClipUsd`, read them with this in mind. The current shortest plan is in `TRIAL_READINESS.md`.
 
 ## Locks, in route order (each fails closed)
 

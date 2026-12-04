@@ -37,14 +37,14 @@ export const SHARED_CAP_CENTS=300;
 //    documents an input limit only (2,000 tokens) and no output or duration
 //    limit, so no pre-call ceiling exists. A per-clip figure would be an
 //    estimate, so paid activation is REFUSED ('tts-cost-bound-unenforceable').
-//  - ash: tts-1. Billed per INPUT CHARACTER ($ per 1M characters). The cost
+//  - onyx: tts-1. Billed per INPUT CHARACTER ($ per 1M characters). The cost
 //    is fixed by the text before the call: the reservation is the UTF-8 byte
 //    length of the exact authorized input (never below the provider's
 //    character count however it counts) times the approved price.
 //    tts-1 takes no `instructions`, so none are sent.
 export const TTS_PROFILES=Object.freeze({
  marin:Object.freeze({voice:'marin',model:'gpt-4o-mini-tts',billing:'audio-output-tokens',enforceablePreCallBound:false,instructions:true,priceKey:'maxAuthoredClipUsd'}),
- ash:Object.freeze({voice:'ash',model:'tts-1',billing:'input-characters',enforceablePreCallBound:true,instructions:false,priceKey:'usdPerMillionChars'}),
+ onyx:Object.freeze({voice:'onyx',model:'tts-1',billing:'input-characters',enforceablePreCallBound:true,instructions:false,priceKey:'usdPerMillionChars'}),
 });
 export const TTS_VOICES=Object.freeze(Object.keys(TTS_PROFILES));
 export const DEFAULT_TTS_VOICE='marin';

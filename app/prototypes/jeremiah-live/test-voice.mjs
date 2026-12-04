@@ -34,17 +34,17 @@ const SECRET='s'.repeat(40);
 const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'tts-1':{usdPerMillionChars:15},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
 const ENV=Object.freeze({JEREMIAH_LIVE_PREVIEW_LOCALE:'US',VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'claude/live-voice-preview',VERCEL_URL:'jv-abc.vercel.app',VERCEL_BRANCH_URL:'jv-branch.vercel.app',
  JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'claude/live-voice-preview',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
- OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
+ OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_LIVE_VOICE_TTS_VOICE:'onyx',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
 
 // A complete, unexpired approval record for tests only (the shipped record
 // is unapproved). Prices equal PRICING above.
 const NOW=Date.parse('2026-12-03T18:00:00Z');
 const TEST_PAID_APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7384207221',approvedBy:'owner',expiresAt:'2026-12-10T00:00:00Z',
- voice:'ash',voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'teacher-model'},pricing:PRICING,pricingEvidence:'test fixture'});
+ voice:'onyx',voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'teacher-model'},pricing:PRICING,pricingEvidence:'test fixture'});
 // Paid fixtures use the character-billed speech profile (#81 7414709458):
 // the only one with an enforceable pre-call cost ceiling. Marin is refused
 // ('tts-cost-bound-unenforceable'); see the speech-bound tests.
-const TEST_VOICE='ash';
+const TEST_VOICE='onyx';
 
 // ---- MP4 fixture (same writer as test-practice-transcribe) ----
 const box=(type,...parts)=>{const body=Buffer.concat(parts.map(p=>Buffer.isBuffer(p)?p:Buffer.from(p)));const h=Buffer.alloc(8);h.writeUInt32BE(8+body.length);h.write(type,4,'latin1');return Buffer.concat([h,body]);};
@@ -279,7 +279,7 @@ test('preview context: missing or non-US server locale refuses before any call; 
 });
 
 // ---------------- controlled speech path ----------------
-test('open: the fixed AI-identity notice is the first thing spoken, in the server-configured voice (bounded profile: Ash on tts-1, no instructions)',async()=>{
+test('open: the fixed AI-identity notice is the first thing spoken, in the server-configured voice (bounded profile: Onyx on tts-1, no instructions)',async()=>{
  const r=rig();const o=await r.open();
  assert.equal(o.status,200);assert.equal(o.json.decision,'identity-notice');
  assert.equal(audioText(o),SCRIPTS.identityNotice.text);
@@ -287,6 +287,7 @@ test('open: the fixed AI-identity notice is the first thing spoken, in the serve
  assert.deepEqual(r.prov.calls.map(c=>c.kind),['tts']);assert.equal(r.prov.calls[0].voice,TEST_VOICE);
  assert.equal(r.prov.calls[0].model,'tts-1');assert.equal(r.prov.calls[0].instructions,false,'tts-1 takes no instructions');
  assert.equal(configuredVoice({}).voice,'marin','Marin is the default');
+ assert.equal(configuredVoice({JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash'}).allowed,false,'Ash cannot be selected for Live');
 });
 test('teaching turn: transcribe → moderate → teacher (selected evidence only) → validate → moderate → TTS of exactly the approved text',async()=>{
  const r=rig();await r.open();r.prov.calls.length=0;

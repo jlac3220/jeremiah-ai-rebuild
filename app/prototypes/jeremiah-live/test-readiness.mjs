@@ -36,11 +36,11 @@ const FULL_ENV=Object.freeze({
  VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:BRANCH,
  JEREMIAH_LIVE_VOICE_PREVIEW:'owner-approved-voice-preview',JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:BRANCH,
  JEREMIAH_LIVE_PREVIEW_LOCALE:'US',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
- JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash',JEREMIAH_OPENAI_MODEL_FAST:TEACHER,
+ JEREMIAH_LIVE_VOICE_TTS_VOICE:'onyx',JEREMIAH_OPENAI_MODEL_FAST:TEACHER,
  PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),OPENAI_API_KEY:'sk-test-never-printed',PILOT_SESSION_SECRET:'s'.repeat(40),
 });
 const SYNTH_APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7389831940',approvedBy:'owner',expiresAt:'2026-12-10T00:00:00Z',
- voice:'ash',voiceVerified:true,voiceEvidence:'test fixture only',models:{...ADAPTER_MODELS,tts:'tts-1',teacher:TEACHER},pricing:PRICING,pricingEvidence:'test fixture only'});
+ voice:'onyx',voiceVerified:true,voiceEvidence:'test fixture only',models:{...ADAPTER_MODELS,tts:'tts-1',teacher:TEACHER},pricing:PRICING,pricingEvidence:'test fixture only'});
 // The complete configuration uses the character-billed speech profile, the
 // only one with an enforceable pre-call cost ceiling (#81 7414709458).
 

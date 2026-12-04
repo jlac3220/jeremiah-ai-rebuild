@@ -149,7 +149,7 @@ const PRICES={'whisper-1':{transcriptionUsdPerMinute:0.006},'omni-moderation-lat
 // speech profile with an enforceable pre-call ceiling. Marin is refused below.
 // A complete TEST approval in the committed record's shape (the shipped record is unapproved).
 const APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',
- voice:'ash',voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'test-teacher-model'},pricing:PRICES,pricingEvidence:'test fixture',benchmark:{approved:true,maxTurns:120}});
+ voice:'onyx',voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'test-teacher-model'},pricing:PRICES,pricingEvidence:'test fixture',benchmark:{approved:true,maxTurns:120}});
 const ENV={JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'sk-test-NOT-A-KEY'};
 // In-memory stand-in for the shared Redis (same semantics as the Lua scripts;
 // real-Lua parity is checked in test-durable.mjs).

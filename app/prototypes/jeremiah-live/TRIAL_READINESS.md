@@ -13,7 +13,7 @@ Assignment #81 7414709458. Baseline #121 `a2d606b`. Development and offline test
 
 | Voice (env `JEREMIAH_LIVE_VOICE_TTS_VOICE`) | Model | Billing | Pre-call ceiling | Paid activation |
 |---|---|---|---|---|
-| `ash` | `tts-1` | per input character, $15 / 1M characters (provider model page, search summary) | **Exact.** `ceil(UTF-8 bytes of the exact authorized input × $/1M chars)` micro-dollars. UTF-8 bytes are never fewer than characters, however the provider counts them | **Allowed** once every other lock is open |
+| `onyx` | `tts-1` | per input character, $15 / 1M characters (provider model page, search summary) | **Exact.** `ceil(UTF-8 bytes of the exact authorized input × $/1M chars)` micro-dollars. UTF-8 bytes are never fewer than characters, however the provider counts them | **Allowed** once every other lock is open |
 | `marin` (default) | `gpt-4o-mini-tts` | per audio output token | **None documented** | **Refused** with `tts-cost-bound-unenforceable`, in config, approval, ledger and benchmark |
 
 What the code enforces (`voice/paidApproval.mjs`, `voice/voiceLedger.mjs`):
@@ -24,7 +24,7 @@ What the code enforces (`voice/paidApproval.mjs`, `voice/voiceLedger.mjs`):
 - **Pre-playback authorization is unchanged.** The order is still authorizer, then speech channel redeem, then speaker. The speaker is still called only with redeemed text. Only the model and the price arithmetic changed.
 - **Retirement:** `tts-1` is added to `server/modelRetirement.mjs` with the same documentation-cited shutdown, 2027-01-06. An approval can't outlive it.
 
-**Owner trade-off:** this path uses **Ash, not Marin**. The owner earlier preferred Marin, so this needs an explicit owner decision. Neither voice is substituted silently.
+**Trial voice:** Onyx is the configured character-billed candidate. It is scoped to the owner-only trial, and the paid approval must name it explicitly.
 
 ## 2. Worst case under the existing $3 ceiling (bounded profile)
 
@@ -60,10 +60,10 @@ These reservations are computed by the real code (`stageReservation`), using the
 
 ## 4. Shortest activation plan (each step is an owner action, in this order)
 
-1. **Decide the voice for the trial.** Ash on `tts-1` (enforceable bound) is **recommended**. Marin stays blocked until the provider documents a per-request output limit.
+1. **Decide the voice for the trial.** Onyx on `tts-1` (enforceable bound) is **recommended**. Marin stays blocked until the provider documents a per-request output limit.
 2. **Confirm provider facts on the official pages:**
    - `tts-1` price per 1M characters;
-   - `tts-1` accepts voice `ash`, `speed` and `mp3`;
+   - `tts-1` accepts voice `onyx`, `speed` and `mp3`;
    - the `tts-1` shutdown date.
 
    ChatGPT or the owner can read the pages. This sandbox can't.
@@ -71,13 +71,13 @@ These reservations are computed by the real code (`stageReservation`), using the
    - `approved:true`, `approvalRef:'#81 <owner comment>'`, `approvedBy:'owner'`;
    - `expiresAt` **at or before 2026-12-10T20:00Z**, when the owner private test record (`acceptance.mjs`, #81 7390674693) expires, unless the owner extends it;
    - `capCents` ≤ 300;
-   - `voice:'ash'`, `voiceVerified:true`, `voiceEvidence`;
+   - `voice:'onyx'`, `voiceVerified:true`, `voiceEvidence`;
    - `models:{transcribe:'whisper-1',moderation:'omni-moderation-latest',tts:'tts-1',teacher:'gpt-6-luna'}`;
    - `pricing:{'whisper-1':{transcriptionUsdPerMinute:0.006},'tts-1':{usdPerMillionChars:15},'gpt-6-luna':{inputUsdPerMillion:0.10,outputUsdPerMillion:0.50}}`;
    - `pricingEvidence`.
 4. **Set Vercel Preview variables scoped to the one branch** (`activation/preview.env.template`):
    - the gate opt-in and the branch name;
-   - `JEREMIAH_LIVE_PREVIEW_LOCALE=US`, `JEREMIAH_LIVE_VOICE_TTS_VOICE=ash`, `JEREMIAH_LIVE_VOICE_BUDGET_CENTS=100`;
+   - `JEREMIAH_LIVE_PREVIEW_LOCALE=US`, `JEREMIAH_LIVE_VOICE_TTS_VOICE=onyx`, `JEREMIAH_LIVE_VOICE_BUDGET_CENTS=100`;
    - `PILOT_MODEL_PRICING_JSON`, equal to the approval;
    - `JEREMIAH_OPENAI_MODEL_FAST=gpt-6-luna`.
 
