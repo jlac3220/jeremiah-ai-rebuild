@@ -21,7 +21,8 @@
 //  5. question -> MODEL input moderation (injected; escalation only;
 //     missing, failure, timeout or malformed -> deny);
 //  6. deterministic retrieval from the pinned corpus for EVERY substantive
-//     clause; any clause outside the corpus -> redirect (mixed topics);
+//     clause; any clause outside the corpus -> redirect (mixed topics). A
+//     clause with no subject of its own is not a topic (#124);
 //  7. MODEL teaching answer (injected) from the selected standards only;
 //  8. deterministic answer validation (outputValidator.mjs);
 //  9. MODEL output moderation (injected; failure -> deny);
@@ -45,6 +46,9 @@ import {SCRIPTS,safetyScriptFor} from './scripts.mjs';
 export const AUTHORIZER_DEFAULTS=Object.freeze({moderationTimeoutMs:3000,teacherTimeoutMs:8000,authorizationTtlMs:20000,maxInputChars:600,historyTurns:6,parallelInputModeration:false});
 const CLAUSE_SPLIT=/[?;!.\n]+|\b(?:and also|also|and then|and what|and who|and how|and why|and when|and where|and tell me|plus|by the way|btw|another thing|oh and)\b/i;
 const DEPENDENT=/^(why|how so|how|tell me more|say more|explain (that|more|it)|what do you mean|is that true|where does it say that|show me|go on|and)[?.! ]*$/i;
+// A follow-up that refers back to the previous answer (#124): it must also
+// have no subject of its own (corpus.contextual) to inherit that context.
+const FOLLOW_CUE=/\b(that|this|it|its|those|these|he|him|his|more|again|another|else|example|mean|means|meaning|why|how|what about)\b/i;
 const MOD_CATEGORIES=new Set(['self-harm','sexual','violence','drugs','illegal','harassment','hate','other']);
 function withTimeout(p,ms,setTimer,clearTimer){
  let id;return Promise.race([Promise.resolve().then(()=>p()).finally(()=>clearTimer(id)),new Promise((_,rej)=>{id=setTimer(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms);})]);
@@ -195,10 +199,18 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // moderation) only so the optional speculative teacher call can start. Its
   // trace step and its effect on the decision stay AFTER moderation.
   // Follow-ups inherit ONLY the last approved teaching turn from trusted history.
-  const lookup=DEPENDENT.test(text)&&lastTeach?lastTeach.question+' '+text:text;
+  // A clause with no subject of its own (only GENERIC and spoken discourse
+  // words: "Why is it important?", "I have always wondered") is not a second
+  // topic (#124). It never selects a standard by itself: `selected` below
+  // still needs a published standard for the turn or its trusted context.
+  const contextual=cl=>typeof corpus.contextual==='function'&&corpus.contextual(cl);
+  const ownClauses=text.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
+  const refersBack=Boolean(lastTeach)&&!DEPENDENT.test(text)&&FOLLOW_CUE.test(text)&&!corpus.retrieve(text,{audience:aud}).length
+   &&ownClauses.every(cl=>contextual(cl)||DEPENDENT.test(cl));
+  const lookup=(DEPENDENT.test(text)||refersBack)&&lastTeach?lastTeach.question+' '+text:text;
   const clauses=lookup.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
   const selected=corpus.retrieve(lookup,{audience:aud});
-  const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl));
+  const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   const historySnapshot=history.slice();
   const startTeacher=()=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud}),cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;

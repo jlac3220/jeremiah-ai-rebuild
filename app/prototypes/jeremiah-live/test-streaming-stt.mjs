@@ -16,12 +16,12 @@ import {STREAMING_STT_APPROVAL,STREAMING_STT_OPT_IN,HANDS_FREE_LIMITS,createEndp
 
 const tests=[];const test=(name,fn)=>tests.push([name,fn]);
 
-const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6},'gpt-4o-mini-transcribe':{transcriptionUsdPerMinute:0.003}};
-const ENV=Object.freeze({JEREMIAH_LIVE_PREVIEW_LOCALE:'US',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',OPENAI_API_KEY:'sk-test-not-real',
+const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'tts-1':{usdPerMillionChars:15},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6},'gpt-4o-mini-transcribe':{transcriptionUsdPerMinute:0.003}};
+const ENV=Object.freeze({JEREMIAH_LIVE_PREVIEW_LOCALE:'US',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_LIVE_VOICE_TTS_VOICE:'onyx',
  JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),JEREMIAH_LIVE_STREAMING_STT:STREAMING_STT_OPT_IN});
 const NOW=Date.parse('2026-12-03T18:00:00Z');
 const PAID=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7384207221',approvedBy:'owner',expiresAt:'2026-12-10T00:00:00Z',
- voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,teacher:'teacher-model'},pricing:PRICING,pricingEvidence:'test fixture'});
+ voice:'onyx',voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'teacher-model'},pricing:PRICING,pricingEvidence:'test fixture'});
 const STT=Object.freeze({...STREAMING_STT_APPROVAL,approved:true,approvalRef:'#70 7390000000',approvedBy:'owner',expiresAt:'2026-12-09T00:00:00Z',
  model:'gpt-4o-mini-transcribe',priceUsdPerMinute:0.003,pricingEvidence:'test fixture',endpointEvidence:'test fixture'});
 

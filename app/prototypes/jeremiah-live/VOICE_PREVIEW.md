@@ -80,14 +80,12 @@ browser: MSE / ManagedMediaSource starts playback on the first approved bytes (f
   - There is **no password-free path**. Owner #81 7384207221: "no password-free access unless independently verified owner authentication".
   - Access needs Basic owner credentials or the owner `verify` session.
 
-## Voice: Marin, server-configured, no silent substitution
+## Server-configured voice
 
-- `JEREMIAH_LIVE_VOICE_TTS_VOICE` defaults to `marin`. The allowlist (`voice/paidApproval.mjs` `TTS_VOICES`) contains **only** `marin`.
-- Setting `ash` or any other value is a blocker (`voice-not-allowed`). It is never a fallback.
+- `JEREMIAH_LIVE_VOICE_TTS_VOICE` defaults to `marin`. Paid activation of Marin requires an enforceable pre-call speech cost bound.
+- Onyx on `tts-1` is the character-billed owner-trial profile. Ash and other unconfigured voices are refused by the preview.
 - Learners have no voice picker. Practice and narration keep their existing voice; nothing here changes them.
-- **Compatibility is NOT verified.**
-  - The build sandbox cannot reach the provider's documentation.
-  - `voiceVerified` stays false, and that blocks paid calls, until someone records evidence from the current provider docs, or from the first approved call, in the approval record.
+- The OpenAI speech guide lists Onyx for `tts-1`. The committed approval must record that evidence before a paid call can run.
 - **If the provider rejects the voice at runtime** (a 4xx whose error names `voice` or `model`, or `model_not_found`; Codex #105):
   - a 4xx with only a generic code, or with a missing or unknown `param`, is **not** classified: the lock is kept, as described below (Codex #107);
   - that turn keeps its approved captions with no audio;

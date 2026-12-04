@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
-import {createVoicePreviewClient,latencySummary} from './voicePreviewClient.js';
+import {createVoicePreviewClient,latencySummary,trialReport} from './voicePreviewClient.js';
 import {createTurnDetector,rms} from './handsFree.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
 import {surfaceOffered} from './liveSurfaces.js';
@@ -52,7 +52,7 @@ const BLOCKERS={
  'teacher-model-not-approved':'Teacher model differs from the approved model',
  'owner-test-expired':'The owner’s private-test authorization has expired',
 };
-const MP4='audio/mp4';
+const MP4='audio/mp4;codecs=mp4a.40.2';
 const nowMs=()=>performance.now();
 // Plays only audio the server returned for the current turn. stream() uses
 // Media Source Extensions (ManagedMediaSource on iOS 17.1+) so playback
@@ -97,7 +97,17 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  // device stopped, or this browser can't record): typing carries on.
  const [voiceOff,setVoiceOff]=useState('');
  const [typed,setTyped]=useState('');
+ // Owner trial evidence (#81 7414709458): counts and timings only, copied by hand.
+ const [reportNote,setReportNote]=useState('');
+ function copyTrialReport(){
+  const report=trialReport(client.current?.results()||[],{userAgent:navigator.userAgent,interruptions:client.current?.interruptions?.()||[],at:new Date().toISOString()});
+  const text=JSON.stringify(report);
+  window.__jeremiahTrialReport=report;
+  if(!navigator.clipboard?.writeText){setReportNote(text);return;}
+  navigator.clipboard.writeText(text).then(()=>setReportNote('Trial report copied. Paste it into #81.'),()=>setReportNote(text));
+ }
  const client=useRef(null),player=useRef(null),stream=useRef(null),rec=useRef(null),mic=useRef(null),mutedRef=useRef(false),phaseRef=useRef('checking'),typedRef=useRef(null);
+ const openingRef=useRef(false);
  const canRecord=typeof window!=='undefined'&&typeof window.MediaRecorder!=='undefined'&&window.MediaRecorder.isTypeSupported?.(MP4);
  const go=p=>{phaseRef.current=p;setPhase(p);};
  const surfaceKey=JSON.stringify(surface||{kind:'ask'});
@@ -110,6 +120,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   if(e.type==='answer'||e.type==='onset'||e.type==='discarded')setResults(client.current.results());
   if(e.type==='error'){
    if(e.reason==='surface-unavailable'){stopListening();go('surface-off');return;}
+   if(e.reason==='duration-unverified'){stopListening();setVoiceOff('Jeremiah could not read this microphone recording. You can type your question or try voice again.');go('ready');return;}
    setError(REASONS[e.reason]||'Something went wrong ('+e.reason+').');
    if(e.turnId===undefined&&phaseRef.current==='thinking'){stopListening();go('idle');return;}
    if(phaseRef.current!=='listening')go('ready');
@@ -145,10 +156,10 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   if(rec.current||!stream.current)return;
   const chunks=[];const r=new MediaRecorder(stream.current,{mimeType:MP4});
   r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-  r.onstop=()=>{if(r.keep){const speechEnd=nowMs();client.current.submit(new Blob(chunks,{type:MP4}),{speechEnd,recordingMs:r.ms});}};
-  r.keep=false;r.ms=0;r.start();rec.current=r;
+  r.onstop=()=>{if(r.keep){const speechEnd=Number.isFinite(r.speechEnd)?r.speechEnd:nowMs();client.current.submit(new Blob(chunks,{type:MP4}),{speechEnd,recordingMs:r.ms});}};
+  r.keep=false;r.ms=0;r.speechEnd=null;r.start();rec.current=r;
  }
- function finishRecording(keep,ms=0){const r=rec.current;rec.current=null;if(!r)return;r.keep=keep;r.ms=ms;if(r.state!=='inactive')r.stop();}
+ function finishRecording(keep,ms=0,speechEnd=null){const r=rec.current;rec.current=null;if(!r)return;r.keep=keep;r.ms=ms;r.speechEnd=speechEnd;if(r.state!=='inactive')r.stop();}
 
  // ---- microphone level loop -> turn detector ----
  function startListening(){
@@ -158,14 +169,14 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   const an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
   const buf=new Float32Array(an.fftSize);const det=createTurnDetector();
   const id=setInterval(()=>{
-   if(mutedRef.current||phaseRef.current==='ended')return;
+   if(mutedRef.current||!['ready','speaking','listening','thinking'].includes(phaseRef.current)||openingRef.current)return;
    an.getFloatTimeDomainData(buf);
    const e=det.frame(rms(buf),nowMs(),{jeremiahSpeaking:player.current.isPlaying()});
    if(!e)return;
    if(e.type==='pending')beginRecording();
    else if(e.type==='cancel'){finishRecording(false);}
    else if(e.type==='start'){setHearing(true);client.current.beginTalking();}
-   else if(e.type==='end'){setHearing(false);finishRecording(true,e.durationMs);}
+   else if(e.type==='end'){setHearing(false);finishRecording(true,e.durationMs,e.lastVoiceAt);}
    else if(e.type==='discard'){setHearing(false);finishRecording(false);if(phaseRef.current==='listening')go('ready');}
   },20);
   mic.current={ctx,id,det};
@@ -185,10 +196,14 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   setVoiceOff('');startListening();return true;
  }
  async function start({voice=true}={}){
-  setError('');setLines([]);setResults([]);setStats(null);mutedRef.current=false;setMuted(false);
-  if(voice)await openMic();else setVoiceOff('Voice is off for this conversation. You can turn it on at any time.');
-  go('thinking');
-  await client.current.open(surface);
+  if(openingRef.current)return;
+  openingRef.current=true;
+  try{
+   setError('');setLines([]);setResults([]);setStats(null);mutedRef.current=false;setMuted(false);
+   if(voice)await openMic();else setVoiceOff('Voice is off for this conversation. You can turn it on at any time.');
+   go('thinking');
+   await client.current.open(surface);
+  }finally{openingRef.current=false;}
  }
  async function retryVoice(){setError('');if(await openMic()&&phaseRef.current==='ready')go('ready');}
  function toggleMute(){
@@ -232,7 +247,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   {!['checking','unavailable','surface-off'].includes(phase)&&<section className={'jl-stage jl-phase-'+phase} aria-label="Conversation">
    <VoicePresence mood={muted&&phase!=='speaking'?'paused':phase==='speaking'?'speaking':(phase==='listening'||hearing)?'listening':phase==='thinking'?'thinking':phase==='ended'?'paused':phase==='ready'?(voiceOff?'typing':'listening'):'tap'}/>
    <p className="jl-status" role="status" aria-live="polite">{statusText}</p>
-   {!canRecord&&phase==='idle'&&<p className="jl-hint">This browser can’t record MP4 audio. You can still type to Jeremiah.</p>}
+   {!canRecord&&phase==='idle'&&<p className="jl-hint">This browser can’t record AAC audio. You can still type to Jeremiah.</p>}
    <div className="jl-controls">
     {(phase==='idle'||phase==='ended')&&<button type="button" className="jl-primary" disabled={!canRecord} onClick={()=>start()}>{phase==='ended'?'Start a new conversation':'Start conversation'}</button>}
     {(phase==='idle'||phase==='ended')&&<button type="button" className="jl-quiet" onClick={()=>start({voice:false})}>Type instead</button>}
@@ -256,7 +271,9 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   </section>}
   {results.some(r=>r.server)&&<details className="jl-card" aria-label="Response timing">
    <summary className="jl-eyebrow">Measured response time (real calls)</summary>
-   {stats&&<p className="jl-hint">End of turn detected → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}. Add about 0.85 s of silence detection.</p>}
+   {stats&&<p className="jl-hint">End of speech → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}. Hands-free turns include the 0.85 s silence wait.</p>}
+   <button type="button" className="jl-quiet" data-testid="copy-trial-report" onClick={copyTrialReport}>Copy trial report</button>
+   {reportNote&&<p className="jl-hint" role="status">{reportNote}</p>}
    <ol className="jl-timing">{results.filter(r=>r.turnId>0).map(r=><li key={r.turnId}><strong>Turn {r.turnId}</strong> · {r.decision} · {r.endToEndMs!=null?r.endToEndMs+' ms to audio':'no audio'}{r.server?.marks&&<span> · server: transcript {r.server.marks.transcriptFinal??'–'} · authorized {r.server.marks.authorized??'–'} · first TTS bytes {r.server.marks.ttsFirstBytes??'–'} · ready {r.server.marks.responseReady??'–'} ms{r.server.scriptCache==='hit'?' (cached script)':''}</span>}</li>)}</ol>
   </details>}
  </div>;

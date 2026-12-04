@@ -16,6 +16,14 @@ export const MODEL_RETIREMENTS=Object.freeze({
   successor:'gpt-realtime-2.1-mini (generative; needs the verbatim gate, docs/TTS_SUCCESSOR_ASSESSMENT.md)',
   evidence:'#81 7384854055 (ChatGPT, provider TTS guide); unverified by Claude',
  }),
+ // Same shutdown notice (deprecations page, DOC-SNIPPET in
+ // prototypes/jeremiah-live/STREAMING_TTS_PROVIDERS.md). Used only by the
+ // character-billed Live speech profile (#81 7414709458).
+ 'tts-1':Object.freeze({
+  retiresAt:'2027-01-06T00:00:00Z',
+  successor:'none on /v1/audio/speech (STREAMING_TTS_PROVIDERS.md)',
+  evidence:'provider deprecations page via search summary; unverified by Claude',
+ }),
 });
 
 export function retirementOf(model){return MODEL_RETIREMENTS[model]||null;}

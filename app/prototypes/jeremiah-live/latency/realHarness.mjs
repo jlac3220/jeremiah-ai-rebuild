@@ -37,7 +37,7 @@
 // provider-side billing is external and should also be capped with a
 // provider project budget (see LATENCY.md).
 import {MOD_CATEGORIES_MAP,TEACHER_SCHEMA,teacherInstructions} from './realShapes.mjs';
-import {VOICE_PAID_APPROVAL,SHARED_CAP_CENTS,TTS_VOICES,ADAPTER_MODELS,approvalIdentity,approvalLive,approvedPrice} from '../voice/paidApproval.mjs';
+import {VOICE_PAID_APPROVAL,SHARED_CAP_CENTS,TTS_PROFILES,ADAPTER_MODELS,approvalIdentity,approvalLive,approvedPrice,ttsReservationMicros} from '../voice/paidApproval.mjs';
 import {VOICE_LEDGER,VOICE_BOUNDS} from '../voice/voiceLedger.mjs';
 import {DURABLE_KEYS,BENCH_TURN,LEDGER_ADD,reserveSpeech,finishSpeech,newSpeechNonce,classifySpeechFailure,speechFailureFacts,SPEECH_FETCH_TIMEOUT_MS} from '../voice/durableState.mjs';
 import {mapModeration} from '../voice/voiceAdapters.mjs';
@@ -68,13 +68,17 @@ export function paidBenchBlockers({approval=VOICE_PAID_APPROVAL,env={},now=Date.
  if(!(Number.isSafeInteger(a.capCents)&&a.capCents>0&&a.capCents<=SHARED_CAP_CENTS))b.push('cap-invalid');
  if(!(Number.isInteger(a.benchmark?.maxTurns)&&a.benchmark.maxTurns>0&&a.benchmark.maxTurns<=200))b.push('turn-cap-invalid');
  const m=a.models||{};
- for(const k of ['transcribe','moderation','tts'])if(m[k]!==ADAPTER_MODELS[k])b.push('model-not-approved:'+k);
+ const prof=Object.hasOwn(TTS_PROFILES,a.voice)?TTS_PROFILES[a.voice]:null;
+ for(const k of ['transcribe','moderation'])if(m[k]!==ADAPTER_MODELS[k])b.push('model-not-approved:'+k);
+ if(!prof||m.tts!==prof.model)b.push('model-not-approved:tts');
+ // No estimated cap (#81 7414709458): only a pre-call-boundable speech model.
+ if(prof&&!prof.enforceablePreCallBound)b.push('tts-cost-bound-unenforceable');
  if(typeof m.teacher!=='string'||!MODEL_RE.test(m.teacher))b.push('model-not-approved:teacher');
- if(!TTS_VOICES.includes(a.voice))b.push('voice-not-approved');
+ if(!prof)b.push('voice-not-approved');
  if(a.voiceVerified!==true||typeof a.voiceEvidence!=='string'||!a.voiceEvidence)b.push('voice-unverified');
  if(typeof a.pricingEvidence!=='string'||!a.pricingEvidence)b.push('pricing-unverified');
  if(!approvedPrice(a,m.transcribe,'transcriptionUsdPerMinute'))b.push('price-missing:transcribe');
- if(!approvedPrice(a,m.tts,'maxAuthoredClipUsd'))b.push('price-missing:tts');
+ if(!prof||!approvedPrice(a,m.tts,prof.priceKey))b.push('price-missing:tts');
  if(!approvedPrice(a,m.teacher,'inputUsdPerMillion')||!approvedPrice(a,m.teacher,'outputUsdPerMillion'))b.push('price-missing:teacher');
  const mod=a.pricing?.[m.moderation]?.moderationUsdPerCall;
  if(mod!==undefined&&!(Number.isFinite(mod)&&mod>=0))b.push('price-invalid:moderation');
@@ -168,7 +172,7 @@ export function benchBounds(approval){
  const need=(model,key)=>{const v=approvedPrice(approval,model,key);if(!v)throw new PaidBenchRefused(['price-missing:'+key]);return v;};
  return {
   stt:durationMs=>{if(!(Number.isFinite(durationMs)&&durationMs>0))throw new PaidBenchRefused(['stt-duration-unverified']);return Math.ceil((Math.ceil(durationMs/1000)+1)/60*need(m.transcribe,'transcriptionUsdPerMinute')*1e6);},
-  tts:text=>{if(typeof text!=='string'||!text||text.length>VOICE_BOUNDS.ttsMaxChars)throw new PaidBenchRefused(['tts-text-out-of-bounds']);return Math.ceil(need(m.tts,'maxAuthoredClipUsd')*1e6);},
+  tts:text=>{if(typeof text!=='string'||!text||text.length>VOICE_BOUNDS.ttsMaxChars)throw new PaidBenchRefused(['tts-text-out-of-bounds']);try{return ttsReservationMicros({pricing:approval.pricing,model:m.tts,text,maxChars:VOICE_BOUNDS.ttsMaxChars});}catch(e){throw new PaidBenchRefused([e.code==='pricing_not_configured'?'price-missing:tts':String(e.code||'tts').replace(/_/g,'-')]);}},
   teacher:(bodyBytes,maxOut)=>Math.ceil((bodyBytes+2048)*need(m.teacher,'inputUsdPerMillion')+maxOut*need(m.teacher,'outputUsdPerMillion')),
   teacherActual:usage=>{const i=Number(usage?.input_tokens),o=Number(usage?.output_tokens);return Number.isSafeInteger(i)&&Number.isSafeInteger(o)&&i>=0&&o>=0?i*need(m.teacher,'inputUsdPerMillion')+o*need(m.teacher,'outputUsdPerMillion'):null;},
   moderation:()=>{const v=approval.pricing?.[m.moderation]?.moderationUsdPerCall;return Number.isFinite(v)&&v>0?Math.ceil(v*1e6):0;},

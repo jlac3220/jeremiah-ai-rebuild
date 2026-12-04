@@ -22,8 +22,15 @@ test('short pauses inside a sentence do not end the turn',()=>{
 });
 test('a click or cough (too little voice) is discarded locally, never sent',()=>{
  const ev=run(createTurnDetector(),[[QUIET,600],[VOICE,200],[QUIET,1200]]);
- assert.deepEqual(T(ev),['start','discard']);
+ assert.deepEqual(ev.map(e=>e.type),['pending','cancel']);
  assert.deepEqual(run(createTurnDetector(),[[QUIET,600],[VOICE,80],[QUIET,600]]).map(e=>e.type),['pending','cancel'],'below startHold: pre-roll cancelled, nothing sent');
+});
+test('a short noise burst during playback does not interrupt Jeremiah',()=>{
+ const events=run(createTurnDetector(),[[QUIET,500],[VOICE,320],[QUIET,1000]],{speaking:()=>true});
+ assert.deepEqual(events.map(e=>e.type),['pending','cancel']);
+});
+test('quiet sustained speech still opens and sends a turn',()=>{
+ assert.deepEqual(T(run(createTurnDetector(),[[QUIET,600],[0.017,700],[QUIET,1200]])),['start','end']);
 });
 test('steady background noise adapts the floor and does not trigger turns',()=>{
  const det=createTurnDetector();
@@ -47,6 +54,13 @@ test('pre-roll: pending comes before start, at the first voiced frame',()=>{
  const ev=run(createTurnDetector(),[[QUIET,400],[VOICE,600],[QUIET,1200]]);
  assert.deepEqual(ev.map(e=>e.type),['pending','start','end']);
  assert.equal(ev[0].t,420);assert.ok(ev[1].t-ev[0].t>=D.startHoldMs);
+});
+test('end of speech: the end event carries the LAST voiced frame, before the silence wait (#81 7414709458)',()=>{
+ const ev=run(createTurnDetector(),[[QUIET,400],[VOICE,600],[QUIET,1200]]).filter(e=>e.type==='end');
+ assert.equal(ev.length,1);
+ assert.ok(Number.isFinite(ev[0].lastVoiceAt));
+ assert.ok(ev[0].t-ev[0].lastVoiceAt>=D.endSilenceMs,'the measured latency includes the silence wait');
+ assert.ok(ev[0].lastVoiceAt>=400&&ev[0].lastVoiceAt<=1000);
 });
 test('rms',()=>{assert.equal(rms([]),0);assert.ok(Math.abs(rms(new Float32Array([0.5,-0.5]))-0.5)<1e-9);});
 let failed=0;for(const [n,f] of tests){try{await f();console.log('ok - '+n);}catch(e){failed++;console.log('not ok - '+n);console.log(e);}}

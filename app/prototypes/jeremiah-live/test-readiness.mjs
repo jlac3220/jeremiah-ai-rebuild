@@ -30,17 +30,19 @@ const tests=[];const test=(n,f)=>tests.push([n,f]);
 const NOW=Date.parse('2026-12-03T20:00:00Z');
 const TEACHER='teacher-model-under-test';
 // Synthetic, test-only prices. NOT provider prices and NOT a proposal.
-const PRICING=Object.freeze({'whisper-1':{transcriptionUsdPerMinute:0.5},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.5},[TEACHER]:{inputUsdPerMillion:5,outputUsdPerMillion:20}});
+const PRICING=Object.freeze({'whisper-1':{transcriptionUsdPerMinute:0.5},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.5},'tts-1':{usdPerMillionChars:15},[TEACHER]:{inputUsdPerMillion:5,outputUsdPerMillion:20}});
 const BRANCH='claude/owner-live-preview';
 const FULL_ENV=Object.freeze({
  VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:BRANCH,
  JEREMIAH_LIVE_VOICE_PREVIEW:'owner-approved-voice-preview',JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:BRANCH,
  JEREMIAH_LIVE_PREVIEW_LOCALE:'US',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
- JEREMIAH_LIVE_VOICE_TTS_VOICE:'marin',JEREMIAH_OPENAI_MODEL_FAST:TEACHER,
+ JEREMIAH_LIVE_VOICE_TTS_VOICE:'onyx',JEREMIAH_OPENAI_MODEL_FAST:TEACHER,
  PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),OPENAI_API_KEY:'sk-test-never-printed',PILOT_SESSION_SECRET:'s'.repeat(40),
 });
 const SYNTH_APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7389831940',approvedBy:'owner',expiresAt:'2026-12-10T00:00:00Z',
- voiceVerified:true,voiceEvidence:'test fixture only',models:{...ADAPTER_MODELS,teacher:TEACHER},pricing:PRICING,pricingEvidence:'test fixture only'});
+ voice:'onyx',voiceVerified:true,voiceEvidence:'test fixture only',models:{...ADAPTER_MODELS,tts:'tts-1',teacher:TEACHER},pricing:PRICING,pricingEvidence:'test fixture only'});
+// The complete configuration uses the character-billed speech profile, the
+// only one with an enforceable pre-call cost ceiling (#81 7414709458).
 
 // ---------------- A. readiness: only the committed records remain ----------------
 test('A1: with a complete configuration, the ONLY closed lock is the paid approval (owner private test in force; independent acceptance still false)',async()=>{
@@ -49,6 +51,9 @@ test('A1: with a complete configuration, the ONLY closed lock is the paid approv
  assert.equal(r.ready,false);
  const closed=r.sections.flatMap(s=>s.blockers).sort();
  assert.deepEqual(closed,['paid-not-approved']);
+ // The same configuration with Marin also reports the unenforceable speech bound.
+ const marin=activationReport({...FULL_ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'marin'},{now:NOW}).sections.flatMap(s=>s.blockers);
+ assert.ok(marin.includes('tts-cost-bound-unenforceable'),'Marin is refused');
  assert.equal(r.records.safetyAcceptance.accepted,false);assert.equal(r.records.ownerPrivateTest.inForce,true);
  // After the owner test expires, independent acceptance is required again.
  const later=activationReport(FULL_ENV,{now:Date.parse(OWNER_PRIVATE_TEST.expiresAt)+1});
@@ -58,7 +63,20 @@ test('A1: with a complete configuration, the ONLY closed lock is the paid approv
  assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);
  assert.equal(VOICE_PAID_APPROVAL.approved,false);assert.equal(VOICE_PAID_APPROVAL.voiceVerified,false);
  assert.equal(VOICE_PAID_APPROVAL.pricing,null);assert.equal(VOICE_PAID_APPROVAL.capCents,SHARED_CAP_CENTS);assert.equal(SHARED_CAP_CENTS,300);
- assert.equal(SCRIPT_REVIEW.wordingSha256,'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f');
+ assert.equal(SCRIPT_REVIEW.wordingSha256,'266f6119de7019615f6eaa6cfd3628a488cdaea8918b375b097e825c2a106359');
+});
+test('owner trial approval is confined to the designated preview and $1',async()=>{
+ const {activationReport}=await import('../../scripts/live-voice-activation-check.mjs');
+ const branch='claude/modest-knuth-suj0aa';
+ const env={...FULL_ENV,VERCEL_GIT_COMMIT_REF:branch,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:branch,
+  JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'100',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna',
+  PILOT_MODEL_PRICING_JSON:JSON.stringify({'whisper-1':{transcriptionUsdPerMinute:0.006},
+   'tts-1':{usdPerMillionChars:15},'gpt-6-luna':{inputUsdPerMillion:0.10,outputUsdPerMillion:0.50}})};
+ const report=activationReport(env,{now:Date.parse('2026-12-04T15:00:00Z')});
+ assert.equal(report.ready,true,JSON.stringify(report.sections));
+ assert.equal(report.records.paidApproval.capCents,100);
+ assert.equal(activationReport({...env,VERCEL_ENV:'production'},{now:NOW}).records.paidApproval.approved,false);
+ assert.equal(activationReport(env,{now:Date.parse('2026-12-10T20:00:00Z')}).ready,false);
 });
 test('A2: a synthetic owner approval that names the adapter models, verified voice and EQUAL prices clears the paid lock; each deviation re-closes it',()=>{
  assert.deepEqual(paidApprovalBlockers(SYNTH_APPROVAL,{env:FULL_ENV,now:NOW}),[]);
@@ -69,9 +87,13 @@ test('A2: a synthetic owner approval that names the adapter models, verified voi
  has({capCents:301},'approval-cap-invalid');
  has({expiresAt:'2026-12-01T00:00:00Z'},'approval-expired');
  has({approvalRef:'chat'},'approval-ref-invalid');
- has({models:{...SYNTH_APPROVAL.models,tts:'tts-1'}},'model-not-approved:tts');
+ has({models:{...SYNTH_APPROVAL.models,tts:'gpt-4o-mini-tts'}},'model-not-approved:tts');
+ // Marin: no documented pre-call ceiling, so it stays closed even fully configured.
+ const MARIN_ENV={...FULL_ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'marin'};
+ has({voice:'marin',models:{...SYNTH_APPROVAL.models,tts:'gpt-4o-mini-tts'}},'tts-cost-bound-unenforceable',MARIN_ENV);
+ has({},'voice-not-approved',MARIN_ENV);
  has({},'teacher-model-not-approved',{...FULL_ENV,JEREMIAH_OPENAI_MODEL_FAST:'other-model'});
- has({},'price-mismatch:tts',{...FULL_ENV,PILOT_MODEL_PRICING_JSON:JSON.stringify({...PRICING,'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.4}})});
+ has({},'price-mismatch:tts',{...FULL_ENV,PILOT_MODEL_PRICING_JSON:JSON.stringify({...PRICING,'tts-1':{usdPerMillionChars:30}})});
  has({},'budget-exceeds-approval',{...FULL_ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'400'});
  // An approval may not outlive the documented (unverified) TTS shutdown date.
  assert.deepEqual(ttsRetirementBlockers({...SYNTH_APPROVAL,expiresAt:'2027-01-07T00:00:00Z'},NOW),['approval-outlives-tts-model']);

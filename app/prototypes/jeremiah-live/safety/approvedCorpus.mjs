@@ -21,8 +21,36 @@ const STOP=new Set(('a an and are as at be been but by can could do does did for
  'world series today tomorrow yesterday latest current game games news create start more mean means meaning teach teaches taught talk learn know understand question jeremiah also just really very thing things okay ok thanks thank hello hi hey yes no sure amen let lets show help need want like get one').split(' '));
 // Terms common to almost every Bible question: they cannot establish that a
 // question is inside a particular standard by themselves.
-const GENERIC=new Set('god lord bible scripture scriptures verse verses jesus christ holy spirit church faith believe belief christian christians word words people man men says said'.split(' '));
-const tokens=text=>[...new Set(normalizeQuery(text).split(/\s+/).filter(w=>w.length>2&&!STOP.has(w)))];
+const GENERIC=new Set('god lord bible scripture scriptures verse verses jesus christ holy spirit church faith believe belief christian christians word words people man men says said testament testaments old new'.split(' '));
+// Words of spoken discourse around a question ("I have always wondered",
+// "why is it important", "can you explain that again"). They carry no
+// subject of their own: a clause made only of these and GENERIC words
+// cannot introduce a second topic (#124). They never establish relevance.
+const DISCOURSE=new Set(('important importance matter matters mattered wonder wondered wondering curious always something anything '+
+ 'ask asking asked again another example examples else really actually basically kind sort maybe think thought interesting interested '+
+ 'confused confusing clarify clear sense makes simple simply simpler briefly quick quickly little bit mind wanted great good cool awesome '+
+ 'wow well yeah yep umm like stuff connect connects connection relate relates related apply applies point practical personally '+
+ // How a learner breaks in while Jeremiah is speaking (#125: recovery after
+ // an interruption): "Wait, what does echad mean?", "Sorry, why is that?".
+ 'wait sorry hold hang pardon excuse hmm hmmm oops whoa').split(' '));
+// Transcriber misspellings of the corpus' own Hebrew words (#124 recognition
+// misses). Only these exact spellings are mapped, and "schema" only outside
+// technical talk ("database schema" stays unrelated).
+const TECH=/\b(database|databases|sql|json|xml|yaml|table|tables|data|api|code|markup|graphql|seo|column|columns|field|fields|file|files)\b/i;
+export function liveTranscriptNormalize(text){
+ let t=String(text??'');
+ t=t.replace(/\b(?:sh'?ma|shmah|shemah|shemma|shamah|shamma|shima|shimah|shimma|shemaa)\b/gi,'Shema');
+ if(!TECH.test(t))t=t.replace(/\bschema\b/gi,'Shema');
+ return t.replace(/\b(?:ehad|achad|echod|ekhad|akhad|ehhad)\b/gi,'echad');
+}
+const tokens=text=>[...new Set(normalizeQuery(liveTranscriptNormalize(text)).split(/\s+/).filter(w=>w.length>2&&!STOP.has(w)))];
+// "The LORD is one" is the Shema's own wording; the shared Ask theme only
+// recognises "god" (askJeremiahCore.mjs, unchanged here).
+// Used only when the question has no other subject word (see scored()).
+const lordOneTheme=text=>{
+ const t=liveTranscriptNormalize(text);
+ return /\blord\b/i.test(t)&&/\b(one|only|single)\b/i.test(t)?inferQuestionTheme(t.replace(/\blord\b/gi,'god')):null;
+};
 
 export class CorpusManifestError extends Error{constructor(msg){super(msg);this.code='corpus-manifest';}}
 
@@ -61,7 +89,7 @@ export function createApprovedCorpus({studies,manifest}){
  for(const id of Object.keys(pins))if(!byStudy.has(id))throw new CorpusManifestError('Pinned study not found: '+id);
  Object.freeze(audiences);
 
- const scored=(entry,query,theme)=>{
+ const scored=(entry,query,sharedTheme,refs,altTheme)=>{
   const headline=new Set(tokens([entry.title,entry.statement].join(' ')));
   const domain=new Set(tokens([entry.domainTitle,entry.anchor].join(' ')));
   const detail=new Set(tokens([entry.scope,entry.focus,...entry.scripture.flatMap(v=>[v.reference,v.excerpt]),...entry.vocabulary.flatMap(v=>[v.term,v.definition])].join(' ')));
@@ -71,7 +99,25 @@ export function createApprovedCorpus({studies,manifest}){
   // prose ("revelation", "foundation") cannot: "Explain the book of
   // Revelation" must not be answered from the Shema.
   const specific=matches.filter(t=>!GENERIC.has(t)&&entry.keyTerms.has(t));
-  let score=matches.reduce((n,t)=>n+(headline.has(t)?6:domain.has(t)?2:1),0);
+  // A term from the standard's own vocabulary list ("echad") names its
+  // subject (#124: "What does echad mean?" was not taught). It is weighted
+  // up ONLY when the question has no other subject word the standard lacks,
+  // so "What is the theism of Aristotle?" is not taught from the Shema.
+  // The same rule holds for the two other #124 additions below.
+  // Book names of references the standard cites ("1 Timothy" vs its "1 Tim.")
+  // are not another subject.
+  const citedBooks=new Set(tokens(refs.filter(r=>referenceSupported(r,entry.references)).map(r=>r.book).join(' ')));
+  const unmatched=query.filter(t=>!matches.includes(t)&&!GENERIC.has(t)&&!DISCOURSE.has(t)&&!citedBooks.has(t));
+  const narrow=!unmatched.length;
+  const glossary=narrow?new Set(tokens(entry.vocabulary.map(v=>v.term).join(' '))):new Set();
+  let score=matches.reduce((n,t)=>n+(headline.has(t)?6:glossary.has(t)?3:domain.has(t)?2:1),0);
+  // A passage the standard itself cites as evidence ("Tell me about Mark
+  // 12:29") is about this standard (#124). Every named reference must be
+  // one of the standard's own; fits() below still checks the same.
+  if(narrow&&refs.length&&refs.every(r=>referenceSupported(r,entry.references))){score+=6;specific.push('ref');}
+  // "Is the LORD one?" is the Shema's own wording; the shared Ask theme
+  // (askJeremiahCore.mjs, unchanged) only recognises "god".
+  const theme=sharedTheme||(narrow?altTheme:null);
   if(theme){
    const label=normalizeQuery([entry.title,entry.statement,entry.domainTitle,entry.anchor].join(' '));
    const themeMatches=theme.terms.filter(t=>label.includes(normalizeQuery(t))).length;
@@ -88,21 +134,26 @@ export function createApprovedCorpus({studies,manifest}){
  function retrieve(text,{audience,limit=3}={}){
   const allowed=audiences[audience];
   if(!allowed||!allowed.length)return [];
-  const query=tokens(text);const theme=inferQuestionTheme(text);
-  if(!query.length&&!theme)return [];
+  const clean=liveTranscriptNormalize(text);
+  const query=tokens(clean);const theme=inferQuestionTheme(clean),altTheme=theme?null:lordOneTheme(clean);
+  if(!query.length&&!theme&&!altTheme)return [];
   // A question that names a passage or a book the standard does not use as
   // evidence is about something else.
   const refs=parseReferences(text),books=bookNamesIn(text);
   const fits=entry=>refs.every(r=>referenceSupported(r,entry.references))&&books.every(b=>entry.references.some(r=>r.book===b));
-  return allowed.map(id=>({entry:entries.get(id),...scored(entries.get(id),query,theme)}))
+  return allowed.map(id=>({entry:entries.get(id),...scored(entries.get(id),query,theme,refs,altTheme)}))
    .filter(x=>x.score>=3&&x.specific.length>0&&fits(x.entry))
    .sort((a,b)=>b.score-a.score||a.entry.id.localeCompare(b.entry.id))
    .slice(0,limit).map(x=>x.entry);
  }
  // A clause carries subject matter if it has any content word left.
  const substantive=text=>tokens(text).length>0;
+ // A clause with no subject of its own: every content word is GENERIC or
+ // spoken DISCOURSE (#124). It cannot be a second topic, and after an
+ // approved answer it can only refer back to that answer.
+ const contextual=text=>tokens(text).every(t=>GENERIC.has(t)||DISCOURSE.has(t));
  return Object.freeze({
-  version:manifest.version,audiences,retrieve,substantive,
+  version:manifest.version,audiences,retrieve,substantive,contextual,
   get:(id,audience)=>audiences[audience]?.includes(id)?entries.get(id):undefined,
   size:audience=>audiences[audience]?.length||0,
  });

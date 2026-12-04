@@ -70,8 +70,8 @@ test('benchmark turns and shared cap (real Lua): durable per approval identity, 
  assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.micros])),3_000_007);
  // The paid harness on the real Lua: a run context built from a test approval
  // uses these same keys; once the cap is passed nothing more is reserved.
- const approval={...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',voiceVerified:true,voiceEvidence:'t',
-  models:{...VOICE_PAID_APPROVAL.models,teacher:'t-model'},pricing:{'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'t-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}},pricingEvidence:'t',benchmark:{approved:true,maxTurns:120}};
+ const approval={...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',voice:'onyx',voiceVerified:true,voiceEvidence:'t',
+  models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'t-model'},pricing:{'whisper-1':{transcriptionUsdPerMinute:0.006},'tts-1':{usdPerMillionChars:15},'t-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}},pricingEvidence:'t',benchmark:{approved:true,maxTurns:120}};
  const ctx=authorizePaidBench({approval,env:{JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'k'},now:()=>Date.parse('2026-12-03T18:00:00Z'),evalFn:evalA});
  await assert.rejects(ctx.ledger.reserve(1,'tts'),e=>e.blockers?.[0]==='shared-cap-reached');
  const keys=await raw.cmd(['KEYS','*']);assert.ok(keys.every(k=>k.startsWith(VOICE_LEDGER.prefix)),'only live-voice keys were written');
@@ -128,12 +128,12 @@ test('speech lock (real Lua): marker/lock checked before any charge; atomic fini
  assert.equal(await raw.cmd(['GET',DS.DURABLE_KEYS.voiceRejected('elm')]),'1');
  assert.ok(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('elm')]),'the holder\'s lock is untouched');
  // The lock key has NO expiry (an unconfirmed outcome never silently clears).
- await evalA(DS.SPEECH_RESERVE,keys('ash'),args(N1,1));
- assert.equal(Number(await raw.cmd(['TTL',DS.DURABLE_KEYS.speechLock('ash')])),-1);
+ await evalA(DS.SPEECH_RESERVE,keys('onyx'),args(N1,1));
+ assert.equal(Number(await raw.cmd(['TTL',DS.DURABLE_KEYS.speechLock('onyx')])),-1);
  // Through the wrappers: a finish that cannot be written is reported, never swallowed.
- await assert.rejects(DS.finishSpeech(async()=>{throw new Error('down');},{voice:'ash',nonce:N1,outcome:'rejected'}),e=>e.code==='voice_rejection_unpersisted');
- await assert.rejects(DS.finishSpeech(evalA,{voice:'ash',nonce:N1,outcome:'uncertain'}),e=>e.code==='voice_outcome_unconfirmed');
- assert.ok(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('ash')]),'uncertain keeps the lock');
+ await assert.rejects(DS.finishSpeech(async()=>{throw new Error('down');},{voice:'onyx',nonce:N1,outcome:'rejected'}),e=>e.code==='voice_rejection_unpersisted');
+ await assert.rejects(DS.finishSpeech(evalA,{voice:'onyx',nonce:N1,outcome:'uncertain'}),e=>e.code==='voice_outcome_unconfirmed');
+ assert.ok(await raw.cmd(['GET',DS.DURABLE_KEYS.speechLock('onyx')]),'uncertain keeps the lock');
 }));
 
 for(const [name,fn] of tests){const r=await fn();console.log(r==='skip'?'skip -':'ok -',name);if(r!=='skip')passed++;}

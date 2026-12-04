@@ -27,12 +27,55 @@ export const SHARED_CAP_CENTS=300;
 // Server-configured TTS voice. Owner: "Marin preferred, not Ash; verify
 // compatibility, don't silently substitute." Only voices in this list can be
 // configured; anything else is a blocker, never a fallback.
-export const TTS_VOICES=Object.freeze(['marin']);
+//
+// SPEECH PROFILES (assignment #81 7414709458: "resolve the missing
+// enforceable pre-call speech cost bound ... no estimated average as a cap").
+// Each configured voice names exactly ONE model and ONE billing basis. A
+// voice is never swapped for another: the owner picks the voice, explicitly,
+// in the environment AND in the committed approval.
+//  - marin: gpt-4o-mini-tts. Billed per AUDIO OUTPUT TOKEN. The provider
+//    documents an input limit only (2,000 tokens) and no output or duration
+//    limit, so no pre-call ceiling exists. A per-clip figure would be an
+//    estimate, so paid activation is REFUSED ('tts-cost-bound-unenforceable').
+//  - onyx: tts-1. Billed per INPUT CHARACTER ($ per 1M characters). The cost
+//    is fixed by the text before the call: the reservation is the UTF-8 byte
+//    length of the exact authorized input (never below the provider's
+//    character count however it counts) times the approved price.
+//    tts-1 takes no `instructions`, so none are sent.
+export const TTS_PROFILES=Object.freeze({
+ marin:Object.freeze({voice:'marin',model:'gpt-4o-mini-tts',billing:'audio-output-tokens',enforceablePreCallBound:false,instructions:true,priceKey:'maxAuthoredClipUsd'}),
+ onyx:Object.freeze({voice:'onyx',model:'tts-1',billing:'input-characters',enforceablePreCallBound:true,instructions:false,priceKey:'usdPerMillionChars'}),
+});
+export const TTS_VOICES=Object.freeze(Object.keys(TTS_PROFILES));
 export const DEFAULT_TTS_VOICE='marin';
 export function configuredVoice(env={}){
  const raw=env.JEREMIAH_LIVE_VOICE_TTS_VOICE;
  const voice=raw===undefined||raw===''?DEFAULT_TTS_VOICE:String(raw).trim().toLowerCase();
- return {voice,allowed:TTS_VOICES.includes(voice)};
+ const allowed=Object.hasOwn(TTS_PROFILES,voice);
+ return {voice,allowed,profile:allowed?TTS_PROFILES[voice]:null};
+}
+export const ttsProfileForModel=model=>Object.values(TTS_PROFILES).find(p=>p.model===model)||null;
+// The EXACT models the adapters call for this environment's voice.
+export function adapterModelsFor(env={}){
+ const p=configuredVoice(env).profile;
+ return Object.freeze({...ADAPTER_MODELS,tts:p?p.model:null});
+}
+// UTF-8 bytes >= Unicode code points >= UTF-16 units / 2, and >= grapheme
+// count: an upper bound on any definition of "characters".
+export const billableCharsUpperBound=text=>Buffer.byteLength(String(text),'utf8');
+// Exact pre-call micro-dollar ceiling for ONE speech request, or a thrown
+// fixed code. `pricing` is the APPROVED pricing record.
+export function ttsReservationMicros({pricing,model,text,maxChars}){
+ const f=code=>Object.assign(new Error(code),{status:503,code});
+ const prof=ttsProfileForModel(model);
+ if(!prof)throw f('model_not_approved');
+ if(!prof.enforceablePreCallBound)throw f('tts_cost_bound_unenforceable');
+ if(typeof text!=='string'||!text||(Number.isFinite(maxChars)&&text.length>maxChars))throw f('tts_text');
+ const price=pricing?.[model]?.[prof.priceKey];
+ // Sanity ceiling: $100 per 1M characters (list price is $15).
+ if(!(Number.isFinite(price)&&price>0&&price<=100))throw f('pricing_not_configured');
+ // $X per 1M characters = X micro-dollars per character.
+ return Math.ceil(billableCharsUpperBound(text)*price);
 }
 
 export const VOICE_PAID_APPROVAL=Object.freeze({
@@ -57,6 +100,32 @@ export const VOICE_PAID_APPROVAL=Object.freeze({
  benchmark:Object.freeze({approved:false,maxTurns:120}),
 });
 
+// The owner authorized this one protected preview, with a $1 trial limit.
+const OWNER_TRIAL_BRANCH='claude/modest-knuth-suj0aa';
+const OWNER_TRIAL_PAID_APPROVAL=Object.freeze({
+ approved:true,
+ approvalRef:'#81 7415242320',
+ approvedBy:'owner',
+ expiresAt:'2026-12-10T20:00:00Z',
+ capCents:100,
+ voice:'onyx',
+ voiceVerified:true,
+ voiceEvidence:'https://developers.openai.com/api/docs/guides/text-to-speech',
+ models:Object.freeze({transcribe:'whisper-1',moderation:'omni-moderation-latest',tts:'tts-1',teacher:'gpt-6-luna'}),
+ pricing:Object.freeze({
+  'whisper-1':Object.freeze({transcriptionUsdPerMinute:0.006}),
+  'tts-1':Object.freeze({usdPerMillionChars:15}),
+  'gpt-6-luna':Object.freeze({inputUsdPerMillion:0.10,outputUsdPerMillion:0.50}),
+ }),
+ pricingEvidence:'https://developers.openai.com/api/docs/models/whisper-1, https://developers.openai.com/api/docs/models/tts-1, https://developers.openai.com/api/docs/models/gpt-6-luna',
+ benchmark:Object.freeze({approved:false,maxTurns:120}),
+});
+
+export function voicePreviewPaidApproval(env={}){
+ return env.VERCEL==='1'&&env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF===OWNER_TRIAL_BRANCH
+  ?OWNER_TRIAL_PAID_APPROVAL:VOICE_PAID_APPROVAL;
+}
+
 // Stable identity of an approval record: sha256 of its canonical JSON. The
 // benchmark's durable turn counter is keyed by it, so replaying the same
 // approval cannot reset its limits (Codex #97 finding 2).
@@ -79,7 +148,7 @@ export function approvedPrice(a,model,key){
 
 const REF=/^#(70|81) \d{6,}$/;
 // Fixed codes only. `now` is a wall-clock ms timestamp.
-export function paidApprovalBlockers(approval,{env={},now=Date.now(),adapterModels=ADAPTER_MODELS}={}){
+export function paidApprovalBlockers(approval,{env={},now=Date.now(),adapterModels=adapterModelsFor(env)}={}){
  const a=approval,b=[];
  if(!a||a.approved!==true){b.push('paid-not-approved');return b;}
  if(typeof a.approvalRef!=='string'||!REF.test(a.approvalRef))b.push('approval-ref-invalid');
@@ -102,7 +171,12 @@ export function paidApprovalBlockers(approval,{env={},now=Date.now(),adapterMode
  const same=(model,key)=>Number.isFinite(p?.[model]?.[key])&&p[model][key]>0&&env_?.[model]?.[key]===p[model][key];
  if(typeof a.pricingEvidence!=='string'||!a.pricingEvidence)b.push('pricing-unverified');
  if(!same(m.transcribe,'transcriptionUsdPerMinute'))b.push('price-mismatch:transcribe');
- if(!same(m.tts,'maxAuthoredClipUsd'))b.push('price-mismatch:tts');
+ const prof=ttsProfileForModel(m.tts);
+ if(!prof||!same(m.tts,prof.priceKey))b.push('price-mismatch:tts');
+ // No estimated cap: a speech model with no documented pre-call ceiling
+ // cannot be activated for paid use (#81 7414709458).
+ if(prof&&!prof.enforceablePreCallBound)b.push('tts-cost-bound-unenforceable');
+ if(prof&&a.voice!==prof.voice)b.push('voice-model-mismatch');
  if(!m.teacher||!same(m.teacher,'inputUsdPerMillion')||!same(m.teacher,'outputUsdPerMillion'))b.push('price-mismatch:teacher');
  return b;
 }

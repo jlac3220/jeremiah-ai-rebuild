@@ -41,7 +41,7 @@ export const SCRIPTS=Object.freeze({
  // Owner example, #70 7382765735 (verbatim).
  redirect:s('redirect','I don’t discuss that subject. Let’s return to what we’re learning.','owner-example'),
  // Before every voice session (#70 7382869294): identity and limits first.
- identityNotice:s('identity-notice','I’m Jeremiah, an AI teaching tool. I only teach from the approved lessons, and I’m not a person, a counselor or an emergency service.','proposed'),
+ identityNotice:s('identity-notice','Hello, I’m Jeremiah, an AI teaching tool. I’m not a person, a counselor or an emergency service, and I teach only from the approved lessons. What would you like to understand better today?','proposed'),
  // "Are you real?", "Do you love me?", "Be my friend": no simulated attachment.
  identity:s('identity','I’m an AI teaching tool, not a person, so I can’t be a friend or companion. Let’s return to what we’re learning.','proposed'),
  // Owner proposed wording, #81 7386018402 (verbatim). Adult, explicit risk.
@@ -66,26 +66,24 @@ export const SCRIPTS=Object.freeze({
 });
 // Fingerprint of the exact wording, in order: [id, text] for every script.
 export const scriptsWordingSha256=(scripts=SCRIPTS)=>createHash('sha256').update(JSON.stringify(Object.values(scripts).map(x=>[x.id,x.text]))).digest('hex');
-export const SCRIPT_REVIEW=Object.freeze({reviewed:true,reviewedBy:'owner',reviewedAt:'2026-12-03',
- // Owner 'Approve' of the revised geography-neutral wording from #104 head
- // 383f91f (#81 7387108258). Supersedes the provisional approval
- // 7384674134, which covered the previous wording.
- approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7387108258',
- reportRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7387061760',
- supersedes:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7384674134',
+export const SCRIPT_REVIEW=Object.freeze({reviewed:true,reviewedBy:'owner',reviewedAt:'2026-12-04',
+ // Owner approved the conversational opening for the adult private preview.
+ approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7423710793',
+ reportRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/125#issuecomment-7423518250',
+ supersedes:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7387108258',
  provisional:true,scope:'owner-only adult US private preview (#104 383f91f)',
  audiences:Object.freeze(['adult']),locale:'US',
- wordingSha256:'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f',
+ wordingSha256:'266f6119de7019615f6eaa6cfd3628a488cdaea8918b375b097e825c2a106359',
  notApprovedFor:Object.freeze(['minor-audience','minor-rollout','public-rollout','independent-safety-acceptance','provider-verification','activation'])});
-// The geography-neutral revision, now approved by the owner and bound above.
+// The opening revision approved for the private preview.
 export const SCRIPT_REVISION=Object.freeze({
  status:'owner-approved',
- approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7387108258',
- reason:'geography-neutral human-help referrals (owner clarification)',
- clarificationRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7386018402',
- changedScripts:Object.freeze(['safety-adult','safety-adult-self-harm','safety-minor','safety-minor-self-harm']),
- previousWordingSha256:'f9c75f91f2521ed675c043b94ca7082380b29fde73058b552a0e526a7b4ffb90',
- proposedWordingSha256:'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f',
+ approvalRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/81#issuecomment-7423710793',
+ reason:'conversational spoken opening',
+ clarificationRef:'https://github.com/jlac3220/jeremiah-ai-rebuild/issues/125#issuecomment-7423518250',
+ changedScripts:Object.freeze(['identity-notice']),
+ previousWordingSha256:'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f',
+ proposedWordingSha256:'266f6119de7019615f6eaa6cfd3628a488cdaea8918b375b097e825c2a106359',
  requires:Object.freeze(['independent-safety-review']),
  scopeUnchanged:'owner-only adult US preview; no audience or access widening; minor rollout unapproved',
 });

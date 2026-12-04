@@ -18,8 +18,8 @@ export const HANDS_FREE_DEFAULTS=Object.freeze({
  minLevel:0.012,ratio:2.6,
  // While Jeremiah's audio plays: stricter, to ignore echo.
  speakingMinLevel:0.045,speakingRatio:4.5,
- startHoldMs:120,      // voice this long starts a turn
- bargeInHoldMs:260,    // ...or this long while Jeremiah is speaking
+ startHoldMs:240,      // voice this long starts a turn
+ bargeInHoldMs:420,    // ...or this long while Jeremiah is speaking
  endSilenceMs:850,     // this much silence ends the turn
  minSpeechMs:380,      // less voiced time than this is noise: discarded
  maxTurnMs:14500,      // the server refuses turns over 15 s
@@ -39,7 +39,7 @@ export function createTurnDetector(options={}){
   //                    (pre-roll, so the first syllable is not clipped);
   //  {type:'cancel'}   it was not speech: drop that recording, nothing sent;
   //  {type:'start',bargeIn}  a turn has begun (stop Jeremiah's audio);
-  //  {type:'end',voicedMs,durationMs,capped}  send the turn;
+  //  {type:'end',voicedMs,durationMs,capped,lastVoiceAt}  send the turn;
   //  {type:'discard',reason}  too little voice: drop it, nothing sent.
   frame(level,t,{jeremiahSpeaking=false}={}){
    const dt=lastT===null?0:Math.max(0,Math.min(200,t-lastT));lastT=t;
@@ -63,7 +63,10 @@ export function createTurnDetector(options={}){
    if(t-lastVoice>=c.endSilenceMs||durationMs>=c.maxTurnMs){
     state='idle';
     if(voicedMs<c.minSpeechMs)return {type:'discard',reason:'too-short',voicedMs,durationMs};
-    return {type:'end',voicedMs,durationMs,capped:durationMs>=c.maxTurnMs};
+    // lastVoiceAt: the last voiced frame, i.e. the true end of speech. The
+    // owner's latency figure is measured from here, so it includes the
+    // endSilenceMs wait instead of hiding it (#81 7414709458).
+    return {type:'end',voicedMs,durationMs,capped:durationMs>=c.maxTurnMs,lastVoiceAt:lastVoice};
    }
    return null;
   },

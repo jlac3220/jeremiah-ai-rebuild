@@ -67,11 +67,11 @@ test('shipped state: revised scripts owner-approved for adult US preview, still 
 // Owner approval #81 7387108258: revised wording bound by hash, adults only.
 test('owner script approval: revised wording hash bound, adult US scope, superseded record does not carry over',()=>{
  assert.equal(SCRIPT_REVIEW.reviewedBy,'owner');assert.equal(SCRIPT_REVIEW.provisional,true);
- assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7387108258$/);
- assert.match(SCRIPT_REVIEW.supersedes,/issuecomment-7384674134$/);
+ assert.match(SCRIPT_REVIEW.approvalRef,/issuecomment-7423710793$/);
+ assert.match(SCRIPT_REVIEW.supersedes,/issuecomment-7387108258$/);
  assert.deepEqual([...SCRIPT_REVIEW.audiences],['adult']);assert.equal(SCRIPT_REVIEW.locale,'US');
  for(const x of ['minor-audience','minor-rollout','public-rollout','independent-safety-acceptance','provider-verification','activation'])assert.ok(SCRIPT_REVIEW.notApprovedFor.includes(x));
- assert.equal(SCRIPT_REVIEW.wordingSha256,'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f');
+ assert.equal(SCRIPT_REVIEW.wordingSha256,'266f6119de7019615f6eaa6cfd3628a488cdaea8918b375b097e825c2a106359');
  assert.equal(SCRIPT_REVIEW.wordingSha256,scriptsWordingSha256(),'bound to the exact current wording');
  assert.equal(SCRIPT_REVIEW.wordingSha256,SCRIPT_REVISION.proposedWordingSha256);
  assert.equal(SCRIPT_REVISION.status,'owner-approved');
