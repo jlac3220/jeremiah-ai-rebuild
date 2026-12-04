@@ -38,6 +38,8 @@ import {lessonSignatureEnabled,signatureEyebrow} from './lessonSignature';
 import './OG1LessonSignature.css';
 import './OG1LessonSceneInteriors.css';
 import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
+import ContinueInAsk from '../ask-jeremiah/ContinueInAsk.jsx';
+import {createHandoff,peekLessonResume,clearResume} from '../ask-jeremiah/askHandoff.js';
 
 // These are instructional purposes, not image IDs or keyword searches.
 // Broad worship may use broad imagery; specific evidence must match the
@@ -165,10 +167,13 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
  const move=getInstructionalMove(content,state.currentMoveId);
  const video=getLessonMedia(content).find(item=>item.id==='unpacked-shema');
  const moments=createMoments(move,video);
- const [moment,setMoment]=useState(0);
+ // Returning from Ask Jeremiah (#127) restores the learner's place in this step.
+ const [resume]=useState(()=>peekLessonResume({lessonId:content.standardId,moveId:move.id}));
+ const [moment,setMoment]=useState(()=>resume?.moment||0);
  const [draft,setDraft]=useState({});
  const [mediaChoice,setMediaChoice]=useState('');
- const [evidenceIndex,setEvidenceIndex]=useState(0);
+ const [evidenceIndex,setEvidenceIndex]=useState(()=>resume?.reveal||0);
+ useEffect(()=>{if(resume)clearResume();},[resume]);
  const guidedNavigationRef=useRef(false);
  const [practiceStep,setPracticeStep]=useState(0);
  const [thinking,setThinking]=useState(false);
@@ -211,6 +216,9 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
   else if(finish)recordPilotMilestone('assessment',5);
  },[standalone,chapterNumber,finish,examSubmitted]);
 
+ // #127 handoff: any graded step or the exit exam is an active assessment.
+ const lessonAssessment=assessment||(finish&&completionScreen==='exam');
+ const lessonReturn=()=>({kind:'lesson',lessonId:content.standardId,title:content.standardTitle||'The One True God',moveId:move.id,moment,reveal:evidenceIndex});
  const chapter=finish?'complete':CHAPTER_SLUGS[chapterNumber-1]||'opening';
  const sceneClass=current?.kind||'complete';
  const writingWorkspace=written;
@@ -322,7 +330,10 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
   {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span></div>}
   {/* Live Jeremiah in Lessons (#81 7412625248). The surface carries this lesson; graded responses and the exit exam are the
       lesson's assessment, where the server holds all teaching (assessment rules). Preview builds only. */}
-  {!standalone&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label="Talk with Jeremiah about this lesson" onOpen={()=>narration.stop()}/></div>}
+  {!standalone&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label="Talk with Jeremiah about this lesson" onOpen={()=>narration.stop()} onHandoff={q=>{if(createHandoff({question:q,from:lessonReturn(),assessment:lessonAssessment})){narration.stop();onNavigate(ROUTES.ASK_JEREMIAH);}}}/></div>}
+  {/* Continue in Ask Jeremiah (#127): broader questions, by the learner's choice. Typed, so it works without voice.
+      Withheld during graded steps and the exit exam; only the question and this place are handed over. */}
+  {!standalone&&completionScreen!=='survey'&&<ContinueInAsk className="ogp-ask-handoff" from={lessonReturn} assessment={lessonAssessment} scopeLabel="this lesson" onGo={()=>{narration.stop();onNavigate(ROUTES.ASK_JEREMIAH);}}/>}
   {confirmRestart && <OG1RestartDialog onCancel={()=>setConfirmRestart(false)} onRestart={restart}/>}
   <main className="ogp-shell" key={move.id}>
    {!signature&&compactHeader}

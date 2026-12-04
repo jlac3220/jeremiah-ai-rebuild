@@ -41,7 +41,7 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   const live=()=>turnId===latest&&!closed;
   const handle=msg=>{
    if(msg.type==='meta'){
-    entry={turnId,mode,decision:msg.decision,captions:msg.captions,heard:msg.heard,sources:[],server:null,speechEnd,audioOnset:null,endToEndMs:null,played:false,streamed:true};
+    entry={turnId,mode,decision:msg.decision,captions:msg.captions,heard:msg.heard,askHandoff:msg.askHandoff===true,sources:[],server:null,speechEnd,audioOnset:null,endToEndMs:null,played:false,streamed:true};
     results.push(entry);
     if(!live()){entry.discarded=true;emit({type:'discarded',entry});return;}
     emit({type:'answer',entry});
@@ -64,7 +64,7 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
  }
  async function speak(r,{turnId,speechEnd,mode='voice'}){
   if(r.streamed)return r.entry||{turnId,decision:r.json.decision,captions:null,played:false};
-  const entry={turnId,mode,decision:r.json.decision,captions:r.json.captions,heard:r.json.heard,sources:r.json.sources||[],server:r.json.timing||null,speechEnd,audioOnset:null,endToEndMs:null,played:false};
+  const entry={turnId,mode,decision:r.json.decision,captions:r.json.captions,heard:r.json.heard,askHandoff:r.json.askHandoff===true,sources:r.json.sources||[],server:r.json.timing||null,speechEnd,audioOnset:null,endToEndMs:null,played:false};
   results.push(entry);
   if(!r.json.audio){emit({type:'answer',entry});return entry;}
   if(turnId!==latest||closed){entry.discarded=true;emit({type:'discarded',entry});return entry;}

@@ -24,11 +24,11 @@
 import {createLiveSafety} from '../safety/liveSafety.mjs';
 import {createSpeechChannel} from '../safety/speechChannel.mjs';
 import {createStageClock,stageDurations} from './stageClock.mjs';
-import {narrowCorpus,surfaceAssessment} from '../safety/surfaceContext.mjs';
+import {narrowCorpus,surfaceAssessment,askHandoffFor} from '../safety/surfaceContext.mjs';
 
 const hash=async text=>{const {createHash}=await import('node:crypto');return createHash('sha256').update(text).digest('hex');};
 
-export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
+export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,askScope=null,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
  // Surface context (surfaceContext.mjs, #81 7412625248): a lesson or
  // practice session retrieves only its own standards and runs under its
  // assessment hold. The surface was resolved and validated by the route.
@@ -80,7 +80,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
   return {...out,delivered:r.played,dropReason:r.played?null:r.reason};
  }
  const withMeta=(stream,extra)=>stream&&{begin:m=>stream.begin({...m,...extra}),chunk:b=>stream.chunk(b)};
- function result({decision,authorizer,stages,spoken,heard}){
+ function result({decision,authorizer,stages,spoken,heard,askHandoff=false}){
   stages.mark('responseReady');
   const marks=stages.snapshot();
   return {
@@ -92,6 +92,8 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
    // Model/deterministic step names and outcomes only (no text).
    trace:decision.trace.map(t=>({step:t.step,kind:t.kind,result:t.result})),
    heard,
+   // #127: the page may OFFER "Continue in Ask Jeremiah" (askHandoffFor).
+   askHandoff:askHandoff===true,
    timing:{clock:'server-monotonic-ms-since-endpoint',marks,durations:stageDurations(marks),scriptCache:spoken.cache,dropped:spoken.dropReason,ttsError:spoken.ttsError},
    state:authorizer.snapshot(),
   };
@@ -128,8 +130,11 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
    stages.mark('authorized');
    // A disclosure is never echoed back or kept (#70 7382680483).
    const heard=decision.decision==='safety'||decision.decision==='safety-continue'?null:transcript;
-   const spoken=await speakDecision(authorizer,decision,stages,turnId,withMeta(stream,{decision:decision.decision,heard}));
-   return result({decision,authorizer,stages,spoken,heard});
+   // #127: a broader, in-scope question outside this lesson or passage. The
+   // spoken redirect is unchanged; the flag only lets the page offer Ask.
+   const askHandoff=heard!==null&&askHandoffFor({surface,assessment,decision,transcript,askScope});
+   const spoken=await speakDecision(authorizer,decision,stages,turnId,withMeta(stream,{decision:decision.decision,heard,...(askHandoff?{askHandoff:true}:{})}));
+   return result({decision,authorizer,stages,spoken,heard,askHandoff});
   },
  });
 }

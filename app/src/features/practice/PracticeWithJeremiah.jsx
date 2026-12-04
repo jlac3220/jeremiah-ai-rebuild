@@ -18,6 +18,8 @@ import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,pers
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
 import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from './micSetup.js';
 import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
+import ContinueInAsk from '../ask-jeremiah/ContinueInAsk.jsx';
+import {createHandoff,peekPracticeResume,clearResume} from '../ask-jeremiah/askHandoff.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
 
 // Pause between the end of a clip and opening the microphone on its own.
@@ -34,6 +36,18 @@ const LESSON_LINES=new Set(OG1_PRACTICE_LINES);
 // out, no accounts, nothing recorded or uploaded by the app.
 const CONSENT_KEY='jeremiah.practice.consent.v1';
 const storage=()=>{try{return window.localStorage;}catch{return null;}};
+// #127: the passage the learner was on when they chose "Continue in Ask
+// Jeremiah", kept in this tab so Practice can offer it again on return. It is
+// Practice's own state; none of it goes to Ask (only the question does).
+const RETURN_PASSAGE_KEY='jeremiah.practice.handoff-passage.v1';
+function keepPassageForReturn(item){try{window.sessionStorage.setItem(RETURN_PASSAGE_KEY,JSON.stringify(item));}catch{/* optional */}}
+function passageForReturn(reference){
+ try{const item=JSON.parse(window.sessionStorage.getItem(RETURN_PASSAGE_KEY)||'null');window.sessionStorage.removeItem(RETURN_PASSAGE_KEY);return item?.reference===reference&&typeof item.kjvText==='string'?item:null;}catch{return null;}
+}
+function goToAsk(item,question=null){
+ if(question!==null&&!createHandoff({question,from:{kind:'practice',passage:item.reference}}))return false;
+ keepPassageForReturn(item);window.location.hash='askJeremiah';return true;
+}
 const readConsent=()=>{try{return JSON.parse(storage()?.getItem(CONSENT_KEY)||'null');}catch{return null;}};
 // Separate, adult-only consent for the persistent-mic prototype, which sends
 // each spoken answer to OpenAI for transcription.
@@ -175,6 +189,14 @@ export default function PracticeWithJeremiah(){
  // Today's Verse: from the verified lesson pool, stable for the day.
  const today=useMemo(()=>todaysVerse(new Date()),[]);
  const todayTopic=useMemo(()=>today&&topicOfItem(today),[today]);
+ // Back from Ask Jeremiah (#127): the passage the learner was on is ready again.
+ const [returned]=useState(()=>{const reference=peekPracticeResume();return reference?{reference}:null;});
+ useEffect(()=>{
+  if(!returned)return;
+  clearResume();
+  const item=returned.reference===today?.reference?today:passageForReturn(returned.reference);
+  if(item)setPassage(item);
+ },[returned,today]);
  const todayLabel=useMemo(()=>new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}),[]);
 
  const stopStudyAudio=()=>{studyAbortRef.current?.abort();studyAbortRef.current=null;};
@@ -393,7 +415,7 @@ export default function PracticeWithJeremiah(){
     {/* Live Jeremiah in Practice (#81 7412625248): the chosen passage, under the recall rules. While the learner is
         reciting, the server holds all teaching and never says the passage; while reading, Jeremiah may discuss it.
         Practice pauses (and releases its microphone) first. Preview builds only. */}
-    <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:item.reference,mode:studying?'study':'recall'}} context={studying?`Practice · ${item.reference} · reading: ask about this passage`:`Practice · ${item.reference} · recall in progress: Jeremiah won’t say the verse for you`} onOpen={()=>{if(!studying&&phase!=='paused')c?.pause();}}/>
+    <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:item.reference,mode:studying?'study':'recall'}} context={studying?`Practice · ${item.reference} · reading: ask about this passage`:`Practice · ${item.reference} · recall in progress: Jeremiah won’t say the verse for you`} onOpen={()=>{if(!studying&&phase!=='paused')c?.pause();}} onHandoff={studying&&!blind?q=>goToAsk(item,q):null}/>
     {studying?<section className="pwj-study" aria-labelledby="pwj-study-ref">
      <p className="pwj-eyebrow">Read at your own pace · KJV</p>
      <h3 id="pwj-study-ref">{item.reference}{item.excerpt&&<small> lesson excerpt</small>}</h3>
@@ -401,7 +423,10 @@ export default function PracticeWithJeremiah(){
      {studyClip&&<button type="button" className="pwj-quiet pwj-study-listen" onClick={studyAudio==='playing'?()=>{stopStudyAudio();setStudyAudio('idle');}:playStudy} aria-pressed={studyAudio==='playing'}><Icon name={studyAudio==='playing'?'stop':'sound'}/>{studyAudio==='playing'?'Stop listening':'Listen to Jeremiah read it'}</button>}
      <button type="button" className="pwj-primary" onClick={closeStudy}>Hide the verse and try</button>
      <p className="pwj-sub">Reading first is fine. It is not counted as a missed try.</p>
+     <ContinueInAsk className="pwj-ask-handoff" from={{kind:'practice',passage:item.reference}} scopeLabel="this passage" onGo={()=>goToAsk(item)}/>
     </section>:<>
+    {/* #127: no handoff during recall or a Blind Test; nothing about the attempt is shared. */}
+    <ContinueInAsk className="pwj-ask-handoff" assessment scopeLabel="this passage"/>
     {said&&<blockquote className="pwj-said" aria-label="Jeremiah said">{said}</blockquote>}
     {captions.length>1&&<details className="pwj-earlier"><summary>Earlier lines</summary><ol>{captions.slice(0,-1).map((line,i)=><li key={i}>{line}</li>)}</ol></details>}
     {!blind&&s.lastCheck&&s.lastCheck.status!=='exact'&&s.lastCheck.differences?.length>0&&<p className="pwj-diff"><span>Listen for</span> {s.lastCheck.differences.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}” (heard “${d.given}”)`:d.type==='missing'?`“${d.expected}” (missing)`:`“${d.given}” (extra)`).join(' · ')}</p>}
@@ -441,6 +466,7 @@ export default function PracticeWithJeremiah(){
    <p>You practiced {summary.practiced} {summary.practiced===1?'passage':'passages'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>
   </section>}
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
+  {returned&&!active&&<p className="pwj-notice pwj-welcome-back" role="status" data-testid="practice-welcome-back">Welcome back. {returned.reference} is ready when you are.{passage?.reference===returned.reference&&<> <button type="button" className="pwj-link" onClick={()=>begin(passage)}>Practice {returned.reference}</button></>}</p>}
 
  <div className="pwj-home">
    <div className="pwj-col-main">
@@ -459,7 +485,8 @@ export default function PracticeWithJeremiah(){
     </button>
     <p className="pwj-today-cue">Jeremiah speaks first, then listens.</p>
     {/* Live Jeremiah in Practice (#81 7412625248): talk about the chosen passage before practicing it. */}
-    <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:today.reference,mode:'study'}} context={`Practice · ${today.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>
+    <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:today.reference,mode:'study'}} context={`Practice · ${today.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse" onHandoff={q=>goToAsk(today,q)}/>
+    <ContinueInAsk className="pwj-ask-handoff" from={{kind:'practice',passage:today.reference}} scopeLabel="Practice" onGo={()=>goToAsk(today)}/>
    </article>
 
    <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);begin(null,sampleBlindRound(ledger));}}/>

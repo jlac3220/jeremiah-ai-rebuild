@@ -11,7 +11,7 @@ import './JeremiahLiveMock.css';
 // configuration and approvals are in place, and the sheet then says so.
 const LiveConversation=lazy(()=>import('./LiveConversation.jsx'));
 
-export function LiveTalkButton({surface,context,label='Talk with Jeremiah',className='',onOpen,enabled=LIVE_MOCK_PREVIEW_BUILD}){
+export function LiveTalkButton({surface,context,label='Talk with Jeremiah',className='',onOpen,onHandoff=null,enabled=LIVE_MOCK_PREVIEW_BUILD}){
  const [open,setOpen]=useState(false);
  if(!enabled)return null;
  return <>
@@ -19,11 +19,11 @@ export function LiveTalkButton({surface,context,label='Talk with Jeremiah',class
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
    <span>{label}</span><small>Owner preview</small>
   </button>
-  {open&&<LiveTalkSheet surface={surface} context={context} onClose={()=>setOpen(false)}/>}
+  {open&&<LiveTalkSheet surface={surface} context={context} onHandoff={onHandoff} onClose={()=>setOpen(false)}/>}
  </>;
 }
 
-export default function LiveTalkSheet({surface,context,onClose}){
+export default function LiveTalkSheet({surface,context,onClose,onHandoff=null}){
  const close=useRef(null);
  useEffect(()=>{
   const prev=document.activeElement;close.current?.focus();
@@ -44,7 +44,7 @@ export default function LiveTalkSheet({surface,context,onClose}){
    </header>
    <div className="jl-sheet-body">
     <Suspense fallback={<p className="jl-hint" role="status">Opening…</p>}>
-     <LiveConversation surface={surface} compact/>
+     <LiveConversation surface={surface} compact onHandoff={onHandoff?q=>{onClose();onHandoff(q);}:null}/>
     </Suspense>
    </div>
   </section>

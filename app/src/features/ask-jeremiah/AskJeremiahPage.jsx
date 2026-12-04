@@ -4,6 +4,8 @@ import {askJeremiah} from '../../services/askJeremiah';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import VoicePresence from '../../shared/voice/VoicePresence';
+import {AskReturnBar} from './ContinueInAsk.jsx';
+import {peekHandoff,takeHandoff,readReturn,beginReturn,dismissReturn,returnRoute} from './askHandoff.js';
 import './AskJeremiahPage.css';
 import './AskRedesign.css';
 
@@ -36,6 +38,22 @@ export default function AskJeremiahPage({onNavigate}){
   if(conversation)conversation.scrollTop=messages.length?conversation.scrollHeight:0;
  },[messages,busy,error]);
  useEffect(()=>()=>controller.current?.abort(),[]);
+ // Handoff from a lesson or Practice (#127): only the learner's chosen
+ // question arrives, and it is sent once. The deferred take keeps a
+ // development double-mount from sending it twice.
+ const [returnTo,setReturnTo]=useState(()=>peekHandoff()?.from||readReturn());
+ useEffect(()=>{
+  const t=setTimeout(()=>{const h=takeHandoff();if(h){setReturnTo(h.from);send(h.question);}},0);
+  return ()=>clearTimeout(t);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
+ function goBack(){
+  const from=beginReturn();setReturnTo(null);
+  if(!from)return;
+  // Practice lives outside the app shell (App.jsx): the hash switches to it.
+  if(returnRoute(from)==='practice'){window.location.hash='practice';return;}
+  onNavigate(ROUTES.CLASSROOM_LESSON);
+ }
  async function send(text){
   const question=String(text||'').trim();
   if(!question||busy)return;
@@ -89,6 +107,7 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </div>
      {LIVE_MOCK_PREVIEW_BUILD&&<TalkEntry/>}
+     <AskReturnBar from={returnTo} onBack={goBack} onDismiss={()=>{dismissReturn();setReturnTo(null);}}/>
     </header>
     <div ref={thread} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {!started&&<div className="aj-welcome av-welcome">

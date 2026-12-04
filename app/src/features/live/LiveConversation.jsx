@@ -84,7 +84,10 @@ const SURFACE_OFF={
  practice:'Live conversation isn’t available for this passage yet. Practice works as usual by voice or typing.',
  ask:'Live conversation isn’t available here yet. Typing to Ask Jeremiah always works.',
 };
-export default function LiveConversation({surface={kind:'ask'},compact=false,onStatus}){
+// #127: `onHandoff(question)` is given only by a lesson or Practice page. When
+// the server marks a redirect as a broader, in-scope question (askHandoff),
+// the learner may CHOOSE to continue that one question in Ask Jeremiah.
+export default function LiveConversation({surface={kind:'ask'},compact=false,onStatus,onHandoff=null}){
  const [phase,setPhase]=useState('checking');
  const [status,setStatus]=useState(null);
  const [lines,setLines]=useState([]);
@@ -114,7 +117,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  function emit(e){
   if(e.type==='thinking')go('thinking');
   if(e.type==='talking')go('listening');
-  if(e.type==='answer'){setLines(l=>[...l,...(e.entry.heard?[{who:'you',text:e.entry.heard}]:[]),...(e.entry.captions?[{who:'jeremiah',text:e.entry.captions,decision:e.entry.decision}]:[])]);if(phaseRef.current!=='listening')go('ready');}
+  if(e.type==='answer'){setLines(l=>[...l,...(e.entry.heard?[{who:'you',text:e.entry.heard}]:[]),...(e.entry.captions?[{who:'jeremiah',text:e.entry.captions,decision:e.entry.decision,handoff:e.entry.askHandoff===true&&typeof e.entry.heard==='string'?e.entry.heard:null}]:[])]);if(phaseRef.current!=='listening')go('ready');}
   if(e.type==='onset'){if(phaseRef.current!=='listening')go('speaking');setStats(latencySummary(client.current.results()));}
   if(e.type==='answer'||e.type==='onset'||e.type==='discarded')setResults(client.current.results());
   if(e.type==='error'){
@@ -262,7 +265,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   </section>}
   {lines.length>0&&<section className="jl-card jl-captions" aria-label="Captions">
    <p className="jl-eyebrow">Captions <span>(exactly the approved text)</span></p>
-   <ol>{lines.map((c,i)=><li key={i} className={'jl-line jl-'+c.who}><span className="jl-who">{c.who==='you'?'You (as heard)':'Jeremiah'}</span><span className="jl-text">{c.text}</span>{c.decision&&<span className="jl-source">{c.decision}</span>}</li>)}</ol>
+   <ol>{lines.map((c,i)=><li key={i} className={'jl-line jl-'+c.who}><span className="jl-who">{c.who==='you'?'You (as heard)':'Jeremiah'}</span><span className="jl-text">{c.text}</span>{c.decision&&<span className="jl-source">{c.decision}</span>}{c.handoff&&onHandoff&&<span className="jl-handoff" data-testid="live-handoff"><span>That’s a broader question than this {surface?.kind==='practice'?'passage':'lesson'}. You can continue it in Ask Jeremiah; your place here is saved.</span><button type="button" className="jl-quiet" onClick={()=>{stopListening();client.current?.end();onHandoff(c.handoff);}}>Continue in Ask Jeremiah</button></span>}</li>)}</ol>
   </section>}
   {results.some(r=>r.server)&&<details className="jl-card" aria-label="Response timing">
    <summary className="jl-eyebrow">Measured response time (real calls)</summary>
