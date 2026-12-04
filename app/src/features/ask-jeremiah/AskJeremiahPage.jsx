@@ -93,7 +93,7 @@ export default function AskJeremiahPage({onNavigate}){
     <div ref={thread} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {!started&&<div className="aj-welcome av-welcome">
       <h2>What would you like to understand?</h2>
-      <p>Ask in your own words, or begin with one of these.</p>
+      <p>Type your question below in your own words, or begin with one of these.</p>
       <div className="aj-starters av-starters" aria-label="Suggested questions">{STARTERS.map(s=><button type="button" key={s.label} onClick={()=>send(s.question)} disabled={busy}><span className="av-starter-tag">{s.tag}</span><span className="av-starter-copy"><strong>{s.label}</strong><small>{s.reference}</small></span><span aria-hidden="true">↗</span></button>)}</div>
      </div>}
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
@@ -114,6 +114,7 @@ export default function AskJeremiahPage({onNavigate}){
       <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
      </form>
      <p>Scripture-grounded · Within Jeremiah’s current teaching</p>
+     <p className="aj-voice-note" data-voice={LIVE_MOCK_PREVIEW_BUILD?'owner-preview':'unavailable'}>{LIVE_MOCK_PREVIEW_BUILD?'Voice is an owner-only preview and may be off. Typing always works.':'Voice conversation is not available yet. Please type your question.'}</p>
     </div>
    </section>
   </div>
@@ -124,5 +125,5 @@ export default function AskJeremiahPage({onNavigate}){
 // screen it opens is owner-only and its server route stays closed (404/503)
 // until the owner's preview configuration and approvals are in place.
 function TalkEntry(){
- return <a className="aj-talk" href="#live-voice" aria-label="Talk with Jeremiah (spoken conversation, owner preview)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Talk with Jeremiah</span><small>Spoken conversation</small></a>;
+ return <a className="aj-talk" href="#live-voice" aria-label="Talk with Jeremiah (spoken conversation, owner preview)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Talk with Jeremiah</span><small>Owner preview</small></a>;
 }

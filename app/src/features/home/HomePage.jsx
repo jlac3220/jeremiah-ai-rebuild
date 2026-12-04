@@ -77,8 +77,10 @@ export default function HomePage({onNavigate}) {
      </div>
     </section>
 
+    {/* Quiet secondary paths (Gemini #87 7394934487): text links, not competing
+        cards. The five tabs below remain the main way around the app. */}
     <nav className="hv-jumps" aria-labelledby="jx-paths-title">
-     <h2 id="jx-paths-title" className="hv-section-title">Continue another way</h2>
+     <h2 id="jx-paths-title" className="hv-section-title">Or go to</h2>
      <div className="hv-jump-grid">
       <JumpLink icon="ask" title="Ask Jeremiah" note="Ask a question from Scripture" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}/>
       <JumpLink icon="bible" title="Open the Bible" note="Read any chapter in the KJV" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}/>
@@ -100,7 +102,7 @@ const JUMP_ICONS={
 function JumpLink({icon,title,note,onClick}){
  return <button type="button" className={'hv-jump hv-jump-'+icon} onClick={onClick}>
   <span className="hv-jump-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={JUMP_ICONS[icon]}/></svg></span>
-  <span className="hv-jump-copy"><strong>{title}</strong><small>{note}</small></span>
+  <span className="hv-jump-copy"><strong>{title}</strong><small className="hv-sr">{note}</small></span>
   <span className="hv-chevron" aria-hidden="true">›</span>
  </button>;
 }
