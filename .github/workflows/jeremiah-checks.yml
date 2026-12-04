@@ -133,6 +133,8 @@ jobs:
         run: npm run test:live-latency
       - name: Validate Jeremiah Live owner voice preview (offline, mocked providers)
         run: npm run test:live-voice
+      - name: Validate Jeremiah Live streaming vs turn-based transcription comparison (offline)
+        run: npm run test:live-stt-compare
 
       - name: Build app
         run: npm run build
