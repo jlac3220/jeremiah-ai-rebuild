@@ -3,21 +3,18 @@
   --hv-muted: #435671;
   --hv-blue: #003da5;
   --hv-line: #dbe4f0;
-  --hv-flame: linear-gradient(155deg, #245fd1 0%, #683ab3 48%, #bd4b44 75%, #dc7916 100%);
-  background: linear-gradient(155deg, #edf3fd, #f8fafc 64%);
+  background: radial-gradient(ellipse at 15% 0%, #e5edfc, transparent 50%), linear-gradient(165deg, #f8faff, #edf2f8);
   color: var(--hv-ink);
   min-height: 100vh;
   padding: 16px clamp(16px, 4vw, 36px) 24px;
 }
-.hv-frame { max-width: 680px; margin-inline: auto; }
+.hv-frame { max-width: 780px; margin-inline: auto; }
 .hv-masthead {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
   padding: 0 0 12px;
-  border-bottom: 3px solid transparent;
-  border-image: var(--hv-flame) 1;
 }
 .hv-masthead h1 { margin: 0; line-height: 1; }
 .hv-masthead .brand-wordmark { color: var(--hv-ink); }
@@ -34,13 +31,44 @@
 }
 .hv-profile svg { width: 20px; height: 20px; }
 .hv-focus {
-  margin-top: 22px;
-  border: 1px solid var(--hv-line);
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 10px 30px #1b3c6810;
+  position: relative;
+  isolation: isolate;
+  margin-top: 10px;
+  padding: clamp(16px, 4vw, 30px);
+  border: 1px solid #244775;
+  border-radius: 22px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 100% 0%, #704d853d, transparent 63%),
+    radial-gradient(ellipse at 100% 100%, #306bc49c, transparent 70%),
+    linear-gradient(135deg, #101f3d, #153966);
+  color: #f7faff;
+  box-shadow: 0 16px 34px #182b5433;
 }
-.hv-focus-scripture { padding: clamp(19px, 5vw, 34px); }
+.hv-focus::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, #628cf4, #9670dc 49%, #f39d45 100%);
+}
+.hv-intro { max-width: 570px; margin: 0 0 18px; }
+.hv-intro h2 {
+  margin: 0;
+  color: #fff7eb;
+  font: 600 clamp(1.6rem, 4.3vw, 2.65rem)/1.12 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.hv-intro p { margin: 9px 0 0; color: #e0eaff; font-size: .92rem; line-height: 1.55; }
+.hv-focus-scripture {
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #d3e5ff42;
+  border-radius: 14px;
+  background: #0c214a57;
+}
+.hv-focus .hv-label { display: flex; align-items: center; gap: 10px; color: #ffdcaa; }
+.hv-focus .hv-label::before { content: ""; width: 18px; height: 2px; background: #f5ad60; }
 .hv-label {
   margin: 0;
   color: var(--hv-muted);
@@ -50,11 +78,11 @@
   text-transform: uppercase;
 }
 .hv-focus blockquote {
-  margin: 14px 0 12px;
-  color: var(--hv-ink);
-  font: 400 clamp(1.32rem, 3vw, 1.9rem)/1.45 Georgia, "Times New Roman", serif;
+  margin: 16px 0 18px;
+  color: #fff7eb;
+  font: 400 clamp(1.18rem, 2.8vw, 1.75rem)/1.45 Georgia, "Times New Roman", serif;
 }
-.hv-ref-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
+.hv-ref-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; border-top: 1px solid #d3e5ff42; padding-top: 8px; }
 .hv-ref { font-size: .88rem; font-weight: 700; }
 .hv-ref i { margin-left: 5px; color: var(--hv-muted); font-style: normal; font-size: .7rem; letter-spacing: .06em; }
 .hv-link {
@@ -71,7 +99,17 @@
   cursor: pointer;
 }
 .hv-link:hover { text-decoration: underline; }
-.hv-next { margin-top: 24px; padding: 0 2px; }
+.hv-focus .hv-ref i { color: #d5e2fa; }
+.hv-focus .hv-link { color: #fff1da; }
+.hv-focus button:focus-visible { outline-color: #ffcb89; }
+.hv-next {
+  margin-top: 20px;
+  padding: clamp(16px, 3.5vw, 26px);
+  border: 1px solid var(--hv-line);
+  border-radius: 17px;
+  background: #ffffffdf;
+  box-shadow: 0 7px 18px #203a6010;
+}
 .hv-lesson { display: flex; align-items: center; gap: 12px; margin: 10px 0 12px; }
 .hv-lesson-mark { display: grid; place-items: center; flex: none; min-width: 42px; height: 42px; padding: 0 6px; border-radius: 10px; background: #e5edf9; color: var(--hv-blue); font-size: .74rem; font-weight: 750; }
 .hv-lesson strong { display: block; font-size: 1.05rem; line-height: 1.35; }
@@ -81,3 +119,10 @@
 .hv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 12px; }
 .hv-primary { display: inline-flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 9px; cursor: pointer; background: var(--hv-blue); color: #fff; font-size: .9rem; font-weight: 750; }
 .hv-primary:hover { background: #063487; }
+@media (max-width: 360px) {
+  .jx-home.hv-home { padding-top: 10px; }
+  .hv-masthead { padding-bottom: 5px; }
+  .hv-intro { margin-bottom: 12px; }
+  .hv-focus blockquote { margin-block: 10px 12px; }
+  .hv-next { margin-top: 14px; padding-block: 13px; }
+}

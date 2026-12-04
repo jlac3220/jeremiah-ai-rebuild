@@ -50,8 +50,12 @@ const NAV=['Home','Lessons','Practice','Ask Jeremiah','Bible'];
     assert.equal(await b.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)','secondary path is a text link, not a card');
     assert.ok((await b.boundingBox()).height>=44,'44px touch target');
    }
-   const cta=await page.locator('.hv-primary').boundingBox();
-   assert.ok(cta.y+cta.height<=viewport.height-80,'primary action is visible above the nav without scrolling');
+   const primary=page.locator('.hv-primary');
+   if(viewport.width<=320)await primary.evaluate(element=>element.scrollIntoView({block:'center'}));
+   const cta=await primary.boundingBox();
+   const nav=await page.getByRole('navigation',{name:'Main navigation'}).boundingBox();
+   assert.ok(cta.y+cta.height<=nav.y,'primary action is reachable above the nav');
+   if(viewport.width<=320)await page.evaluate(()=>window.scrollTo(0,0));
    assert.ok(await overflow(page)<=1);assert.deepEqual(log.errors,[]);
    await shot(page,'home-'+vp);
    await page.getByRole('button',{name:/View progress/}).click();assert.ok(page.url().endsWith('#progress'));

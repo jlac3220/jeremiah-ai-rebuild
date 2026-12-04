@@ -53,9 +53,13 @@ export default function HomePage({onNavigate}) {
       </button>
     </header>
 
-    <section className="hv-focus" aria-labelledby="jx-daily-title">
+    <section className="hv-focus" aria-labelledby="jx-welcome-title">
+     <div className="hv-intro">
+      <h2 id="jx-welcome-title">Explore Scripture</h2>
+      <p>From Moses to the apostles, study Scripture, practice what you learn, and ask Jeremiah your questions.</p>
+     </div>
      <div className="hv-focus-scripture">
-      <h2 id="jx-daily-title" className="hv-label">Today’s Verse</h2>
+      <h3 className="hv-label">Today’s Verse</h3>
       <blockquote>“{verse.text}”</blockquote>
       <div className="hv-ref-row"><span className="hv-ref">{verse.reference} <i>KJV</i></span><button type="button" className="hv-link" onClick={openToday}>Read in context</button></div>
      </div>
