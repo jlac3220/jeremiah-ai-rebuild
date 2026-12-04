@@ -18,8 +18,8 @@ export const HANDS_FREE_DEFAULTS=Object.freeze({
  minLevel:0.012,ratio:2.6,
  // While Jeremiah's audio plays: stricter, to ignore echo.
  speakingMinLevel:0.045,speakingRatio:4.5,
- startHoldMs:120,      // voice this long starts a turn
- bargeInHoldMs:260,    // ...or this long while Jeremiah is speaking
+ startHoldMs:240,      // voice this long starts a turn
+ bargeInHoldMs:420,    // ...or this long while Jeremiah is speaking
  endSilenceMs:850,     // this much silence ends the turn
  minSpeechMs:380,      // less voiced time than this is noise: discarded
  maxTurnMs:14500,      // the server refuses turns over 15 s

@@ -22,8 +22,15 @@ test('short pauses inside a sentence do not end the turn',()=>{
 });
 test('a click or cough (too little voice) is discarded locally, never sent',()=>{
  const ev=run(createTurnDetector(),[[QUIET,600],[VOICE,200],[QUIET,1200]]);
- assert.deepEqual(T(ev),['start','discard']);
+ assert.deepEqual(ev.map(e=>e.type),['pending','cancel']);
  assert.deepEqual(run(createTurnDetector(),[[QUIET,600],[VOICE,80],[QUIET,600]]).map(e=>e.type),['pending','cancel'],'below startHold: pre-roll cancelled, nothing sent');
+});
+test('a short noise burst during playback does not interrupt Jeremiah',()=>{
+ const events=run(createTurnDetector(),[[QUIET,500],[VOICE,320],[QUIET,1000]],{speaking:()=>true});
+ assert.deepEqual(events.map(e=>e.type),['pending','cancel']);
+});
+test('quiet sustained speech still opens and sends a turn',()=>{
+ assert.deepEqual(T(run(createTurnDetector(),[[QUIET,600],[0.017,700],[QUIET,1200]])),['start','end']);
 });
 test('steady background noise adapts the floor and does not trigger turns',()=>{
  const det=createTurnDetector();
