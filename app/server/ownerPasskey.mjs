@@ -190,7 +190,7 @@ export async function registrationOptions({store,cfg}){
  const challenge=b64u(randomBytes(32));
  await store.setNX(keysFor(cfg.branch).chal(challenge),'register',PASSKEY_LIMITS.challengeTtlSec);
  return {challenge,rp:{id:cfg.rpId,name:'Jeremiah owner preview'},user:{id:b64u(Buffer.from('jeremiah-owner')),name:'owner',displayName:'Jeremiah owner'},
-  pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{residentKey:'preferred',userVerification:'required'},attestation:'none',timeout:120000};
+  pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:cfg.branch==='codex/jeremiah-iphone-trial'?{authenticatorAttachment:'platform',residentKey:'required',requireResidentKey:true,userVerification:'required'}:{residentKey:'preferred',userVerification:'required'},attestation:'none',timeout:120000};
 }
 export async function verifyRegistration({store,cfg,credential,now=Date.now()}){
  const r=credential?.response;

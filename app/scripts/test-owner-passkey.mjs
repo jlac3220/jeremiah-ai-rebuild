@@ -93,6 +93,16 @@ const loginAs=async(st,e,d,now=NOW)=>{
 };
 const credKeys=st=>[...st.map.keys()].filter(k=>k.endsWith(':credential'));
 
+await test('iPhone trial enrollment requests a device passkey',async()=>{
+ const branch='codex/jeremiah-iphone-trial';
+ const env=baseEnv({VERCEL_GIT_COMMIT_REF:branch,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:branch});
+ const response=await call({env,store:memoryPasskeyStore(),action:'register-options'});
+ assert.equal(response.status,200);
+ assert.deepEqual(response.body.publicKey.authenticatorSelection,{
+  authenticatorAttachment:'platform',residentKey:'required',requireResidentKey:true,userVerification:'required',
+ });
+});
+
 await test('first-visitor bootstrap is closed: a staged passkey (owner or attacker) grants no cookie, no session, no activation',async()=>{
  const o=await call({env,store,action:'register-options'});
  assert.equal(o.body.publicKey.rp.id,HOST);assert.equal(o.body.publicKey.authenticatorSelection.userVerification,'required');
