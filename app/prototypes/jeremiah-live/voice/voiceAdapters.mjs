@@ -18,7 +18,7 @@
 // Logs carry stage, status and fixed reason codes only: never audio,
 // transcripts, prompts, answers or keys.
 import {NARRATOR} from '../../../server/narrationHandler.mjs';
-import {TTS_VOICES,ADAPTER_MODELS} from './paidApproval.mjs';
+import {TTS_PROFILES,ADAPTER_MODELS} from './paidApproval.mjs';
 import {classifySpeechFailure} from './durableState.mjs';
 
 // The TTS VOICE is not here: it is server-configured (paidApproval.mjs
@@ -166,18 +166,20 @@ const isMp3=b=>b.length>3&&((b[0]===0x49&&b[1]===0x44&&b[2]===0x33)||(b[0]===0xf
 //    held, so every instance refuses synthesis.
 export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900,speechLock,newNonce}){
  need(apiKey,'missing_api_key');
- if(!TTS_VOICES.includes(voice))throw Object.assign(new Error('voice_not_allowed'),{status:503,code:'voice_not_allowed'});
+ // The voice selects its ONE speech profile (model + billing); never another.
+ const profile=Object.hasOwn(TTS_PROFILES,voice)?TTS_PROFILES[voice]:null;
+ if(!profile)throw Object.assign(new Error('voice_not_allowed'),{status:503,code:'voice_not_allowed'});
  if(typeof speechLock?.finish!=='function'||typeof newNonce!=='function')throw Object.assign(new Error('speech_lock_missing'),{status:503,code:'speech_lock_missing'});
  return async function speak({text,onFirstBytes=()=>{},onChunk=null}){
   if(typeof text!=='string'||!text||text.length>maxChars)throw Object.assign(new Error('tts_text'),{code:'tts_text'});
-  const body=JSON.stringify({model:VOICE_MODELS.tts,voice,input:text,instructions:NARRATOR.instructions,speed:NARRATOR.speed,response_format:'mp3'});
+  const body=JSON.stringify({model:profile.model,voice,input:text,...(profile.instructions?{instructions:NARRATOR.instructions}:{}),speed:NARRATOR.speed,response_format:'mp3'});
   const nonce=newNonce();
   // `held` is set by the ledger once the atomic reservation has taken this
   // request's lock. If that reply was lost, held stays false and the lock
   // (if it was taken) stays held: owner recovery, fail closed.
   let held=false;
   let res;
-  try{res=await request('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-tts',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('tts',{model:VOICE_MODELS.tts,body,speech:{voice,nonce,onLocked:()=>{held=true;}}})});}
+  try{res=await request('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-tts',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('tts',{model:profile.model,body,speech:{voice,nonce,onLocked:()=>{held=true;}}})});}
   catch(e){
    // Only an HTTP answer from the provider can classify; our own gates,
    // network errors and timeouts are plain failures (released).

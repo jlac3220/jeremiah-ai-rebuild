@@ -19,28 +19,32 @@ import {createSpeaker} from './voice/voiceAdapters.mjs';
 import {transcriptionSessionBody,createTranscriptionSessionMinter,createTranscriptAssembler,streamingReservationMicros,STREAMING_STT} from './voice/streamingTranscription.mjs';
 const {voicePreviewGate,VOICE_PREVIEW_OPT_IN}=gateModule;
 import {createVoiceRouteHandler,configBlockers} from './voice/voiceRouteHandler.mjs';
-import {VOICE_LEDGER,stageReservation,createVoiceLedger} from './voice/voiceLedger.mjs';
+import {VOICE_LEDGER,VOICE_BOUNDS,stageReservation,createVoiceLedger} from './voice/voiceLedger.mjs';
 import {mapModeration,TEACHER_INSTRUCTIONS} from './voice/voiceAdapters.mjs';
 import {VOICE_STAGES} from './voice/stageClock.mjs';
 import {openSession} from './voice/sessionToken.mjs';
 import * as DS from './voice/durableState.mjs';
 import {speechLockTwin} from './testSpeechLockTwin.mjs';
 import {mp4AudioBound} from './voice/audioBound.mjs';
-import {createVoicePreviewClient,latencySummary} from '../../src/features/live/voicePreviewClient.js';
+import {createVoicePreviewClient,latencySummary,trialReport,deviceClass} from '../../src/features/live/voicePreviewClient.js';
 import {isLiveVoiceRoute} from '../../src/features/live/liveRoute.js';
 
 let passed=0;const tests=[];const test=(n,f)=>tests.push([n,f]);
 const SECRET='s'.repeat(40);
-const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
+const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'tts-1':{usdPerMillionChars:15},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
 const ENV=Object.freeze({JEREMIAH_LIVE_PREVIEW_LOCALE:'US',VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'claude/live-voice-preview',VERCEL_URL:'jv-abc.vercel.app',VERCEL_BRANCH_URL:'jv-branch.vercel.app',
  JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'claude/live-voice-preview',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
- OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
+ OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
 
 // A complete, unexpired approval record for tests only (the shipped record
 // is unapproved). Prices equal PRICING above.
 const NOW=Date.parse('2026-12-03T18:00:00Z');
 const TEST_PAID_APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7384207221',approvedBy:'owner',expiresAt:'2026-12-10T00:00:00Z',
- voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,teacher:'teacher-model'},pricing:PRICING,pricingEvidence:'test fixture'});
+ voice:'ash',voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'teacher-model'},pricing:PRICING,pricingEvidence:'test fixture'});
+// Paid fixtures use the character-billed speech profile (#81 7414709458):
+// the only one with an enforceable pre-call cost ceiling. Marin is refused
+// ('tts-cost-bound-unenforceable'); see the speech-bound tests.
+const TEST_VOICE='ash';
 
 // ---- MP4 fixture (same writer as test-practice-transcribe) ----
 const box=(type,...parts)=>{const body=Buffer.concat(parts.map(p=>Buffer.isBuffer(p)?p:Buffer.from(p)));const h=Buffer.alloc(8);h.writeUInt32BE(8+body.length);h.write(type,4,'latin1');return Buffer.concat([h,body]);};
@@ -115,7 +119,7 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
    const input=JSON.parse(b.input[0].content[0].text);
    const out=teacher?teacher(input):{status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]};
    return ok({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}]});}
-  if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model});
+  if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model,instructions:'instructions' in b});
    if(ttsFail)return {ok:false,status:500,headers:new Headers(),json:async()=>({})};
    const tf=typeof ttsFailure==='function'?ttsFailure():ttsFailure;
    if(tf)return {ok:false,status:tf.status,headers:new Headers(),json:async()=>{if(tf.body===undefined)throw new SyntaxError('not json');return tf.body;}};
@@ -130,7 +134,7 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
 // Direct ledger with the production speech reservation bound to `r`.
 import {randomUUID} from 'node:crypto';
 const ledgerOn=(r,opts={})=>createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,speechReserve:a=>DS.reserveSpeech(r.evalFn,a),...opts});
-const TTS=()=>({model:'gpt-4o-mini-tts',speech:{voice:'marin',nonce:randomUUID()}});
+const TTS=(input='Hear, O Israel.')=>({model:'tts-1',body:JSON.stringify({model:'tts-1',voice:TEST_VOICE,input}),speech:{voice:TEST_VOICE,nonce:randomUUID()}});
 function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,...p}={}){
  const prov=provider(p);const r=sharedRedis||redis();const pilot=[];
  // `afterReserve(url)` runs as the LAST step of each attempt's reservation
@@ -236,7 +240,9 @@ test('owner private test: expired, too long, wrong scope, not owner, bad ref or 
 });
 test('config blockers: missing key, model, prices or signing secret refuse before any call',async()=>{
  assert.deepEqual(configBlockers(ENV),[]);
- assert.deepEqual(configBlockers({}).sort(),['no-api-key','no-signing-secret','no-teacher-model','no-teacher-price','no-transcription-price','no-tts-price']);
+ // Empty env = the default Marin profile, which also has no pre-call speech ceiling.
+ assert.deepEqual(configBlockers({}).sort(),['no-api-key','no-signing-secret','no-teacher-model','no-teacher-price','no-transcription-price','no-tts-price','tts-cost-bound-unenforceable']);
+ assert.deepEqual(configBlockers({...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'marin'}),['tts-cost-bound-unenforceable']);
  const r=rig({env:{...ENV,PILOT_MODEL_PRICING_JSON:'{}'}});
  assert.equal((await r.call({action:'open'})).status,503);assert.equal(r.prov.calls.length,0);
 });
@@ -273,12 +279,13 @@ test('preview context: missing or non-US server locale refuses before any call; 
 });
 
 // ---------------- controlled speech path ----------------
-test('open: the fixed AI-identity notice is the first thing spoken, in the server-configured Marin voice',async()=>{
+test('open: the fixed AI-identity notice is the first thing spoken, in the server-configured voice (bounded profile: Ash on tts-1, no instructions)',async()=>{
  const r=rig();const o=await r.open();
  assert.equal(o.status,200);assert.equal(o.json.decision,'identity-notice');
  assert.equal(audioText(o),SCRIPTS.identityNotice.text);
  assert.equal(o.json.audio.type,'audio/mpeg');assert.ok(Buffer.from(o.json.audio.base64,'base64').subarray(0,3).equals(Buffer.from('ID3')));
- assert.deepEqual(r.prov.calls.map(c=>c.kind),['tts']);assert.equal(r.prov.calls[0].voice,'marin');
+ assert.deepEqual(r.prov.calls.map(c=>c.kind),['tts']);assert.equal(r.prov.calls[0].voice,TEST_VOICE);
+ assert.equal(r.prov.calls[0].model,'tts-1');assert.equal(r.prov.calls[0].instructions,false,'tts-1 takes no instructions');
  assert.equal(configuredVoice({}).voice,'marin','Marin is the default');
 });
 test('teaching turn: transcribe → moderate → teacher (selected evidence only) → validate → moderate → TTS of exactly the approved text',async()=>{
@@ -361,19 +368,24 @@ test('cost: every attempt reserves a verified bound against the trial ledger; ex
  const r=rig();await r.open();await r.say('What does the Shema say?');
  const k=VOICE_LEDGER.prefix;
  assert.equal(r.redis.kv.get(k+'attempts'),6,'tts(open) + transcribe, moderation x2, teacher, tts');
- const tts=stageReservation('tts',{model:'gpt-4o-mini-tts',env:ENV}),tr=stageReservation('transcribe',{model:'whisper-1',env:ENV});
- assert.equal(tts,50000);assert.equal(tr,1600);
- assert.ok(r.redis.kv.get(k+'micros')>=2*tts+tr);
+ // Exact pre-call speech ceilings (#81 7414709458): UTF-8 bytes of the authorized text x $15 per 1M characters.
+ const ttsOf=text=>stageReservation('tts',{model:'tts-1',body:JSON.stringify({model:'tts-1',voice:TEST_VOICE,input:text}),pricing:TEST_PAID_APPROVAL.pricing});
+ const ttsOpen=ttsOf(SCRIPTS.identityNotice.text),ttsAnswer=ttsOf(SHEMA_ANSWER),tr=stageReservation('transcribe',{model:'whisper-1',env:ENV});
+ assert.equal(ttsOpen,Buffer.byteLength(SCRIPTS.identityNotice.text,'utf8')*15);assert.equal(tr,1600);
+ assert.ok(ttsOpen<5000&&ttsAnswer<10000,'each clip is a known fraction of a cent');
+ const total=r.redis.kv.get(k+'micros');
+ assert.ok(total>=ttsOpen+ttsAnswer+tr);
  assert.ok(r.pilot.every(x=>x.costMicros>0)&&r.pilot.length===4,'paid stages also charge the pilot budget');
- // 5 cents: the opening clip uses it all; the next transcription is refused.
- const tiny=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'5'}});
+ const cap=2*10000;const prefilled=used=>{const x=redis();x.kv.set(k+'micros',used);return x;};
+ // Room for the opening clip only: the next transcription is refused.
+ const tiny=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'2'},sharedRedis:prefilled(cap-ttsOpen)});
  assert.equal((await tiny.open()).status,200);
  const t=await tiny.say('What does the Shema say?');
  assert.equal(t.status,429);assert.equal(t.json.reason,'trial_ceiling');
  assert.equal(tiny.prov.calls.length,1,'no provider call once the ceiling is hit');
- // 6 cents: the answer is approved but its TTS reservation is refused ->
- // approved captions only, no audio, no TTS request sent.
- const six=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'6'}});await six.open();
+ // One micro-dollar short of the whole turn: the answer is approved but its
+ // TTS reservation is refused -> approved captions only, no TTS request sent.
+ const six=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'2'},sharedRedis:prefilled(cap-total+1)});await six.open();
  const c=await six.say('What does the Shema say?');
  assert.equal(c.status,200);assert.equal(c.json.audio,null);assert.equal(c.json.captions,SHEMA_ANSWER);assert.equal(c.json.timing.ttsError,'trial_ceiling');
  assert.equal(six.prov.calls.filter(x=>x.kind==='tts').length,1,'only the opening clip was synthesized');
@@ -403,9 +415,9 @@ test('paid approval: owner ref, expiry, $3 cap, verified voice, approved teacher
  has({approved:false},'paid-not-approved');has({approvalRef:'ok'},'approval-ref-invalid');has({approvedBy:'chatgpt'},'not-owner-approved');
  has({expiresAt:null},'approval-no-expiry');has({expiresAt:'2026-12-03T17:59:59Z'},'approval-expired');
  has({capCents:301},'approval-cap-invalid');has({},'budget-exceeds-approval',{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'500'});
- has({voiceVerified:false},'voice-unverified');has({voice:'ash'},'voice-not-approved');has({},'voice-not-approved',{...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash'});
+ has({voiceVerified:false},'voice-unverified');has({voice:'marin'},'voice-not-approved');has({},'voice-not-approved',{...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'marin'});has({},'voice-not-approved',{...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'nova'});
  has({models:{...TEST_PAID_APPROVAL.models,teacher:'other'}},'teacher-model-not-approved');has({pricingEvidence:null},'pricing-unverified');
- has({},'price-mismatch:tts',{...ENV,PILOT_MODEL_PRICING_JSON:JSON.stringify({...PRICING,'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.04}})});
+ has({},'price-mismatch:tts',{...ENV,PILOT_MODEL_PRICING_JSON:JSON.stringify({...PRICING,'tts-1':{usdPerMillionChars:14}})});
 });
 test('approval expiry stops paid calls on a running instance',async()=>{
  let t=NOW;const r=rig({now:()=>t});assert.equal((await r.open()).status,200);
@@ -413,22 +425,53 @@ test('approval expiry stops paid calls on a running instance',async()=>{
  const x=await r.say('What does the Shema say?');assert.equal(x.status,503);assert.ok(x.json.blockers.includes('approval-expired'));
  assert.equal(r.prov.calls.length,n,'no provider call after expiry');
 });
-test('voice: only allow-listed server voices; Ash or any other value is a blocker, never a fallback',async()=>{
- const r=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'ash'}});
+test('voice: only allow-listed speech profiles; any other value is a blocker, never a fallback',async()=>{
+ const r=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'nova'}});
  const s=await r.call({method:'GET',action:'status'});assert.ok(s.json.blockers.includes('voice-not-allowed'));
  assert.equal((await r.call({action:'open'})).status,503);assert.equal(r.prov.calls.length,0);
- assert.throws(()=>createSpeaker({apiKey:'k',request:()=>{},reserve:()=>{},voice:'ash'}),/voice_not_allowed/);
- const ok=rig();assert.equal((await ok.call({method:'GET',action:'status'})).json.models.voice,'marin');
+ assert.throws(()=>createSpeaker({apiKey:'k',request:()=>{},reserve:()=>{},voice:'nova'}),/voice_not_allowed/);
+ const ok=rig();const st=(await ok.call({method:'GET',action:'status'})).json;
+ assert.equal(st.models.voice,TEST_VOICE);assert.equal(st.models.tts,'tts-1');assert.equal(st.models.ttsBilling,'input-characters');
+});
+test('speech bound (#81 7414709458): Marin has no pre-call ceiling, so it is refused before any call or charge, whatever per-clip figure is configured',async()=>{
+ const MARIN_ENV={...ENV,JEREMIAH_LIVE_VOICE_TTS_VOICE:'marin'};
+ const MARIN_APPROVAL={...TEST_PAID_APPROVAL,voice:'marin',models:{...TEST_PAID_APPROVAL.models,tts:'gpt-4o-mini-tts'}};
+ assert.ok(paidApprovalBlockers(MARIN_APPROVAL,{env:MARIN_ENV,now:NOW}).includes('tts-cost-bound-unenforceable'));
+ const r=rig({env:MARIN_ENV,paidApproval:MARIN_APPROVAL});
+ const st=(await r.call({method:'GET',action:'status'})).json;
+ assert.equal(st.available,false);assert.ok(st.blockers.includes('tts-cost-bound-unenforceable'));assert.equal(st.models.ttsBilling,'audio-output-tokens');
+ assert.equal((await r.call({action:'open'})).status,503);
+ assert.equal(r.prov.calls.length,0,'no provider call');assert.equal(r.redis.kv.get(VOICE_LEDGER.prefix+'micros'),undefined,'nothing charged');
+ // Even a direct reservation with the estimate configured refuses before charging.
+ const red=redis();
+ await assert.rejects(createVoiceLedger({env:MARIN_ENV,evalFn:red.evalFn,approval:MARIN_APPROVAL,now:()=>NOW,speechReserve:a=>DS.reserveSpeech(red.evalFn,a)})('tts',{model:'gpt-4o-mini-tts',body:JSON.stringify({model:'gpt-4o-mini-tts',voice:'marin',input:'Hear, O Israel.'}),speech:{voice:'marin',nonce:randomUUID()}}),e=>e.code==='tts_cost_bound_unenforceable');
+ assert.equal(red.kv.size,0,'nothing reserved');
+});
+test('speech bound: the reservation is exact for the text actually sent, never below any character count, and refuses unpriceable bodies',()=>{
+ const P=TEST_PAID_APPROVAL.pricing;
+ const res=input=>stageReservation('tts',{model:'tts-1',body:JSON.stringify({model:'tts-1',voice:TEST_VOICE,input}),pricing:P});
+ assert.equal(res('a'),15);
+ for(const t of ['Hear, O Israel: The LORD our God is one LORD.','“thee” — ’tis','שְׁמַע','🙏🏽 Amen'])
+  assert.ok(res(t)>=Math.ceil(Math.max(t.length,[...t].length)*15),'never below UTF-16 or code-point counts: '+t);
+ assert.equal(res('x'.repeat(VOICE_BOUNDS.ttsMaxChars)),VOICE_BOUNDS.ttsMaxChars*15,'900 characters = $0.0135');
+ assert.throws(()=>res('x'.repeat(VOICE_BOUNDS.ttsMaxChars+1)),e=>e.code==='tts_text');
+ assert.throws(()=>res(''),e=>e.code==='tts_text');
+ assert.throws(()=>stageReservation('tts',{model:'tts-1',body:'not json',pricing:P}),e=>e.code==='tts_body_unpriceable');
+ assert.throws(()=>stageReservation('tts',{model:'tts-1',body:JSON.stringify({model:'tts-1-hd',input:'a'}),pricing:P}),e=>e.code==='tts_body_unpriceable');
+ assert.throws(()=>stageReservation('tts',{model:'tts-1',body:JSON.stringify({model:'tts-1',input:'a'}),pricing:{'tts-1':{usdPerMillionChars:0}}}),e=>e.code==='pricing_not_configured');
+ assert.throws(()=>stageReservation('tts',{model:'tts-1',body:JSON.stringify({model:'tts-1',input:'a'}),pricing:{'tts-1':{usdPerMillionChars:1000}}}),e=>e.code==='pricing_not_configured');
+ // Worst case under the $3 cap: 300 cents / $0.0135 per maximal clip = 222 maximal clips of speech alone.
+ assert.equal(Math.floor(3_000_000/res('x'.repeat(VOICE_BOUNDS.ttsMaxChars))),222);
 });
 test('voice rejected by the provider: approved captions only, then every instance refuses; no other voice is tried',async()=>{
  const r=rig({ttsReject:true});
  const o=await r.open();assert.equal(o.status,200);assert.equal(o.json.audio,null);assert.equal(o.json.captions,SCRIPTS.identityNotice.text);
  assert.equal(o.json.timing.ttsError,'tts_voice_rejected');
- assert.ok(r.prov.calls.filter(c=>c.kind==='tts').every(c=>c.voice==='marin'));
+ assert.ok(r.prov.calls.filter(c=>c.kind==='tts').every(c=>c.voice===TEST_VOICE));
  const n=r.prov.calls.length;
  const t=await r.say('What does the Shema say?');assert.equal(t.status,503);assert.ok(t.json.blockers.includes('voice-rejected'));
  assert.equal(r.prov.calls.length,n,'no further paid call');
- assert.ok([...r.redis.kv.keys()].some(k=>k.endsWith('voice-rejected:marin')),'recorded for every instance');
+ assert.ok([...r.redis.kv.keys()].some(k=>k.endsWith('voice-rejected:'+TEST_VOICE)),'recorded for every instance');
 });
 test('streaming: captions then audio, only after authorization; bytes are exactly the approved TTS; done carries the token, no audio',async()=>{
  const r=rig({ttsChunks:4});await r.open();
@@ -453,6 +496,7 @@ test('streaming: captions then audio, only after authorization; bytes are exactl
 });
 test('streaming: a refused turn (ledger) gets a plain JSON refusal, never a stream',async()=>{
  const r=rig({env:{...ENV,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'5'}});await r.open();
+ r.redis.kv.set(VOICE_LEDGER.prefix+'micros',50_000); // the 5-cent ledger is now full
  const t=await r.say('What does the Shema say?',{stream:true});
  assert.equal(t.status,429);assert.equal(t.stream,undefined);assert.equal(t.json.reason,'trial_ceiling');
 });
@@ -512,6 +556,40 @@ test('client: route is preview-build only; turns are serialized with the newest 
  assert.equal(f.played.length,2,'opening + latest answer only');
  assert.equal(b.endToEndMs,1110-200,'onset(5+100+1000+5) minus speechEnd');
  assert.deepEqual(latencySummary(f.c.results()),{n:1,p50:910,p90:910,p95:910,max:910});
+});
+
+test('owner trial report (#81 7414709458): hands-free, interruption, follow-up and end-of-speech latency per device; counts and timings only',async()=>{
+ const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+ assert.equal(deviceClass(IPHONE),'iphone-safari');
+ assert.equal(deviceClass(IPHONE.replace('Version/18.1','CriOS/131.0')),'iphone-other-browser');
+ assert.equal(deviceClass('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'),'desktop');
+ assert.equal(deviceClass('Mozilla/5.0 (Linux; Android 15) Mobile Safari/537.36'),'other-mobile');
+ // A playing player so a barge-in is detectable.
+ let t=0,playing=false;const sent=[];const responses=[
+  {json:{sessionToken:'T0',decision:'identity-notice',captions:'hi',audio:AUDIO}},
+  {json:{sessionToken:'T1',decision:'teach',captions:'secret answer one',heard:'private question one',audio:AUDIO}},
+  {json:{sessionToken:'T2',decision:'teach',captions:'answer two',heard:'q2',audio:AUDIO}},
+  {json:{sessionToken:'T3',decision:'teach',captions:'answer three',heard:'q3',audio:AUDIO}},
+  {json:{sessionToken:'T4',decision:'redirect',captions:'typed reply',audio:AUDIO}}];
+ const player={play:async(bytes,{onPlaying})=>{t+=5;playing=true;onPlaying();},stop:()=>{playing=false;},isPlaying:()=>playing};
+ const c=createVoicePreviewClient({fetchImpl:async(url,opts)=>{sent.push(opts.headers);const n=responses.shift();return {status:200,json:async()=>n.json};},now:()=>t,player});
+ await c.open();
+ t=1000;await c.submit(new Blob(['a']),{speechEnd:1000});
+ // Barge-in while turn 1's answer is playing, then a spoken follow-up.
+ assert.equal(playing,true);c.beginTalking();assert.deepEqual(c.interruptions(),[1]);
+ t=2000;await c.submit(new Blob(['b']),{speechEnd:2000});
+ t=3000;await c.submit(new Blob(['c']),{speechEnd:3000});
+ await c.submitText('typed follow-up');
+ const r=trialReport(c.results(),{userAgent:IPHONE,interruptions:c.interruptions(),at:'2026-12-04T15:00:00Z'});
+ assert.equal(r.device,'iphone-safari');
+ assert.deepEqual(r.turns,{spoken:3,spokenPlayed:3,typed:1,discarded:0,decisions:{teach:3,redirect:1}});
+ assert.equal(r.interruptions,1);
+ assert.deepEqual(r.checks,{handsFree:'pass',interruption:'pass',followUp:'owner-to-confirm',latencyMeasured:'measured'});
+ assert.deepEqual(r.latencyMs,{n:3,p50:5,p90:5,p95:5,max:5},'typed turns excluded; measured from end of speech');
+ const json=JSON.stringify(r);
+ for(const word of ['secret','private','answer','question','typed follow-up','sessionToken'])assert.ok(!json.includes(word),'no captions, transcripts or tokens: '+word);
+ // Nothing happened yet: every check is not-yet, never a pass.
+ assert.deepEqual(trialReport([],{userAgent:IPHONE}).checks,{handsFree:'not-yet',interruption:'not-yet',followUp:'not-yet',latencyMeasured:'not-yet'});
 });
 
 function ndjsonResponse(lines,{gate}={}){
@@ -581,7 +659,7 @@ test('Codex #99 F1: an older token cannot roll back safety mode; concurrent fork
 test('Codex #99 F2: the durable voice-rejection marker is read before readiness and before every TTS attempt, on every instance',async()=>{
  const shared=redis();
  const a=rig({sharedRedis:shared,ttsReject:true});await a.open();
- assert.ok([...shared.kv.keys()].some(k=>k.endsWith('voice-rejected:marin')));
+ assert.ok([...shared.kv.keys()].some(k=>k.endsWith('voice-rejected:'+TEST_VOICE)));
  // A DIFFERENT warm instance (never saw the rejection itself) reads the marker.
  const b=rig({sharedRedis:shared});
  const st=await b.call({method:'GET',action:'status'});assert.ok(st.json.blockers.includes('voice-rejected'));
@@ -642,18 +720,18 @@ test('Codex #104 F1: approval expiring during the shared-ledger, pilot-budget or
 });
 test('Codex #99 F4: approval and prices are bound to the EXACT models the adapters call',async()=>{
  const has=(patch,code)=>assert.ok(paidApprovalBlockers({...TEST_PAID_APPROVAL,...patch},{env:ENV,now:NOW}).includes(code),code);
- has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1'}},'model-not-approved:tts');
+ has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1-hd'}},'model-not-approved:tts');
  has({models:{...TEST_PAID_APPROVAL.models,transcribe:'gpt-4o-transcribe'}},'model-not-approved:transcribe');
  has({models:{...TEST_PAID_APPROVAL.models,moderation:'text-moderation-latest'}},'model-not-approved:moderation');
  // A record whose prices are for OTHER models cannot pass (mismatch) ...
- has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1'},pricing:{...PRICING,'tts-1':{maxAuthoredClipUsd:0.05}}},'model-not-approved:tts');
+ has({models:{...TEST_PAID_APPROVAL.models,tts:'tts-1-hd'},pricing:{...PRICING,'tts-1-hd':{usdPerMillionChars:30}}},'model-not-approved:tts');
  // ... and the per-attempt reservation refuses any model the approval does not name for that stage.
  const reserve=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>NOW});
- await assert.rejects(reserve('tts',{...TTS(),model:'tts-1'}),e=>e.code==='model_not_approved');
- await assert.rejects(reserve('transcribe',{model:'gpt-4o-mini-tts'}),e=>e.code==='model_not_approved');
+ await assert.rejects(reserve('tts',{...TTS(),model:'gpt-4o-mini-tts'}),e=>e.code==='model_not_approved');
+ await assert.rejects(reserve('transcribe',{model:'tts-1'}),e=>e.code==='model_not_approved');
  await assert.rejects(reserve('teacher',{model:'other-model',body:'{}'}),e=>e.code==='model_not_approved');
  // Zero prices refuse at readiness and at reservation.
- has({pricing:{...PRICING,'gpt-4o-mini-tts':{maxAuthoredClipUsd:0}}},'price-mismatch:tts');
+ has({pricing:{...PRICING,'tts-1':{usdPerMillionChars:0}}},'price-mismatch:tts');
  const zero=createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:{...TEST_PAID_APPROVAL,pricing:{...PRICING,'whisper-1':{transcriptionUsdPerMinute:0}}},now:()=>NOW});
  await assert.rejects(zero('transcribe',{model:'whisper-1'}),e=>e.code==='pricing_not_configured');
 });
@@ -777,7 +855,7 @@ test('Codex #105 F1: expiry is re-checked synchronously at the fetcher call, aft
 });
 test('Codex #105 F2: a failed durable rejection write blocks every fresh instance until explicit owner recovery',async()=>{
  const shared=redis();let t=NOW;
- const lockKey=DS.DURABLE_KEYS.speechLock('marin'),markerKey=DS.DURABLE_KEYS.voiceRejected('marin');
+ const lockKey=DS.DURABLE_KEYS.speechLock(TEST_VOICE),markerKey=DS.DURABLE_KEYS.voiceRejected(TEST_VOICE);
  // Instance A: provider rejects the voice; the atomic finish write FAILS.
  shared.hook=async s=>{if(s===DS.SPEECH_FINISH)throw new Error('redis down');};
  const a=rig({sharedRedis:shared,now:()=>t,ttsReject:true});
@@ -797,16 +875,16 @@ test('Codex #105 F2: a failed durable rejection write blocks every fresh instanc
  assert.equal((await b.call({action:'open'})).status,503);
  // Offline owner recovery (Codex #107 F3): recovery mode first, then a
  // compare-and-delete on the exact value seen; a wrong value removes nothing.
- assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:st.json.speechLock.value,now:t}),'not-in-recovery');
- await DS.ownerBeginSpeechRecovery(shared.evalFn,'marin',{ref:'#81 test'});
- assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:'someone-else|1',now:t}),'mismatch');
- assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:st.json.speechLock.value,now:t}),'recovered');
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,TEST_VOICE,{expectedValue:st.json.speechLock.value,now:t}),'not-in-recovery');
+ await DS.ownerBeginSpeechRecovery(shared.evalFn,TEST_VOICE,{ref:'#81 test'});
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,TEST_VOICE,{expectedValue:'someone-else|1',now:t}),'mismatch');
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,TEST_VOICE,{expectedValue:st.json.speechLock.value,now:t}),'recovered');
  assert.ok((await b.call({method:'GET',action:'status'})).json.blockers.includes('voice-lock-recovering'),'nothing synthesizes until recovery mode ends');
- await DS.ownerEndSpeechRecovery(shared.evalFn,'marin');
+ await DS.ownerEndSpeechRecovery(shared.evalFn,TEST_VOICE);
  const c=rig({sharedRedis:shared,now:()=>t});const oc=await c.open();
  assert.equal(oc.status,200);assert.ok(oc.json.audio,'recovered: synthesis resumes on a fresh instance');
  // A crash between send and finish (lock taken, never finished) behaves the same.
- const s2=redis();await DS.reserveSpeech(s2.evalFn,{voice:'marin',nonce:randomUUID(),attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
+ const s2=redis();await DS.reserveSpeech(s2.evalFn,{voice:TEST_VOICE,nonce:randomUUID(),attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
  const d=rig({sharedRedis:s2});const od=await d.open();assert.equal(od.json.timing.ttsError,'voice_synthesis_busy');assert.equal(d.prov.calls.filter(c=>c.kind==='tts').length,0);
  // A finish write failing after an ACCEPTED request also keeps the lock (fail closed).
  const s3=redis();s3.hook=async s=>{if(s===DS.SPEECH_FINISH)throw new Error('down');};
@@ -818,41 +896,41 @@ test('Codex #105 F2: a failed durable rejection write blocks every fresh instanc
 // active lock; a late rejection still sets the marker; warm halted
 // instances resume only after a verified recovery epoch.
 test('Codex #107 F3: recovery needs recovery mode and a lock past the stale age; recovery mode refuses before any charge; a late rejection still records the marker',async()=>{
- const r=redis();const lockKey=DS.DURABLE_KEYS.speechLock('marin'),markerKey=DS.DURABLE_KEYS.voiceRejected('marin');
+ const r=redis();const lockKey=DS.DURABLE_KEYS.speechLock(TEST_VOICE),markerKey=DS.DURABLE_KEYS.voiceRejected(TEST_VOICE);
  const N=randomUUID();
- await DS.reserveSpeech(r.evalFn,{voice:'marin',nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
+ await DS.reserveSpeech(r.evalFn,{voice:TEST_VOICE,nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
  const v=r.kv.get(lockKey);
- await DS.ownerBeginSpeechRecovery(r.evalFn,'marin',{ref:'#81 test'});
+ await DS.ownerBeginSpeechRecovery(r.evalFn,TEST_VOICE,{ref:'#81 test'});
  // The request may still be in flight: recovery refuses, at every age below stale.
  for(const age of [0,1000,DS.SPEECH_SEND_WINDOW_MS+DS.SPEECH_FETCH_TIMEOUT_MS,DS.SPEECH_LOCK_STALE_MS-1])
-  assert.equal(await DS.ownerRecoverSpeechLock(r.evalFn,'marin',{expectedValue:v,now:NOW+age}),'active',String(age));
+  assert.equal(await DS.ownerRecoverSpeechLock(r.evalFn,TEST_VOICE,{expectedValue:v,now:NOW+age}),'active',String(age));
  assert.equal(r.kv.get(lockKey),v,'an active lock is never deleted');
  // The stale age is beyond the holder's send window plus its fetch timeout.
  assert.ok(DS.SPEECH_LOCK_STALE_MS>DS.SPEECH_SEND_WINDOW_MS+DS.SPEECH_FETCH_TIMEOUT_MS);
  // The holder may not (re)send after its window: refused, no charge, lock kept.
  const before=r.kv.get(VOICE_LEDGER.prefix+'attempts');
- await assert.rejects(DS.reserveSpeech(r.evalFn,{voice:'marin',nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW+DS.SPEECH_SEND_WINDOW_MS+1}),e=>e.code==='voice_lock_recovering');
- await DS.ownerEndSpeechRecovery(r.evalFn,'marin');
- await assert.rejects(DS.reserveSpeech(r.evalFn,{voice:'marin',nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW+DS.SPEECH_SEND_WINDOW_MS+1}),e=>e.code==='voice_lock_unconfirmed');
+ await assert.rejects(DS.reserveSpeech(r.evalFn,{voice:TEST_VOICE,nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW+DS.SPEECH_SEND_WINDOW_MS+1}),e=>e.code==='voice_lock_recovering');
+ await DS.ownerEndSpeechRecovery(r.evalFn,TEST_VOICE);
+ await assert.rejects(DS.reserveSpeech(r.evalFn,{voice:TEST_VOICE,nonce:N,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW+DS.SPEECH_SEND_WINDOW_MS+1}),e=>e.code==='voice_lock_unconfirmed');
  assert.equal(r.kv.get(VOICE_LEDGER.prefix+'attempts'),before);assert.equal(r.kv.get(lockKey),v);
  // Recovery mode: every new request is refused BEFORE any charge, even with a free voice.
- const r2=redis();await DS.ownerBeginSpeechRecovery(r2.evalFn,'marin',{ref:'#81 test'});
- await assert.rejects(DS.reserveSpeech(r2.evalFn,{voice:'marin',nonce:randomUUID(),attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW}),e=>e.code==='voice_lock_recovering');
+ const r2=redis();await DS.ownerBeginSpeechRecovery(r2.evalFn,TEST_VOICE,{ref:'#81 test'});
+ await assert.rejects(DS.reserveSpeech(r2.evalFn,{voice:TEST_VOICE,nonce:randomUUID(),attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW}),e=>e.code==='voice_lock_recovering');
  assert.equal(r2.kv.get(VOICE_LEDGER.prefix+'attempts'),undefined);assert.equal(r2.kv.has(lockKey),false);
  const x=rig({sharedRedis:r2});const ox=await x.call({action:'open'});assert.equal(ox.status,503);assert.ok(ox.json.blockers.includes('voice-lock-recovering'));
  assert.equal(x.prov.calls.filter(c=>c.kind==='tts').length,0);
- await assert.rejects(DS.ownerBeginSpeechRecovery(r2.evalFn,'marin',{ref:''}),e=>e.code==='recovery_ref_required');
+ await assert.rejects(DS.ownerBeginSpeechRecovery(r2.evalFn,TEST_VOICE,{ref:''}),e=>e.code==='recovery_ref_required');
  // A late VERIFIED rejection (the lock no longer ours) still sets the marker.
  const r3=redis();
- assert.equal(await DS.finishSpeech(r3.evalFn,{voice:'marin',nonce:randomUUID(),outcome:'rejected'}),'rejected-recorded');
+ assert.equal(await DS.finishSpeech(r3.evalFn,{voice:TEST_VOICE,nonce:randomUUID(),outcome:'rejected'}),'rejected-recorded');
  assert.ok(r3.kv.has(markerKey),'marker written without lock ownership');
  // ...but a non-owner never releases someone else's lock.
- const r4=redis();const N4=randomUUID();await DS.reserveSpeech(r4.evalFn,{voice:'marin',nonce:N4,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
- assert.equal(await DS.finishSpeech(r4.evalFn,{voice:'marin',nonce:randomUUID(),outcome:'accepted'}),'not-owner');
+ const r4=redis();const N4=randomUUID();await DS.reserveSpeech(r4.evalFn,{voice:TEST_VOICE,nonce:N4,attemptCap:600,microsCap:3_000_000,micros:50_000,now:NOW});
+ assert.equal(await DS.finishSpeech(r4.evalFn,{voice:TEST_VOICE,nonce:randomUUID(),outcome:'accepted'}),'not-owner');
  assert.ok(r4.kv.get(lockKey).startsWith(N4+'|'));
 });
 test('Codex #107 F4: a halted warm instance resumes only after a verified recovery epoch and a free lock',async()=>{
- const shared=redis();let t=NOW;const lockKey=DS.DURABLE_KEYS.speechLock('marin');
+ const shared=redis();let t=NOW;const lockKey=DS.DURABLE_KEYS.speechLock(TEST_VOICE);
  shared.hook=async s=>{if(s===DS.SPEECH_FINISH)throw new Error('redis down');};
  const a=rig({sharedRedis:shared,now:()=>t});
  const o=await a.open();assert.equal(o.json.timing.ttsError,'voice_lock_unpersisted');shared.hook=null;
@@ -864,11 +942,11 @@ test('Codex #107 F4: a halted warm instance resumes only after a verified recove
  shared.kv.set(lockKey,v);
  // Proper recovery: mode on, compare-and-delete past stale (epoch +1).
  t=NOW+DS.SPEECH_LOCK_STALE_MS+1;
- await DS.ownerBeginSpeechRecovery(shared.evalFn,'marin',{ref:'#81 test'});
- assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,'marin',{expectedValue:v,now:t}),'recovered');
- assert.equal(await DS.readSpeechEpoch(shared.evalFn,'marin'),1);
+ await DS.ownerBeginSpeechRecovery(shared.evalFn,TEST_VOICE,{ref:'#81 test'});
+ assert.equal(await DS.ownerRecoverSpeechLock(shared.evalFn,TEST_VOICE,{expectedValue:v,now:t}),'recovered');
+ assert.equal(await DS.readSpeechEpoch(shared.evalFn,TEST_VOICE),1);
  assert.ok(await halted(),'still halted while recovery mode is on');
- await DS.ownerEndSpeechRecovery(shared.evalFn,'marin');
+ await DS.ownerEndSpeechRecovery(shared.evalFn,TEST_VOICE);
  const st=await a.call({method:'GET',action:'status'});
  assert.deepEqual(st.json.blockers,[],'the SAME warm instance resumes after verified recovery');
  assert.equal(st.json.speechLock.epoch,1);
@@ -878,7 +956,7 @@ test('Codex #107 F4: a halted warm instance resumes only after a verified recove
  assert.equal((await a.call({action:'open'})).status,503);shared.hook=null;
 });
 test('Codex #105 F3: only a verified voice/model rejection sets the global marker; other failures do not; unclassifiable 4xx fails closed',async()=>{
- const markerKey=DS.DURABLE_KEYS.voiceRejected('marin'),lockKey=DS.DURABLE_KEYS.speechLock('marin');
+ const markerKey=DS.DURABLE_KEYS.voiceRejected(TEST_VOICE),lockKey=DS.DURABLE_KEYS.speechLock(TEST_VOICE);
  const cases=[
   [{status:400,body:{error:{code:'invalid_value',param:'voice'}}},'rejected'],
   [{status:400,body:{error:{code:'invalid_value',param:'model'}}},'rejected'],
@@ -917,10 +995,10 @@ test('Codex #105 F3: only a verified voice/model rejection sets the global marke
 test('Codex #105 F4: a rejected or locked voice is refused BEFORE any charge (shared ledger and pilot budget)',async()=>{
  const r=redis();const pilot=[];const ledger=ledgerOn(r,{now:()=>NOW,pilotReserve:async x=>pilot.push(x)});
  const spend=()=>[r.kv.get(VOICE_LEDGER.prefix+'attempts')||0,r.kv.get(VOICE_LEDGER.prefix+'micros')||0];
- r.kv.set(DS.DURABLE_KEYS.voiceRejected('marin'),'1');
+ r.kv.set(DS.DURABLE_KEYS.voiceRejected(TEST_VOICE),'1');
  for(let i=0;i<5;i++)await assert.rejects(ledger('tts',TTS()),e=>e.code==='tts_voice_rejected');
  assert.deepEqual(spend(),[0,0],'no charge for a known rejected voice');assert.equal(pilot.length,0);
- r.kv.delete(DS.DURABLE_KEYS.voiceRejected('marin'));
+ r.kv.delete(DS.DURABLE_KEYS.voiceRejected(TEST_VOICE));
  const held=TTS();await ledger('tts',held);const after=spend();assert.equal(pilot.length,1);
  for(let i=0;i<5;i++)await assert.rejects(ledger('tts',TTS()),e=>e.code==='voice_synthesis_busy');
  assert.deepEqual(spend(),after,'no charge while another request holds the lock');assert.equal(pilot.length,1);
@@ -929,9 +1007,9 @@ test('Codex #105 F4: a rejected or locked voice is refused BEFORE any charge (sh
  // Ceiling: refused without taking the lock.
  const r2=redis();r2.kv.set(VOICE_LEDGER.prefix+'micros',3_000_000);
  await assert.rejects(ledgerOn(r2,{now:()=>NOW})('tts',TTS()),e=>e.code==='trial_ceiling');
- assert.equal(r2.kv.has(DS.DURABLE_KEYS.speechLock('marin')),false);
+ assert.equal(r2.kv.has(DS.DURABLE_KEYS.speechLock(TEST_VOICE)),false);
  // No nonce / no injected speech reservation: fail closed.
- await assert.rejects(ledgerOn(redis(),{now:()=>NOW})('tts',{model:'gpt-4o-mini-tts'}),e=>e.code==='speech_lock_missing');
+ await assert.rejects(ledgerOn(redis(),{now:()=>NOW})('tts',{model:'tts-1',body:TTS().body}),e=>e.code==='speech_lock_missing');
  await assert.rejects(createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>NOW})('tts',TTS()),e=>e.code==='speech_lock_missing');
 });
 

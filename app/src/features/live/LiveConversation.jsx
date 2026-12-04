@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
-import {createVoicePreviewClient,latencySummary} from './voicePreviewClient.js';
+import {createVoicePreviewClient,latencySummary,trialReport} from './voicePreviewClient.js';
 import {createTurnDetector,rms} from './handsFree.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
 import {surfaceOffered} from './liveSurfaces.js';
@@ -97,6 +97,15 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  // device stopped, or this browser can't record): typing carries on.
  const [voiceOff,setVoiceOff]=useState('');
  const [typed,setTyped]=useState('');
+ // Owner trial evidence (#81 7414709458): counts and timings only, copied by hand.
+ const [reportNote,setReportNote]=useState('');
+ function copyTrialReport(){
+  const report=trialReport(client.current?.results()||[],{userAgent:navigator.userAgent,interruptions:client.current?.interruptions?.()||[],at:new Date().toISOString()});
+  const text=JSON.stringify(report);
+  window.__jeremiahTrialReport=report;
+  if(!navigator.clipboard?.writeText){setReportNote(text);return;}
+  navigator.clipboard.writeText(text).then(()=>setReportNote('Trial report copied. Paste it into #81.'),()=>setReportNote(text));
+ }
  const client=useRef(null),player=useRef(null),stream=useRef(null),rec=useRef(null),mic=useRef(null),mutedRef=useRef(false),phaseRef=useRef('checking'),typedRef=useRef(null);
  const canRecord=typeof window!=='undefined'&&typeof window.MediaRecorder!=='undefined'&&window.MediaRecorder.isTypeSupported?.(MP4);
  const go=p=>{phaseRef.current=p;setPhase(p);};
@@ -145,10 +154,10 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   if(rec.current||!stream.current)return;
   const chunks=[];const r=new MediaRecorder(stream.current,{mimeType:MP4});
   r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-  r.onstop=()=>{if(r.keep){const speechEnd=nowMs();client.current.submit(new Blob(chunks,{type:MP4}),{speechEnd,recordingMs:r.ms});}};
-  r.keep=false;r.ms=0;r.start();rec.current=r;
+  r.onstop=()=>{if(r.keep){const speechEnd=Number.isFinite(r.speechEnd)?r.speechEnd:nowMs();client.current.submit(new Blob(chunks,{type:MP4}),{speechEnd,recordingMs:r.ms});}};
+  r.keep=false;r.ms=0;r.speechEnd=null;r.start();rec.current=r;
  }
- function finishRecording(keep,ms=0){const r=rec.current;rec.current=null;if(!r)return;r.keep=keep;r.ms=ms;if(r.state!=='inactive')r.stop();}
+ function finishRecording(keep,ms=0,speechEnd=null){const r=rec.current;rec.current=null;if(!r)return;r.keep=keep;r.ms=ms;r.speechEnd=speechEnd;if(r.state!=='inactive')r.stop();}
 
  // ---- microphone level loop -> turn detector ----
  function startListening(){
@@ -165,7 +174,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
    if(e.type==='pending')beginRecording();
    else if(e.type==='cancel'){finishRecording(false);}
    else if(e.type==='start'){setHearing(true);client.current.beginTalking();}
-   else if(e.type==='end'){setHearing(false);finishRecording(true,e.durationMs);}
+   else if(e.type==='end'){setHearing(false);finishRecording(true,e.durationMs,e.lastVoiceAt);}
    else if(e.type==='discard'){setHearing(false);finishRecording(false);if(phaseRef.current==='listening')go('ready');}
   },20);
   mic.current={ctx,id,det};
@@ -256,7 +265,9 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   </section>}
   {results.some(r=>r.server)&&<details className="jl-card" aria-label="Response timing">
    <summary className="jl-eyebrow">Measured response time (real calls)</summary>
-   {stats&&<p className="jl-hint">End of turn detected → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}. Add about 0.85 s of silence detection.</p>}
+   {stats&&<p className="jl-hint">End of speech → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}. Hands-free turns include the 0.85 s silence wait.</p>}
+   <button type="button" className="jl-quiet" data-testid="copy-trial-report" onClick={copyTrialReport}>Copy trial report</button>
+   {reportNote&&<p className="jl-hint" role="status">{reportNote}</p>}
    <ol className="jl-timing">{results.filter(r=>r.turnId>0).map(r=><li key={r.turnId}><strong>Turn {r.turnId}</strong> · {r.decision} · {r.endToEndMs!=null?r.endToEndMs+' ms to audio':'no audio'}{r.server?.marks&&<span> · server: transcript {r.server.marks.transcriptFinal??'–'} · authorized {r.server.marks.authorized??'–'} · first TTS bytes {r.server.marks.ttsFirstBytes??'–'} · ready {r.server.marks.responseReady??'–'} ms{r.server.scriptCache==='hit'?' (cached script)':''}</span>}</li>)}</ol>
   </details>}
  </div>;

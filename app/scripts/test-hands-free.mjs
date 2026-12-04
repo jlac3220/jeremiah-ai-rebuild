@@ -48,6 +48,13 @@ test('pre-roll: pending comes before start, at the first voiced frame',()=>{
  assert.deepEqual(ev.map(e=>e.type),['pending','start','end']);
  assert.equal(ev[0].t,420);assert.ok(ev[1].t-ev[0].t>=D.startHoldMs);
 });
+test('end of speech: the end event carries the LAST voiced frame, before the silence wait (#81 7414709458)',()=>{
+ const ev=run(createTurnDetector(),[[QUIET,400],[VOICE,600],[QUIET,1200]]).filter(e=>e.type==='end');
+ assert.equal(ev.length,1);
+ assert.ok(Number.isFinite(ev[0].lastVoiceAt));
+ assert.ok(ev[0].t-ev[0].lastVoiceAt>=D.endSilenceMs,'the measured latency includes the silence wait');
+ assert.ok(ev[0].lastVoiceAt>=400&&ev[0].lastVoiceAt<=1000);
+});
 test('rms',()=>{assert.equal(rms([]),0);assert.ok(Math.abs(rms(new Float32Array([0.5,-0.5]))-0.5)<1e-9);});
 let failed=0;for(const [n,f] of tests){try{await f();console.log('ok - '+n);}catch(e){failed++;console.log('not ok - '+n);console.log(e);}}
 console.log(failed?failed+' failed':'Hands-free turn detector checks passed ('+tests.length+')');

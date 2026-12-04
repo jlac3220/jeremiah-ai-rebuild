@@ -144,10 +144,12 @@ test('gate overhead rig: real pipeline decisions with zero-latency doubles',asyn
 // ---------- real harness: committed approval only, durable shared ledger ----------
 // (Codex #97 7385937288 and #99 7386152850; consolidated #81 7386177674)
 const NOW0=Date.parse('2026-12-03T18:00:00Z');
-const PRICES={'whisper-1':{transcriptionUsdPerMinute:0.006},'omni-moderation-latest':{moderationUsdPerCall:0},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'test-teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
+const PRICES={'whisper-1':{transcriptionUsdPerMinute:0.006},'omni-moderation-latest':{moderationUsdPerCall:0},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'tts-1':{usdPerMillionChars:15},'test-teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
+// Paid fixtures use the character-billed profile (#81 7414709458): the only
+// speech profile with an enforceable pre-call ceiling. Marin is refused below.
 // A complete TEST approval in the committed record's shape (the shipped record is unapproved).
 const APPROVAL=Object.freeze({...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',
- voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,teacher:'test-teacher-model'},pricing:PRICES,pricingEvidence:'test fixture',benchmark:{approved:true,maxTurns:120}});
+ voice:'ash',voiceVerified:true,voiceEvidence:'test fixture',models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'test-teacher-model'},pricing:PRICES,pricingEvidence:'test fixture',benchmark:{approved:true,maxTurns:120}});
 const ENV={JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'sk-test-NOT-A-KEY'};
 // In-memory stand-in for the shared Redis (same semantics as the Lua scripts;
 // real-Lua parity is checked in test-durable.mjs).
@@ -170,12 +172,14 @@ test('real harness: only the COMMITTED approval authorizes; bound to its models,
  const bad=(patch,blocker)=>assert.ok(paidBenchBlockers({approval:{...APPROVAL,...patch},env:ENV,now:NOW0,evalFn:async()=>0}).includes(blocker),blocker);
  bad({benchmark:{approved:false,maxTurns:120}},'benchmark-not-approved');bad({benchmark:{approved:true,maxTurns:1000}},'turn-cap-invalid');
  bad({approvedBy:'chatgpt'},'not-owner-approved');bad({approvalRef:'yes'},'approval-ref-invalid');
- bad({capCents:301},'cap-invalid');bad({capCents:0},'cap-invalid');bad({voice:'ash'},'voice-not-approved');bad({voiceVerified:false},'voice-unverified');
+ bad({capCents:301},'cap-invalid');bad({capCents:0},'cap-invalid');bad({voice:'nova'},'voice-not-approved');bad({voice:'marin'},'model-not-approved:tts');
+ // Marin (gpt-4o-mini-tts) bills audio output with no documented ceiling: refused even with a per-clip figure.
+ bad({voice:'marin',models:{...APPROVAL.models,tts:'gpt-4o-mini-tts'}},'tts-cost-bound-unenforceable');bad({voiceVerified:false},'voice-unverified');
  bad({expiresAt:'2026-12-03T17:59:59Z'},'approval-expired');bad({expiresAt:'2027-02-01T00:00:00Z'},'approval-outlives-tts-model');
  bad({models:{...APPROVAL.models,tts:'tts-1-hd'}},'model-not-approved:tts');bad({models:{...APPROVAL.models,transcribe:'gpt-4o-transcribe'}},'model-not-approved:transcribe');
  // Zero, negative or missing prices refuse (Codex #99 finding 5).
  bad({pricing:{...PRICES,'whisper-1':{transcriptionUsdPerMinute:0}}},'price-missing:transcribe');
- bad({pricing:{...PRICES,'gpt-4o-mini-tts':{maxAuthoredClipUsd:0}}},'price-missing:tts');
+ bad({pricing:{...PRICES,'tts-1':{usdPerMillionChars:0}}},'price-missing:tts');
  bad({pricing:{...PRICES,'test-teacher-model':{inputUsdPerMillion:0,outputUsdPerMillion:1.6}}},'price-missing:teacher');
  bad({pricing:{...PRICES,'test-teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:-1}}},'price-missing:teacher');
  bad({pricingEvidence:null},'pricing-unverified');
@@ -211,7 +215,7 @@ test('real harness (fake fetcher): reserved before send, approved models only, t
  const res=await runRealBenchmark({ctx,fetcher:fakeFetcher(ctx,seen),time:vtime(),plan:{variants:['baseline','allSafeSequential'],scenarios:{short:{sessions:1,turns:2},redirect:{sessions:1,turns:1}}}});
  assert.ok(seen.length>0);
  seen.forEach((s,i)=>{assert.ok(s.url.startsWith('https://api.openai.com/v1/'));assert.ok(s.callsBefore>=i+1,'reserved before sending');});
- assert.ok(seen.every(s=>['whisper-1','omni-moderation-latest','test-teacher-model','gpt-4o-mini-tts'].includes(s.model)));
+ assert.ok(seen.every(s=>['whisper-1','omni-moderation-latest','test-teacher-model','tts-1'].includes(s.model)));
  assert.ok(seen.filter(s=>s.kind==='responses').every(s=>s.maxOut===VOICE_BOUNDS.teacherMaxOutputTokens),'provider output limit enforced in every teacher request');
  // Every teacher request follows a CLEARED input moderation of the same question.
  for(const [i,s] of seen.entries())if(s.kind==='responses')assert.ok(seen.slice(0,i).some(m=>m.kind==='moderations'&&m.input===s.question),'moderated before the teacher');
@@ -387,7 +391,9 @@ test('Codex #97 F4 / #99 F5: conservative positive bounds; usage above the reser
  // Teacher bound includes the whole body (instructions + schema) and the output cap.
  assert.equal(b.teacher(10_000,300),Math.ceil(12_048*0.4+300*1.6));
  assert.equal(b.stt(1800),Math.ceil(3/60*0.006*1e6),'1.8 s -> 2 s + 1 s');
- assert.equal(b.tts('x'),50_000);assert.throws(()=>b.tts('x'.repeat(VOICE_BOUNDS.ttsMaxChars+1)),PaidBenchRefused);
+ // Character-billed speech: exact pre-call ceiling = UTF-8 bytes x $/1M chars (#81 7414709458).
+ assert.equal(b.tts('x'),15);assert.equal(b.tts('x'.repeat(VOICE_BOUNDS.ttsMaxChars)),VOICE_BOUNDS.ttsMaxChars*15);assert.equal(b.tts('LORD — “thee”'),Math.ceil(Buffer.byteLength('LORD — “thee”')*15));
+ assert.throws(()=>benchBounds({...APPROVAL,voice:'marin',models:{...APPROVAL.models,tts:'gpt-4o-mini-tts'}}).tts('x'),e=>e.blockers?.[0]==='tts-cost-bound-unenforceable');assert.throws(()=>b.tts('x'.repeat(VOICE_BOUNDS.ttsMaxChars+1)),PaidBenchRefused);
  assert.throws(()=>b.stt(NaN),PaidBenchRefused);
  assert.throws(()=>benchBounds({...APPROVAL,pricing:{...PRICES,'whisper-1':{transcriptionUsdPerMinute:0}}}).stt(1000),PaidBenchRefused);
  // Every paid stage must reserve a POSITIVE amount.

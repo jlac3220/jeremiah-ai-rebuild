@@ -58,7 +58,9 @@ export function configBlockers(env){
  if(!teacher||!/^[-a-zA-Z0-9._:]{1,100}$/.test(teacher))b.push('no-teacher-model');
  const p=parsePricing(env);
  if(!(p[VOICE_MODELS.transcribe]?.transcriptionUsdPerMinute>0))b.push('no-transcription-price');
- if(!(p[VOICE_MODELS.tts]?.maxAuthoredClipUsd>0))b.push('no-tts-price');
+ const prof=configuredVoice(env).profile;
+ if(!(prof&&p[prof.model]?.[prof.priceKey]>0))b.push('no-tts-price');
+ if(prof&&!prof.enforceablePreCallBound)b.push('tts-cost-bound-unenforceable');
  if(!(teacher&&p[teacher]?.inputUsdPerMillion>0&&p[teacher]?.outputUsdPerMillion>0))b.push('no-teacher-price');
  if(!(typeof env.PILOT_SESSION_SECRET==='string'&&env.PILOT_SESSION_SECRET.length>=32))b.push('no-signing-secret');
  if(!configuredVoice(env).allowed)b.push('voice-not-allowed');
@@ -68,7 +70,7 @@ export function configBlockers(env){
 // TTS model retirement (#81 7385780623): never call a retired model, and a
 // paid approval may not run past the model's documented shutdown.
 export function ttsRetirementBlockers(paidApproval,now=Date.now()){
- const b=[];const model=paidApproval?.models?.tts||VOICE_MODELS.tts;
+ const b=[];const model=paidApproval?.models?.tts||configuredVoice().profile.model;
  if(isModelRetired(model,now))b.push('tts-model-retired');
  if(paidApproval?.approved===true&&approvalOutlivesModel({model,expiresAt:paidApproval.expiresAt}))b.push('approval-outlives-tts-model');
  return b;
@@ -194,7 +196,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
    // Owner-only: the exact lock value is what ownerRecoverSpeechLock needs.
    const speechLock={...await speechLockState(evalFn,voice,{now:now()}),epoch};
    sendJson(res,200,{ok:true,available:blockers.length===0,blockers,ledger,caps:{usd:g.caps.cents/100,attempts:g.caps.attempts},
-    models:{transcribe:VOICE_MODELS.transcribe,moderation:VOICE_MODELS.moderation,teacher:env.JEREMIAH_OPENAI_MODEL_FAST||null,tts:VOICE_MODELS.tts,voice,voiceVerified:paidApproval?.voiceVerified===true},
+    models:{transcribe:VOICE_MODELS.transcribe,moderation:VOICE_MODELS.moderation,teacher:env.JEREMIAH_OPENAI_MODEL_FAST||null,tts:configuredVoice(env).profile?.model||null,ttsBilling:configuredVoice(env).profile?.billing||null,voice,voiceVerified:paidApproval?.voiceVerified===true},
     approval:{approved:paidApproval?.approved===true,expiresAt:paidApproval?.expiresAt||null,capUsd:(paidApproval?.capCents||0)/100},
     // Reported separately: the owner private test is never independent acceptance.
     acceptance:{mode:pipeline.acceptanceMode,independentSafetyAcceptance:acceptance?.independentSafetyAcceptance===true,ownerPrivateTest:pipeline.acceptanceMode==='owner-private-test'?{approvalRef:ownerTest.approvalRef,expiresAt:ownerTest.expiresAt}:null},

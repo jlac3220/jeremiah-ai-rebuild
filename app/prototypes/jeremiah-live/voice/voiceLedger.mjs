@@ -8,7 +8,7 @@
 // pricing record). A missing or implausible price refuses the call.
 // Failed calls are not refunded: the ledger over-counts, never under-counts.
 import {LIMIT_SCRIPT} from '../../../server/pilotSecurity.mjs';
-import {SHARED_CAP_CENTS,approvalLive} from './paidApproval.mjs';
+import {SHARED_CAP_CENTS,approvalLive,ttsReservationMicros} from './paidApproval.mjs';
 
 // Hard ceilings in code. The environment can lower these, never raise them.
 export const VOICE_LEDGER=Object.freeze({
@@ -39,8 +39,13 @@ export function stageReservation(stage,{model,body,env,pricing}){
   return Math.ceil(p.transcriptionUsdPerMinute*1e6*VOICE_BOUNDS.maxVerifiedRecordingMs/60000);
  }
  if(stage==='tts'){
-  if(!ok(p?.maxAuthoredClipUsd,1))throw fail(503,'pricing_not_configured');
-  return Math.ceil(p.maxAuthoredClipUsd*1e6);
+  // Exact pre-call ceiling from the EXACT request body (#81 7414709458): the
+  // text sent is the text priced. Only character-billed speech models have
+  // one; a model billed by audio output is refused here, before any charge
+  // ('tts_cost_bound_unenforceable'), whatever per-clip figure is configured.
+  let req=null;try{req=JSON.parse(String(body||''));}catch{req=null;}
+  if(!req||req.model!==model)throw fail(503,'tts_body_unpriceable');
+  return ttsReservationMicros({pricing:pricing||parsePricing(env),model,text:req.input,maxChars:VOICE_BOUNDS.ttsMaxChars});
  }
  if(stage==='teacher'){
   if(!ok(p?.inputUsdPerMillion,100)||!ok(p?.outputUsdPerMillion,400))throw fail(503,'pricing_not_configured');

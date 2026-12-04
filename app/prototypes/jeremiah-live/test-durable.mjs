@@ -70,8 +70,8 @@ test('benchmark turns and shared cap (real Lua): durable per approval identity, 
  assert.equal(Number(await raw.cmd(['GET',DS.DURABLE_KEYS.micros])),3_000_007);
  // The paid harness on the real Lua: a run context built from a test approval
  // uses these same keys; once the cap is passed nothing more is reserved.
- const approval={...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',voiceVerified:true,voiceEvidence:'t',
-  models:{...VOICE_PAID_APPROVAL.models,teacher:'t-model'},pricing:{'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'t-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}},pricingEvidence:'t',benchmark:{approved:true,maxTurns:120}};
+ const approval={...VOICE_PAID_APPROVAL,approved:true,approvalRef:'#81 7399999999',approvedBy:'owner',expiresAt:'2026-12-20T00:00:00Z',voice:'ash',voiceVerified:true,voiceEvidence:'t',
+  models:{...VOICE_PAID_APPROVAL.models,tts:'tts-1',teacher:'t-model'},pricing:{'whisper-1':{transcriptionUsdPerMinute:0.006},'tts-1':{usdPerMillionChars:15},'t-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}},pricingEvidence:'t',benchmark:{approved:true,maxTurns:120}};
  const ctx=authorizePaidBench({approval,env:{JEREMIAH_LIVE_LATENCY_PAID:'true',OPENAI_API_KEY:'k'},now:()=>Date.parse('2026-12-03T18:00:00Z'),evalFn:evalA});
  await assert.rejects(ctx.ledger.reserve(1,'tts'),e=>e.blockers?.[0]==='shared-cap-reached');
  const keys=await raw.cmd(['KEYS','*']);assert.ok(keys.every(k=>k.startsWith(VOICE_LEDGER.prefix)),'only live-voice keys were written');
