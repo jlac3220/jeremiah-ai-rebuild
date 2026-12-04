@@ -86,7 +86,11 @@ await test('enrollment window: closed when unset, past, or more than 48 h ahead'
 const store=memoryPasskeyStore(),env=baseEnv(),dev=authenticator();
 let ownerCookie,ownerFp;
 const stage=async(st,e,d)=>{const o=await call({env:e,store:st,action:'register-options'});assert.equal(o.status,200,JSON.stringify(o.body));return call({env:e,store:st,action:'register',body:{credential:d.create(o.body.publicKey)}});};
-const loginAs=async(st,e,d)=>{const o=await call({env:e,store:st,action:'login-options'});if(o.status!==200)return o;return call({env:e,store:st,action:'login',body:{credential:d.get(o.body.publicKey)}});};
+const loginAs=async(st,e,d,now=NOW)=>{
+ const options=await call({env:e,store:st,action:'login-options',now});
+ if(options.status!==200)return options;
+ return call({env:e,store:st,action:'login',body:{credential:d.get(options.body.publicKey)},now});
+};
 const credKeys=st=>[...st.map.keys()].filter(k=>k.endsWith(':credential'));
 
 await test('first-visitor bootstrap is closed: a staged passkey (owner or attacker) grants no cookie, no session, no activation',async()=>{
@@ -273,8 +277,12 @@ await test('live-voice route: no passkey -> pilot closed; valid passkey -> past 
    await handleLiveVoice({method:'GET',url:'/api/jeremiah/live-voice?action=status',headers:{host:HOST,...(cookie?{cookie}:{})}},res,{store});return out;};
   const anon=await run(null);assert.equal(anon.status,503);assert.equal(anon.body.reason,'signing_missing');
   const spoofed=await run('jeremiah_owner_pk=e30.AAAA');assert.equal(spoofed.body.reason,'signing_missing');
-  const owner=await run(ownerCookie);assert.equal(owner.status,503);assert.equal(owner.body.reason,'redis_config','owner reaches the usage limits; without Redis nothing runs');
-  process.env.VERCEL_ENV='production';assert.equal((await run(ownerCookie)).status,404);
+  // The route checks the real clock, so use a freshly issued owner session.
+  const login=await loginAs(store,env,dev,Date.now());
+  assert.equal(login.status,200,JSON.stringify(login.body));
+  const freshOwnerCookie=cookieOf(login);
+  const owner=await run(freshOwnerCookie);assert.equal(owner.status,503);assert.equal(owner.body.reason,'redis_config','owner reaches the usage limits; without Redis nothing runs');
+  process.env.VERCEL_ENV='production';assert.equal((await run(freshOwnerCookie)).status,404);
  }finally{for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
 });
 
