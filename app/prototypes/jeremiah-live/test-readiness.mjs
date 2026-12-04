@@ -63,7 +63,7 @@ test('A1: with a complete configuration, the ONLY closed lock is the paid approv
  assert.equal(VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance,false);
  assert.equal(VOICE_PAID_APPROVAL.approved,false);assert.equal(VOICE_PAID_APPROVAL.voiceVerified,false);
  assert.equal(VOICE_PAID_APPROVAL.pricing,null);assert.equal(VOICE_PAID_APPROVAL.capCents,SHARED_CAP_CENTS);assert.equal(SHARED_CAP_CENTS,300);
- assert.equal(SCRIPT_REVIEW.wordingSha256,'acb9ef65e259437d728270aa8d7ced596d59d8881632eab4482e328373b3fc2f');
+ assert.equal(SCRIPT_REVIEW.wordingSha256,'266f6119de7019615f6eaa6cfd3628a488cdaea8918b375b097e825c2a106359');
 });
 test('owner trial approval is confined to the designated preview and $1',async()=>{
  const {activationReport}=await import('../../scripts/live-voice-activation-check.mjs');

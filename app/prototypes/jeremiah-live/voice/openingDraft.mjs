@@ -1,11 +1,8 @@
 // DRAFT warm opening for Jeremiah Live (#125, assignment #81 7423297397).
 //
-// STATUS: DRAFT FOR OWNER REVIEW. NOT WIRED IN. The route still opens with
-// the owner-approved fixed script SCRIPTS.identityNotice (safety/scripts.mjs),
-// whose wording is bound to the approval by SCRIPT_REVIEW.wordingSha256.
-// Replacing it changes that hash and closes the script gate until the owner
-// approves the exact new wording and independent review accepts it (#125:
-// "Any change to the reviewed safety script needs its normal review").
+// The owner-approved warm-a wording lives in safety/scripts.mjs. This
+// module is used by the demo and tests to compare the original candidates.
+// Only the adult private preview uses the owner approval.
 //
 // Every candidate keeps the three things the approved notice says, in the
 // first sentence or two, before any teaching (#70 7382869294: "make AI

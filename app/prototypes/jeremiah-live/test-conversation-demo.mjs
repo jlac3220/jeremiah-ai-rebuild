@@ -106,14 +106,16 @@ test('delivery: speed changes listening time, never the pre-call reservation (ch
  assert.ok(b.includes('tts-cost-bound-unenforceable'));
 });
 
-test('opening: drafts keep AI identity and limits, are not wired in, and the approved script hash is unchanged',()=>{
+test('opening: only the approved opening is speakable and all candidates keep AI identity and limits',()=>{
  assert.equal(scriptsWordingSha256(),SCRIPT_REVIEW.wordingSha256,'the approved wording still matches');
- assert.ok(OPENING_CANDIDATES.some(c=>c.id===RECOMMENDED_OPENING));
+ const approved=OPENING_CANDIDATES.find(c=>c.id===RECOMMENDED_OPENING);
+ assert.equal(approved?.text,SCRIPTS.identityNotice.text);
  for(const c of OPENING_CANDIDATES){
   for(const re of REQUIRED_OPENING_ELEMENTS)assert.match(c.text,re,c.id);
-  assert.ok(!FIXED_TEXTS.has(c.text),'a draft is never a speakable fixed script: '+c.id);
+  const adopted=c.id===approved.id;
+  assert.equal(FIXED_TEXTS.has(c.text),adopted,c.id);
+  assert.equal(wordingSha256IfAdopted(c.id)===SCRIPT_REVIEW.wordingSha256,adopted,c.id);
   assert.doesNotMatch(c.text,/\b(glad|happy|love|care about|friend|here for you|feel)\b/i,'no simulated feeling: '+c.id);
-  assert.notEqual(wordingSha256IfAdopted(c.id),SCRIPT_REVIEW.wordingSha256,'adopting needs a new owner approval');
   // AI identity comes before any invitation to talk.
   assert.ok(c.text.search(/AI teaching tool/)<c.text.search(/\?/),c.id);
  }
