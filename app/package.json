@@ -86,7 +86,8 @@
     "test:hands-free": "node scripts/test-hands-free.mjs",
     "verify:talk-with-jeremiah-browser": "node scripts/verify-talk-with-jeremiah-browser.cjs",
     "verify:owner-passkey-browser": "node scripts/verify-owner-passkey-browser.cjs",
-    "verify:redesign-browser": "node scripts/verify-redesign-browser.cjs"
+    "verify:redesign-browser": "node scripts/verify-redesign-browser.cjs",
+    "verify:home-ask-refinement-browser": "node scripts/verify-home-ask-refinement-browser.cjs"
   },
   "dependencies": {
     "react": "^19.2.4",

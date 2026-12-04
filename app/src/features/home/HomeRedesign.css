@@ -63,3 +63,23 @@
  .hv-focus blockquote{font-size:1.12rem}
  .hv-jump{padding:12px 14px}
 }
+
+/* Home refinement (#81 7394099898, Gemini #87 7394934487): the lesson button is
+   the only filled action on the page. Scripture reads as a quiet companion and
+   the other paths are plain text links, so nothing competes with the next step. */
+.hv-focus-next{background:linear-gradient(180deg,#f4f8fd,#fff 70%)}
+.hv-primary{min-height:54px;box-shadow:0 8px 20px #003da52e}
+.hv-focus-scripture{background:#fff}
+.hv-focus-scripture blockquote{font-size:1.12rem;color:#1e293b}
+.hv-jumps{margin-top:20px}
+.hv-jumps .hv-section-title{margin:0 0 4px;font-size:.7rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-muted)}
+.hv-jumps .hv-jump-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;background:transparent;border:0;border-radius:0;overflow:visible}
+.hv-jumps .hv-jump{min-height:44px;padding:8px 0;gap:8px;border:0!important;background:transparent;border-radius:8px}
+.hv-jumps .hv-jump:hover{background:transparent}
+.hv-jumps .hv-jump:hover strong{text-decoration:underline}
+.hv-jumps .hv-jump-icon{width:20px;height:20px;color:var(--hv-muted)}
+.hv-jumps .hv-jump-icon svg{width:17px;height:17px}
+.hv-jumps .hv-jump-copy strong{font-size:.88rem;font-weight:650;color:var(--hv-blue)}
+.hv-jumps .hv-chevron{display:none}
+.hv-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:340px){.hv-jumps .hv-jump-grid{grid-template-columns:1fr}}
