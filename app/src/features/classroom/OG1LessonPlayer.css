@@ -1092,3 +1092,7 @@
 .ogp-finish-survey-invite h2{font:600 clamp(1.7rem,3.2vw,2.6rem)/1.22 Georgia,serif;letter-spacing:-.035em;color:#243b5a;margin:11px 0}
 .ogp-finish-survey-invite p{font:.96rem/1.65 Inter,system-ui,sans-serif;color:#53667d;max-width:760px;margin:0 0 20px}
 @media(max-width:600px){.ogp-finish-survey-invite{padding:23px 17px}.ogp-finish-survey-invite .ogp-finish-actions{flex-direction:column;align-items:stretch}}
+
+/* Live Jeremiah entry (#81 7412625248), preview builds only */
+.ogp-live-entry{display:flex;justify-content:flex-end;max-width:1120px;margin:8px auto 0;padding:0 16px}
+.ogp-live-entry .jl-talk-entry{width:auto;max-width:100%;text-align:left;justify-content:flex-start}

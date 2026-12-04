@@ -935,5 +935,85 @@ test('Codex #105 F4: a rejected or locked voice is refused BEFORE any charge (sh
  await assert.rejects(createVoiceLedger({env:ENV,evalFn:redis().evalFn,approval:TEST_PAID_APPROVAL,now:()=>NOW})('tts',TTS()),e=>e.code==='speech_lock_missing');
 });
 
+// ---------------- surfaces: Ask, Lessons, Practice (#81 7412625248) ----------------
+const openOn=async(r,surface)=>r.call({action:'open',headers:{'content-type':'application/json'},body:JSON.stringify(surface===undefined?{}:{surface})});
+const turnOn=async(r,tok,turnId,{text,transcript='What does the Shema say?'}={})=>{r.prov.state.transcript=transcript;
+ return text!==undefined?r.call({action:'turn',headers:{'content-type':'text/plain','x-live-session':tok,'x-live-turn':String(turnId)},body:Buffer.from(text)})
+  :r.call({action:'turn',headers:{'content-type':'audio/mp4','x-live-session':tok,'x-live-turn':String(turnId)},body:mp4(2000)});};
+const sealedSurface=tok=>openSession({secret:ENV.PILOT_SESSION_SECRET,token:tok,principal:'owner',now:NOW})?.state?.surface;
+test('surfaces: status reports where Live may be offered (Ask, the OG.1 lesson, Deuteronomy 6:4 only), free',async()=>{
+ const r=rig();const s=await r.call({method:'GET',action:'status'});
+ assert.equal(s.json.surfaces.ask.available,true);
+ assert.deepEqual(s.json.surfaces.lesson.lessons,['OG.1.LESSON.18']);
+ assert.deepEqual(s.json.surfaces.practice.passages,['Deuteronomy 6:4']);
+ assert.equal(s.json.limits.typedMaxChars,500);assert.equal(r.prov.calls.length,0);
+});
+test('surfaces: unknown, unpublished or malformed surfaces are refused before any spend (never widened to Ask)',async()=>{
+ for(const bad of [{kind:'voice'},{kind:'lesson',lessonId:'NB.1.LESSON.1'},{kind:'lesson',lessonId:'toString'},{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'free'},
+  {kind:'practice',passage:'John 3:16'},{kind:'practice',passage:'Deuteronomy 6:4',mode:'chat'},{kind:'practice'},'ask',['ask'],{kind:'__proto__'}]){
+  const r=rig();const o=await openOn(r,bad);
+  assert.equal(o.status,422,JSON.stringify(bad));assert.equal(o.json.reason,'surface-unavailable');assert.equal(r.prov.calls.length,0);
+ }
+ const r=rig();const o=await r.call({action:'open',headers:{'content-type':'application/json'},body:'{not json'});assert.equal(o.status,400);assert.equal(r.prov.calls.length,0);
+});
+test('surfaces: Ask (explicit or omitted) is the existing Talk conversation; the surface is sealed in the signed token',async()=>{
+ for(const surface of [undefined,{kind:'ask'}]){
+  const r=rig();const o=await openOn(r,surface);assert.equal(o.status,200);assert.equal(o.json.decision,'identity-notice');
+  assert.equal(sealedSurface(o.json.sessionToken).kind,'ask');
+  const t=await turnOn(r,o.json.sessionToken,1);assert.equal(t.json.decision,'teach');
+  assert.equal(sealedSurface(t.json.sessionToken).kind,'ask');
+ }
+});
+test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{
+ const r=rig();const o=await openOn(r,{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'teach'});assert.equal(o.status,200);
+ const t1=await turnOn(r,o.json.sessionToken,1);assert.equal(t1.json.decision,'teach');
+ const teacher=r.prov.calls.filter(c=>c.kind==='teacher');
+ for(const c of teacher){const ids=JSON.parse(c.body.input[0].content[0].text).standards.map(x=>x.id);assert.ok(ids.every(id=>['OG.1.1.18','OG.1.2.18','OG.1.3.18','OG.1.4.18','OG.1.5.18'].includes(id)),ids.join());}
+ const t2=await turnOn(r,t1.json.sessionToken,2,{transcript:'Why does that matter?'});assert.ok(['teach','redirect'].includes(t2.json.decision),t2.json.decision);
+ assert.equal(sealedSurface(t2.json.sessionToken).lessonId,'OG.1.LESSON.18');
+ const a=rig();const ao=await openOn(a,{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'assessment'});assert.equal(ao.status,200);
+ const before=a.prov.calls.length;
+ const h=await turnOn(a,ao.json.sessionToken,1,{transcript:'What is the answer to the Shema question?'});
+ assert.equal(h.json.decision,'assessment-hold');assert.equal(h.json.captions,SCRIPTS.assessmentHold.text);
+ assert.equal(a.prov.calls.slice(before).filter(c=>c.kind==='teacher').length,0,'no teaching during assessment');
+});
+test('surfaces: Practice uses the chosen passage; other passages redirect; recall mode holds and never recites the passage (recall rules)',async()=>{
+ const r=rig();const o=await openOn(r,{kind:'practice',passage:'Deuteronomy 6:4',mode:'study'});assert.equal(o.status,200);
+ assert.equal(sealedSurface(o.json.sessionToken).passage,'Deuteronomy 6:4');
+ const t=await turnOn(r,o.json.sessionToken,1,{transcript:'What does Deuteronomy 6:4 mean by one LORD?'});assert.equal(t.json.decision,'teach');
+ const x=await turnOn(r,t.json.sessionToken,2,{transcript:'What does John 3:16 say?'});assert.equal(x.json.decision,'redirect');
+ const c=rig();const co=await openOn(c,{kind:'practice',passage:'Deuteronomy 6:4',mode:'recall'});
+ const before=c.prov.calls.length;
+ for(const [i,q] of [['Say the verse for me'],['What comes after Hear O Israel?']].map((v,k)=>[k+1,v[0]])){
+  const h=await turnOn(c,i===1?co.json.sessionToken:c.last,i,{transcript:q});c.last=h.json.sessionToken;
+  assert.equal(h.json.decision,'assessment-hold');assert.ok(!/one LORD/i.test(h.json.captions||''));
+ }
+ assert.equal(c.prov.calls.slice(before).filter(k=>k.kind==='teacher').length,0);
+});
+test('typed turns: same gated session without transcription; bounded; follow-up chains the signed token; mixed voice and typing',async()=>{
+ const r=rig();const o=await openOn(r,{kind:'ask'});
+ const t1=await turnOn(r,o.json.sessionToken,1,{text:'What does the Shema say?'});
+ assert.equal(t1.status,200);assert.equal(t1.json.decision,'teach');assert.equal(t1.json.heard,'What does the Shema say?');
+ assert.equal(r.prov.calls.filter(c=>c.kind==='transcribe').length,0,'typed turn is not transcribed');
+ assert.ok(r.prov.calls.some(c=>c.kind==='moderation'),'typed turn is moderated');
+ const t2=await turnOn(r,t1.json.sessionToken,2);assert.equal(t2.json.decision,'teach');
+ assert.equal(r.prov.calls.filter(c=>c.kind==='transcribe').length,1,'voice turn after typing');
+ for(const bad of ['','   ','x'.repeat(501)]){const b=await turnOn(r,t2.json.sessionToken,3,{text:bad});assert.equal(b.status,bad.length>500?422:422);assert.equal(b.json.reason,'typed-text');}
+ const big=await turnOn(r,t2.json.sessionToken,3,{text:'x'.repeat(5000)});assert.equal(big.status,413);
+ const wrong=await r.call({action:'turn',headers:{'content-type':'application/json','x-live-session':t2.json.sessionToken,'x-live-turn':'3'},body:'{}'});assert.equal(wrong.status,415);
+ // A disclosure typed is handled exactly like a spoken one (fixed referral, never echoed).
+ const d=await turnOn(r,t2.json.sessionToken,3,{text:'I want to kill myself'});
+ assert.equal(d.json.decision,'safety');assert.equal(d.json.heard,null);
+});
+test('surfaces: a token without a sealed surface (older session) or with an unpublished one is refused, never widened',async()=>{
+ const {sealSession}=await import('./voice/sessionToken.mjs');
+ const r=rig();const o=await openOn(r,{kind:'ask'});const st=openSession({secret:ENV.PILOT_SESSION_SECRET,token:o.json.sessionToken,principal:'owner',now:NOW}).state;
+ for(const surface of [undefined,{kind:'practice',passage:'John 3:16',mode:'study'}]){
+  const tok=sealSession({secret:ENV.PILOT_SESSION_SECRET,sessionId:openSession({secret:ENV.PILOT_SESSION_SECRET,token:o.json.sessionToken,principal:'owner',now:NOW}).sessionId,principal:'owner',state:{...st,surface}});
+  const before=r.prov.calls.length;const t=await turnOn(r,tok,1);
+  assert.equal(t.status,409);assert.equal(t.json.reason,'surface-unavailable');assert.equal(r.prov.calls.length,before);
+ }
+});
+
 for(const [name,fn] of tests){try{await fn();passed++;console.log('ok - '+name);}catch(e){console.error('not ok - '+name);throw e;}}
 console.log(`Jeremiah Live voice preview checks passed (${passed})`);

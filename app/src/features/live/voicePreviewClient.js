@@ -78,11 +78,32 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
  }
  return Object.freeze({
   async status(){const r=await fetchImpl(ENDPOINT+'?action=status',{method:'GET',credentials:'same-origin'});let j={};try{j=await r.json();}catch{/* non-JSON body */}return {status:r.status,...j};},
-  async open(){
-   const r=await post('open',{headers:{'Content-Type':'application/json'},body:'{}'},{turnId:0,speechEnd:null});
+  // `surface` (#81 7412625248): {kind:'ask'} | {kind:'lesson',lessonId,step}
+  // | {kind:'practice',passage,mode}. The server validates it and seals it
+  // into the session; it can only narrow what Jeremiah may say.
+  async open(surface){
+   closed=false;
+   const r=await post('open',{headers:{'Content-Type':'application/json'},body:JSON.stringify(surface?{surface}:{})},{turnId:0,speechEnd:null});
    if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',blockers:r.json.blockers});return null;}
    token=r.json.sessionToken;
    return speak(r,{turnId:0,speechEnd:null});
+  },
+  // Typed turn (optional typing) in the SAME gated session: same token chain,
+  // ordering and barge-in rules as a spoken turn; the server skips only the
+  // transcription step.
+  submitText(text){
+   const t=String(text||'').trim();if(!t)return Promise.resolve(null);
+   player.stop();
+   const turnId=++turn;latest=turnId;const speechEnd=now();
+   const run=async()=>{
+    if(closed)return null;
+    emit({type:'thinking',turnId});
+    const r=await post('turn',{headers:{'Content-Type':'text/plain; charset=utf-8','X-Live-Session':token||'','X-Live-Turn':String(turnId)},body:t},{turnId,speechEnd});
+    if(r.json.sessionToken)token=r.json.sessionToken;
+    if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',turnId});return null;}
+    return speak(r,{turnId,speechEnd});
+   };
+   const p=chain.then(run,run);chain=p.catch(()=>{});return p;
   },
   // Learner pressed Talk: barge-in. Anything playing stops now.
   beginTalking(){player.stop();latest=turn+1;emit({type:'talking'});},

@@ -24,10 +24,16 @@
 import {createLiveSafety} from '../safety/liveSafety.mjs';
 import {createSpeechChannel} from '../safety/speechChannel.mjs';
 import {createStageClock,stageDurations} from './stageClock.mjs';
+import {narrowCorpus,surfaceAssessment} from '../safety/surfaceContext.mjs';
 
 const hash=async text=>{const {createHash}=await import('node:crypto');return createHash('sha256').update(text).digest('hex');};
 
-export function createVoicePipeline({corpus,transcribe,speak,generate,moderate,review,acceptance,context=null,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
+export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
+ // Surface context (surfaceContext.mjs, #81 7412625248): a lesson or
+ // practice session retrieves only its own standards and runs under its
+ // assessment hold. The surface was resolved and validated by the route.
+ const corpus=surface&&fullCorpus?narrowCorpus(fullCorpus,surface.standardIds):fullCorpus;
+ const assessment=surfaceAssessment(surface);
  // Fixed scripts never change, so their audio is cached per warm instance
  // (the caller owns the Map): a redirect, referral or identity line plays
  // with no TTS wait. Only FIXED script text is ever cached.
@@ -97,23 +103,26 @@ export function createVoicePipeline({corpus,transcribe,speak,generate,moderate,r
   async open({sessionId,stream=null}){
    if(blockers.length)throw Object.assign(new Error('blocked'),{code:'blocked',blockers});
    const stages=createStageClock(clock);
-   const authorizer=probe.restoreSession(sessionId,null);
+   const authorizer=probe.restoreSession(sessionId,null,{assessment});
    const decision=authorizer.openingNotice();
    stages.mark('authorized');
    const spoken=await speakDecision(authorizer,decision,stages,0,withMeta(stream,{decision:decision.decision,heard:null}));
    return result({decision,authorizer,stages,spoken,heard:null});
   },
   // One final learner turn. `state` comes from the verified session token.
-  async turn({sessionId,state,turnId,audio,type,stream=null}){
+  // `text` (typed turn, already bounded by the route) replaces transcription;
+  // everything after it is the same authorizer and speech path.
+  async turn({sessionId,state,turnId,audio,type,text=null,stream=null}){
    if(blockers.length)throw Object.assign(new Error('blocked'),{code:'blocked',blockers});
    const stages=createStageClock(clock);
    // A failure here happens before any decision: the route may release the
    // session's progression claim (voiceRouteHandler.mjs).
    let transcript;
-   try{transcript=await transcribe({audio,type});}catch(e){throw Object.assign(e instanceof Error?e:new Error('transcribe_failed'),{beforeDecision:true});}
+   if(typeof text==='string')transcript=text;
+   else try{transcript=await transcribe({audio,type});}catch(e){throw Object.assign(e instanceof Error?e:new Error('transcribe_failed'),{beforeDecision:true});}
    stages.mark('transcriptFinal');
    const safety=instrumented(stages);
-   const authorizer=safety.restoreSession(sessionId,state);
+   const authorizer=safety.restoreSession(sessionId,state,{assessment});
    authorizer.beginTurn(turnId);
    const decision=await authorizer.authorizeTurn({turnId,transcript,final:true});
    stages.mark('authorized');

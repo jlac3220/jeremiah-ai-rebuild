@@ -71,8 +71,10 @@ export function createLiveSafety({corpus,generate,moderate,review=SCRIPT_REVIEW,
  // Stateless requests (voice preview): a fresh authorizer per request,
  // restored from server-signed continuity state. Same pinned corpus,
  // adult audience, teacher and moderation as forSession.
- function restoreSession(sessionRef,initialState=null){
-  return createTurnAuthorizer({sessionId:sessionRef,corpus,audience:'adult',generate,moderate,config,initialState,...timing});
+ // `assessment` is server-only (surfaceContext.mjs surfaceAssessment): the
+ // lesson-assessment / practice-recall hold and its protected passage text.
+ function restoreSession(sessionRef,initialState=null,{assessment}={}){
+  return createTurnAuthorizer({sessionId:sessionRef,corpus,audience:'adult',generate,moderate,config,initialState,...(assessment?{assessment}:{}),...timing});
  }
  return Object.freeze({
   accepted:blockers.length===0,acceptanceMode,restoreSession,blockers:Object.freeze(blockers),

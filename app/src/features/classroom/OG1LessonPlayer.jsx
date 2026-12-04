@@ -37,6 +37,7 @@ import './JeremiahLessonTheme.css';
 import {lessonSignatureEnabled,signatureEyebrow} from './lessonSignature';
 import './OG1LessonSignature.css';
 import './OG1LessonSceneInteriors.css';
+import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
 
 // These are instructional purposes, not image IDs or keyword searches.
 // Broad worship may use broad imagery; specific evidence must match the
@@ -319,6 +320,9 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
   <div className="ogp-progress" role="progressbar" aria-label="OG.1 teaching coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={displayProgress}><span style={{width:displayProgress+'%'}}/></div>
   </>}
   {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span></div>}
+  {/* Live Jeremiah in Lessons (#81 7412625248). The surface carries this lesson; graded responses and the exit exam are the
+      lesson's assessment, where the server holds all teaching (assessment rules). Preview builds only. */}
+  {!standalone&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label="Talk with Jeremiah about this lesson" onOpen={()=>narration.stop()}/></div>}
   {confirmRestart && <OG1RestartDialog onCancel={()=>setConfirmRestart(false)} onRestart={restart}/>}
   <main className="ogp-shell" key={move.id}>
    {!signature&&compactHeader}

@@ -219,3 +219,6 @@
 .pwj-mic-steps ol{margin:8px 0 6px;padding-left:20px}
 .pwj-mic-steps li{margin:4px 0}
 @media (prefers-color-scheme:dark){.pwj-mic-steps{background:#1b2333}}
+
+/* Live Jeremiah entry (#81 7412625248), preview builds only */
+.pwj .pwj-live-entry{margin:10px auto 0;justify-self:center;align-self:center;max-width:100%;min-width:0;text-align:left}

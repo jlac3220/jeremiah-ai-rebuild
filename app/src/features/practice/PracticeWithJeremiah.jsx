@@ -17,6 +17,7 @@ import {BrandFlame} from '../../shared/brand/BrandLogo.jsx';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
 import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from './micSetup.js';
+import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
 
 // Pause between the end of a clip and opening the microphone on its own.
@@ -389,6 +390,10 @@ export default function PracticeWithJeremiah(){
     {blind?<p className="pwj-voice-note">{LESSON_LINES.has(promptLine(item))?'Say it from memory. No hints or reading during the test.':'This reference is shown, not spoken. Say it from memory. No hints or reading during the test.'}</p>
      :item.passage&&<p className="pwj-voice-note">For this passage the reference and hints are shown, not spoken.</p>}
     {canStudy&&<button type="button" className="pwj-study-open" onClick={openStudy}><Icon name="book"/>Read before you try</button>}
+    {/* Live Jeremiah in Practice (#81 7412625248): the chosen passage, under the recall rules. While the learner is
+        reciting, the server holds all teaching and never says the passage; while reading, Jeremiah may discuss it.
+        Practice pauses (and releases its microphone) first. Preview builds only. */}
+    <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:item.reference,mode:studying?'study':'recall'}} context={studying?`Practice · ${item.reference} · reading: ask about this passage`:`Practice · ${item.reference} · recall in progress: Jeremiah won’t say the verse for you`} onOpen={()=>{if(!studying&&phase!=='paused')c?.pause();}}/>
     {studying?<section className="pwj-study" aria-labelledby="pwj-study-ref">
      <p className="pwj-eyebrow">Read at your own pace · KJV</p>
      <h3 id="pwj-study-ref">{item.reference}{item.excerpt&&<small> lesson excerpt</small>}</h3>
@@ -453,6 +458,8 @@ export default function PracticeWithJeremiah(){
      <Icon name="mic"/>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}
     </button>
     <p className="pwj-today-cue">Jeremiah speaks first, then listens.</p>
+    {/* Live Jeremiah in Practice (#81 7412625248): talk about the chosen passage before practicing it. */}
+    <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:today.reference,mode:'study'}} context={`Practice · ${today.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>
    </article>
 
    <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);begin(null,sampleBlindRound(ledger));}}/>
