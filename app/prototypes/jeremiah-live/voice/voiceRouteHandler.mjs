@@ -37,6 +37,7 @@ import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirem
 import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing} from './voiceLedger.mjs';
 import {VOICE_MODELS,createTranscriber,createModerator,createTeacher,createSpeaker} from './voiceAdapters.mjs';
 import {createVoicePipeline} from './voicePipeline.mjs';
+import {selectAskStandards} from '../../../server/askJeremiahCore.mjs';
 import {sealSession,openSession,newSessionId} from './sessionToken.mjs';
 import {resolveSurface,restoreSurface,surfaceAvailability,typedTranscript,TYPED_TURN_LIMITS} from '../safety/surfaceContext.mjs';
 import {createSessionProgress,readVoiceRejected,reserveSpeech,finishSpeech,newSpeechNonce,speechLockState,readSpeechEpoch} from './durableState.mjs';
@@ -104,6 +105,10 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  // configuration alone (previewContext.mjs). Request data never feeds it.
  // `surface` (surfaceContext.mjs, #81 7412625248) is resolved by the route
  // from the `open` body and afterwards only from the signed token.
+ // #127: deterministic, no provider call. Does typed Ask Jeremiah's approved
+ // teaching catalogue cover this question? Only used to OFFER the learner a
+ // handoff from a lesson or Practice redirect (surfaceContext.askHandoffFor).
+ const askScope=q=>selectAskStandards(q).length>0;
  function build(context,surface=null){
   // The DURABLE voice-rejection marker and the per-voice synthesis lock are
   // checked by the ledger's atomic speech reservation BEFORE any charge, on
@@ -120,7 +125,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   // Independent acceptance, or the owner's private-test authorization
   // (acceptance.mjs), re-checked for expiry on every request.
-  return createVoicePipeline({corpus,surface,review,acceptance:voiceRouteAcceptance(acceptance,ownerTest,now()),context,clock,scriptAudio,
+  return createVoicePipeline({corpus,surface,review,acceptance:voiceRouteAcceptance(acceptance,ownerTest,now()),context,clock,scriptAudio,askScope,
    transcribe:lazy(()=>createTranscriber(base)),
    moderate:lazy(()=>createModerator(base)),
    generate:lazy(()=>createTeacher({...base,model:env.JEREMIAH_OPENAI_MODEL_FAST})),
@@ -130,7 +135,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  }
  const payload=(r,token,{withAudio=true}={})=>({ok:true,sessionToken:token,turnId:r.turnId,decision:r.decision,captions:r.captions,
   audio:withAudio&&r.audio?{type:'audio/mpeg',base64:r.audio.toString('base64')}:null,
-  speechSource:r.speechSource,scriptId:r.scriptId,sources:r.sources,trace:r.trace,heard:r.heard,timing:r.timing});
+  speechSource:r.speechSource,scriptId:r.scriptId,sources:r.sources,trace:r.trace,heard:r.heard,...(r.askHandoff?{askHandoff:true}:{}),timing:r.timing});
 
  // The rejection marker is written by the speaker's atomic finish (marker +
  // lock release in one step). Readiness reads the marker AND the lock on
@@ -168,9 +173,9 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   const line=o=>{if(gone)return false;res.write(JSON.stringify(o)+'\n');return true;};
   return {
    get begun(){return begun;},
-   begin({turnId,captions,decision,heard}){
+   begin({turnId,captions,decision,heard,askHandoff}){
     if(!begun){begun=true;res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();}
-    line({type:'meta',turnId,decision,captions,heard});
+    line({type:'meta',turnId,decision,captions,heard,...(askHandoff===true?{askHandoff:true}:{})});
    },
    chunk:bytes=>line({type:'audio',b64:Buffer.from(bytes).toString('base64')}),
    done(body){line({type:'done',...body});res.end();},

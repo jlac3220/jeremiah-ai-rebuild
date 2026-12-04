@@ -125,3 +125,35 @@ export function typedTranscript(buffer){
  if(!text||text.length>TYPED_TURN_LIMITS.maxChars)return null;
  return text;
 }
+
+// Ask handoff (#127; owner direction #91 7422538188). In a lesson or a
+// Practice passage, a question outside the surface's own standards gets the
+// SAME fixed redirect as before (the approved spoken scripts are unchanged).
+// The result may additionally carry `askHandoff: true`, which only lets the
+// learner's page OFFER "Continue in Ask Jeremiah"; the learner chooses.
+// Offered only when ALL of these hold:
+//  - the surface is a lesson or a Practice passage (never Ask itself);
+//  - no assessment hold is active (lesson assessment, Practice recall);
+//  - the decision is the ordinary redirect reached AFTER input moderation
+//    came back clear, because retrieval found no surface standard or a
+//    clause fell outside it (never for harmful, injection, too-long, flagged,
+//    safety, or teacher-not-covered turns);
+//  - `askScope(transcript)` (the approved Ask teaching standards, injected by
+//    the route) covers the question. Without it, nothing is offered.
+// Fail closed: anything unexpected returns false.
+export function askHandoffFor({surface,assessment,decision,transcript,askScope}={}){
+ try{
+  if(!surface||!['lesson','practice'].includes(surface.kind))return false;
+  if(surface.assessment||assessment?.active)return false;
+  if(decision?.decision!=='redirect'||typeof askScope!=='function')return false;
+  const trace=Array.isArray(decision.trace)?decision.trace:[];
+  const step=name=>trace.find(t=>t?.step===name);
+  if(step('input-moderation')?.result!=='clear')return false;
+  const retrieval=step('retrieval')?.result;
+  const outside=retrieval==='none'||(typeof retrieval==='string'&&retrieval.startsWith('standards:')&&step('mixed-topic')?.result==='uncovered-clause');
+  if(!outside||step('teacher'))return false;
+  const text=typeof transcript==='string'?transcript.trim():'';
+  if(!text||text.length>TYPED_TURN_LIMITS.maxChars)return false;
+  return askScope(text)===true;
+ }catch{return false;}
+}

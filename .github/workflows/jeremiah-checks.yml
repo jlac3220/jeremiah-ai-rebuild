@@ -135,6 +135,8 @@ jobs:
         run: npm run test:live-latency
       - name: Validate Jeremiah Live owner voice preview (offline, mocked providers)
         run: npm run test:live-voice
+      - name: Validate Lesson/Practice handoff to Ask Jeremiah (#127, offline)
+        run: npm run test:ask-handoff
 
       - name: Build app
         run: npm run build

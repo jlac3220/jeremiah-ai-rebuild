@@ -62,6 +62,7 @@
     "test:live-voice": "node prototypes/jeremiah-live/test-voice.mjs && node prototypes/jeremiah-live/test-durable.mjs",
     "test:live-stt": "node prototypes/jeremiah-live/test-streaming-stt.mjs",
     "test:live-redirects": "node prototypes/jeremiah-live/test-redirects.mjs",
+    "test:ask-handoff": "node scripts/test-ask-handoff.mjs",
     "diagnose:live-redirects": "node prototypes/jeremiah-live/redirects/diagnose.mjs",
     "test:live-readiness": "node prototypes/jeremiah-live/test-readiness.mjs",
     "test:narration-assets": "node scripts/test-narration-assets.mjs",
@@ -90,7 +91,8 @@
     "verify:owner-passkey-browser": "node scripts/verify-owner-passkey-browser.cjs",
     "verify:redesign-browser": "node scripts/verify-redesign-browser.cjs",
     "verify:home-ask-refinement-browser": "node scripts/verify-home-ask-refinement-browser.cjs",
-    "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs"
+    "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs",
+    "verify:ask-handoff-browser": "node scripts/verify-ask-handoff-browser.cjs"
   },
   "dependencies": {
     "react": "^19.2.4",
