@@ -24,7 +24,7 @@ export function createOwnerPasskeyClient({fetchImpl=(...a)=>fetch(...a),credenti
   },
   async verify(){
    const {publicKey:p}=await post('login-options');
-   const c=await credentials().get({publicKey:{...p,challenge:toBuf(p.challenge),allowCredentials:p.allowCredentials.map(a=>({...a,id:toBuf(a.id)}))}});
+   const c=await credentials().get({publicKey:{...p,challenge:toBuf(p.challenge),allowCredentials:(p.allowCredentials||[]).map(a=>({...a,id:toBuf(a.id)}))}});
    return post('login',{credential:{type:c.type,id:c.id,rawId:toB64u(c.rawId),response:{clientDataJSON:toB64u(c.response.clientDataJSON),authenticatorData:toB64u(c.response.authenticatorData),signature:toB64u(c.response.signature)}}});
   },
  });

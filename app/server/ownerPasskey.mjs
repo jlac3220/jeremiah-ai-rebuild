@@ -234,8 +234,8 @@ export async function loginOptions({store,cfg}){
  const challenge=b64u(randomBytes(32));
  await store.setNX(keysFor(cfg.branch).chal(challenge),'login',PASSKEY_LIMITS.challengeTtlSec);
  const onIPhonePreview=cfg.branch==='codex/jeremiah-iphone-trial';
- const credential={type:'public-key',id:cred.id,...(onIPhonePreview?{transports:['internal']}:{})};
- return {challenge,rpId:cfg.rpId,allowCredentials:[credential],userVerification:'required',timeout:120000,...(onIPhonePreview?{hints:['client-device']}:{})};
+ const credential={type:'public-key',id:cred.id};
+ return {challenge,rpId:cfg.rpId,allowCredentials:onIPhonePreview?[]:[credential],userVerification:'required',timeout:120000,...(onIPhonePreview?{hints:['client-device']}:{})};
 }
 export async function verifyLogin({store,cfg,credential}){
  const r=credential?.response;
