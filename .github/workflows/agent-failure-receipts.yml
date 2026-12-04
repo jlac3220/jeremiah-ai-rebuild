@@ -1,6 +1,10 @@
 name: Agent workflow failure receipt
 on:
   workflow_run:
+    # GitHub requires this list; without it the file is invalid and the
+    # workflow never ran (push-event "failure" runs with zero jobs on main).
+    # Names must match each workflow's `name:` exactly.
+    workflows: [gemini-review, codex-review, Jeremiah Codex smoke]
     types: [completed]
 permissions:
   actions: read
