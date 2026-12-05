@@ -109,6 +109,20 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  const [typed,setTyped]=useState('');
  // Owner trial evidence (#81 7414709458): counts and timings only, copied by hand.
  const [reportNote,setReportNote]=useState('');
+ const [usageBusy,setUsageBusy]=useState(false);
+ const [usageError,setUsageError]=useState('');
+ async function refreshUsage(){
+  const active=client.current;
+  setUsageBusy(true);setUsageError('');
+  try{
+   const next=await active.status();
+   if(active!==client.current)return;
+   if(next.status===200&&next.ledger)setStatus(next);
+   else setUsageError('Trial usage is unavailable. Reload the preview and verify your passkey to try again.');
+  }catch{
+   if(active===client.current)setUsageError('Trial usage could not be loaded. Try refreshing it again.');
+  }finally{setUsageBusy(false);}
+ }
  function copyTrialReport(){
   const report=trialReport(client.current?.results()||[],{userAgent:navigator.userAgent,interruptions:client.current?.interruptions?.()||[],at:new Date().toISOString()});
   const text=JSON.stringify(report);
@@ -248,7 +262,6 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
      :<p className="jl-hint">Owner passkey setup is closed.</p>}
    </div>}
    {error&&phase==='unavailable'&&<p className="jl-hint" role="alert">{error}</p>}
-   {status?.ledger&&<p className="jl-hint">Trial spend so far: ${status.ledger.usd.toFixed(2)} of ${status.caps?.usd?.toFixed(2)} ({status.ledger.attempts} provider calls).</p>}
   </section>}
   {!['checking','unavailable','surface-off'].includes(phase)&&<section className={'jl-stage jl-phase-'+phase} aria-label="Conversation">
    <VoicePresence mood={muted&&phase!=='speaking'?'paused':phase==='speaking'?'speaking':(phase==='listening'||hearing)?'listening':phase==='thinking'?'thinking':phase==='ended'?'paused':phase==='ready'?(voiceOff?'typing':'listening'):'tap'}/>
@@ -270,6 +283,14 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
     </div>
    </form>}
    {error&&<p className="jl-hint" role="alert">{error}</p>}
+  </section>}
+  {status?.ledger&&status?.caps&&<section className="jl-card" aria-label="Trial usage">
+   <p className="jl-eyebrow">Trial usage</p>
+   <p className="jl-hint" role="status">
+    <strong>{status.ledger.attempts} of {status.caps.attempts}</strong> provider attempts · <strong>${status.ledger.usd} of ${status.caps.usd}</strong> reserved
+   </p>
+   <button type="button" className="jl-quiet" disabled={usageBusy} onClick={refreshUsage}>{usageBusy?'Checking usage…':'Refresh trial usage'}</button>
+   {usageError&&<p className="jl-hint" role="alert">{usageError}</p>}
   </section>}
   {lines.length>0&&<section className="jl-card jl-captions" aria-label="Captions">
    <p className="jl-eyebrow">Captions <span>(exactly the approved text)</span></p>
