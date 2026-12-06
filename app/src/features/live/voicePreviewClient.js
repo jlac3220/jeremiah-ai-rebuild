@@ -25,7 +25,7 @@ export function base64ToBytes(b64){const bin=atob(b64);const out=new Uint8Array(
 
 export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>performance.now(),player,emit=()=>{}}={}){
  if(!player||typeof player.play!=='function'||typeof player.stop!=='function')throw new Error('player required');
- let token=null,turn=0,latest=0,chain=Promise.resolve(),closed=false;const interruptions=[];
+ let token=null,turn=0,latest=0,chain=Promise.resolve(),closed=false,generation=0;const interruptions=[];
  const results=[];
  const canStream=typeof player.stream==='function';
  async function post(action,{headers={},body}={},ctx=null){
@@ -36,16 +36,17 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   return {status:r.status,json:json||{}};
  }
  // NDJSON: meta -> audio* -> done | error.
- async function readStream(r,{turnId,speechEnd,mode='voice'}){
+ async function readStream(r,{turnId,speechEnd,mode='voice',session}){
   const reader=r.body.getReader();const dec=new TextDecoder();let buf='',entry=null,sink=null,done=null;
-  const live=()=>turnId===latest&&!closed;
+  const live=()=>session===generation&&turnId===latest&&!closed;
   const handle=msg=>{
+   if(session!==generation||closed)return;
    if(msg.type==='meta'){
     entry={turnId,mode,decision:msg.decision,captions:msg.captions,heard:msg.heard,sources:[],server:null,speechEnd,audioOnset:null,endToEndMs:null,played:false,streamed:true};
     results.push(entry);
     if(!live()){entry.discarded=true;emit({type:'discarded',entry});return;}
     emit({type:'answer',entry});
-    sink=player.stream({onPlaying:()=>{entry.audioOnset=now();entry.played=true;if(speechEnd!=null)entry.endToEndMs=Math.round(entry.audioOnset-speechEnd);emit({type:'onset',entry});}});
+    sink=player.stream({onPlaying:()=>{if(!live())return;entry.audioOnset=now();entry.played=true;if(speechEnd!=null)entry.endToEndMs=Math.round(entry.audioOnset-speechEnd);emit({type:'onset',entry});}});
    }else if(msg.type==='audio'){
     if(sink&&live())sink.push(base64ToBytes(msg.b64));
     else if(sink&&entry&&!entry.discarded){entry.discarded=true;sink=null;emit({type:'discarded',entry});}
@@ -58,11 +59,11 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
    let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line.trim()){let m=null;try{m=JSON.parse(line);}catch{/* skip */}if(m)handle(m);}}
    if(end)break;
   }
-  sink?.end();
+  if(live())sink?.end();
   if(done?.ok===false)return {status:503,json:done,entry};
   return {status:200,json:done||{},entry,streamed:true};
  }
- async function speak(r,{turnId,speechEnd,mode='voice'}){
+ async function speak(r,{turnId,speechEnd,mode='voice',session}){
   if(r.streamed)return r.entry||{turnId,decision:r.json.decision,captions:null,played:false};
   const entry={turnId,mode,decision:r.json.decision,captions:r.json.captions,heard:r.json.heard,sources:r.json.sources||[],server:r.json.timing||null,speechEnd,audioOnset:null,endToEndMs:null,played:false};
   results.push(entry);
@@ -70,6 +71,7 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   if(turnId!==latest||closed){entry.discarded=true;emit({type:'discarded',entry});return entry;}
   emit({type:'answer',entry});
   await player.play(base64ToBytes(r.json.audio.base64),{onPlaying:()=>{
+   if(session!==generation||turnId!==latest||closed)return;
    entry.audioOnset=now();entry.played=true;
    if(speechEnd!=null)entry.endToEndMs=Math.round(entry.audioOnset-speechEnd);
    emit({type:'onset',entry});
@@ -81,12 +83,26 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   // `surface` (#81 7412625248): {kind:'ask'} | {kind:'lesson',lessonId,step}
   // | {kind:'practice',passage,mode}. The server validates it and seals it
   // into the session; it can only narrow what Jeremiah may say.
-  async open(surface){
+  open(surface){
+   if(generation>0&&!closed)player.stop();
+   const session=++generation;
    closed=false;
-   const r=await post('open',{headers:{'Content-Type':'application/json'},body:JSON.stringify(surface?{surface}:{})},{turnId:0,speechEnd:null,mode:'open'});
-   if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',blockers:r.json.blockers});return null;}
-   token=r.json.sessionToken;
-   return speak(r,{turnId:0,speechEnd:null,mode:'open'});
+   token=null;
+   turn=0;
+   latest=0;
+   results.length=0;
+   interruptions.length=0;
+   const opening={turnId:0,speechEnd:null,mode:'open',session};
+   const run=async()=>{
+    const r=await post('open',{headers:{'Content-Type':'application/json'},body:JSON.stringify(surface?{surface}:{})},opening);
+    if(session!==generation||closed)return null;
+    if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',blockers:r.json.blockers});return null;}
+    token=r.json.sessionToken;
+    return speak(r,opening);
+   };
+   const p=run();
+   chain=p.catch(()=>{});
+   return p;
   },
   // Typed turn (optional typing) in the SAME gated session: same token chain,
   // ordering and barge-in rules as a spoken turn; the server skips only the
@@ -94,14 +110,16 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   submitText(text){
    const t=String(text||'').trim();if(!t)return Promise.resolve(null);
    player.stop();
+   const session=generation;
    const turnId=++turn;latest=turnId;const speechEnd=now();
    const run=async()=>{
-    if(closed)return null;
+    if(session!==generation||closed)return null;
     emit({type:'thinking',turnId});
-    const r=await post('turn',{headers:{'Content-Type':'text/plain; charset=utf-8','X-Live-Session':token||'','X-Live-Turn':String(turnId)},body:t},{turnId,speechEnd,mode:'typed'});
+    const r=await post('turn',{headers:{'Content-Type':'text/plain; charset=utf-8','X-Live-Session':token||'','X-Live-Turn':String(turnId)},body:t},{turnId,speechEnd,mode:'typed',session});
+    if(session!==generation||closed)return null;
     if(r.json.sessionToken)token=r.json.sessionToken;
     if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',turnId});return null;}
-    return speak(r,{turnId,speechEnd,mode:'typed'});
+    return speak(r,{turnId,speechEnd,mode:'typed',session});
    };
    const p=chain.then(run,run);chain=p.catch(()=>{});return p;
   },
@@ -109,14 +127,16 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   beginTalking(){if(player.isPlaying?.())interruptions.push(turn);player.stop();latest=turn+1;emit({type:'talking'});},
   // Learner released Talk: one final turn (audio/mp4 Blob).
   submit(blob,{speechEnd=now(),recordingMs}={}){
+   const session=generation;
    const turnId=++turn;latest=turnId;
    const run=async()=>{
-    if(closed)return null;
+    if(session!==generation||closed)return null;
     emit({type:'thinking',turnId});
-    const r=await post('turn',{headers:{'Content-Type':'audio/mp4','X-Live-Session':token||'','X-Live-Turn':String(turnId),'X-Recording-Ms':String(Math.round(recordingMs||0))},body:blob},{turnId,speechEnd});
+    const r=await post('turn',{headers:{'Content-Type':'audio/mp4','X-Live-Session':token||'','X-Live-Turn':String(turnId),'X-Recording-Ms':String(Math.round(recordingMs||0))},body:blob},{turnId,speechEnd,session});
+    if(session!==generation||closed)return null;
     if(r.json.sessionToken)token=r.json.sessionToken;
     if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',turnId});return null;}
-    return speak(r,{turnId,speechEnd});
+    return speak(r,{turnId,speechEnd,session});
    };
    const p=chain.then(run,run);chain=p.catch(()=>{});return p;
   },
@@ -156,6 +176,7 @@ export function deviceClass(ua=''){
  return 'desktop';
 }
 export function trialReport(entries,{userAgent='',interruptions=[],at=null}={}){
+ const opening=(entries||[]).find(e=>e.mode==='open');
  const turns=(entries||[]).filter(e=>e.turnId>0);
  const spoken=turns.filter(e=>e.mode==='voice');
  const played=spoken.filter(e=>e.played);
@@ -169,6 +190,7 @@ export function trialReport(entries,{userAgent='',interruptions=[],at=null}={}){
   kind:'jeremiah-live-owner-trial',v:1,at,device:deviceClass(userAgent),
   turns:{spoken:spoken.length,spokenPlayed:played.length,typed:turns.filter(e=>e.mode==='typed').length,discarded:turns.filter(e=>e.discarded).length,
    decisions:turns.reduce((m,e)=>(m[e.decision||'none']=(m[e.decision||'none']||0)+1,m),{})},
+  openingPlayback:opening?(opening.played?'played':'not-played'):'not-yet',
   interruptions:cut.length,
   latencyMs:latency,
   checks:{
