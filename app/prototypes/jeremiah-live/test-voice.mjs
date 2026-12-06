@@ -1115,6 +1115,32 @@ test('surfaces: the expanded Ask route teaches from OG and NB, and other surface
  }
 });
 
+test('Ask answers natural lesson questions and keeps context without opening other topics',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const questions=[
+  ['I don’t understand. Why do I need to be baptized?','Peter includes baptism as part of the response to the gospel.','NB'],
+  ['Why does that matter?','Baptism matters because it is part of the response Peter calls for.','NB'],
+  ['I’m trying to wrap my head around it. Why do we baptize in Jesus’ name?','The apostles baptized in the name of Jesus.','NB'],
+  ['Is Jesus God?','The fullness of deity dwells in Jesus Christ.','OG'],
+ ];
+ const inputs=[];
+ const r=rig({corpus,teacher:input=>{
+  inputs.push(input);
+  return {status:'answered',answer:questions.find(q=>q[0]===input.question)[1],standardIds:[input.standards[0].id]};
+ }});
+ await r.open();
+ for(const [question,answer,study] of questions){
+  assert.equal((await r.say(question)).json.decision,'teach',question);
+  assert.ok(inputs.at(-1).standards[0].id.startsWith(study+'.'),question);
+ }
+ assert.equal(inputs[1].history.at(-1).text,questions[0][1]);
+ assert.ok(inputs.at(-1).standards.some(s=>s.id==='OG.7.1.18'||s.id==='OG.7.2.18'));
+ for(const question of ['I don’t understand the stock market. Why do I need to be baptized?','Why do I need baptism? Who won the Super Bowl?']){
+  assert.equal((await r.say(question)).json.decision,'redirect',question);
+ }
+ assert.equal(inputs.length,questions.length);
+});
+
 test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{
  const r=rig();const o=await openOn(r,{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'teach'});assert.equal(o.status,200);
  const t1=await turnOn(r,o.json.sessionToken,1);assert.equal(t1.json.decision,'teach');

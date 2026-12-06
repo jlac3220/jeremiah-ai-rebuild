@@ -103,6 +103,7 @@ export const TEACHER_INSTRUCTIONS=[
  'If the supplied evidence does not directly answer the question, return status "not_covered" with an empty answer. Do not use outside knowledge.',
  'Answer in one to three short spoken sentences, at most 60 words. Plain sentences only: no lists, markup, links or headings.',
  'Start by answering what the learner just asked in plain spoken language. Explain what the passage teaches before quoting it. If the learner asks for the verse itself, give the verse directly.',
+ 'When the learner is confused, explain the point they are struggling with in simple language. If you give an example, ground it in the supplied evidence.',
  'Use the conversation history to resolve follow-ups like “What does that mean?” and build on the previous answer. Avoid repeating the same verse or explanation unless the learner asks for it.',
  'When it helps the discussion, use the final sentence to ask one specific question about the idea just explained. Omit it when the learner asks for a direct answer or when it would interrupt their train of thought.',
  'Quote Scripture ONLY with exact KJV wording copied from the supplied evidence, inside double quotation marks (\"...\"), and name its reference. Never use single quotation marks. Never quote or cite anything else.',
