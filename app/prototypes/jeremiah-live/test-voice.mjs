@@ -1115,6 +1115,62 @@ test('surfaces: the expanded Ask route teaches from OG and NB, and other surface
  }
 });
 
+test('Ask answers natural lesson questions and keeps context without opening other topics',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const questions=[
+  ['I don’t understand. Why do I need to be baptized?','Peter includes baptism as part of the response to the gospel.','NB'],
+  ['Why does that matter?','Baptism matters because it is part of the response Peter calls for.','NB'],
+  ['I’m trying to wrap my head around it. Why do we baptize in Jesus’ name?','The apostles baptized in the name of Jesus.','NB'],
+  ['Is Jesus God?','The fullness of deity dwells in Jesus Christ.','OG'],
+ ];
+ const inputs=[];
+ const r=rig({corpus,teacher:input=>{
+  inputs.push(input);
+  const match=questions.find(q=>q[0]===input.question);
+  return match?{status:'answered',answer:match[1],standardIds:[input.standards[0].id]}:{status:'not_covered',answer:'',standardIds:[]};
+ }});
+ await r.open();
+ for(const [question,answer,study] of questions){
+  assert.equal((await r.say(question)).json.decision,'teach',question);
+  assert.ok(inputs.at(-1).standards[0].id.startsWith(study+'.'),question);
+ }
+ assert.equal(inputs[1].history.at(-1).text,questions[0][1]);
+ assert.ok(inputs.at(-1).standards.some(s=>s.id==='OG.7.1.18'||s.id==='OG.7.2.18'));
+ for(const question of ['I don’t understand the stock market. Why do I need to be baptized?','Why do I need baptism? Who won the Super Bowl?']){
+  assert.equal((await r.say(question)).json.decision,'redirect',question);
+ }
+ assert.equal(inputs.length,questions.length+2);
+});
+
+test('Ask checks candidate standards before deciding whether to teach',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const question='What is the Holy Ghost?';
+ const inputs=[];
+ const r=rig({corpus,teacher:input=>{
+  inputs.push(input);
+  if(input.question===question)return {status:'answered',answer:'The Holy Ghost is the Spirit of God.',standardIds:[input.standards[0].id]};
+  if(input.question==='Who is the Lord?')return {status:'answered',answer:'Unverified answer.',standardIds:['unpublished']};
+  return {status:'not_covered',answer:'',standardIds:[]};
+ }});
+ assert.deepEqual(corpus.retrieve(question,{audience:'adult'}),[]);
+ await r.open();
+ const taught=await r.say(question);
+ assert.equal(taught.json.decision,'teach');
+ assert.equal(taught.json.captions,'The Holy Ghost is the Spirit of God.');
+ assert.ok(inputs[0].standards.some(s=>s.id==='NB.6.2.18'||s.id==='OG.11.1.18'));
+ const declined=await r.say('What does God want me to do?');
+ assert.equal(declined.json.captions,SCRIPTS.redirect.text);
+ assert.equal(inputs.length,2,'the teacher reviewed the candidates before declining');
+ const rejected=await r.say('Who is the Lord?');
+ assert.equal(rejected.json.captions,SCRIPTS.unavailable.text,'a claim with an unapproved source cannot be played');
+ assert.equal(inputs.length,3);
+ assert.equal((await r.say('Who won the Super Bowl?')).json.captions,SCRIPTS.redirect.text);
+ assert.equal(inputs.length,3,'no teacher call without candidate evidence');
+ const lesson=rig({corpus});const opened=await openOn(lesson,{kind:'practice',passage:'Deuteronomy 6:4'});
+ assert.equal((await turnOn(lesson,opened.json.sessionToken,1,{text:question})).json.decision,'redirect');
+ assert.equal(lesson.prov.calls.filter(c=>c.kind==='teacher').length,0);
+});
+
 test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{
  const r=rig();const o=await openOn(r,{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'teach'});assert.equal(o.status,200);
  const t1=await turnOn(r,o.json.sessionToken,1);assert.equal(t1.json.decision,'teach');
