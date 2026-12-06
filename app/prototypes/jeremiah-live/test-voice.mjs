@@ -1115,6 +1115,29 @@ test('surfaces: the expanded Ask route teaches from OG and NB, and other surface
  }
 });
 
+test('spoken Acts 2:38 variants retrieve New Birth and preserve the raw transcript',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const r=rig({corpus,teacher:input=>({
+  status:'answered',answer:'Peter calls people to repent and be baptized.',standardIds:[input.standards[0].id],
+ })});
+ await r.open();
+ for(const citation of ['Acts 238','Acts two thirty-eight','Acts chapter two verse thirty-eight','Act 2:38','Ax 2:38','Acts 2, 38']){
+  const heard='What does '+citation+' say?';
+  const t=await r.say(heard);
+  assert.equal(t.json.decision,'teach',heard);
+  assert.equal(t.json.heard,heard);
+  const call=r.prov.calls.filter(c=>c.kind==='teacher').at(-1);
+  const input=JSON.parse(call.body.input[0].content[0].text);
+  assert.equal(input.question,'What does Acts 2:38 say?');
+  assert.ok(input.standards.every(s=>s.id.startsWith('NB.')));
+ }
+ const before=r.prov.calls.filter(c=>c.kind==='teacher').length;
+ for(const question of ['What does Acts 238 say? Who won the World Series?','What does Acts 238:1 say?']){
+  assert.equal((await r.say(question)).json.decision,'redirect',question);
+ }
+ assert.equal(r.prov.calls.filter(c=>c.kind==='teacher').length,before);
+});
+
 test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{
  const r=rig();const o=await openOn(r,{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'teach'});assert.equal(o.status,200);
  const t1=await turnOn(r,o.json.sessionToken,1);assert.equal(t1.json.decision,'teach');
