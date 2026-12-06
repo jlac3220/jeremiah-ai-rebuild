@@ -129,17 +129,21 @@ export function createApprovedCorpus({studies,manifest}){
  };
  // -> standards (max `limit`) that support the text, or [] (not covered).
  function retrieve(text,{audience,limit=3,allowedIds}={}){
-  const allowed=audiences[audience];
-  if(!allowed||!allowed.length)return [];
+  const allowed=(audiences[audience]||[]).filter(id=>!allowedIds||allowedIds.has(id));
+  if(!allowed.length)return [];
   const clean=liveTranscriptNormalize(text);
+  // A full title is an exact published topic, even when its own title
+  // mentions a passage that is not separately included in its quotations.
+  const title=normalizeQuery(clean);
+  const exactTitle=title&&allowed.filter(id=>normalizeQuery(entries.get(id).title)===title);
+  if(exactTitle?.length)return exactTitle.slice(0,limit).map(id=>entries.get(id));
   const query=tokens(clean);const theme=inferQuestionTheme(clean),altTheme=theme?null:lordOneTheme(clean);
   if(!query.length&&!theme&&!altTheme)return [];
   // A question that names a passage or a book the standard does not use as
   // evidence is about something else.
   const refs=parseReferences(text),books=bookNamesIn(text);
   const fits=entry=>refs.every(r=>referenceSupported(r,entry.references))&&books.every(b=>entry.references.some(r=>r.book===b));
-  return allowed.filter(id=>!allowedIds||allowedIds.has(id))
-   .map(id=>({entry:entries.get(id),...scored(entries.get(id),query,theme,refs,altTheme)}))
+  return allowed.map(id=>({entry:entries.get(id),...scored(entries.get(id),query,theme,refs,altTheme)}))
    .filter(x=>x.score>=3&&x.specific.length>0&&fits(x.entry))
    .sort((a,b)=>b.score-a.score||a.entry.id.localeCompare(b.entry.id))
    .slice(0,limit).map(x=>x.entry);

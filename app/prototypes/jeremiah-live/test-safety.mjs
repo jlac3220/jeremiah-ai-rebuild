@@ -134,7 +134,12 @@ test('corpus: Ask has every pinned OG and NB adult standard, with no minor corpu
  const expected=CURRICULUM_STUDIES.filter(study=>['OG','NB'].includes(study.id)).flatMap(study=>study.standards.map(standard=>standard.id));
  assert.deepEqual(c.audiences.adult,expected);
  assert.deepEqual(c.audiences.minor,[]);
- for(const id of expected){assert.ok(c.get(id,'adult'),id);assert.equal(c.get(id,'minor'),undefined);}
+ for(const id of expected){
+  const standard=c.get(id,'adult');
+  assert.ok(standard,id);
+  assert.equal(c.get(id,'minor'),undefined);
+  assert.ok(c.retrieve(standard.title,{audience:'adult'}).some(e=>e.id===id),id);
+ }
  for(const id of ['OG','NB']){
   const broken={...LIVE_CORPUS_MANIFEST,studies:{...LIVE_CORPUS_MANIFEST.studies,[id]:{sourceSha256:'0'.repeat(64)}}};
   assert.throws(()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:broken}),CorpusManifestError,id);
