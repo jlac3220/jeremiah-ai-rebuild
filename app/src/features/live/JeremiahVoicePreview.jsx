@@ -18,7 +18,7 @@ export default function JeremiahVoicePreview(){
    <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">{ownerTest?'Owner private test':'Owner voice preview'}</span></div>
    <a className="jl-back" href="#askJeremiah">← Ask Jeremiah</a>
    <h1>Talk with Jeremiah</h1>
-   <p>A spoken conversation about Jeremiah’s approved teaching (Deuteronomy 6:4, KJV). Just talk: Jeremiah listens, answers, and you can interrupt him. You can also type. Adult owner trial; not graded; nothing is stored.</p>
+   <p>A spoken conversation about Jeremiah’s approved One God and New Birth standards (KJV). Just talk: Jeremiah listens, answers, and you can interrupt him. You can also type. Adult owner trial; not graded; nothing is stored.</p>
   </header>
   <main className="jl-body">
    <LiveConversation surface={ASK} onStatus={setStatus}/>

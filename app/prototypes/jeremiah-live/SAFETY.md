@@ -42,7 +42,7 @@ Each turn goes through one server-side pipeline, `safety/turnAuthorizer.mjs`. No
   Locale is **never** inferred from `Accept-Language`, the browser's language, IP-geolocation headers such as `x-vercel-ip-country`, the query string, the body or any other request data. Only a context minted by `trustedPreviewContext` counts: a look-alike object, a copy of a minted one, or a review record with no locale or another locale is rejected. A missing locale (`preview-locale-missing`), any other value (`preview-locale-not-approved`, including `us`, `en-US` and `GB`) or no context (`no-trusted-preview-context`) keeps the route at 503 before any provider call.
   - What "US" means here: the owner declares that this owner-only preview is used in the United States, where the 988/911 wording applies. It is a deployment declaration by the owner, not detection. Any other locale needs its own reviewed wording and a new owner approval.
 
-**Corpus.** `safety/liveCorpusManifest.mjs` publishes exactly `OG.1.1.18`, the Shema (the #91 first slice), for adults at a pinned `og.json` sha256. Nothing is published for minors.
+**Corpus.** `safety/liveCorpusManifest.mjs` pins all 60 OG and 66 NB adult standards to their reviewed source revisions. Ask can retrieve either study. Lessons and Practice each narrow the corpus to their active task. Nothing is published for minors.
 
 - A standard that is in the curriculum registry but not in the manifest is unpublished and cannot be retrieved.
 - Publishing is a reviewed manifest change.

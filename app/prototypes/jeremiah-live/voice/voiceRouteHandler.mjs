@@ -159,6 +159,9 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   if(e==='tts_voice_rejected'){voiceRejected=true;log({action:'voice',status:503,reason:e});return;}
   if(HALT.has(e)){if(!speechHalted)haltEpoch=Number.isSafeInteger(epoch)?epoch:null;speechHalted=e;log({action:'voice',status:503,reason:e});}
  }
+ // Ask's authorized standards are re-derived from the manifest on each turn.
+ // Keep the signed session header compact as the published catalog grows.
+ const sessionSurface=surface=>surface.kind==='ask'?{kind:'ask'}:surface;
  const progress=createSessionProgress({evalFn});
  // NDJSON writer. begin() is only ever called from the speech sink, after
  // the authorization was redeemed (voicePipeline.mjs).
@@ -222,7 +225,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     // Durable progression record for this session (Codex #99 finding 1).
     await progress.open(sessionId);
     const r=await build(context,sv.surface).open({sessionId,stream:w});
-    const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId,principal,state:{...r.state,surface:sv.surface}});
+    const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId,principal,state:{...r.state,surface:sessionSurface(sv.surface)}});
     await respond(res,w,r,token,{action},epoch);return;
    }
    if(action==='turn'){
@@ -261,7 +264,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     if(claim!=='claimed'){log({action,status:409,reason:claim==='unknown'?'session-unknown':'session-superseded'});sendJson(res,409,{ok:false,reason:claim==='unknown'?'session-unknown':'session-superseded'});return;}
     try{
      const r=await build(context,sv.surface).turn({sessionId:s.sessionId,state:s.state,turnId,audio,type,text,stream:w});
-     const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId:s.sessionId,principal,state:{...r.state,surface:sv.surface}});
+     const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId:s.sessionId,principal,state:{...r.state,surface:sessionSurface(sv.surface)}});
      await respond(res,w,r,token,{action,ms,typed:text!==null,surface:sv.surface.kind},epoch);
     }catch(e){
      // Undo the claim ONLY when nothing was decided (transcription failed

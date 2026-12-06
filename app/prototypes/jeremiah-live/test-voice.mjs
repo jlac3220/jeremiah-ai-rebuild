@@ -10,6 +10,9 @@ import fs from 'node:fs';
 import {openAIRequest} from '../../server/openaiService.mjs';
 import {LIMIT_SCRIPT} from '../../server/pilotSecurity.mjs';
 import {SCRIPTS,FIXED_TEXTS,SCRIPT_REVIEW} from './safety/scripts.mjs';
+import {CURRICULUM_STUDIES} from '../../src/core/classroom/content/curriculumContent.js';
+import {createApprovedCorpus} from './safety/approvedCorpus.mjs';
+import {LIVE_CORPUS_MANIFEST} from './safety/liveCorpusManifest.mjs';
 import {liveCorpus,SHEMA_ANSWER,TEST_REVIEW,TEST_ACCEPTANCE} from './safety/testSafetyDouble.mjs';
 import {VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST,ownerPrivateTestBlockers,voiceRouteAcceptance} from './voice/acceptance.mjs';
 import {createLiveSafety} from './safety/liveSafety.mjs';
@@ -135,13 +138,13 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
 import {randomUUID} from 'node:crypto';
 const ledgerOn=(r,opts={})=>createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,speechReserve:a=>DS.reserveSpeech(r.evalFn,a),...opts});
 const TTS=(input='Hear, O Israel.')=>({model:'tts-1',body:JSON.stringify({model:'tts-1',voice:TEST_VOICE,input}),speech:{voice:TEST_VOICE,nonce:randomUUID()}});
-function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,...p}={}){
+function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,corpus=liveCorpus(),...p}={}){
  const prov=provider(p);const r=sharedRedis||redis();const pilot=[];
  // `afterReserve(url)` runs as the LAST step of each attempt's reservation
  // (after the ledger's own final check), i.e. in the microtask window
  // between the reservation resolving and openAIRequest calling fetcher.
  const wrap=o=>afterReserve?{...o,reserve:async(...a)=>{await o.reserve(...a);afterReserve(o.service);}}:o;
- const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus:liveCorpus(),
+ const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus,
   request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,...(ownerTest!==undefined?{ownerTest}:{}),paidApproval,now});
  async function call({method='POST',action,headers={},body}={}){
   const res={statusCode:0,headers:{},writes:[],setHeader(k,v){this.headers[k]=v;},write(b){this.writes.push(b);return true;},end(b){if(b!==undefined)this.body=b;this.ended=true;}};
@@ -1077,6 +1080,41 @@ test('surfaces: Ask (explicit or omitted) is the existing Talk conversation; the
   assert.equal(sealedSurface(t.json.sessionToken).kind,'ask');
  }
 });
+test('surfaces: the expanded Ask route teaches from OG and NB, and other surfaces keep their own scope',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const questions=[
+  {text:'What does the Shema mean?',answer:'There is one God.',study:'OG'},
+  {text:'What does Acts 2:38 say?',answer:'Peter calls people to repent and be baptized.',study:'NB'},
+  {text:'Why does that matter?',answer:'Those are part of how Peter calls his listeners to respond.',study:'NB'},
+ ];
+ const r=rig({corpus,teacher:input=>({
+  status:'answered',answer:questions.find(q=>q.text===input.question).answer,standardIds:[input.standards[0].id],
+ })});
+ const o=await openOn(r,{kind:'ask'});
+ assert.equal(o.status,200);
+ assert.deepEqual(sealedSurface(o.json.sessionToken),{kind:'ask'});
+ let token=o.json.sessionToken;
+ for(const [i,q] of questions.entries()){
+  const t=await turnOn(r,token,i+1,{text:q.text});
+  assert.equal(t.json.decision,'teach',q.text);
+  const teacher=r.prov.calls.filter(c=>c.kind==='teacher').at(-1);
+  const ids=JSON.parse(teacher.body.input[0].content[0].text).standards.map(s=>s.id);
+  assert.ok(ids.length&&ids.every(id=>id.startsWith(q.study+'.')),ids.join());
+  token=t.json.sessionToken;
+ }
+ const followUp=r.prov.calls.filter(c=>c.kind==='teacher').at(-1);
+ const history=JSON.parse(followUp.body.input[0].content[0].text).history;
+ assert.equal(history.at(-1).text,questions[1].answer);
+ const out=await turnOn(r,token,questions.length+1,{text:'Who won the World Series?'});
+ assert.equal(out.json.decision,'redirect');
+ for(const surface of [{kind:'lesson',lessonId:'OG.1.LESSON.18'},{kind:'practice',passage:'Deuteronomy 6:4',mode:'study'}]){
+  const scoped=rig({corpus});const opening=await openOn(scoped,surface);
+  const t=await turnOn(scoped,opening.json.sessionToken,1,{text:questions[1].text});
+  assert.equal(t.json.decision,'redirect',surface.kind);
+  assert.equal(scoped.prov.calls.filter(c=>c.kind==='teacher').length,0);
+ }
+});
+
 test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{
  const r=rig();const o=await openOn(r,{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'teach'});assert.equal(o.status,200);
  const t1=await turnOn(r,o.json.sessionToken,1);assert.equal(t1.json.decision,'teach');

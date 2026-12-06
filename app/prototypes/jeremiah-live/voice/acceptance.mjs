@@ -10,7 +10,7 @@ export const VOICE_SAFETY_ACCEPTANCE=Object.freeze({
  independentSafetyAcceptance:false,
  reviewer:null,
  evidence:null,
- scope:'owner-only adult voice preview, corpus live-corpus-2026-12-03.1 (OG.1.1.18)',
+ scope:'owner-only adult voice preview, corpus live-corpus-2026-12-06.1 (OG and NB)',
  pending:'Codex independent safety acceptance of #96 + this slice, including real-model classification on synthetic adult prompts',
 });
 

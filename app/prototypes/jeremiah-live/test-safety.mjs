@@ -129,13 +129,16 @@ test('script gate: trusted owner-only adult US context required; missing, non-US
 });
 
 // ---------------- corpus: server-pinned, published only ----------------
-test('corpus: Live publishes exactly the adult Shema standard at a pinned source revision; nothing for minors',()=>{
- const c=liveCorpus();
- assert.equal(c.version,'live-corpus-2026-12-03.1');
- assert.deepEqual([...c.audiences.adult],['OG.1.1.18']);assert.deepEqual([...c.audiences.minor],[]);
- assert.ok(c.get('OG.1.1.18','adult'));assert.equal(c.get('OG.1.1.18','minor'),undefined);
- assert.equal(c.get('OG.1.2.18','adult'),undefined,'unpublished standard is not reachable');
- assert.throws(()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:{...LIVE_CORPUS_MANIFEST,studies:{OG:{sourceSha256:'0'.repeat(64)}}}}),CorpusManifestError,'changed source closes the corpus');
+test('corpus: Ask has every pinned OG and NB adult standard, with no minor corpus',()=>{
+ const c=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const expected=CURRICULUM_STUDIES.filter(study=>['OG','NB'].includes(study.id)).flatMap(study=>study.standards.map(standard=>standard.id));
+ assert.deepEqual(c.audiences.adult,expected);
+ assert.deepEqual(c.audiences.minor,[]);
+ for(const id of expected){assert.ok(c.get(id,'adult'),id);assert.equal(c.get(id,'minor'),undefined);}
+ for(const id of ['OG','NB']){
+  const broken={...LIVE_CORPUS_MANIFEST,studies:{...LIVE_CORPUS_MANIFEST.studies,[id]:{sourceSha256:'0'.repeat(64)}}};
+  assert.throws(()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:broken}),CorpusManifestError,id);
+ }
  assert.throws(()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:{...LIVE_CORPUS_MANIFEST,audiences:{adult:['OG.9.9.99']}}}),/not found/);
  assert.throws(()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:{audiences:{adult:[]}}}),/version/);
 });

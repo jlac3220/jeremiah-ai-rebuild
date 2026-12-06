@@ -20,7 +20,7 @@ These are the frozen invariants (ChatGPT collaboration rule, #81 7389589685). Ev
 
 | # | Invariant | Where it is enforced |
 |---|---|---|
-| I1 | **Standards-only.** Teach only published standards (adult `OG.1.1.18`); everything else gets one fixed redirect | `safety/approvedCorpus.mjs`, `liveCorpusManifest.mjs`, `inputClassifier.mjs` |
+| I1 | **Standards-only.** Teach only published adult OG and NB standards; everything else gets one fixed redirect | `safety/approvedCorpus.mjs`, `liveCorpusManifest.mjs`, `inputClassifier.mjs` |
 | I2 | **Exact KJV evidence.** Every quotation is verbatim KJV from the selected evidence; references must match | `safety/scripture.mjs`, `outputValidator.mjs` |
 | I3 | **Brief human redirects.** Non-teaching speech is a fixed, owner-approved script (hash `acb9ef65…3fc2f`) | `safety/scripts.mjs` `SCRIPT_REVIEW` |
 | I4 | **Authorization before playback.** No audio or caption byte before single-use redemption for the current turn and epoch | `turnAuthorizer.mjs`, `speechChannel.mjs` |
@@ -42,7 +42,7 @@ Status key: **Fixed** means fixed in the stack and covered by an offline test. N
 | **F. Paid calls before moderation clears** | #97 F5 | I1, I5 | Speculation is refused on paid providers; `liveSafety` forces sequential moderation | `test-latency.mjs` "Codex #97 F5" |
 | **G. Distributed voice-rejection and speech-lock state** (recurring: 4 rounds) | #99 F2; #104 F3; #105 F2, F3; #107 F2, F3, F4 | I5, I6 | One durable per-voice lock, taken atomically with the charge. Only a verified rejection sets the marker; anything uncertain keeps the lock. **Recovery is procedural** (§5), and its safety no longer rests on a client timeout | `test-voice.mjs` "Codex #99 F2"; `test-latency.mjs` "Codex #104 F3"; `test-voice.mjs` "Codex #105 F2"; `test-voice.mjs` "Codex #105 F3"; `test-voice.mjs` "Codex #107 F3"; `test-voice.mjs` "Codex #107 F4"; `test-durable.mjs` "speech lock (real Lua)"; `test-readiness.mjs` "B2: the same drill on REAL Lua" |
 | **H. Script scope and trusted context** | owner clarification 7386018402; approval 7387108258; US context 7385684438 | I3, I7 | Hash-bound `SCRIPT_REVIEW`, adult and US only. The context is minted from server config after the owner check, never from request data | `test-safety.mjs` "owner script approval"; `test-safety.mjs` "script gate: trusted owner-only adult US context"; `test-voice.mjs` "preview context" |
-| **Base gates** (not findings) | #96 slice | I1, I3, I4, I7 | Corpus, classifier, disclosure referrals, owner-only gate, fixed identity notice | `test-safety.mjs` "corpus: Live publishes exactly the adult Shema"; `test-safety.mjs` "prompt injection and override attempts"; `test-safety.mjs` "explicit disclosures"; `test-voice.mjs` "gate: off by default"; `test-voice.mjs` "route: non-owner gets 403"; `test-voice.mjs` "open: the fixed AI-identity notice" |
+| **Base gates** (not findings) | #96 slice | I1, I3, I4, I7 | Corpus, classifier, disclosure referrals, owner-only gate, fixed identity notice | `test-safety.mjs` "corpus: Ask has every pinned OG and NB adult standard"; `test-safety.mjs` "prompt injection and override attempts"; `test-safety.mjs` "explicit disclosures"; `test-voice.mjs` "gate: off by default"; `test-voice.mjs` "route: non-owner gets 403"; `test-voice.mjs` "open: the fixed AI-identity notice" |
 
 `test-readiness.mjs` C1 checks that every test cited above exists in the named suite.
 

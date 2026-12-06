@@ -54,7 +54,7 @@ The owner asked not to create or type pilot passwords (#81 7391641551). Vercel d
 hold Talk → MP4 recording (≤15 s) → POST /api/jeremiah/live-voice?action=turn   (Accept: application/x-ndjson)
   server: verify gate · owner · paid approval (unexpired) · signed session token · MP4 duration (from the container)
   whisper-1 transcript
-  → #96 turn authorizer, unchanged: classify → restrictive input moderation → pinned retrieval (OG.1.1.18, adult)
+  → #96 turn authorizer, unchanged: classify → restrictive input moderation → pinned retrieval (approved adult OG and NB standards)
      → teacher (selected evidence only, strict JSON) → deterministic validation → output moderation → single-use authorization
   → #96 speech channel redeems the authorization → sink:
        stream meta {decision, captions = the approved text, heard}
@@ -266,8 +266,8 @@ The owner reaffirmed (#91 7412509786) that Live Jeremiah belongs inside Lessons,
 
 | Surface | Context sent at `open` | Server rule | What is live today |
 |---|---|---|---|
-| Ask | `{kind:'ask'}` (also the default) | Whole published corpus (approved teaching standards) | OG.1.1.18, adult |
-| Lessons | `{kind:'lesson',lessonId,step}` | Only the lesson's standards that Live publishes. `step:'assessment'` (graded responses, exit exam) applies the authorizer's **assessment hold**: no teaching | `OG.1.LESSON.18` → OG.1.1.18 only. OG.1.2–5.18 are not published to Live, so Jeremiah redirects questions about them |
+| Ask | `{kind:'ask'}` (also the default) | Whole published corpus (approved teaching standards) | All adult OG and NB standards |
+| Lessons | `{kind:'lesson',lessonId,step}` | Only the lesson's standards that Live publishes. `step:'assessment'` (graded responses, exit exam) applies the authorizer's **assessment hold**: no teaching | `OG.1.LESSON.18` → OG.1.1.18 through OG.1.5.18 |
 | Practice | `{kind:'practice',passage,mode}` | Only a published passage's standards. `mode:'recall'` applies the **assessment hold** and protects the passage's KJV text (from the server, never the request), so Jeremiah never says it for the learner | `Deuteronomy 6:4` only. Every other passage is `surface-unavailable` |
 
 - **Refusal.** An unknown or unpublished lesson or passage, an unknown step or mode, or a malformed body gets `422 surface-unavailable` before anything is spent. A token whose surface is missing or no longer published gets `409 surface-unavailable`. The session is never widened to Ask or to unrestricted voice.

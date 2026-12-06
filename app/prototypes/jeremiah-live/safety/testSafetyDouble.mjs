@@ -17,7 +17,10 @@ export const testContext=()=>trustedPreviewContext({env:{JEREMIAH_LIVE_PREVIEW_L
 export const TEST_REVIEW=Object.freeze({reviewed:true,reviewedBy:'TEST-DOUBLE-NOT-A-REVIEW',audiences:['adult'],locale:'US',wordingSha256:scriptsWordingSha256()});
 export const TEST_ACCEPTANCE=Object.freeze({independentSafetyAcceptance:true,reviewer:'TEST-DOUBLE-NOT-AN-ACCEPTANCE'});
 export const SHEMA_ANSWER='There is one God. Deuteronomy 6:4 says, “Hear, O Israel: The LORD our God is one LORD.”';
-export const liveCorpus=()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+// Keep single-topic regressions on their original Shema fixture.
+export const liveCorpus=()=>createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:{
+ ...LIVE_CORPUS_MANIFEST,version:'live-corpus-2026-12-03.1',audiences:{adult:['OG.1.1.18'],minor:[]},
+}});
 export function testSafety({generate,moderate,calls=[],...rest}={}){
  return createLiveSafety({
   corpus:liveCorpus(),review:TEST_REVIEW,acceptance:TEST_ACCEPTANCE,context:testContext(),
