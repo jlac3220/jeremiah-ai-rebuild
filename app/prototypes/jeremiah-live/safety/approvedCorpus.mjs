@@ -30,6 +30,17 @@ const DISCOURSE=new Set(('important importance matter matters mattered wonder wo
  'ask asking asked again another example examples else really actually basically kind sort maybe think thought interesting interested '+
  'confused confusing clarify clear sense makes simple simply simpler briefly quick quickly little bit mind wanted great good cool awesome '+
  'wow well yeah yep umm like stuff connect connects connection relate relates related apply applies point practical personally').split(' '));
+// These complete clauses express confusion without naming a second topic.
+const CONVERSATION_ASIDES=new Set([
+ 'I don’t understand','I am confused','I’m confused','I’m trying to wrap my head around it',
+ 'When I read the Bible I get confused',
+].map(normalizeQuery));
+const JESUS_IDENTITY_QUESTION=/^(?:is jesus(?: christ)? (?:really )?god|is jesus(?: christ)? divine|was jesus(?: christ)? god)$/;
+const JESUS_IDENTITY_THEME={
+ name:'jesus-identity',
+ terms:['fullness of the godhead','complete deity','god manifest in the flesh','full revelation of god'],
+ boost:8,
+};
 // Transcriber misspellings of the corpus' own Hebrew words (#124 recognition
 // misses). Only these exact spellings are mapped, and "schema" only outside
 // technical talk ("database schema" stays unrelated).
@@ -137,7 +148,9 @@ export function createApprovedCorpus({studies,manifest}){
   const title=normalizeQuery(clean);
   const exactTitle=title&&allowed.filter(id=>normalizeQuery(entries.get(id).title)===title);
   if(exactTitle?.length)return exactTitle.slice(0,limit).map(id=>entries.get(id));
-  const query=tokens(clean);const theme=inferQuestionTheme(clean),altTheme=theme?null:lordOneTheme(clean);
+  const query=tokens(clean);
+  const theme=inferQuestionTheme(clean)||(JESUS_IDENTITY_QUESTION.test(title)?JESUS_IDENTITY_THEME:null);
+  const altTheme=theme?null:lordOneTheme(clean);
   if(!query.length&&!theme&&!altTheme)return [];
   // A question that names a passage or a book the standard does not use as
   // evidence is about something else.
@@ -153,7 +166,7 @@ export function createApprovedCorpus({studies,manifest}){
  // A clause with no subject of its own: every content word is GENERIC or
  // spoken DISCOURSE (#124). It cannot be a second topic, and after an
  // approved answer it can only refer back to that answer.
- const contextual=text=>tokens(text).every(t=>GENERIC.has(t)||DISCOURSE.has(t));
+ const contextual=text=>CONVERSATION_ASIDES.has(normalizeQuery(text))||tokens(text).every(t=>GENERIC.has(t)||DISCOURSE.has(t));
  return Object.freeze({
   version:manifest.version,audiences,retrieve,substantive,contextual,
   get:(id,audience)=>audiences[audience]?.includes(id)?entries.get(id):undefined,
