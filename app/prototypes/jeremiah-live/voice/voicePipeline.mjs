@@ -26,6 +26,10 @@ import {createSpeechChannel} from '../safety/speechChannel.mjs';
 import {createStageClock,stageDurations} from './stageClock.mjs';
 import {narrowCorpus,surfaceAssessment} from '../safety/surfaceContext.mjs';
 
+// Common transcription forms of the New Birth reference. Keep the original
+// transcript for captions and preserve the rest of the utterance for review.
+const SPOKEN_ACTS_238=/\b(?:acts?|ax)\s+(?:238|(?:chapter\s+)?(?:2|two)(?:\s*[:,.]\s*|\s+)(?:verse\s+)?(?:38|thirty[ -]eight))\b(?!\s*:\s*\d)/gi;
+
 const hash=async text=>{const {createHash}=await import('node:crypto');return createHash('sha256').update(text).digest('hex');};
 
 export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
@@ -124,7 +128,8 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
    const safety=instrumented(stages);
    const authorizer=safety.restoreSession(sessionId,state,{assessment});
    authorizer.beginTurn(turnId);
-   const decision=await authorizer.authorizeTurn({turnId,transcript,final:true});
+   const question=typeof text!=='string'&&typeof transcript==='string'?transcript.replace(SPOKEN_ACTS_238,'Acts 2:38'):transcript;
+   const decision=await authorizer.authorizeTurn({turnId,transcript:question,final:true});
    stages.mark('authorized');
    // A disclosure is never echoed back or kept (#70 7382680483).
    const heard=decision.decision==='safety'||decision.decision==='safety-continue'?null:transcript;
