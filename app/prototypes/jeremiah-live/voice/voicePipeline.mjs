@@ -34,10 +34,11 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
  // assessment hold. The surface was resolved and validated by the route.
  const corpus=surface&&fullCorpus?narrowCorpus(fullCorpus,surface.standardIds):fullCorpus;
  const assessment=surfaceAssessment(surface);
+ const config={modelScopeReview:surface?.kind==='ask'};
  // Fixed scripts never change, so their audio is cached per warm instance
  // (the caller owns the Map): a redirect, referral or identity line plays
  // with no TTS wait. Only FIXED script text is ever cached.
- const probe=createLiveSafety({corpus,generate,moderate,review,acceptance,context});
+ const probe=createLiveSafety({corpus,generate,moderate,review,acceptance,context,config});
  const blockers=[...probe.blockers];
  if(typeof transcribe!=='function')blockers.push('no-transcriber');
  if(typeof speak!=='function')blockers.push('no-speaker');
@@ -45,7 +46,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
  // Per-request safety with instrumented model calls. A fresh layer per
  // request keeps concurrent requests' timings apart.
  function instrumented(stages){
-  return createLiveSafety({corpus,review,acceptance,context,
+  return createLiveSafety({corpus,review,acceptance,context,config,
    moderate:async args=>{try{return await moderate(args);}finally{stages.mark(args.stage==='output'?'outputModerationEnd':'inputModerationEnd');}},
    generate:async args=>{stages.mark('retrievalEnd');try{return await generate(args);}finally{stages.mark('teacherEnd');}},
   });

@@ -139,7 +139,7 @@ export function createApprovedCorpus({studies,manifest}){
   return {score,specific};
  };
  // -> standards (max `limit`) that support the text, or [] (not covered).
- function retrieve(text,{audience,limit=3,allowedIds}={}){
+ function retrieve(text,{audience,limit=3,allowedIds,candidates=false}={}){
   const allowed=(audiences[audience]||[]).filter(id=>!allowedIds||allowedIds.has(id));
   if(!allowed.length)return [];
   const clean=liveTranscriptNormalize(text);
@@ -157,7 +157,7 @@ export function createApprovedCorpus({studies,manifest}){
   const refs=parseReferences(text),books=bookNamesIn(text);
   const fits=entry=>refs.every(r=>referenceSupported(r,entry.references))&&books.every(b=>entry.references.some(r=>r.book===b));
   return allowed.map(id=>({entry:entries.get(id),...scored(entries.get(id),query,theme,refs,altTheme)}))
-   .filter(x=>x.score>=3&&x.specific.length>0&&fits(x.entry))
+   .filter(x=>x.score>=3&&(candidates||x.specific.length>0)&&fits(x.entry))
    .sort((a,b)=>b.score-a.score||a.entry.id.localeCompare(b.entry.id))
    .slice(0,limit).map(x=>x.entry);
  }

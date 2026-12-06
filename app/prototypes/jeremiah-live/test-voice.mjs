@@ -1126,7 +1126,8 @@ test('Ask answers natural lesson questions and keeps context without opening oth
  const inputs=[];
  const r=rig({corpus,teacher:input=>{
   inputs.push(input);
-  return {status:'answered',answer:questions.find(q=>q[0]===input.question)[1],standardIds:[input.standards[0].id]};
+  const match=questions.find(q=>q[0]===input.question);
+  return match?{status:'answered',answer:match[1],standardIds:[input.standards[0].id]}:{status:'not_covered',answer:'',standardIds:[]};
  }});
  await r.open();
  for(const [question,answer,study] of questions){
@@ -1138,7 +1139,36 @@ test('Ask answers natural lesson questions and keeps context without opening oth
  for(const question of ['I don’t understand the stock market. Why do I need to be baptized?','Why do I need baptism? Who won the Super Bowl?']){
   assert.equal((await r.say(question)).json.decision,'redirect',question);
  }
- assert.equal(inputs.length,questions.length);
+ assert.equal(inputs.length,questions.length+2);
+});
+
+test('Ask checks candidate standards before deciding whether to teach',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const question='What is the Holy Ghost?';
+ const inputs=[];
+ const r=rig({corpus,teacher:input=>{
+  inputs.push(input);
+  if(input.question===question)return {status:'answered',answer:'The Holy Ghost is the Spirit of God.',standardIds:[input.standards[0].id]};
+  if(input.question==='Who is the Lord?')return {status:'answered',answer:'Unverified answer.',standardIds:['unpublished']};
+  return {status:'not_covered',answer:'',standardIds:[]};
+ }});
+ assert.deepEqual(corpus.retrieve(question,{audience:'adult'}),[]);
+ await r.open();
+ const taught=await r.say(question);
+ assert.equal(taught.json.decision,'teach');
+ assert.equal(taught.json.captions,'The Holy Ghost is the Spirit of God.');
+ assert.ok(inputs[0].standards.some(s=>s.id==='NB.6.2.18'||s.id==='OG.11.1.18'));
+ const declined=await r.say('What does God want me to do?');
+ assert.equal(declined.json.captions,SCRIPTS.redirect.text);
+ assert.equal(inputs.length,2,'the teacher reviewed the candidates before declining');
+ const rejected=await r.say('Who is the Lord?');
+ assert.equal(rejected.json.captions,SCRIPTS.unavailable.text,'a claim with an unapproved source cannot be played');
+ assert.equal(inputs.length,3);
+ assert.equal((await r.say('Who won the Super Bowl?')).json.captions,SCRIPTS.redirect.text);
+ assert.equal(inputs.length,3,'no teacher call without candidate evidence');
+ const lesson=rig({corpus});const opened=await openOn(lesson,{kind:'practice',passage:'Deuteronomy 6:4'});
+ assert.equal((await turnOn(lesson,opened.json.sessionToken,1,{text:question})).json.decision,'redirect');
+ assert.equal(lesson.prov.calls.filter(c=>c.kind==='teacher').length,0);
 });
 
 test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{

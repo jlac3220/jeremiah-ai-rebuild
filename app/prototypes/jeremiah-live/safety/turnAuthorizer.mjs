@@ -209,7 +209,9 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    &&ownClauses.every(cl=>contextual(cl)||DEPENDENT.test(cl));
   const lookup=(DEPENDENT.test(text)||refersBack)&&lastTeach?lastTeach.question+' '+text:text;
   const clauses=lookup.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
-  const selected=corpus.retrieve(lookup,{audience:aud});
+  const reviewScope=cfg.modelScopeReview===true&&aud==='adult';
+  const direct=corpus.retrieve(lookup,{audience:aud});
+  const selected=reviewScope&&!direct.length?corpus.retrieve(lookup,{audience:aud,candidates:true}):direct;
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   const historySnapshot=history.slice();
   const startTeacher=()=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud}),cfg.teacherTimeoutMs,setTimer,clearTimer);};
@@ -228,7 +230,8 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   }
   trace.push({step:'retrieval',kind:'deterministic',result:selected.length?'standards:'+selected.map(s=>s.id).join(','):'none',corpus:corpus.version,audience:aud});
   if(!selected.length)return redirect(turnId,trace);
-  if(uncovered.length){trace.push({step:'mixed-topic',kind:'deterministic',result:'uncovered-clause'});return redirect(turnId,trace);}
+  if(uncovered.length&&!reviewScope){trace.push({step:'mixed-topic',kind:'deterministic',result:'uncovered-clause'});return redirect(turnId,trace);}
+  if(reviewScope&&(!direct.length||uncovered.length))trace.push({step:'coverage',kind:'deterministic',result:'teacher-review'});
   if(typeof generate!=='function'){trace.push({step:'teacher',kind:'model',result:'not-configured'});return deny(turnId,trace);}
   let result;
   try{
