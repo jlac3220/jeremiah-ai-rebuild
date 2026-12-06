@@ -282,6 +282,29 @@ test('preview context: missing or non-US server locale refuses before any call; 
 });
 
 // ---------------- controlled speech path ----------------
+test('refusal logs distinguish answer validation and teacher errors without storing conversation content',async()=>{
+ const info=console.info;
+ const entries=[];
+ console.info=msg=>{try{const e=JSON.parse(msg);if(e.event==='live_voice')entries.push(e);}catch{/* unrelated log */}};
+ try{
+  const question='What does the Shema say?';
+  const answer='A unique unapproved response.';
+  const invalid=rig({teacher:()=>({status:'answered',answer,standardIds:['unpublished']})});
+  await invalid.open();
+  assert.equal((await invalid.say(question)).json.decision,'deny');
+  const failed=rig({teacher:()=>{throw new Error('Private upstream detail');}});
+  await failed.open();
+  assert.equal((await failed.say(question)).json.decision,'deny');
+  const declines=rig({teacher:()=>({status:'not_covered',answer:'',standardIds:[]})});
+  await declines.open();
+  assert.equal((await declines.say(question)).json.decision,'redirect');
+  assert.deepEqual(entries.filter(e=>e.action==='turn').map(e=>e.refusalReason),[
+   'answer-source-not-selected','teacher-error','teacher-not-covered',
+  ]);
+  const encoded=JSON.stringify(entries);
+  for(const text of [question,answer,'Private upstream detail','unpublished'])assert.ok(!encoded.includes(text));
+ }finally{console.info=info;}
+});
 test('open: the fixed AI-identity notice is the first thing spoken, in the server-configured voice (bounded profile: Onyx on tts-1, no instructions)',async()=>{
  const r=rig();const o=await r.open();
  assert.equal(o.status,200);assert.equal(o.json.decision,'identity-notice');

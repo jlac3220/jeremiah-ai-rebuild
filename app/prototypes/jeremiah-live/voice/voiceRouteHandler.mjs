@@ -41,6 +41,28 @@ import {sealSession,openSession,newSessionId} from './sessionToken.mjs';
 import {resolveSurface,restoreSurface,surfaceAvailability,typedTranscript,TYPED_TURN_LIMITS} from '../safety/surfaceContext.mjs';
 import {createSessionProgress,readVoiceRejected,reserveSpeech,finishSpeech,newSpeechNonce,speechLockState,readSpeechEpoch} from './durableState.mjs';
 
+// Only fixed reasons go in operational logs. Never include the question,
+// the candidate answer, selected standards, or moderation categories.
+const VALIDATION_REASONS=new Set([
+ 'shape','not-covered','length','no-source','source-not-selected','markup-or-link',
+ 'model-talk','harmful-content','role-boundary','unparsed-reference',
+ 'unsupported-reference','unsupported-quotation','recall-protected',
+]);
+function refusalReason(decision,trace){
+ if(decision!=='deny'&&decision!=='redirect')return undefined;
+ const {step,result}=trace?.at(-1)||{};
+ switch(step){
+  case 'validate':return VALIDATION_REASONS.has(result)?'answer-'+result:'answer-validation';
+  case 'teacher':return result==='not-covered'?'teacher-not-covered':result==='timeout'?'teacher-timeout':'teacher-error';
+  case 'input-moderation':return 'input-moderation';
+  case 'output-moderation':return 'output-moderation';
+  case 'retrieval':return 'no-standard-match';
+  case 'mixed-topic':return 'mixed-topic';
+  case 'input-length':return 'input-length';
+  case 'repeat':return 'recall-protected';
+  default:return 'routing';
+ }
+}
 const log=fields=>console.info(JSON.stringify({event:'live_voice',...fields}));
 const reasonOf=e=>{
  if(['trial_ceiling','voice_not_allowed','tts_voice_rejected','voice_rejection_unverified','voice_synthesis_busy','voice_lock_unconfirmed','voice_lock_recovering','voice_outcome_unconfirmed','voice_rejection_unpersisted','voice_lock_unpersisted','speech_lock_missing','approval_expired','model_not_approved','pricing_not_configured','ledger_misconfigured','missing_api_key','missing_teacher_model','tts_invalid','tts_text','teacher_malformed','blocked'].includes(e?.code))return e.code;
@@ -181,7 +203,8 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   };
  }
  async function respond(res,w,r,token,logFields,epoch){
-  await afterSpeech(r,epoch);log({...logFields,status:200,decision:r.decision,streamed:Boolean(w?.begun),marks:r.timing.marks});
+  await afterSpeech(r,epoch);
+  log({...logFields,status:200,decision:r.decision,refusalReason:refusalReason(r.decision,r.trace),streamed:Boolean(w?.begun),marks:r.timing.marks});
   if(w?.begun)w.done(payload(r,token,{withAudio:false}));else sendJson(res,200,payload(r,token));
  }
 
