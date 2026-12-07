@@ -138,7 +138,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
    if(speechHalted)throw Object.assign(new Error(speechHalted),{status:503,code:speechHalted});
   };
   const reserve=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now,preSend:voiceGate,speechReserve:args=>reserveSpeech(evalFn,args)});
-  const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher};
+  const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher,conversationalAsk:surface?.kind==='ask'};
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   // Independent acceptance, or the owner's private-test authorization
   // (acceptance.mjs), re-checked for expiry on every request.

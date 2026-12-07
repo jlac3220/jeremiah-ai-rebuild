@@ -123,7 +123,7 @@ function provider({transcript='What does the Shema say?',teacher,teacherResponse
    if(teacherResponse)return ok(teacherResponse(b,input));
    const out=teacher?teacher(input):{status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]};
    return ok({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}]});}
-  if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model,instructions:'instructions' in b});
+  if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model,speed:b.speed,instructions:'instructions' in b});
    if(ttsFail)return {ok:false,status:500,headers:new Headers(),json:async()=>({})};
    const tf=typeof ttsFailure==='function'?ttsFailure():ttsFailure;
    if(tf)return {ok:false,status:tf.status,headers:new Headers(),json:async()=>{if(tf.body===undefined)throw new SyntaxError('not json');return tf.body;}};
@@ -349,7 +349,7 @@ test('teaching turn: transcribe → moderate → teacher (selected evidence only
  assert.equal(audioText(t),SHEMA_ANSWER);assert.deepEqual(t.json.sources,['OG.1.1.18']);
  assert.deepEqual(r.prov.calls.map(c=>c.kind),['transcribe','moderation','teacher','moderation','tts']);
  const teacher=r.prov.calls[2].body;
- assert.equal(teacher.store,false);assert.equal(teacher.instructions,TEACHER_INSTRUCTIONS);assert.equal(teacher.text.format.strict,true);
+ assert.equal(teacher.store,false);assert.ok(teacher.instructions.startsWith(TEACHER_INSTRUCTIONS));assert.equal(teacher.text.format.strict,true);
  const input=JSON.parse(teacher.input[0].content[0].text);
  assert.deepEqual(input.standards.map(s=>s.id),['OG.1.1.18'],'teacher sees only the server-selected standard');
  assert.equal(r.prov.calls[4].input,SHEMA_ANSWER);
@@ -1250,6 +1250,36 @@ test('Ask supplies the previous lesson evidence for natural rephrasing and expla
  }
  assert.equal((await r.say('Who won the Super Bowl?')).json.captions,SCRIPTS.redirect.text);
  assert.equal(inputs.length,4);
+});
+
+test('Ask uses brisker authorized teaching audio and low reasoning only for ordinary Luna turns',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const lessonReview='Can you explain what it means to be born again?';
+ const ordinary='How can I be born again?';
+ const answer='Peter calls people to repent and be baptized in Jesus’ name, and speaks of receiving the Holy Ghost.';
+ const model='gpt-6-luna';
+ const pricing={...PRICING,[model]:PRICING['teacher-model']};
+ const r=rig({corpus,
+  env:{...ENV,JEREMIAH_OPENAI_MODEL_FAST:model,PILOT_MODEL_PRICING_JSON:JSON.stringify(pricing)},
+  paidApproval:{...TEST_PAID_APPROVAL,models:{...TEST_PAID_APPROVAL.models,teacher:model},pricing},
+  moderation:text=>text===lessonReview?MOD({'self-harm':0.051}):MOD(),
+  teacher:input=>input.question===ordinary||input.question===lessonReview
+   ?{status:input.question===lessonReview?'lesson_only':'answered',answer,standardIds:[input.standards[0].id]}
+   :{status:'not_covered',answer:'',standardIds:[]},
+ });
+ assert.equal((await r.open()).json.decision,'identity-notice');
+ assert.equal((await r.say(ordinary)).json.decision,'teach');
+ assert.equal((await r.say(lessonReview)).json.decision,'teach');
+ assert.equal((await r.say('Who won the Super Bowl?')).json.decision,'redirect');
+ const [normal,review]=r.prov.calls.filter(c=>c.kind==='teacher').map(c=>c.body);
+ assert.deepEqual(normal.reasoning,{effort:'low'});
+ assert.match(normal.instructions,/Give a definite answer/);
+ assert.equal(normal.max_output_tokens,VOICE_BOUNDS.teacherMaxOutputTokens);
+ assert.equal(review.reasoning,undefined);
+ assert.match(review.instructions,/Return lesson_only/);
+ assert.deepEqual(r.prov.calls.filter(c=>c.kind==='tts').map(c=>[c.speed,c.instructions]),[
+  [0.93,false],[1.06,false],[1.06,false],[0.93,false],
+ ]);
 });
 
 test('a weak safety score can be reviewed in lesson context before Ask speaks',async()=>{

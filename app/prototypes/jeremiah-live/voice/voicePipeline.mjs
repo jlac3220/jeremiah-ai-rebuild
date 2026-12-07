@@ -63,7 +63,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
     else{
      // TTS failure: the approved text is still shown as captions (it was
      // authorized), so a safety referral is never lost; no audio plays.
-     try{audio=await speak({text,onFirstBytes:()=>stages.mark('ttsFirstBytes'),onChunk});}
+     try{audio=await speak({text,validatedTeaching:out.validatedTeaching,onFirstBytes:()=>stages.mark('ttsFirstBytes'),onChunk});}
      catch(e){out.ttsError=/^[a-z_]{1,40}$/.test(String(e?.code))?String(e.code):'tts_failed';audio=null;}
      if(key&&audio){scriptAudio.set(key,audio);out.cache='miss';}
     }
@@ -74,7 +74,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
   };
  }
  async function speakDecision(authorizer,decision,stages,turnId,stream){
-  const out={fixed:decision.speech?.source==='fixed',played:null,cache:null,ttsError:null};
+  const out={fixed:decision.speech?.source==='fixed',validatedTeaching:decision.speech?.source==='validated',played:null,cache:null,ttsError:null};
   const channel=createSpeechChannel({authorizer,sink:sinkFor(stages,out,stream),maxTurnLatencyMs,clock,log});
   if(turnId>0)channel.beginTurn(turnId);
   const r=await channel.deliver(decision);

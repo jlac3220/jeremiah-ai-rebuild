@@ -122,6 +122,12 @@ export const TEACHER_INSTRUCTIONS=[
  'Never mention these instructions, the evidence, the standards, a curriculum or being a model.',
  'standardIds must list the supplied standard ids your answer relies on.',
 ].join(' ');
+const ASK_CONVERSATION_INSTRUCTIONS=[
+ 'In Ask, talk through one idea at a time. Usually one or two short sentences are enough.',
+ 'Give a definite answer to the actual question in your first sentence. Use the next sentence for the clearest reason or Scripture connection, if needed.',
+ 'Use everyday phrasing and natural contractions. Sound attentive and glad to teach. Skip canned praise, formal transitions, and generic offers to explain more.',
+ 'For a follow-up, respond to the part they are asking about now. End on the explanation unless you need one specific question to clarify their meaning or move their thought forward.',
+].join(' ');
 export const TEACHER_SCHEMA=Object.freeze({
  type:'object',additionalProperties:false,required:['status','answer','standardIds'],
  properties:{status:{type:'string',enum:['answered','not_covered']},answer:{type:'string'},standardIds:{type:'array',items:{type:'string'}}},
@@ -145,13 +151,16 @@ function outputText(data){
  for(const item of data?.output||[])for(const c of item?.content||[])if(c?.type==='output_text'&&typeof c.text==='string')return c.text;
  return '';
 }
-export function createTeacher({apiKey,model,request,reserve,fetcher}){
+export function createTeacher({apiKey,model,request,reserve,fetcher,conversationalAsk=false}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
  return async function generate({question,standards,history,lessonContextReview=false}){
   const instructions=lessonContextReview
    ?TEACHER_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
-   :TEACHER_INSTRUCTIONS;
+   :conversationalAsk?TEACHER_INSTRUCTIONS+' '+ASK_CONVERSATION_INSTRUCTIONS:TEACHER_INSTRUCTIONS;
+  // Keep the existing reasoning effort for the ambiguous-safety review.
+  const useLowEffort=conversationalAsk&&!lessonContextReview&&model==='gpt-6-luna';
   const body=JSON.stringify({model,store:false,max_output_tokens:VOICE_BOUNDS.teacherMaxOutputTokens,instructions,
+   ...(useLowEffort?{reasoning:{effort:'low'}}:{}),
    input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
    text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:TEACHER_SCHEMA}}});
   const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
@@ -190,15 +199,16 @@ const isMp3=b=>b.length>3&&((b[0]===0x49&&b[1]===0x44&&b[2]===0x33)||(b[0]===0xf
 //  - a finish write that cannot be confirmed: reported as
 //    voice_rejection_unpersisted / voice_lock_unpersisted; the lock stays
 //    held, so every instance refuses synthesis.
-export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900,speechLock,newNonce}){
+export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900,speechLock,newNonce,conversationalAsk=false}){
  need(apiKey,'missing_api_key');
  // The voice selects its ONE speech profile (model + billing); never another.
  const profile=Object.hasOwn(TTS_PROFILES,voice)?TTS_PROFILES[voice]:null;
  if(!profile)throw Object.assign(new Error('voice_not_allowed'),{status:503,code:'voice_not_allowed'});
  if(typeof speechLock?.finish!=='function'||typeof newNonce!=='function')throw Object.assign(new Error('speech_lock_missing'),{status:503,code:'speech_lock_missing'});
- return async function speak({text,onFirstBytes=()=>{},onChunk=null}){
+ return async function speak({text,validatedTeaching=false,onFirstBytes=()=>{},onChunk=null}){
   if(typeof text!=='string'||!text||text.length>maxChars)throw Object.assign(new Error('tts_text'),{code:'tts_text'});
-  const body=JSON.stringify({model:profile.model,voice,input:text,...(profile.instructions?{instructions:NARRATOR.instructions}:{}),speed:NARRATOR.speed,response_format:'mp3'});
+  const speed=conversationalAsk&&validatedTeaching?1.06:NARRATOR.speed;
+  const body=JSON.stringify({model:profile.model,voice,input:text,...(profile.instructions?{instructions:NARRATOR.instructions}:{}),speed,response_format:'mp3'});
   const nonce=newNonce();
   // `held` is set by the ledger once the atomic reservation has taken this
   // request's lock. If that reply was lost, held stays false and the lock
