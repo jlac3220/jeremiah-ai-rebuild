@@ -75,7 +75,7 @@ Status key: **Fixed** means fixed in the stack and covered by an offline test. N
 | `gpt-4o-mini-tts` pricing: text input per 1M tokens, audio output per 1M tokens, and audio tokens per second (pricing page) | reserved as one `maxAuthoredClipUsd` per clip | `pricing['gpt-4o-mini-tts'].maxAuthoredClipUsd` |
 | `whisper-1` price per minute, and that it bills per audio duration | `transcriptionUsdPerMinute` × 16 s worst case | `pricing['whisper-1']` |
 | `omni-moderation-latest` is free of charge | moderation reserves 0 but still counts an attempt | `pricingEvidence` |
-| The teacher model (`JEREMIAH_OPENAI_MODEL_FAST`, the owner's existing value) input and output per 1M tokens, and that it honours `max_output_tokens` | bytes + 2048 input tokens + 300 output tokens | `models.teacher`, `pricing[teacher]` |
+| The teacher model (`JEREMIAH_OPENAI_MODEL_FAST`, the owner's existing value) input and output per 1M tokens, and that it honours `max_output_tokens` | bytes + 2048 input tokens + 700 output tokens | `models.teacher`, `pricing[teacher]` |
 | Shutdown dates: `gpt-4o-mini-tts` (code: 2027-01-06, ChatGPT-cited) and `whisper-1` (deprecations page) | only the TTS date is enforced | `server/modelRetirement.mjs` |
 | Error shape on `/v1/audio/speech`: `error.param` and `error.code` for voice/model rejection versus unrelated parameters | `classifySpeechFailure` allow-lists | `durableState.mjs` |
 

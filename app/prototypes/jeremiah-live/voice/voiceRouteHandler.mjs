@@ -53,7 +53,7 @@ function refusalReason(decision,trace){
  const {step,result}=trace?.at(-1)||{};
  switch(step){
   case 'validate':return VALIDATION_REASONS.has(result)?'answer-'+result:'answer-validation';
-  case 'teacher':return result==='not-covered'?'teacher-not-covered':result==='timeout'?'teacher-timeout':'teacher-error';
+  case 'teacher':return ['not-covered','timeout','output-limit','incomplete','malformed'].includes(result)?'teacher-'+result:'teacher-error';
   case 'input-moderation':return 'input-moderation';
   case 'output-moderation':return 'output-moderation';
   case 'retrieval':return 'no-standard-match';

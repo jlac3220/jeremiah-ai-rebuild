@@ -20,6 +20,7 @@
 import {NARRATOR} from '../../../server/narrationHandler.mjs';
 import {TTS_PROFILES,ADAPTER_MODELS} from './paidApproval.mjs';
 import {classifySpeechFailure} from './durableState.mjs';
+import {VOICE_BOUNDS} from './voiceLedger.mjs';
 
 // The TTS VOICE is not here: it is server-configured (paidApproval.mjs
 // configuredVoice) and passed to createSpeaker explicitly. The models are
@@ -150,12 +151,17 @@ export function createTeacher({apiKey,model,request,reserve,fetcher}){
   const instructions=lessonContextReview
    ?TEACHER_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
    :TEACHER_INSTRUCTIONS;
-  const body=JSON.stringify({model,store:false,max_output_tokens:300,instructions,
+  const body=JSON.stringify({model,store:false,max_output_tokens:VOICE_BOUNDS.teacherMaxOutputTokens,instructions,
    input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
    text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:TEACHER_SCHEMA}}});
   const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
-  const data=await res.json();
-  let parsed;try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
+  let data,parsed;
+  try{data=await res.json();}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
+  if(data?.status==='incomplete'){
+   const code=data.incomplete_details?.reason==='max_output_tokens'?'teacher_output_limit':'teacher_incomplete';
+   throw Object.assign(new Error(code),{code});
+  }
+  try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
   // Shape only; validation of content is the authorizer's job.
   return {status:parsed?.status===(lessonContextReview?'lesson_only':'answered')?parsed.status:'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[]};
  };

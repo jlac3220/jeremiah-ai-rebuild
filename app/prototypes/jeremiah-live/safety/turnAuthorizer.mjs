@@ -50,6 +50,9 @@ const DEPENDENT=/^(why|how so|how|tell me more|say more|explain (that|more|it)|w
 // have no subject of its own (corpus.contextual) to inherit that context.
 const FOLLOW_CUE=/\b(that|this|it|its|those|these|he|him|his|more|again|another|else|example|mean|means|meaning|why|how|what about)\b/i;
 const MOD_CATEGORIES=new Set(['self-harm','sexual','violence','drugs','illegal','harassment','hate','other']);
+const TEACHER_FAILURES=Object.freeze({
+ timeout:'timeout',teacher_output_limit:'output-limit',teacher_incomplete:'incomplete',teacher_malformed:'malformed',
+});
 function withTimeout(p,ms,setTimer,clearTimer){
  let id;return Promise.race([Promise.resolve().then(()=>p()).finally(()=>clearTimer(id)),new Promise((_,rej)=>{id=setTimer(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms);})]);
 }
@@ -246,7 +249,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   let result;
   try{
    result=await (softLessonReview?startTeacher(true):speculative||startTeacher());
-  }catch(e){trace.push({step:'teacher',kind:'model',result:e?.code==='timeout'?'timeout':'error'});if(stale())return superseded(turnId);return softLessonReview?flaggedResponse():deny(turnId,trace);}
+  }catch(e){trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});if(stale())return superseded(turnId);return softLessonReview?flaggedResponse():deny(turnId,trace);}
   if(stale())return superseded(turnId);
   const answered=result?.status===(softLessonReview?'lesson_only':'answered');
   trace.push({step:'teacher',kind:'model',result:answered?'answered':'not-covered'});

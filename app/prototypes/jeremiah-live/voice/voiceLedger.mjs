@@ -22,7 +22,9 @@ export const VOICE_LEDGER=Object.freeze({
 // Per-turn worst case bounds used for reservations.
 export const VOICE_BOUNDS=Object.freeze({
  maxRecordingMs:15_000, maxVerifiedRecordingMs:16_000,
- teacherMaxOutputTokens:300,
+ // Match typed Ask's provider budget. This includes any reasoning tokens;
+ // the approved spoken answer length is enforced separately.
+ teacherMaxOutputTokens:700,
  ttsMaxChars:900,
 });
 const fail=(status,code)=>Object.assign(new Error(code),{status,code});

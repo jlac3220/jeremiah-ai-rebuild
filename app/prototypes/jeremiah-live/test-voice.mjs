@@ -109,7 +109,7 @@ import {MODERATION_THRESHOLDS} from './voice/voiceAdapters.mjs';
 const MOD=(scores={},flags={},flagged=false)=>({flagged,categories:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,flags[k]===true])),category_scores:Object.fromEntries(Object.keys(MODERATION_THRESHOLDS).map(k=>[k,scores[k]??0]))});
 // ---- mock OpenAI ----
 const MP3=Buffer.concat([Buffer.from('ID3'),Buffer.alloc(400,7)]);
-function provider({transcript='What does the Shema say?',teacher,moderation,ttsFail=false,ttsReject=false,ttsFailure=null,ttsChunks=1,onCall,transcribeFail=false}={}){
+function provider({transcript='What does the Shema say?',teacher,teacherResponse,moderation,ttsFail=false,ttsReject=false,ttsFailure=null,ttsChunks=1,onCall,transcribeFail=false}={}){
  const calls=[];const state={transcript,transcribeFail};
  const ok=(body,extra={})=>({ok:true,status:200,headers:new Headers(extra.headers||{}),json:async()=>body,...extra});
  const fetcher=async(url,opts)=>{
@@ -120,6 +120,7 @@ function provider({transcript='What does the Shema say?',teacher,moderation,ttsF
    const r=moderation?moderation(b.input):MOD();return ok({results:[r]});}
   if(u.endsWith('/responses')){const b=JSON.parse(opts.body);calls.push({kind:'teacher',body:b});
    const input=JSON.parse(b.input[0].content[0].text);
+   if(teacherResponse)return ok(teacherResponse(b,input));
    const out=teacher?teacher(input):{status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]};
    return ok({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}]});}
   if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model,instructions:'instructions' in b});
@@ -282,6 +283,32 @@ test('preview context: missing or non-US server locale refuses before any call; 
 });
 
 // ---------------- controlled speech path ----------------
+test('teacher response headroom is reserved and incomplete answers cannot be spoken',async()=>{
+ const wrap=out=>({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}]});
+ const first=rig({teacherResponse:(body,input)=>{
+  const out={status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]};
+  return body.max_output_tokens>=700?{status:'completed',...wrap(out)}:{status:'incomplete',incomplete_details:{reason:'max_output_tokens'},output:[]};
+ }});
+ await first.open();
+ const result=await first.say('What does the Shema say?');
+ assert.equal(result.json.decision,'teach');
+ assert.equal(audioText(result),SHEMA_ANSWER);
+ const body=JSON.stringify(first.prov.calls.find(c=>c.kind==='teacher').body);
+ assert.equal(JSON.parse(body).max_output_tokens,VOICE_BOUNDS.teacherMaxOutputTokens);
+ const prices=PRICING['teacher-model'];
+ assert.equal(stageReservation('teacher',{model:'teacher-model',body,pricing:PRICING}),
+  Math.ceil((Buffer.byteLength(body,'utf8')+2048)*prices.inputUsdPerMillion+700*prices.outputUsdPerMillion));
+
+ const truncated=rig({teacherResponse:(_body,input)=>({
+  status:'incomplete',incomplete_details:{reason:'max_output_tokens'},
+  ...wrap({status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]}),
+ })});
+ await truncated.open();
+ const denied=await truncated.say('What does the Shema say?');
+ assert.equal(denied.json.decision,'deny');
+ assert.equal(denied.json.trace.find(t=>t.step==='teacher').result,'output-limit');
+ assert.ok(!truncated.prov.calls.some(c=>c.kind==='tts'&&c.input===SHEMA_ANSWER));
+});
 test('refusal logs distinguish answer validation and teacher errors without storing conversation content',async()=>{
  const info=console.info;
  const entries=[];
