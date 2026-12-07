@@ -1252,6 +1252,27 @@ test('Ask supplies the previous lesson evidence for natural rephrasing and expla
  assert.equal(inputs.length,4);
 });
 
+test('Ask retrieves distinct baptism accounts after teaching Acts 2:38 and blocks internal phrasing',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first="I was just going to ask you about Jesus' name baptism. Is it necessary?";
+ const follow="Are there any other instances in the Bible where they were baptized in Jesus' name?";
+ const followAnswer='Yes. Acts 8:16 records baptism in Samaria, and Acts 19:5 records it in Ephesus.';
+ const r=rig({corpus,teacher:input=>{
+  if(input.question===first)return {status:'answered',answer:'Peter called for baptism in Jesus’ name in Acts 2:38.',standardIds:[input.standards[0].id]};
+  const accounts=input.standards.find(s=>s.scripture.some(v=>v.reference==='Acts 19:1–6'));
+  assert.ok(accounts,'include the approved Acts accounts in the follow-up evidence');
+  const answer=input.question===follow?followAnswer:'The supplied passages explain baptism.';
+  return {status:'answered',answer,standardIds:[accounts.id]};
+ }});
+ await r.open();
+ assert.equal((await r.say(first)).json.decision,'teach');
+ assert.equal((await r.say(follow)).json.captions,followAnswer);
+ const meta=await r.say('Where else were people baptized in Jesus’ name?');
+ assert.equal(meta.json.decision,'deny');
+ assert.equal(meta.json.trace.at(-1).result,'model-talk');
+ assert.ok(!r.prov.calls.some(c=>c.kind==='tts'&&c.input.includes('supplied passages')));
+});
+
 test('Ask uses brisker authorized teaching audio and low reasoning only for ordinary Luna turns',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const lessonReview='Can you explain what it means to be born again?';

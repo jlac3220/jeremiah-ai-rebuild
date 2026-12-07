@@ -36,6 +36,13 @@ const CONVERSATION_ASIDES=new Set([
  'When I read the Bible I get confused',
 ].map(normalizeQuery));
 const JESUS_IDENTITY_QUESTION=/^(?:is jesus(?: christ)? (?:really )?god|is jesus(?: christ)? divine|was jesus(?: christ)? god)$/;
+// A request for baptism accounts should surface the published narrative
+// evidence before standards that only discuss the doctrine or the name.
+const BAPTISM_ACCOUNTS=/\b(other|instances?|examples?|accounts?|where else)\b.*\b(baptis[em]|baptiz)\w*\b|\b(baptis[em]|baptiz)\w*\b.*\b(instances?|examples?|accounts?)\b/;
+const BAPTISM_ACCOUNTS_THEME={
+ terms:['apostolic pattern of the new birth','baptism in the name of jesus'],
+ boost:12,
+};
 const JESUS_IDENTITY_THEME={
  name:'jesus-identity',
  terms:['fullness of the godhead','complete deity','god manifest in the flesh','full revelation of god'],
@@ -150,6 +157,7 @@ export function createApprovedCorpus({studies,manifest}){
   if(exactTitle?.length)return exactTitle.slice(0,limit).map(id=>entries.get(id));
   const query=tokens(clean);
   const theme=inferQuestionTheme(clean)||(JESUS_IDENTITY_QUESTION.test(title)?JESUS_IDENTITY_THEME:null);
+  const accounts=!theme&&BAPTISM_ACCOUNTS.test(title);
   const altTheme=theme?null:lordOneTheme(clean);
   if(!query.length&&!theme&&!altTheme)return [];
   // A question that names a passage or a book the standard does not use as
@@ -158,6 +166,8 @@ export function createApprovedCorpus({studies,manifest}){
   const fits=entry=>refs.every(r=>referenceSupported(r,entry.references))&&books.every(b=>entry.references.some(r=>r.book===b));
   return allowed.map(id=>({entry:entries.get(id),...scored(entries.get(id),query,theme,refs,altTheme)}))
    .filter(x=>x.score>=3&&(candidates||x.specific.length>0)&&fits(x.entry))
+   .map(x=>accounts&&x.entry.studyId==='NB'&&BAPTISM_ACCOUNTS_THEME.terms.some(term=>normalizeQuery(x.entry.domainTitle+' '+x.entry.title).includes(term))
+    ?{...x,score:x.score+BAPTISM_ACCOUNTS_THEME.boost}:x)
    .sort((a,b)=>b.score-a.score||a.entry.id.localeCompare(b.entry.id))
    .slice(0,limit).map(x=>x.entry);
  }
