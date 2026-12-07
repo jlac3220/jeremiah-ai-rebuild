@@ -211,7 +211,13 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const clauses=lookup.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
   const reviewScope=cfg.modelScopeReview===true&&aud==='adult';
   const direct=corpus.retrieve(lookup,{audience:aud});
-  const selected=reviewScope&&!direct.length?corpus.retrieve(lookup,{audience:aud,candidates:true}):direct;
+  const ranked=reviewScope&&!direct.length?corpus.retrieve(lookup,{audience:aud,candidates:true}):direct;
+  // A loose follow-up can contain words that match another lesson, or have no
+  // match at all. Give the teacher the previous answer's published sources as
+  // candidates so it can resolve the reference or decline an unrelated topic.
+  const mayReferBack=reviewScope&&lastTeach&&(!direct.length||DEPENDENT.test(text)||FOLLOW_CUE.test(text));
+  const previous=mayReferBack?lastTeach.standardIds.map(id=>corpus.get(id,aud)).filter(Boolean):[];
+  const selected=[...new Map([...previous,...ranked].map(standard=>[standard.id,standard])).values()].slice(0,3);
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   const historySnapshot=history.slice();
   const startTeacher=()=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud}),cfg.teacherTimeoutMs,setTimer,clearTimer);};

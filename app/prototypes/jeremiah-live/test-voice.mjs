@@ -1110,9 +1110,10 @@ test('surfaces: the expanded Ask route teaches from OG and NB, and other surface
   {text:'What does Acts 2:38 say?',answer:'Peter calls people to repent and be baptized.',study:'NB'},
   {text:'Why does that matter?',answer:'Those are part of how Peter calls his listeners to respond.',study:'NB'},
  ];
- const r=rig({corpus,teacher:input=>({
-  status:'answered',answer:questions.find(q=>q.text===input.question).answer,standardIds:[input.standards[0].id],
- })});
+ const r=rig({corpus,teacher:input=>{
+  const q=questions.find(candidate=>candidate.text===input.question);
+  return q?{status:'answered',answer:q.answer,standardIds:[input.standards[0].id]}:{status:'not_covered',answer:'',standardIds:[]};
+ }});
  const o=await openOn(r,{kind:'ask'});
  assert.equal(o.status,200);
  assert.deepEqual(sealedSurface(o.json.sessionToken),{kind:'ask'});
@@ -1188,10 +1189,40 @@ test('Ask checks candidate standards before deciding whether to teach',async()=>
  assert.equal(rejected.json.captions,SCRIPTS.unavailable.text,'a claim with an unapproved source cannot be played');
  assert.equal(inputs.length,3);
  assert.equal((await r.say('Who won the Super Bowl?')).json.captions,SCRIPTS.redirect.text);
- assert.equal(inputs.length,3,'no teacher call without candidate evidence');
+ assert.equal(inputs.length,4,'the teacher can decline when only the recent answer supplies candidates');
  const lesson=rig({corpus});const opened=await openOn(lesson,{kind:'practice',passage:'Deuteronomy 6:4'});
  assert.equal((await turnOn(lesson,opened.json.sessionToken,1,{text:question})).json.decision,'redirect');
  assert.equal(lesson.prov.calls.filter(c=>c.kind==='teacher').length,0);
+});
+
+test('Ask supplies the previous lesson evidence for natural rephrasing and explanation requests',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const questions=[
+  ['Why do I need to be baptized?','Peter includes baptism in the response to the gospel.'],
+  ['Can you put that another way?','Peter describes baptism as part of how we respond to the gospel.'],
+  ['Help me connect the dots.','Peter ties baptism to turning from sin and responding to Jesus.'],
+ ];
+ const inputs=[];
+ const r=rig({corpus,teacher:input=>{
+  inputs.push(input);
+  const q=questions.find(([question])=>question===input.question);
+  return q?{status:'answered',answer:q[1],standardIds:[input.standards[0].id]}:{status:'not_covered',answer:'',standardIds:[]};
+ }});
+ await r.open();
+ for(const [question,answer] of questions){
+  const response=await r.say(question);
+  assert.equal(response.json.decision,'teach',question);
+  assert.equal(response.json.captions,answer);
+  assert.ok(inputs.at(-1).standards.length<=3);
+ }
+ const savedId=inputs[0].standards[0].id;
+ assert.ok(savedId.startsWith('NB.'));
+ for(const [index,input] of inputs.slice(1).entries()){
+  assert.equal(input.standards[0].id,savedId);
+  assert.equal(input.history.at(-1).text,questions[index][1]);
+ }
+ assert.equal((await r.say('Who won the Super Bowl?')).json.captions,SCRIPTS.redirect.text);
+ assert.equal(inputs.length,4);
 });
 
 test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{
