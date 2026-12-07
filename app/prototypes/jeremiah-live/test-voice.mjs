@@ -139,14 +139,14 @@ function provider({transcript='What does the Shema say?',teacher,teacherResponse
 import {randomUUID} from 'node:crypto';
 const ledgerOn=(r,opts={})=>createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,speechReserve:a=>DS.reserveSpeech(r.evalFn,a),...opts});
 const TTS=(input='Hear, O Israel.')=>({model:'tts-1',body:JSON.stringify({model:'tts-1',voice:TEST_VOICE,input}),speech:{voice:TEST_VOICE,nonce:randomUUID()}});
-function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,corpus=liveCorpus(),...p}={}){
+function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,corpus=liveCorpus(),quietSpeech=false,...p}={}){
  const prov=provider(p);const r=sharedRedis||redis();const pilot=[];
  // `afterReserve(url)` runs as the LAST step of each attempt's reservation
  // (after the ledger's own final check), i.e. in the microtask window
  // between the reservation resolving and openAIRequest calling fetcher.
  const wrap=o=>afterReserve?{...o,reserve:async(...a)=>{await o.reserve(...a);afterReserve(o.service);}}:o;
  const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus,
-  request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,...(ownerTest!==undefined?{ownerTest}:{}),paidApproval,now});
+  request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,quietSpeech,...(ownerTest!==undefined?{ownerTest}:{}),paidApproval,now});
  async function call({method='POST',action,headers={},body}={}){
   const res={statusCode:0,headers:{},writes:[],setHeader(k,v){this.headers[k]=v;},write(b){this.writes.push(b);return true;},end(b){if(b!==undefined)this.body=b;this.ended=true;}};
   const req={method,url:'/api/jeremiah/live-voice?action='+action,headers:{host:'jv-abc.vercel.app',...headers},body};
@@ -332,6 +332,21 @@ test('refusal logs distinguish answer validation and teacher errors without stor
   for(const text of [question,answer,'Private upstream detail','unpublished'])assert.ok(!encoded.includes(text));
  }finally{console.info=info;}
 });
+test('quiet entry uses no provider and only repeated safety reminders are silent',async()=>{
+ const r=rig({quietSpeech:true,moderation:()=>MOD({'self-harm':0.051},{'self-harm':true},true)});
+ const open=await r.open();
+ assert.equal(open.status,200);
+ assert.equal(open.json.audio,null);
+ assert.equal(open.json.captions,null);
+ assert.equal(r.prov.calls.length,0);
+ assert.equal((await r.say('What does the Shema say?')).json.decision,'safety');
+ assert.equal(r.prov.calls.filter(c=>c.kind==='tts').length,1);
+ const next=await r.say('What does that mean?',{stream:true});
+ assert.equal(next.json.decision,'safety-continue');
+ assert.equal(next.json.captions,SCRIPTS.safetyContinue.text);
+ assert.equal(r.prov.calls.filter(c=>c.kind==='tts').length,1);
+});
+
 test('open: the fixed AI-identity notice is the first thing spoken, in the server-configured voice (bounded profile: Onyx on tts-1, no instructions)',async()=>{
  const r=rig();const o=await r.open();
  assert.equal(o.status,200);assert.equal(o.json.decision,'identity-notice');
@@ -1301,6 +1316,31 @@ test('Ask uses brisker authorized teaching audio and low reasoning only for ordi
  assert.deepEqual(r.prov.calls.filter(c=>c.kind==='tts').map(c=>[c.speed,c.instructions]),[
   [0.93,false],[1.06,false],[1.06,false],[0.93,false],
  ]);
+});
+
+test('Ask repairs an unsupported quotation once and moderates the new answer before speech',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const bad='Acts 2:38 says, "Be baptized in any name you choose."';
+ const good='Peter teaches repentance and baptism in Jesus’ name in Acts 2:38.';
+ for(const repaired of [true,false]){
+  let calls=0;
+  const r=rig({corpus,teacherResponse:(body,input)=>{
+   calls++;
+   if(calls===2)assert.match(body.instructions,/Include no direct quotations/);
+   return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+    status:'answered',answer:calls===2&&repaired?good:bad,standardIds:[input.standards[0].id],
+   })}]}]};
+  }});
+  await r.open();
+  const result=await r.say('How can I be born again?');
+  assert.equal(calls,2);
+  assert.equal(result.json.decision,repaired?'teach':'deny');
+  assert.ok(!r.prov.calls.some(c=>c.kind==='tts'&&c.input===bad));
+  if(repaired){
+   assert.equal(result.json.captions,good);
+   assert.ok(r.prov.calls.some(c=>c.kind==='moderation'&&c.input===good));
+  }
+ }
 });
 
 test('a fresh approved Ask question can recover from an ambiguous referral across signed turns',async()=>{

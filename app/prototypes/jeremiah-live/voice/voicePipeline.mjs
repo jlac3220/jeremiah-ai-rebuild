@@ -28,7 +28,7 @@ import {narrowCorpus,surfaceAssessment} from '../safety/surfaceContext.mjs';
 
 const hash=async text=>{const {createHash}=await import('node:crypto');return createHash('sha256').update(text).digest('hex');};
 
-export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
+export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),quietSpeech=false,clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
  // Surface context (surfaceContext.mjs, #81 7412625248): a lesson or
  // practice session retrieves only its own standards and runs under its
  // assessment hold. The surface was resolved and validated by the route.
@@ -54,6 +54,10 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
  function sinkFor(stages,out,stream){
   return {
    async play({text,captions,turnId}){
+    if(out.quiet){
+     out.played={text,captions:turnId===0?null:captions,audio:null};
+     return;
+    }
     stages.mark('ttsRequest');
     if(stream)stream.begin({turnId,captions});
     const onChunk=stream?bytes=>stream.chunk(bytes):null;
@@ -74,7 +78,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
   };
  }
  async function speakDecision(authorizer,decision,stages,turnId,stream){
-  const out={fixed:decision.speech?.source==='fixed',validatedTeaching:decision.speech?.source==='validated',played:null,cache:null,ttsError:null};
+  const out={quiet:quietSpeech&&(turnId===0||decision.decision==='safety-continue'),fixed:decision.speech?.source==='fixed',validatedTeaching:decision.speech?.source==='validated',played:null,cache:null,ttsError:null};
   const channel=createSpeechChannel({authorizer,sink:sinkFor(stages,out,stream),maxTurnLatencyMs,clock,log});
   if(turnId>0)channel.beginTurn(turnId);
   const r=await channel.deliver(decision);

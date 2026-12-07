@@ -228,7 +228,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
   const historySnapshot=recovering?[]:history.slice();
-  const startTeacher=(lessonContextReview=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview}),cfg.teacherTimeoutMs,setTimer,clearTimer);};
+  const startTeacher=(lessonContextReview=false,quotationRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview,quotationRepair}),quotationRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
   if(!recovering&&cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});
@@ -260,7 +260,16 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const answered=result?.status===(softLessonReview?'lesson_only':'answered');
   trace.push({step:'teacher',kind:'model',result:answered?'answered':'not-covered'});
   if(!answered)return recovering?safetyContinue():softLessonReview?flaggedResponse():redirect(turnId,trace);
-  const v=validateTeachingAnswer({...result,status:'answered'},{selected:softLessonReview?direct:selected,protectedTexts:assess.protectedTexts});
+  const validationContext={selected:softLessonReview?direct:selected,protectedTexts:assess.protectedTexts};
+  let v=validateTeachingAnswer({...result,status:'answered'},validationContext);
+  if(reviewScope&&!recovering&&!softLessonReview&&v.check==='unsupported-quotation'){
+   // Ask for a fresh answer using the same evidence. Never speak or reuse
+   // the rejected text, and put the replacement through the full checks.
+   let replacement;
+   try{replacement=await startTeacher(false,true);}catch{/* Keep the original rejection. */}
+   if(stale())return superseded(turnId);
+   if(replacement?.status==='answered')v=validateTeachingAnswer(replacement,validationContext);
+  }
   trace.push({step:'validate',kind:'deterministic',result:v.ok?'pass':v.check});
   if(!v.ok)return recovering?safetyContinue():softLessonReview?flaggedResponse():deny(turnId,trace);
   if(typeof onCandidate==='function'){try{onCandidate({turnId,text:v.answer});}catch{}}

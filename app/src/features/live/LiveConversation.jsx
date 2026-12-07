@@ -253,7 +253,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  const listeningLabel=voiceOff?'Type your question below.':'Listening. Ask your question.';
  const statusText=muted&&!['idle','ended'].includes(phase)?'Microphone muted. Tap Unmute to talk, or type.':{idle:'Ready when you are.',listening:'Listening…',thinking:'Jeremiah is preparing an answer…',speaking:voiceOff?'Jeremiah is speaking. Type to interrupt.':'Jeremiah is speaking. Just talk to interrupt.',ready:listeningLabel,ended:'Conversation ended.'}[phase];
  return <div className={'jl-conversation'+(compact?' is-compact':'')} data-surface={surface?.kind||'ask'} data-phase={phase}>
-  <p className="jl-mock-note" role="note"><strong>Controlled speech.</strong> Jeremiah’s every sentence is checked and approved by the server before his voice is generated. Off-topic questions get one short redirect.{ownerTest&&<> <strong>Not independently accepted yet:</strong> this is the owner’s private test (until {new Date(status.acceptance.ownerPrivateTest.expiresAt).toLocaleDateString()}).</>}</p>
+  <p className="jl-mock-note" role="note">Jeremiah is an AI Bible teaching tool.{ownerTest&&<> Private owner preview.</>}</p>
   {phase==='checking'&&<p className="jl-hint" role="status">Checking whether the preview is switched on…</p>}
   {phase==='surface-off'&&<section className="jl-card" aria-labelledby="jv-surface-off">
    <p className="jl-eyebrow">Not available here</p>
