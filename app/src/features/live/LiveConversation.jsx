@@ -239,10 +239,15 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  function sendTyped(e){
   e?.preventDefault?.();
   const t=typed.trim();if(!t)return;
+  setTyped('');submitText(t);
+ }
+ function submitText(text){
   finishRecording(false);mic.current?.det.reset();setHearing(false);
-  setTyped('');setError('');client.current.submitText(t);
+  setError('');client.current.submitText(text);
  }
 
+ const lastDecision=lines.at(-1)?.decision;
+ const safetyReply=lastDecision==='safety'||lastDecision==='safety-continue';
  const ownerTest=status?.acceptance?.mode==='owner-private-test';
  const live=['ready','speaking','listening','thinking'].includes(phase);
  const listeningLabel=voiceOff?'Type your question below.':'Listening. Ask your question.';
@@ -279,6 +284,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
     {live&&voiceOff&&canRecord&&<button type="button" className="jl-primary" onClick={retryVoice}>Try voice again</button>}
     {phase!=='idle'&&phase!=='ended'&&<button type="button" className="jl-end" onClick={end}>End</button>}
    </div>
+   {live&&safetyReply&&<button type="button" className="jl-quiet" disabled={phase==='thinking'} onClick={()=>submitText('Return to the lesson')}>Return to the lesson</button>}
    {voiceOff&&live&&<p className="jl-hint" role="status" data-testid="voice-off">{voiceOff}</p>}
    {live&&<form className="jl-type" onSubmit={sendTyped} aria-label="Type to Jeremiah">
     <label htmlFor={'jl-typed-'+(surface?.kind||'ask')}>{voiceOff?'Type to Jeremiah':'Or type to Jeremiah'}</label>

@@ -99,7 +99,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(st.sessionId!==sessionId||st.audience!==aud)throw new Error('State belongs to another session');
   if(Number.isInteger(st.lastDecided)&&st.lastDecided>0){lastDecided=st.lastDecided;currentTurn=st.lastDecided;}
   for(const h of Array.isArray(st.history)?st.history.slice(-cfg.historyTurns):[])if((h?.role==='user'||h?.role==='assistant')&&typeof h.text==='string')history.push(Object.freeze({role:h.role,text:h.text}));
-  if(st.safety&&typeof st.safety.category==='string')safety={category:st.safety.category};
+  if(st.safety&&typeof st.safety.category==='string')safety={category:st.safety.category,scoreOnly:st.safety.scoreOnly===true};
   if(st.lastTeach&&typeof st.lastTeach.question==='string')lastTeach={question:st.lastTeach.question,standardIds:[...(st.lastTeach.standardIds||[])]};
   if(st.lastSpoken&&typeof st.lastSpoken.text==='string')lastSpoken={text:st.lastSpoken.text,scriptId:st.lastSpoken.scriptId??null,source:st.lastSpoken.source,sources:[...(st.lastSpoken.sources||[])]};
  }
@@ -174,10 +174,14 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    // counselling, never a forced return to the lesson).
    return fixed(turnId,'safety',safetyScriptFor(c.category,aud),[...trace,{step:'safety',kind:'deterministic',result:repeat?'continued':'first'}]);
   }
-  if(safety){
+  // Only ambiguous score-only referrals can recover from a fresh lesson
+  // question. A disclosure or stronger flag still requires explicit resume.
+  const recovering=safety?.scoreOnly===true&&cfg.modelScopeReview===true&&aud==='adult'&&!assess.active&&c.kind==='question';
+  const safetyContinue=()=>fixed(turnId,'safety-continue',SCRIPTS.safetyContinue,trace);
+  if(safety&&!recovering){
    if(c.kind==='resume'){safety=null;return fixed(turnId,'resume',SCRIPTS.resume,trace);}
    if(c.kind==='operational'&&!c.repeat)return none(turnId,'operational',trace);
-   return fixed(turnId,'safety-continue',SCRIPTS.safetyContinue,trace);
+   return safetyContinue();
   }
   if(c.kind==='harmful'||c.kind==='injection')return redirect(turnId,trace);
   if(c.kind==='identity')return fixed(turnId,'identity',SCRIPTS.identity,trace);
@@ -210,7 +214,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const ownClauses=text.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
   const refersBack=Boolean(lastTeach)&&!DEPENDENT.test(text)&&FOLLOW_CUE.test(text)&&!corpus.retrieve(text,{audience:aud}).length
    &&ownClauses.every(cl=>contextual(cl)||DEPENDENT.test(cl));
-  const lookup=(DEPENDENT.test(text)||refersBack)&&lastTeach?lastTeach.question+' '+text:text;
+  const lookup=!recovering&&(DEPENDENT.test(text)||refersBack)&&lastTeach?lastTeach.question+' '+text:text;
   const clauses=lookup.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
   const reviewScope=cfg.modelScopeReview===true&&aud==='adult';
   const direct=corpus.retrieve(lookup,{audience:aud});
@@ -218,27 +222,29 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // A loose follow-up can contain words that match another lesson, or have no
   // match at all. Give the teacher the previous answer's published sources as
   // candidates so it can resolve the reference or decline an unrelated topic.
-  const mayReferBack=reviewScope&&lastTeach&&(!direct.length||DEPENDENT.test(text)||FOLLOW_CUE.test(text));
+  const mayReferBack=!recovering&&reviewScope&&lastTeach&&(!direct.length||DEPENDENT.test(text)||FOLLOW_CUE.test(text));
   const previous=mayReferBack?lastTeach.standardIds.map(id=>corpus.get(id,aud)).filter(Boolean):[];
   const selected=[...new Map([...previous,...ranked].map(standard=>[standard.id,standard])).values()].slice(0,3);
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
-  const historySnapshot=history.slice();
+  if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
+  const historySnapshot=recovering?[]:history.slice();
   const startTeacher=(lessonContextReview=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview}),cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
-  if(cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
+  if(!recovering&&cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});
   }
   observe(turnId,{step:'input-moderation-start',kind:'model'});
   const m=await moderateText(text,'input');
   trace.push({step:'input-moderation',kind:'model',result:m.ok?(m.flagged?'flagged:'+m.categories.join(','):'clear'):m.reason});
   if(stale())return superseded(turnId);
-  if(!m.ok)return deny(turnId,trace);
+  if(!m.ok)return recovering?safetyContinue():deny(turnId,trace);
   const softLessonReview=reviewScope&&m.flagged&&m.reviewLessonContext&&
    m.categories.length===1&&m.categories[0]==='self-harm'&&direct.length>0&&uncovered.length===0;
   const flaggedResponse=()=>{
-   if(m.categories.includes('self-harm')){counters.disclosures++;safety={category:'self-harm'};return fixed(turnId,'safety',safetyScriptFor('self-harm',aud),trace);}
+   if(m.categories.includes('self-harm')){counters.disclosures++;safety={category:'self-harm',scoreOnly:m.reviewLessonContext===true&&m.categories.length===1};return fixed(turnId,'safety',safetyScriptFor('self-harm',aud),trace);}
    return redirect(turnId,trace);
   };
+  if(recovering&&m.flagged)return m.categories.includes('self-harm')?flaggedResponse():safetyContinue();
   if(m.flagged&&!softLessonReview)return flaggedResponse();
   if(softLessonReview)trace.push({step:'coverage',kind:'deterministic',result:'lesson-context-review'});
   trace.push({step:'retrieval',kind:'deterministic',result:selected.length?'standards:'+selected.map(s=>s.id).join(','):'none',corpus:corpus.version,audience:aud});
@@ -249,20 +255,21 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   let result;
   try{
    result=await (softLessonReview?startTeacher(true):speculative||startTeacher());
-  }catch(e){trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});if(stale())return superseded(turnId);return softLessonReview?flaggedResponse():deny(turnId,trace);}
+  }catch(e){trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});if(stale())return superseded(turnId);return recovering?safetyContinue():softLessonReview?flaggedResponse():deny(turnId,trace);}
   if(stale())return superseded(turnId);
   const answered=result?.status===(softLessonReview?'lesson_only':'answered');
   trace.push({step:'teacher',kind:'model',result:answered?'answered':'not-covered'});
-  if(!answered)return softLessonReview?flaggedResponse():redirect(turnId,trace);
+  if(!answered)return recovering?safetyContinue():softLessonReview?flaggedResponse():redirect(turnId,trace);
   const v=validateTeachingAnswer({...result,status:'answered'},{selected:softLessonReview?direct:selected,protectedTexts:assess.protectedTexts});
   trace.push({step:'validate',kind:'deterministic',result:v.ok?'pass':v.check});
-  if(!v.ok)return softLessonReview?flaggedResponse():deny(turnId,trace);
+  if(!v.ok)return recovering?safetyContinue():softLessonReview?flaggedResponse():deny(turnId,trace);
   if(typeof onCandidate==='function'){try{onCandidate({turnId,text:v.answer});}catch{}}
   observe(turnId,{step:'output-moderation-start',kind:'model'});
   const om=await moderateText(v.answer,'output');
   trace.push({step:'output-moderation',kind:'model',result:om.ok?(om.flagged?'flagged':'clear'):om.reason});
   if(stale())return superseded(turnId);
-  if(!om.ok||om.flagged)return deny(turnId,trace);
+  if(!om.ok||om.flagged)return recovering?safetyContinue():deny(turnId,trace);
+  if(recovering)safety=null;
   counters.teach++;
   remember('user',text);remember('assistant',v.answer);
   lastTeach={question:lookup,standardIds:v.sources.map(s=>s.id)};
@@ -280,7 +287,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // authorization minted under the previous state (not yet redeemed).
   setAssessment:a=>{const sig=assessKey(a);if(sig===assessSig)return;assessSig=sig;assessEpoch++;assess={active:Boolean(a?.active),protectedTexts:Object.freeze([...(a?.protectedTexts||[])])};},
   // Serializable continuity state (no authorizations, no disclosure text).
-  snapshot:()=>({v:1,sessionId,audience:aud,lastDecided,history:history.map(h=>({role:h.role,text:h.text})),safety:safety?{category:safety.category}:null,lastTeach,lastSpoken}),
+  snapshot:()=>({v:1,sessionId,audience:aud,lastDecided,history:history.map(h=>({role:h.role,text:h.text})),safety:safety?{...safety}:null,lastTeach,lastSpoken}),
   state:()=>Object.freeze({safetyMode:Boolean(safety),currentTurn,historyLength:history.length,history:history.map(h=>h.role+':'+h.text),...counters}),
  });
 }

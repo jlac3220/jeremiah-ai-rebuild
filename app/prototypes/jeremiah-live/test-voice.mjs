@@ -1303,6 +1303,31 @@ test('Ask uses brisker authorized teaching audio and low reasoning only for ordi
  ]);
 });
 
+test('a fresh approved Ask question can recover from an ambiguous referral across signed turns',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const original='How can I be born again?';
+ const fresh='Is baptism in Jesus’ name necessary?';
+ const answer='Peter called for repentance and baptism in Jesus’ name in Acts 2:38.';
+ for(const strong of [false,true]){
+  const flagged=strong?MOD({'self-harm':0.051},{'self-harm':true},true):MOD({'self-harm':0.051});
+  const r=rig({corpus,moderation:text=>text===original?flagged:MOD(),teacher:input=>
+   input.question===original?{status:'not_covered',answer:'',standardIds:[]}
+    :{status:'answered',answer,standardIds:[input.standards[0].id]}});
+  await r.open();
+  assert.equal((await r.say(original)).json.decision,'safety');
+  assert.equal((await r.say('Who won the Super Bowl?')).json.decision,'safety-continue');
+  const next=await r.say(fresh);
+  assert.equal(next.json.decision,strong?'safety-continue':'teach');
+  if(strong){
+   assert.equal((await r.say('Return to the lesson')).json.decision,'resume');
+   assert.equal((await r.say(fresh)).json.decision,'teach');
+  }else{
+   assert.equal(next.json.captions,answer);
+   assert.equal((await r.say(fresh)).json.decision,'teach');
+  }
+ }
+});
+
 test('a weak safety score can be reviewed in lesson context before Ask speaks',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const question='How can I be born again?';
