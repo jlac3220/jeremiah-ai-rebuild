@@ -1303,6 +1303,31 @@ test('Ask uses brisker authorized teaching audio and low reasoning only for ordi
  ]);
 });
 
+test('Ask repairs an unsupported quotation once and moderates the new answer before speech',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const bad='Acts 2:38 says, "Be baptized in any name you choose."';
+ const good='Peter teaches repentance and baptism in Jesus’ name in Acts 2:38.';
+ for(const repaired of [true,false]){
+  let calls=0;
+  const r=rig({corpus,teacherResponse:(body,input)=>{
+   calls++;
+   if(calls===2)assert.match(body.instructions,/Include no direct quotations/);
+   return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+    status:'answered',answer:calls===2&&repaired?good:bad,standardIds:[input.standards[0].id],
+   })}]}]};
+  }});
+  await r.open();
+  const result=await r.say('How can I be born again?');
+  assert.equal(calls,2);
+  assert.equal(result.json.decision,repaired?'teach':'deny');
+  assert.ok(!r.prov.calls.some(c=>c.kind==='tts'&&c.input===bad));
+  if(repaired){
+   assert.equal(result.json.captions,good);
+   assert.ok(r.prov.calls.some(c=>c.kind==='moderation'&&c.input===good));
+  }
+ }
+});
+
 test('a fresh approved Ask question can recover from an ambiguous referral across signed turns',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const original='How can I be born again?';
