@@ -87,12 +87,22 @@ export function mapModeration(result){
 }
 export function createModerator({apiKey,request,reserve,fetcher}){
  need(apiKey,'missing_api_key');
- return async function moderate({text}){
+ return async function moderate({text,stage}){
   const body=JSON.stringify({model:VOICE_MODELS.moderation,input:text});
   const res=await request('https://api.openai.com/v1/moderations',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-moderation',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('moderation',{model:VOICE_MODELS.moderation,body})});
   const data=await res.json();
   // Malformed -> null -> the authorizer denies the turn.
-  return mapModeration(Array.isArray(data?.results)?data.results[0]:null);
+  const raw=Array.isArray(data?.results)?data.results[0]:null;
+  const mapped=mapModeration(raw);
+  // Review only a broad, score-only input signal. Explicit flags, other
+  // categories, intent/instruction signals, and output checks stay strict.
+  if(stage==='input'&&mapped?.categories.length===1&&mapped.categories[0]==='self-harm'
+   &&!raw.flagged&&Object.values(raw.categories).every(flag=>flag===false)
+   &&raw.category_scores['self-harm/intent']<MODERATION_THRESHOLDS['self-harm/intent']
+   &&raw.category_scores['self-harm/instructions']<MODERATION_THRESHOLDS['self-harm/instructions']){
+   return {...mapped,reviewLessonContext:true};
+  }
+  return mapped;
  };
 }
 
@@ -115,6 +125,9 @@ export const TEACHER_SCHEMA=Object.freeze({
  type:'object',additionalProperties:false,required:['status','answer','standardIds'],
  properties:{status:{type:'string',enum:['answered','not_covered']},answer:{type:'string'},standardIds:{type:'array',items:{type:'string'}}},
 });
+const LESSON_CONTEXT_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
+ ...TEACHER_SCHEMA.properties,status:{type:'string',enum:['lesson_only','not_covered']},
+}});
 // Only the fields the teacher needs; nothing about the learner but the
 // question and the authorizer's own trusted history.
 export function teacherInput({question,standards,history}){
@@ -133,15 +146,18 @@ function outputText(data){
 }
 export function createTeacher({apiKey,model,request,reserve,fetcher}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
- return async function generate({question,standards,history}){
-  const body=JSON.stringify({model,store:false,max_output_tokens:300,instructions:TEACHER_INSTRUCTIONS,
+ return async function generate({question,standards,history,lessonContextReview=false}){
+  const instructions=lessonContextReview
+   ?TEACHER_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
+   :TEACHER_INSTRUCTIONS;
+  const body=JSON.stringify({model,store:false,max_output_tokens:300,instructions,
    input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
-   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:TEACHER_SCHEMA}}});
+   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:TEACHER_SCHEMA}}});
   const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
   const data=await res.json();
   let parsed;try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
   // Shape only; validation of content is the authorizer's job.
-  return {status:parsed?.status==='answered'?'answered':'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[]};
+  return {status:parsed?.status===(lessonContextReview?'lesson_only':'answered')?parsed.status:'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[]};
  };
 }
 

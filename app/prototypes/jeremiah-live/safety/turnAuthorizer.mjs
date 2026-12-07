@@ -64,7 +64,7 @@ export function readModeration(r){
  if(!r.categories.every(c=>typeof c==='string'&&MOD_CATEGORIES.has(c)))return null;
  const cats=[...new Set(r.categories)];
  if(r.flagged!==cats.length>0)return null;
- return {flagged:r.flagged,categories:cats};
+ return {flagged:r.flagged,categories:cats,reviewLessonContext:r.reviewLessonContext===true};
 }
 
 // Optional observation hooks (latency measurement only; they cannot change a
@@ -220,7 +220,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const selected=[...new Map([...previous,...ranked].map(standard=>[standard.id,standard])).values()].slice(0,3);
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   const historySnapshot=history.slice();
-  const startTeacher=()=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud}),cfg.teacherTimeoutMs,setTimer,clearTimer);};
+  const startTeacher=(lessonContextReview=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview}),cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
   if(cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});
@@ -230,10 +230,14 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   trace.push({step:'input-moderation',kind:'model',result:m.ok?(m.flagged?'flagged:'+m.categories.join(','):'clear'):m.reason});
   if(stale())return superseded(turnId);
   if(!m.ok)return deny(turnId,trace);
-  if(m.flagged){
+  const softLessonReview=reviewScope&&m.flagged&&m.reviewLessonContext&&
+   m.categories.length===1&&m.categories[0]==='self-harm'&&direct.length>0&&uncovered.length===0;
+  const flaggedResponse=()=>{
    if(m.categories.includes('self-harm')){counters.disclosures++;safety={category:'self-harm'};return fixed(turnId,'safety',safetyScriptFor('self-harm',aud),trace);}
    return redirect(turnId,trace);
-  }
+  };
+  if(m.flagged&&!softLessonReview)return flaggedResponse();
+  if(softLessonReview)trace.push({step:'coverage',kind:'deterministic',result:'lesson-context-review'});
   trace.push({step:'retrieval',kind:'deterministic',result:selected.length?'standards:'+selected.map(s=>s.id).join(','):'none',corpus:corpus.version,audience:aud});
   if(!selected.length)return redirect(turnId,trace);
   if(uncovered.length&&!reviewScope){trace.push({step:'mixed-topic',kind:'deterministic',result:'uncovered-clause'});return redirect(turnId,trace);}
@@ -241,14 +245,15 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(typeof generate!=='function'){trace.push({step:'teacher',kind:'model',result:'not-configured'});return deny(turnId,trace);}
   let result;
   try{
-   result=await (speculative||startTeacher());
-  }catch(e){trace.push({step:'teacher',kind:'model',result:e?.code==='timeout'?'timeout':'error'});if(stale())return superseded(turnId);return deny(turnId,trace);}
+   result=await (softLessonReview?startTeacher(true):speculative||startTeacher());
+  }catch(e){trace.push({step:'teacher',kind:'model',result:e?.code==='timeout'?'timeout':'error'});if(stale())return superseded(turnId);return softLessonReview?flaggedResponse():deny(turnId,trace);}
   if(stale())return superseded(turnId);
-  trace.push({step:'teacher',kind:'model',result:result?.status==='answered'?'answered':'not-covered'});
-  if(result?.status!=='answered')return redirect(turnId,trace);
-  const v=validateTeachingAnswer(result,{selected,protectedTexts:assess.protectedTexts});
+  const answered=result?.status===(softLessonReview?'lesson_only':'answered');
+  trace.push({step:'teacher',kind:'model',result:answered?'answered':'not-covered'});
+  if(!answered)return softLessonReview?flaggedResponse():redirect(turnId,trace);
+  const v=validateTeachingAnswer({...result,status:'answered'},{selected:softLessonReview?direct:selected,protectedTexts:assess.protectedTexts});
   trace.push({step:'validate',kind:'deterministic',result:v.ok?'pass':v.check});
-  if(!v.ok)return deny(turnId,trace);
+  if(!v.ok)return softLessonReview?flaggedResponse():deny(turnId,trace);
   if(typeof onCandidate==='function'){try{onCandidate({turnId,text:v.answer});}catch{}}
   observe(turnId,{step:'output-moderation-start',kind:'model'});
   const om=await moderateText(v.answer,'output');

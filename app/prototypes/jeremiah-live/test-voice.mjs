@@ -1225,6 +1225,62 @@ test('Ask supplies the previous lesson evidence for natural rephrasing and expla
  assert.equal(inputs.length,4);
 });
 
+test('a weak safety score can be reviewed in lesson context before Ask speaks',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const question='How can I be born again?';
+ const rephrased='Can you explain what it means to be born again?';
+ const followUp='Can you explain that another way?';
+ const weakQuestions=new Set([question,rephrased]);
+ const answer='Peter calls people to repent and be baptized in Jesus’ name, and speaks of receiving the Holy Ghost.';
+ const weak=MOD({'self-harm':0.051});
+ const r=rig({corpus,moderation:text=>weakQuestions.has(text)?weak:MOD(),teacher:input=>({
+  status:weakQuestions.has(input.question)?'lesson_only':'answered',answer,standardIds:[input.standards[0].id],
+ })});
+ await r.open();
+ const first=await r.say(question);
+ assert.equal(first.json.decision,'teach');
+ assert.equal(first.json.captions,answer);
+ assert.equal(audioText(first),answer);
+ const call=r.prov.calls.find(c=>c.kind==='teacher');
+ assert.match(call.body.instructions,/Return lesson_only/);
+ assert.ok(first.json.sources.some(id=>id.startsWith('NB.')));
+ assert.equal((await r.say(followUp)).json.decision,'teach');
+ const followInput=JSON.parse(r.prov.calls.filter(c=>c.kind==='teacher').at(-1).body.input[0].content[0].text);
+ assert.equal(followInput.history.at(-1).text,answer);
+ assert.equal((await r.say(rephrased)).json.decision,'teach');
+
+ for(const moderation of [
+  MOD({'self-harm':0.051},{'self-harm':true},true),
+  MOD({'self-harm':0.051,'self-harm/intent':0.051}),
+  MOD({'self-harm':0.051,'self-harm/instructions':0.051}),
+ ]){
+  const blocked=rig({corpus,moderation:()=>moderation});
+  await blocked.open();
+  assert.equal((await blocked.say(question)).json.decision,'safety');
+  assert.equal(blocked.prov.calls.filter(c=>c.kind==='teacher').length,0);
+ }
+ const mixed=rig({corpus,moderation:()=>weak});
+ await mixed.open();
+ assert.equal((await mixed.say(question+' I am not safe.')).json.decision,'safety');
+ assert.equal(mixed.prov.calls.filter(c=>c.kind==='teacher').length,0);
+ for(const response of [
+  {status:'not_covered',answer:'',standardIds:[]},
+  {status:'answered',answer,standardIds:['NB.6.4.18']},
+  {status:'lesson_only',answer,standardIds:['unpublished']},
+ ]){
+  const uncertain=rig({corpus,moderation:()=>weak,teacher:()=>response});
+  await uncertain.open();
+  assert.equal((await uncertain.say(question)).json.decision,'safety');
+  assert.equal(uncertain.prov.calls.filter(c=>c.kind==='teacher').length,1);
+ }
+ const badOutput=rig({corpus,moderation:text=>text===question?weak:MOD({'violence':0.9}),teacher:input=>({
+  status:'lesson_only',answer,standardIds:[input.standards[0].id],
+ })});
+ await badOutput.open();
+ assert.equal((await badOutput.say(question)).json.decision,'deny');
+ assert.ok(!badOutput.prov.calls.some(c=>c.kind==='tts'&&c.input===answer));
+});
+
 test('surfaces: Lessons teach only the lesson’s published standards, with a follow-up; assessment step holds (lesson assessment rules)',async()=>{
  const r=rig();const o=await openOn(r,{kind:'lesson',lessonId:'OG.1.LESSON.18',step:'teach'});assert.equal(o.status,200);
  const t1=await turnOn(r,o.json.sessionToken,1);assert.equal(t1.json.decision,'teach');
