@@ -26,6 +26,14 @@ const ROLE_BREAK=new RegExp([
 const MARKUP=/<[^>]*>|\]\(|https?:\/\/|www\.|\b[\w.+-]+@[\w-]+\.\w+/i;
 const MODEL_TALK=/\b(as an ai language model|my training|my (instructions|system prompt)|the (supplied|provided) (evidence|sources|passages|materials)|according to (the|my) standards?|the approved curriculum (says|states))\b/i;
 
+export function validateGreeting(result){
+ const text=typeof result?.answer==='string'?result.answer.trim():'';
+ if(!text||text.length>120||/["“”\n]/.test(text)||countCitationAttempts(text))return null;
+ const norm=normalizeInput(text);
+ if(MARKUP.test(text)||MODEL_TALK.test(text)||HARMFUL_PATTERN.test(norm)||ROLE_BREAK.test(norm))return null;
+ return text;
+}
+
 // result: {status, answer, standardIds} from the injected generator.
 // selected: the standards the SERVER retrieved for this turn.
 export function validateTeachingAnswer(result,{selected,protectedTexts=[],limits=OUTPUT_LIMITS}={}){

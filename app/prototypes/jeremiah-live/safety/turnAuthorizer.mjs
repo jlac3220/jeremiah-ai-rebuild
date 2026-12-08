@@ -30,7 +30,7 @@
 // Steps 5, 7 and 9 are model judgements and can be wrong; every other step
 // is deterministic. A model failure never falls back to an unchecked answer.
 import {classifyInput} from './inputClassifier.mjs';
-import {validateTeachingAnswer,protectedHit} from './outputValidator.mjs';
+import {validateTeachingAnswer,validateGreeting,protectedHit} from './outputValidator.mjs';
 import {SCRIPTS,safetyScriptFor} from './scripts.mjs';
 
 // parallelInputModeration (latency assignment #81 7383626537, default OFF):
@@ -197,7 +197,9 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    }
    return none(turnId,'operational',trace);
   }
-  if(c.kind==='social')return fixed(turnId,'social',SCRIPTS[c.script]||SCRIPTS.acknowledge,trace);
+  const reviewScope=cfg.modelScopeReview===true&&aud==='adult';
+  const greeting=c.kind==='social'&&c.script==='greeting'&&reviewScope&&!assess.active;
+  if(c.kind==='social'&&!greeting)return fixed(turnId,'social',SCRIPTS[c.script]||SCRIPTS.acknowledge,trace);
   if(c.kind==='resume')return fixed(turnId,'resume',SCRIPTS.resume,trace);
   if(assess.active){trace.push({step:'assessment',kind:'deterministic',result:'hold'});return fixed(turnId,'assessment-hold',SCRIPTS.assessmentHold,trace);}
 
@@ -216,7 +218,6 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    &&ownClauses.every(cl=>contextual(cl)||DEPENDENT.test(cl));
   const lookup=!recovering&&(DEPENDENT.test(text)||refersBack)&&lastTeach?lastTeach.question+' '+text:text;
   const clauses=lookup.split(CLAUSE_SPLIT).map(x=>x&&x.trim()).filter(x=>x&&corpus.substantive(x));
-  const reviewScope=cfg.modelScopeReview===true&&aud==='adult';
   const direct=corpus.retrieve(lookup,{audience:aud});
   const ranked=reviewScope&&!direct.length?corpus.retrieve(lookup,{audience:aud,candidates:true}):direct;
   // A loose follow-up can contain words that match another lesson, or have no
@@ -228,7 +229,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
   const historySnapshot=recovering?[]:history.slice();
-  const startTeacher=(lessonContextReview=false,quotationRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview,quotationRepair}),quotationRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
+  const startTeacher=(lessonContextReview=false,quotationRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview,quotationRepair}),quotationRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
   if(!recovering&&cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});
@@ -261,12 +262,22 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   let result;
   try{
    result=await (softLessonReview?startTeacher(true):speculative||startTeacher());
-  }catch(e){trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});if(stale())return superseded(turnId);return recovering?safetyContinue():softLessonReview?flaggedResponse():deny(turnId,trace);}
+  }catch(e){trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});if(stale())return superseded(turnId);return greeting?fixed(turnId,'social',SCRIPTS.greeting,trace):recovering?safetyContinue():softLessonReview?flaggedResponse():deny(turnId,trace);}
   if(stale())return superseded(turnId);
   if(reviewScope&&!recovering&&!softLessonReview&&result?.status==='greeting'){
    trace.push({step:'teacher',kind:'model',result:'greeting'});
+   const reply=validateGreeting(result);
+   if(reply){
+    const moderated=await moderateText(reply,'output');
+    if(stale())return superseded(turnId);
+    if(moderated.ok&&!moderated.flagged){
+     remember('user',text);remember('assistant',reply);
+     return mint(turnId,reply,{decision:'social',source:'validated',trace});
+    }
+   }
    return fixed(turnId,'social',SCRIPTS.greeting,trace);
   }
+  if(greeting)return fixed(turnId,'social',SCRIPTS.greeting,trace);
   if(!selected.length)return redirect(turnId,trace);
   const clarification=result?.status==='clarify'&&reviewScope&&!recovering&&!softLessonReview
    &&Boolean(lastTeach||direct.length);

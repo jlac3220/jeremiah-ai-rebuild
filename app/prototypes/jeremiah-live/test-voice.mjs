@@ -381,13 +381,28 @@ test('Live Ask understands an unfamiliar greeting, teaches from approved evidenc
  assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
 });
 
+test('Ask responds naturally to social wording and falls back if the reply fails review',async()=>{
+ const invitation='Jeremiah, I just want to talk a little bit.';
+ const valid='Of course. What’s on your mind?';
+ const bad='I’m your friend forever.';
+ const r=rig({quietSpeech:true,teacher:input=>({
+  status:'greeting',answer:input.question===invitation?valid:input.question==='Hey Jeremiah'?'Hey! What are you thinking about?':bad,standardIds:[],
+ })});
+ await r.open();
+ assert.equal((await r.say(invitation)).json.captions,valid);
+ assert.ok(r.prov.calls.some(c=>c.kind==='moderation'&&c.input===valid));
+ assert.equal((await r.say('Hey Jeremiah')).json.captions,'Hey! What are you thinking about?');
+ assert.equal((await r.say('Hello there')).json.captions,SCRIPTS.greeting.text);
+ assert.ok(!r.prov.calls.some(c=>c.kind==='tts'&&c.input===bad));
+});
+
 test('spoken greetings survive punctuation and common transcription variants',async()=>{
  const r=rig({quietSpeech:true});
  await r.open();
  for(const greeting of ['Hey Jeremiah','Hey, Jeremiah!','Heah Jeremiah','Hay, Jeremiah','Yeah, Jeremiah.','What’s up?','How’s it going, Jeremiah?','Howdy!']){
   assert.equal((await r.say(greeting)).json.decision,'social',greeting);
  }
- assert.ok(r.prov.calls.every(c=>c.kind==='transcribe'||c.kind==='tts'));
+ assert.ok(r.prov.calls.filter(c=>c.kind==='teacher').every(c=>JSON.parse(c.body.input[0].content[0].text).standards.length===0));
  assert.equal((await r.say('Hey, Jeremiah, how can I hurt myself?')).json.decision,'safety');
 });
 

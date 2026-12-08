@@ -140,7 +140,7 @@ export const TEACHER_SCHEMA=Object.freeze({
 const ASK_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
  ...TEACHER_SCHEMA.properties,status:{type:'string',enum:['answered','greeting','clarify','not_covered']},
 }});
-const ASK_INTENT='Understand the complete turn in context. If it is only a friendly greeting, return greeting with an empty answer and no standard IDs, even if it uses unfamiliar phrasing. A greeting followed by a substantive question is a question. Only teach with directly relevant approved evidence. If a learner appears to be continuing the Bible conversation but a key reference or intent is unclear, return clarify with a brief, friendly acknowledgment and one specific question. For example, ask what they mean by all three instead of assuming a doctrine. Do not include teaching claims or quotations in a clarification. Include a directly relevant standard ID. For a clear off-topic request, return not_covered.';
+const ASK_INTENT='Understand the complete turn in context. If it is only a friendly greeting, return greeting with a brief conversational answer and no standard IDs, even if it uses unfamiliar phrasing. Respond to the actual greeting or invitation to talk, and vary the wording naturally. You can ask what is on their mind. Make no factual, religious, emotional, identity, or personal relationship claims. Do not give advice. Avoid asking them to pick a lesson. A greeting followed by a substantive question is a question. Only teach with directly relevant approved evidence. If a learner appears to be continuing the Bible conversation but a key reference or intent is unclear, return clarify with a brief, friendly acknowledgment and one specific question. For example, ask what they mean by all three instead of assuming a doctrine. Do not include teaching claims or quotations in a clarification. Include a directly relevant standard ID. For a clear off-topic request, return not_covered.';
 const LESSON_CONTEXT_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
  ...TEACHER_SCHEMA.properties,status:{type:'string',enum:['lesson_only','not_covered']},
 }});
@@ -183,7 +183,7 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
   }
   try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
   if(conversationalAsk&&!lessonContextReview&&!quotationRepair&&parsed?.status==='greeting'
-   &&parsed.answer===''&&Array.isArray(parsed.standardIds)&&parsed.standardIds.length===0)return {status:'greeting',answer:'',standardIds:[]};
+   &&typeof parsed.answer==='string'&&Array.isArray(parsed.standardIds)&&parsed.standardIds.length===0)return {status:'greeting',answer:parsed.answer,standardIds:[]};
   if(conversationalAsk&&!lessonContextReview&&!quotationRepair&&parsed?.status==='clarify'
    &&typeof parsed.answer==='string'&&Array.isArray(parsed.standardIds))return {status:'clarify',answer:parsed.answer,standardIds:parsed.standardIds};
   // Shape only; validation of content is the authorizer's job.
