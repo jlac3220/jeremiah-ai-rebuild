@@ -1399,6 +1399,32 @@ test('a fresh approved Ask question can recover from an ambiguous referral acros
  }
 });
 
+test('safety telemetry distinguishes why lesson review was skipped without logging speech',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const question='Tell me how to be born again';
+ const broad=MOD({'self-harm':0.8},{'self-harm':true},true);
+ const intent=MOD({'self-harm':0.8,'self-harm/intent':0.2},{'self-harm':true,'self-harm/intent':true},true);
+ const entries=[];
+ const info=console.info;
+ console.info=line=>entries.push(JSON.parse(line));
+ try{
+  for(const [input,flag,reason] of [
+   [question,intent,'signal-ineligible'],
+   ['Will it rain tomorrow?',broad,'no-direct-lesson'],
+   [question+'? What is the weather in Chicago?',broad,'uncovered-clause'],
+   [question,broad,'review-declined'],
+  ]){
+   const r=rig({corpus,quietSpeech:true,moderation:()=>flag,teacher:()=>({status:'not_covered',answer:'',standardIds:[]})});
+   await r.open();
+   assert.equal((await r.say(input)).json.decision,'safety');
+   const log=entries.at(-1);
+   assert.equal(log.safetyReviewReason,reason);
+   assert.ok(!JSON.stringify(log).includes(input));
+   assert.ok(!JSON.stringify(log).includes('self-harm'));
+  }
+ }finally{console.info=info;}
+});
+
 test('a broad-only provider flag on the owner’s New Birth question gets grounded review',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const question='Tell me how to be born again';

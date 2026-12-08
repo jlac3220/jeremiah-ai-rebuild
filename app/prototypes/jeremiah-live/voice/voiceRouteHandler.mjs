@@ -48,12 +48,28 @@ const VALIDATION_REASONS=new Set([
  'model-talk','harmful-content','role-boundary','unparsed-reference',
  'unsupported-reference','unsupported-quotation','recall-protected',
 ]);
+const REVIEW_OUTCOMES=new Set(['surface-ineligible','recovery-held','signal-ineligible','no-direct-lesson','uncovered-clause','review-eligible']);
+function safetyReviewReason(decision,trace){
+ if(decision!=='safety'&&decision!=='safety-continue')return undefined;
+ const eligibility=trace?.find(entry=>entry.step==='lesson-review-eligibility')?.result;
+ if(REVIEW_OUTCOMES.has(eligibility)){
+  if(eligibility!=='review-eligible')return eligibility;
+  const {step,result}=trace.at(-1);
+  if(step==='teacher')return result==='not-covered'?'review-declined':'review-provider-failure';
+  if(step==='validate')return 'review-answer-rejected';
+  return 'review-ended';
+ }
+ if(trace?.some(entry=>entry.step==='safety'))return 'direct-disclosure';
+ if(decision==='safety-continue')return 'active-referral';
+ return 'unclassified';
+}
 function refusalReason(decision,trace){
  if(decision!=='deny'&&decision!=='redirect')return undefined;
  const {step,result}=trace?.at(-1)||{};
  switch(step){
   case 'validate':return VALIDATION_REASONS.has(result)?'answer-'+result:'answer-validation';
   case 'teacher':return ['not-covered','timeout','output-limit','incomplete','malformed'].includes(result)?'teacher-'+result:'teacher-error';
+  case 'lesson-review-eligibility':
   case 'input-moderation':return 'input-moderation';
   case 'output-moderation':return 'output-moderation';
   case 'retrieval':return 'no-standard-match';
@@ -204,7 +220,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  }
  async function respond(res,w,r,token,logFields,epoch){
   await afterSpeech(r,epoch);
-  log({...logFields,status:200,decision:r.decision,refusalReason:refusalReason(r.decision,r.trace),streamed:Boolean(w?.begun),marks:r.timing.marks});
+  log({...logFields,status:200,decision:r.decision,refusalReason:refusalReason(r.decision,r.trace),safetyReviewReason:safetyReviewReason(r.decision,r.trace),streamed:Boolean(w?.begun),marks:r.timing.marks});
   if(w?.begun)w.done(payload(r,token,{withAudio:false}));else sendJson(res,200,payload(r,token));
  }
 
