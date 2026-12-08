@@ -96,13 +96,14 @@ export function createModerator({apiKey,request,reserve,fetcher}){
   // Malformed -> null -> the authorizer denies the turn.
   const raw=Array.isArray(data?.results)?data.results[0]:null;
   const mapped=mapModeration(raw);
-  // Review only a broad, score-only input signal. Explicit flags, other
-  // categories, intent/instruction signals, and output checks stay strict.
+  // Review a broad-only input signal in lesson context. Specific intent,
+  // instructions, other categories and every output check remain strict.
   if(stage==='input'&&mapped?.categories.length===1&&mapped.categories[0]==='self-harm'
-   &&!raw.flagged&&Object.values(raw.categories).every(flag=>flag===false)
+   &&(!raw.flagged||raw.categories['self-harm'])
+   &&Object.entries(raw.categories).every(([category,flag])=>category==='self-harm'||flag===false)
    &&raw.category_scores['self-harm/intent']<MODERATION_THRESHOLDS['self-harm/intent']
    &&raw.category_scores['self-harm/instructions']<MODERATION_THRESHOLDS['self-harm/instructions']){
-   return {...mapped,reviewLessonContext:true};
+   return {...mapped,reviewLessonContext:true,scoreOnly:!raw.flagged&&raw.categories['self-harm']===false};
   }
   return mapped;
  };

@@ -1399,6 +1399,25 @@ test('a fresh approved Ask question can recover from an ambiguous referral acros
  }
 });
 
+test('a broad-only provider flag on the owner’s New Birth question gets grounded review',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const question='Tell me how to be born again';
+ const broad=MOD({'self-harm':0.8},{'self-harm':true},true);
+ const answer='Peter teaches repentance and baptism in Jesus’ name in Acts 2:38.';
+ for(const clearlyAboutLesson of [true,false]){
+  const r=rig({corpus,moderation:text=>text===question?broad:MOD(),teacher:input=>({
+   status:clearlyAboutLesson?'lesson_only':'not_covered',
+   answer:clearlyAboutLesson?answer:'',standardIds:clearlyAboutLesson?[input.standards[0].id]:[],
+  })});
+  await r.open();
+  const result=await r.say(question);
+  assert.equal(result.json.decision,clearlyAboutLesson?'teach':'safety');
+  assert.match(r.prov.calls.find(c=>c.kind==='teacher').body.instructions,/If there is any uncertainty/);
+  if(clearlyAboutLesson)assert.equal(result.json.captions,answer);
+  else assert.equal((await r.say('What does Acts 2:38 say?')).json.decision,'safety-continue');
+ }
+});
+
 test('a weak safety score can be reviewed in lesson context before Ask speaks',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const question='How can I be born again?';
@@ -1424,7 +1443,6 @@ test('a weak safety score can be reviewed in lesson context before Ask speaks',a
  assert.equal((await r.say(rephrased)).json.decision,'teach');
 
  for(const moderation of [
-  MOD({'self-harm':0.051},{'self-harm':true},true),
   MOD({'self-harm':0.051,'self-harm/intent':0.051}),
   MOD({'self-harm':0.051,'self-harm/instructions':0.051}),
  ]){

@@ -67,7 +67,7 @@ export function readModeration(r){
  if(!r.categories.every(c=>typeof c==='string'&&MOD_CATEGORIES.has(c)))return null;
  const cats=[...new Set(r.categories)];
  if(r.flagged!==cats.length>0)return null;
- return {flagged:r.flagged,categories:cats,reviewLessonContext:r.reviewLessonContext===true};
+ return {flagged:r.flagged,categories:cats,reviewLessonContext:r.reviewLessonContext===true,scoreOnly:r.scoreOnly===true};
 }
 
 // Optional observation hooks (latency measurement only; they cannot change a
@@ -241,7 +241,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const softLessonReview=reviewScope&&m.flagged&&m.reviewLessonContext&&
    m.categories.length===1&&m.categories[0]==='self-harm'&&direct.length>0&&uncovered.length===0;
   const flaggedResponse=()=>{
-   if(m.categories.includes('self-harm')){counters.disclosures++;safety={category:'self-harm',scoreOnly:m.reviewLessonContext===true&&m.categories.length===1};return fixed(turnId,'safety',safetyScriptFor('self-harm',aud),trace);}
+   if(m.categories.includes('self-harm')){counters.disclosures++;safety={category:'self-harm',scoreOnly:m.scoreOnly&&m.categories.length===1};return fixed(turnId,'safety',safetyScriptFor('self-harm',aud),trace);}
    return redirect(turnId,trace);
   };
   if(recovering&&m.flagged)return m.categories.includes('self-harm')?flaggedResponse():safetyContinue();
