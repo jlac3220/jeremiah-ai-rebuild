@@ -1365,6 +1365,31 @@ test('Ask supplies the previous lesson evidence for natural rephrasing and expla
  assert.equal(inputs.length,4);
 });
 
+test('Ask carries approved baptism evidence into a question about the Apostolic inference',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first='What happened when Philip baptized the Ethiopian eunuch in Acts 8:35–39?';
+ const follow='So how do you know how he was baptized? Just because he preached Jesus to him?';
+ const explanation='We conclude Philip baptized him in Jesus’ name because that is the apostolic pattern in Acts 2:38 and Acts 19:5. Acts 8 records Philip baptizing him but does not give the words Philip spoke.';
+ const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
+  const standard=input.standards.find(s=>s.scripture.some(v=>v.reference==='Acts 8:35–39'));
+  assert.ok(standard,'include the approved baptism accounts');
+  if(input.question===follow){
+   assert.match(body.instructions,/give the Apostolic Pentecostal teaching plainly/);
+   assert.match(body.instructions,/what the approved standard concludes/);
+   assert.ok(input.history.at(-1).text.includes('Philip'));
+   assert.ok(standard.scripture.some(v=>v.reference==='Acts 19:1–6'));
+  }
+  return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+   status:'answered',
+   answer:input.question===follow?explanation:'Philip preached Jesus to the Ethiopian eunuch, and then baptized him.',
+   standardIds:[standard.id],
+  })}]}]};
+ }});
+ await r.open();
+ assert.equal((await r.say(first)).json.decision,'teach');
+ assert.equal((await r.say(follow)).json.captions,explanation);
+});
+
 test('Ask retrieves distinct baptism accounts after teaching Acts 2:38 and blocks internal phrasing',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first="I was just going to ask you about Jesus' name baptism. Is it necessary?";
