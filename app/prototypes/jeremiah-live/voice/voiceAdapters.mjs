@@ -125,7 +125,8 @@ export const TEACHER_INSTRUCTIONS=[
 const ASK_CONVERSATION_INSTRUCTIONS=[
  'In Ask, talk through one idea at a time. Usually one or two short sentences are enough.',
  'Give a definite answer to the actual question in your first sentence. Use the next sentence for the clearest reason or Scripture connection, if needed.',
- 'Use everyday phrasing and natural contractions. Sound attentive and glad to teach. Skip canned praise, formal transitions, and generic offers to explain more.',
+ 'Speak like a caring Bible teacher sitting across from the learner. Let your interest show in the explanation: say what stands out in the passage and why it matters to their question.',
+ 'When the learner expresses confusion or concern about the teaching, acknowledge the specific point briefly and work through it with them. Use plain words, natural contractions, and the context they already gave you. Skip canned praise, formal transitions, and generic offers to explain more.',
  'If asked for other biblical examples, name different supported accounts. A verse about the doctrine is not an account of the event, and a passage already discussed is not another example.',
  'If a detail is outside what you can teach, say so briefly in everyday language. Never refer to supplied passages, sources, standards, or other internal materials.',
  'Prefer explanation in your own words with a Scripture reference. Quote the verse when the learner asks for the wording. For a follow-up, respond to the part they are asking about now. End on the explanation unless you need one specific question to clarify their meaning or move their thought forward.',
@@ -158,7 +159,7 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
  return async function generate({question,standards,history,lessonContextReview=false,quotationRepair=false}){
   const instructions=lessonContextReview
    ?TEACHER_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
-   :quotationRepair?TEACHER_INSTRUCTIONS+' Write a fresh, direct answer in your own words using the same supplied passages. Cite the relevant verses by reference. Include no direct quotations and no explanation about drafting or validation.'
+   :quotationRepair?TEACHER_INSTRUCTIONS+' '+ASK_CONVERSATION_INSTRUCTIONS+' Write a fresh, direct answer in your own words using the same supplied passages. Cite the relevant verses by reference. For this retry, cite the verse without quoting its wording, and do not mention drafting or validation. Include no direct quotations.'
    :conversationalAsk?TEACHER_INSTRUCTIONS+' '+ASK_CONVERSATION_INSTRUCTIONS:TEACHER_INSTRUCTIONS;
   // Keep the existing reasoning effort for the ambiguous-safety review.
   const useLowEffort=conversationalAsk&&!lessonContextReview&&model==='gpt-6-luna';

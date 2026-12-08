@@ -335,7 +335,7 @@ test('refusal logs distinguish answer validation and teacher errors without stor
 test('spoken greetings survive punctuation and common transcription variants',async()=>{
  const r=rig({quietSpeech:true});
  await r.open();
- for(const greeting of ['Hey Jeremiah','Hey, Jeremiah!','Heah Jeremiah','Hay, Jeremiah','Yeah, Jeremiah.']){
+ for(const greeting of ['Hey Jeremiah','Hey, Jeremiah!','Heah Jeremiah','Hay, Jeremiah','Yeah, Jeremiah.','What’s up?','How’s it going, Jeremiah?','Howdy!']){
   assert.equal((await r.say(greeting)).json.decision,'social',greeting);
  }
  assert.ok(r.prov.calls.every(c=>c.kind==='transcribe'||c.kind==='tts'));

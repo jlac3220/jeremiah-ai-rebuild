@@ -95,6 +95,7 @@ const RESUME=/\b(back to|return to|continue|resume|go on with|get back to)( the|
 const OPERATIONAL=/^(please )?(stop|pause|wait|hold on|hang on|mute|unmute|end( the)? (session|call|lesson)|hang up|quiet|be quiet|slow down|slower|louder|softer|repeat( that| it)?|say (that|it) again|again|what did you say|can you repeat( that)?|one more time)( please)?[.!? ]*$/;
 const SOCIAL=[
  [/^(hi|hello|hey|good (morning|afternoon|evening)|greetings)(?:[,!?. ]+jeremiah)?[.!? ]*$/,'greeting'],
+ [/^(?:what'?s up|how(?:'s it going| are you(?: doing)?)|howdy|good to (?:see|hear from) you)(?:[,!?. ]+jeremiah)?[.!? ]*$/,'greeting'],
  [/^(?:heah|hay|yeah)[,!?. ]+jeremiah[.!? ]*$/,'greeting'],
  [/^(thanks?( you)?( so much| very much)?|thank you( jeremiah)?|much appreciated)[.!? ]*$/,'thanks'],
  [/^(bye|goodbye|good ?night|see you( later)?)[.!? ]*$/,'goodbye'],
