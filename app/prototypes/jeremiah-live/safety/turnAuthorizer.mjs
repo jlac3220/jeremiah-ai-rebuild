@@ -248,7 +248,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(m.flagged&&!softLessonReview)return flaggedResponse();
   if(softLessonReview)trace.push({step:'coverage',kind:'deterministic',result:'lesson-context-review'});
   trace.push({step:'retrieval',kind:'deterministic',result:selected.length?'standards:'+selected.map(s=>s.id).join(','):'none',corpus:corpus.version,audience:aud});
-  if(!selected.length)return redirect(turnId,trace);
+  if(!selected.length&&!reviewScope)return redirect(turnId,trace);
   if(uncovered.length&&!reviewScope){trace.push({step:'mixed-topic',kind:'deterministic',result:'uncovered-clause'});return redirect(turnId,trace);}
   if(reviewScope&&(!direct.length||uncovered.length))trace.push({step:'coverage',kind:'deterministic',result:'teacher-review'});
   if(typeof generate!=='function'){trace.push({step:'teacher',kind:'model',result:'not-configured'});return deny(turnId,trace);}
@@ -257,6 +257,11 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    result=await (softLessonReview?startTeacher(true):speculative||startTeacher());
   }catch(e){trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});if(stale())return superseded(turnId);return recovering?safetyContinue():softLessonReview?flaggedResponse():deny(turnId,trace);}
   if(stale())return superseded(turnId);
+  if(reviewScope&&!recovering&&!softLessonReview&&result?.status==='greeting'){
+   trace.push({step:'teacher',kind:'model',result:'greeting'});
+   return fixed(turnId,'social',SCRIPTS.greeting,trace);
+  }
+  if(!selected.length)return redirect(turnId,trace);
   const answered=result?.status===(softLessonReview?'lesson_only':'answered');
   trace.push({step:'teacher',kind:'model',result:answered?'answered':'not-covered'});
   if(!answered)return recovering?safetyContinue():softLessonReview?flaggedResponse():redirect(turnId,trace);

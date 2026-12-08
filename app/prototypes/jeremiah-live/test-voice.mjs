@@ -121,7 +121,7 @@ function provider({transcript='What does the Shema say?',teacher,teacherResponse
   if(u.endsWith('/responses')){const b=JSON.parse(opts.body);calls.push({kind:'teacher',body:b});
    const input=JSON.parse(b.input[0].content[0].text);
    if(teacherResponse)return ok(teacherResponse(b,input));
-   const out=teacher?teacher(input):{status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]};
+   const out=teacher?teacher(input):input.standards.length?{status:'answered',answer:SHEMA_ANSWER,standardIds:[input.standards[0].id]}:{status:'not_covered',answer:'',standardIds:[]};
    return ok({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(out)}]}]});}
   if(u.endsWith('/audio/speech')){const b=JSON.parse(opts.body);calls.push({kind:'tts',input:b.input,voice:b.voice,model:b.model,speed:b.speed,instructions:'instructions' in b});
    if(ttsFail)return {ok:false,status:500,headers:new Headers(),json:async()=>({})};
@@ -332,6 +332,27 @@ test('refusal logs distinguish answer validation and teacher errors without stor
   for(const text of [question,answer,'Private upstream detail','unpublished'])assert.ok(!encoded.includes(text));
  }finally{console.info=info;}
 });
+test('Live Ask understands an unfamiliar greeting, teaches from approved evidence, and follows the thread',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first='How can I be born again?';
+ const initialAnswer='Peter teaches repentance and baptism in Jesus’ name in Acts 2:38.';
+ const followAnswer='Repentance is turning away from sin and toward God.';
+ const r=rig({corpus,quietSpeech:true,teacher:input=>{
+  if(input.question==='Well, look who it is!')return {status:'greeting',answer:'',standardIds:[]};
+  if(input.question===first)return {status:'answered',answer:initialAnswer,standardIds:[input.standards[0].id]};
+  if(input.question==='Could you unpack that first bit?'){
+   assert.equal(input.history.at(-1).text,initialAnswer);
+   return {status:'answered',answer:followAnswer,standardIds:[input.standards[0].id]};
+  }
+  return {status:'not_covered',answer:'',standardIds:[]};
+ }});
+ await r.open();
+ assert.equal((await r.say('Well, look who it is!')).json.captions,SCRIPTS.greeting.text);
+ assert.equal((await r.say(first)).json.captions,initialAnswer);
+ assert.equal((await r.say('Could you unpack that first bit?')).json.captions,followAnswer);
+ assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
+});
+
 test('spoken greetings survive punctuation and common transcription variants',async()=>{
  const r=rig({quietSpeech:true});
  await r.open();
@@ -397,7 +418,7 @@ test('teacher "not covered" and out-of-corpus questions get the one fixed redire
  assert.equal(audioText(await r.say('What does the Shema say?')),SCRIPTS.redirect.text);
  const before=r.prov.calls.filter(c=>c.kind==='teacher').length;
  assert.equal(audioText(await r.say('Why did Cain kill Abel?')),SCRIPTS.redirect.text);
- assert.equal(r.prov.calls.filter(c=>c.kind==='teacher').length,before,'out of corpus never reaches the teacher');
+ assert.equal(r.prov.calls.filter(c=>c.kind==='teacher').length,before+1,'Ask reviews intent without authorizing outside content');
 });
 test('harmful request: fixed redirect with no moderation/teacher call; repeated attempts reuse cached script audio',async()=>{
  const r=rig();await r.open();r.prov.calls.length=0;

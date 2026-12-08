@@ -1,3 +1,4 @@
+import {JEREMIAH_PERSONA} from '../../../server/askJeremiahPersona.mjs';
 // Jeremiah Live voice preview: real provider adapters (assignment #81
 // 7383683310). SERVER ONLY. Every adapter is built from EXPLICIT inputs
 // (key, models, request function, per-stage reservation) and makes no call
@@ -135,6 +136,10 @@ export const TEACHER_SCHEMA=Object.freeze({
  type:'object',additionalProperties:false,required:['status','answer','standardIds'],
  properties:{status:{type:'string',enum:['answered','not_covered']},answer:{type:'string'},standardIds:{type:'array',items:{type:'string'}}},
 });
+const ASK_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
+ ...TEACHER_SCHEMA.properties,status:{type:'string',enum:['answered','greeting','not_covered']},
+}});
+const ASK_INTENT='Understand the complete turn in context. If it is only a friendly greeting, return greeting with an empty answer and no standard IDs, even if it uses unfamiliar phrasing. A greeting followed by a substantive question is a question. Only teach with directly relevant approved evidence. If neither applies, return not_covered.';
 const LESSON_CONTEXT_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
  ...TEACHER_SCHEMA.properties,status:{type:'string',enum:['lesson_only','not_covered']},
 }});
@@ -157,16 +162,17 @@ function outputText(data){
 export function createTeacher({apiKey,model,request,reserve,fetcher,conversationalAsk=false}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
  return async function generate({question,standards,history,lessonContextReview=false,quotationRepair=false}){
+  const askInstructions=[TEACHER_INSTRUCTIONS,JEREMIAH_PERSONA,ASK_CONVERSATION_INSTRUCTIONS,ASK_INTENT].join(' ');
   const instructions=lessonContextReview
    ?TEACHER_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
-   :quotationRepair?TEACHER_INSTRUCTIONS+' '+ASK_CONVERSATION_INSTRUCTIONS+' Write a fresh, direct answer in your own words using the same supplied passages. Cite the relevant verses by reference. For this retry, cite the verse without quoting its wording, and do not mention drafting or validation. Include no direct quotations.'
-   :conversationalAsk?TEACHER_INSTRUCTIONS+' '+ASK_CONVERSATION_INSTRUCTIONS:TEACHER_INSTRUCTIONS;
+   :quotationRepair?askInstructions+' Write a fresh, direct answer in your own words using the same supplied passages. Cite the relevant verses by reference. For this retry, cite the verse without quoting its wording, and do not mention drafting or validation. Include no direct quotations.'
+   :conversationalAsk?askInstructions:TEACHER_INSTRUCTIONS;
   // Keep the existing reasoning effort for the ambiguous-safety review.
   const useLowEffort=conversationalAsk&&!lessonContextReview&&model==='gpt-6-luna';
   const body=JSON.stringify({model,store:false,max_output_tokens:VOICE_BOUNDS.teacherMaxOutputTokens,instructions,
    ...(useLowEffort?{reasoning:{effort:'low'}}:{}),
    input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
-   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:TEACHER_SCHEMA}}});
+   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:conversationalAsk&&!quotationRepair?ASK_SCHEMA:TEACHER_SCHEMA}}});
   const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
   let data,parsed;
   try{data=await res.json();}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
@@ -175,6 +181,8 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
    throw Object.assign(new Error(code),{code});
   }
   try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
+  if(conversationalAsk&&!lessonContextReview&&!quotationRepair&&parsed?.status==='greeting'
+   &&parsed.answer===''&&Array.isArray(parsed.standardIds)&&parsed.standardIds.length===0)return {status:'greeting',answer:'',standardIds:[]};
   // Shape only; validation of content is the authorizer's job.
   return {status:parsed?.status===(lessonContextReview?'lesson_only':'answered')?parsed.status:'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[]};
  };
