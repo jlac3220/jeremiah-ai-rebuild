@@ -124,7 +124,7 @@ async function readSmallJson(req){
  return t?JSON.parse(t):null;
 }
 
-export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner',corpus,request,fetcher=fetch,evalFn,pilotReserve,review=SCRIPT_REVIEW,acceptance=VOICE_SAFETY_ACCEPTANCE,ownerTest=OWNER_PRIVATE_TEST,paidApproval=voicePreviewPaidApproval(env),now=()=>Date.now(),clock,quietSpeech=false}){
+export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner',corpus,request,fetcher=fetch,evalFn,pilotReserve,review=SCRIPT_REVIEW,acceptance=VOICE_SAFETY_ACCEPTANCE,ownerTest=OWNER_PRIVATE_TEST,paidApproval=voicePreviewPaidApproval(env),now=()=>Date.now(),clock,quietSpeech=false,openingGreeting=false}){
  const scriptAudio=new Map();
  // Set when the provider rejects the configured voice: stops all TTS on this
  // instance until redeploy (no substitution, no repeated paid attempts).
@@ -158,7 +158,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   // Independent acceptance, or the owner's private-test authorization
   // (acceptance.mjs), re-checked for expiry on every request.
-  return createVoicePipeline({corpus,surface,review,acceptance:voiceRouteAcceptance(acceptance,ownerTest,now()),context,clock,scriptAudio,quietSpeech,
+  return createVoicePipeline({corpus,surface,review,acceptance:voiceRouteAcceptance(acceptance,ownerTest,now()),context,clock,scriptAudio,quietSpeech,openingGreeting,
    transcribe:lazy(()=>createTranscriber(base)),
    moderate:lazy(()=>createModerator(base)),
    generate:lazy(()=>createTeacher({...base,model:env.JEREMIAH_OPENAI_MODEL_FAST})),

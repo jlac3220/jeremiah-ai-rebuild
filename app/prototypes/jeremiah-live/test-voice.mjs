@@ -139,14 +139,14 @@ function provider({transcript='What does the Shema say?',teacher,teacherResponse
 import {randomUUID} from 'node:crypto';
 const ledgerOn=(r,opts={})=>createVoiceLedger({env:ENV,evalFn:r.evalFn,approval:TEST_PAID_APPROVAL,speechReserve:a=>DS.reserveSpeech(r.evalFn,a),...opts});
 const TTS=(input='Hear, O Israel.')=>({model:'tts-1',body:JSON.stringify({model:'tts-1',voice:TEST_VOICE,input}),speech:{voice:TEST_VOICE,nonce:randomUUID()}});
-function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,corpus=liveCorpus(),quietSpeech=false,...p}={}){
+function rig({env=ENV,review=TEST_REVIEW,acceptance=TEST_ACCEPTANCE,ownerTest,paidApproval=TEST_PAID_APPROVAL,now=()=>NOW,owner=true,sharedRedis=null,afterReserve=null,corpus=liveCorpus(),quietSpeech=false,openingGreeting=false,...p}={}){
  const prov=provider(p);const r=sharedRedis||redis();const pilot=[];
  // `afterReserve(url)` runs as the LAST step of each attempt's reservation
  // (after the ledger's own final check), i.e. in the microtask window
  // between the reservation resolving and openAIRequest calling fetcher.
  const wrap=o=>afterReserve?{...o,reserve:async(...a)=>{await o.reserve(...a);afterReserve(o.service);}}:o;
  const handle=createVoiceRouteHandler({env,gate:voicePreviewGate,isOwner:()=>owner,corpus,
-  request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,quietSpeech,...(ownerTest!==undefined?{ownerTest}:{}),paidApproval,now});
+  request:(url,options,o)=>openAIRequest(url,options,{...wrap(o),sleep:async()=>{}}),fetcher:prov.fetcher,evalFn:r.evalFn,pilotReserve:async x=>pilot.push(x),review,acceptance,quietSpeech,openingGreeting,...(ownerTest!==undefined?{ownerTest}:{}),paidApproval,now});
  async function call({method='POST',action,headers={},body}={}){
   const res={statusCode:0,headers:{},writes:[],setHeader(k,v){this.headers[k]=v;},write(b){this.writes.push(b);return true;},end(b){if(b!==undefined)this.body=b;this.ended=true;}};
   const req={method,url:'/api/jeremiah/live-voice?action='+action,headers:{host:'jv-abc.vercel.app',...headers},body};
@@ -381,16 +381,40 @@ test('Live Ask understands an unfamiliar greeting, teaches from approved evidenc
  assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
 });
 
+test('Ask can start with a brief moderated opening and stays quiet if it fails',async()=>{
+ const opening='Hey! What’s on your mind?';
+ for(const answer of [opening,'I’m your friend forever.']){
+  const r=rig({quietSpeech:true,openingGreeting:true,teacher:input=>{
+   assert.match(input.question,/Open a new conversation/);
+   assert.deepEqual(input.standards,[]);
+   return {status:'greeting',answer,standardIds:[]};
+  }});
+  const reply=await r.open();
+  assert.equal(reply.status,200);
+  assert.ok(reply.json.sessionToken);
+  assert.equal(reply.json.captions,answer===opening?opening:null);
+  assert.equal(r.prov.calls.filter(c=>c.kind==='tts').length,answer===opening?1:0);
+ }
+});
+
 test('Ask responds naturally to social wording and falls back if the reply fails review',async()=>{
  const invitation='Jeremiah, I just want to talk a little bit.';
  const valid='Of course. What’s on your mind?';
+ const second='Sure. We can take it slow. Where would you like to start?';
  const bad='I’m your friend forever.';
- const r=rig({quietSpeech:true,teacher:input=>({
-  status:'greeting',answer:input.question===invitation?valid:input.question==='Hey Jeremiah'?'Hey! What are you thinking about?':bad,standardIds:[],
- })});
+ const r=rig({quietSpeech:true,teacher:input=>{
+  if(input.question===invitation&&input.history.length){
+   assert.deepEqual(input.history.slice(-2),[{role:'user',text:invitation},{role:'assistant',text:valid}]);
+   return {status:'greeting',answer:second,standardIds:[]};
+  }
+  return {status:'greeting',answer:input.question===invitation?valid:input.question==='Hey Jeremiah'?'Hey! What are you thinking about?':bad,standardIds:[]};
+ }});
  await r.open();
  assert.equal((await r.say(invitation)).json.captions,valid);
- assert.ok(r.prov.calls.some(c=>c.kind==='moderation'&&c.input===valid));
+ assert.equal((await r.say(invitation)).json.captions,second);
+ for(const reply of [valid,second])assert.ok(r.prov.calls.some(c=>c.kind==='moderation'&&c.input===reply));
+ const prompts=r.prov.calls.filter(c=>c.kind==='teacher').map(c=>c.body.instructions);
+ assert.ok(prompts.every(prompt=>prompt.includes('Do not greet them again or repeat your last line')));
  assert.equal((await r.say('Hey Jeremiah')).json.captions,'Hey! What are you thinking about?');
  assert.equal((await r.say('Hello there')).json.captions,SCRIPTS.greeting.text);
  assert.ok(!r.prov.calls.some(c=>c.kind==='tts'&&c.input===bad));

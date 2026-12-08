@@ -33,7 +33,7 @@ export async function handleLiveVoice(req,res,{store=redisPasskeyStore(redisEval
   handlerSecret=secret;
   handler=createVoiceRouteHandler({env:secret&&!process.env.PILOT_SESSION_SECRET?{...process.env,PILOT_SESSION_SECRET:secret}:process.env,gate:voicePreviewGate,isOwner,
    principalOf:req=>session(req)?.id||'owner',corpus:createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST}),
-   request:openAIRequest,evalFn:redisEval,pilotReserve:reserveProviderCall,quietSpeech:true});
+   request:openAIRequest,evalFn:redisEval,pilotReserve:reserveProviderCall,quietSpeech:true,openingGreeting:true});
  }
  await withPilotService(req,res,'live-voice',()=>handler(req,res),{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
 }

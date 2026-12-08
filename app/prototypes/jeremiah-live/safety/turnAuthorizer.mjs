@@ -317,6 +317,21 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
  return Object.freeze({
   sessionId,audience:aud,corpusVersion:corpus.version,
   openingNotice:()=>{currentTurn=currentTurn??0;return fixed(0,'identity-notice',SCRIPTS.identityNotice,[{step:'session-start',kind:'deterministic',result:'identity-notice'}]);},
+  async openingGreeting(){
+   currentTurn=currentTurn??0;
+   const trace=traceFor(0);
+   const style=['a casual hey','a friendly hello','a brief invitation to talk','a relaxed check-in'][parseInt(sessionId.replace(/-/g,'').at(-1),16)%4]||'a friendly hello';
+   let result;
+   try{
+    result=await withTimeout(()=>generate({question:'Open a new conversation with '+style+'.',standards:[],history:[],opening:true}),Math.min(2500,cfg.teacherTimeoutMs),setTimer,clearTimer);
+   }catch{return none(0,'opening-silent',trace);}
+   const reply=result?.status==='greeting'&&validateGreeting(result);
+   if(!reply)return none(0,'opening-silent',trace);
+   const checked=await moderateText(reply,'output');
+   if(!checked.ok||checked.flagged)return none(0,'opening-silent',trace);
+   remember('assistant',reply);
+   return mint(0,reply,{decision:'opening-greeting',source:'validated',trace});
+  },
   authorizeTurn,redeem,
   // A newer learner turn began (barge-in / new speech): any pending
   // decision for an older turn is superseded.

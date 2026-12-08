@@ -28,7 +28,7 @@ import {narrowCorpus,surfaceAssessment} from '../safety/surfaceContext.mjs';
 
 const hash=async text=>{const {createHash}=await import('node:crypto');return createHash('sha256').update(text).digest('hex');};
 
-export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),quietSpeech=false,clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
+export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),quietSpeech=false,openingGreeting=false,clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
  // Surface context (surfaceContext.mjs, #81 7412625248): a lesson or
  // practice session retrieves only its own standards and runs under its
  // assessment hold. The surface was resolved and validated by the route.
@@ -78,7 +78,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
   };
  }
  async function speakDecision(authorizer,decision,stages,turnId,stream){
-  const out={quiet:quietSpeech&&(turnId===0||decision.decision==='safety-continue'),fixed:decision.speech?.source==='fixed',validatedTeaching:decision.speech?.source==='validated',played:null,cache:null,ttsError:null};
+  const out={quiet:quietSpeech&&(decision.decision==='identity-notice'||decision.decision==='safety-continue'),fixed:decision.speech?.source==='fixed',validatedTeaching:decision.speech?.source==='validated',played:null,cache:null,ttsError:null};
   const channel=createSpeechChannel({authorizer,sink:sinkFor(stages,out,stream),maxTurnLatencyMs,clock,log});
   if(turnId>0)channel.beginTurn(turnId);
   const r=await channel.deliver(decision);
@@ -104,12 +104,12 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
 
  return Object.freeze({
   blockers:Object.freeze(blockers),ready:blockers.length===0,acceptanceMode:probe.acceptanceMode,
-  // Session start: the fixed AI-identity notice, before any conversation.
+  // Open Ask with a brief social greeting when enabled.
   async open({sessionId,stream=null}){
    if(blockers.length)throw Object.assign(new Error('blocked'),{code:'blocked',blockers});
    const stages=createStageClock(clock);
-   const authorizer=probe.restoreSession(sessionId,null,{assessment});
-   const decision=authorizer.openingNotice();
+   const authorizer=instrumented(stages).restoreSession(sessionId,null,{assessment});
+   const decision=openingGreeting&&surface?.kind==='ask'&&!assessment.active?await authorizer.openingGreeting():authorizer.openingNotice();
    stages.mark('authorized');
    const spoken=await speakDecision(authorizer,decision,stages,0,withMeta(stream,{decision:decision.decision,heard:null}));
    return result({decision,authorizer,stages,spoken,heard:null});
