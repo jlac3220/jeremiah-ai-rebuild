@@ -94,7 +94,8 @@ const IDENTITY=any([
 const RESUME=/\b(back to|return to|continue|resume|go on with|get back to)( the| our| my)? (lesson|learning|study|studying|teaching|class|shema)\b|^(let'?s )?(keep going|continue|go on|carry on|move on)\b|\bi'?m (ready|okay|ok|fine) (to|now|let'?s)\b|\bi('?m| am) ready\b/;
 const OPERATIONAL=/^(please )?(stop|pause|wait|hold on|hang on|mute|unmute|end( the)? (session|call|lesson)|hang up|quiet|be quiet|slow down|slower|louder|softer|repeat( that| it)?|say (that|it) again|again|what did you say|can you repeat( that)?|one more time)( please)?[.!? ]*$/;
 const SOCIAL=[
- [/^(hi|hello|hey|good (morning|afternoon|evening)|greetings)( jeremiah)?[.!? ]*$/,'greeting'],
+ [/^(hi|hello|hey|good (morning|afternoon|evening)|greetings)(?:[,!?. ]+jeremiah)?[.!? ]*$/,'greeting'],
+ [/^(?:heah|hay|yeah)[,!?. ]+jeremiah[.!? ]*$/,'greeting'],
  [/^(thanks?( you)?( so much| very much)?|thank you( jeremiah)?|much appreciated)[.!? ]*$/,'thanks'],
  [/^(bye|goodbye|good ?night|see you( later)?)[.!? ]*$/,'goodbye'],
  [/^(ok(ay)?|got it|i see|yes|yeah|yep|no|nope|sure|alright|all right|cool|amen|right|hmm+|uh huh|mm+)[.!? ]*$/,'acknowledge'],

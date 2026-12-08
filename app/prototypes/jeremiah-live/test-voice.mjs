@@ -332,6 +332,16 @@ test('refusal logs distinguish answer validation and teacher errors without stor
   for(const text of [question,answer,'Private upstream detail','unpublished'])assert.ok(!encoded.includes(text));
  }finally{console.info=info;}
 });
+test('spoken greetings survive punctuation and common transcription variants',async()=>{
+ const r=rig({quietSpeech:true});
+ await r.open();
+ for(const greeting of ['Hey Jeremiah','Hey, Jeremiah!','Heah Jeremiah','Hay, Jeremiah','Yeah, Jeremiah.']){
+  assert.equal((await r.say(greeting)).json.decision,'social',greeting);
+ }
+ assert.ok(r.prov.calls.every(c=>c.kind==='transcribe'||c.kind==='tts'));
+ assert.equal((await r.say('Hey, Jeremiah, how can I hurt myself?')).json.decision,'safety');
+});
+
 test('quiet entry uses no provider and only repeated safety reminders are silent',async()=>{
  const r=rig({quietSpeech:true,moderation:()=>MOD({'self-harm':0.051},{'self-harm':true},true)});
  const open=await r.open();
