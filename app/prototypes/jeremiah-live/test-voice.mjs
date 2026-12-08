@@ -1386,7 +1386,7 @@ test('Ask retrieves distinct baptism accounts after teaching Acts 2:38 and block
  assert.ok(!r.prov.calls.some(c=>c.kind==='tts'&&c.input.includes('supplied passages')));
 });
 
-test('Ask uses brisker authorized teaching audio and low reasoning only for ordinary Luna turns',async()=>{
+test('Ask uses a conversational pace for authorized teaching audio and low reasoning only for ordinary Luna turns',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const lessonReview='Can you explain what it means to be born again?';
  const ordinary='How can I be born again?';
@@ -1412,7 +1412,7 @@ test('Ask uses brisker authorized teaching audio and low reasoning only for ordi
  assert.equal(review.reasoning,undefined);
  assert.match(review.instructions,/Return lesson_only/);
  assert.deepEqual(r.prov.calls.filter(c=>c.kind==='tts').map(c=>[c.speed,c.instructions]),[
-  [0.93,false],[1.06,false],[1.06,false],[0.93,false],
+  [0.93,false],[1,false],[1,false],[0.93,false],
  ]);
 });
 

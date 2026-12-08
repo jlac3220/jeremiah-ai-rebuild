@@ -89,6 +89,9 @@ function browserPlayer(){
  return {prepare,stop,play,stream,isPlaying};
 }
 
+const ASK_STARTERS=['I’ve been wondering about…','Could we talk about…'];
+const ASK_FOLLOW_UPS=['Where does that come from?','Why does that matter?'];
+
 const SURFACE_OFF={
  lesson:'Live conversation isn’t available for this lesson yet. Keep going with the lesson; your typed answers work as usual.',
  practice:'Live conversation isn’t available for this passage yet. Practice works as usual by voice or typing.',
@@ -248,6 +251,9 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  }
 
  const lastDecision=lines.at(-1)?.decision;
+ const showStarters=(surface?.kind||'ask')==='ask'&&['ready','speaking'].includes(phase)&&!typed&&!error
+  &&(!lastDecision||['opening-greeting','social','teach'].includes(lastDecision));
+ const starters=lastDecision==='teach'?ASK_FOLLOW_UPS:ASK_STARTERS;
  const safetyReply=lastDecision==='safety'||lastDecision==='safety-continue';
  const ownerTest=status?.acceptance?.mode==='owner-private-test';
  const live=['ready','speaking','listening','thinking'].includes(phase);
@@ -288,6 +294,11 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
    {live&&safetyReply&&<button type="button" className="jl-quiet" disabled={phase==='thinking'} onClick={()=>submitText('Return to the lesson')}>Return to the lesson</button>}
    {voiceOff&&live&&<p className="jl-hint" role="status" data-testid="voice-off">{voiceOff}</p>}
    {live&&<form className="jl-type" onSubmit={sendTyped} aria-label="Type to Jeremiah">
+    {showStarters&&<div className="jl-starters" role="group" aria-label="Suggested things to say">
+     {starters.map(starter=><button key={starter} type="button" className="jl-quiet" onClick={()=>{
+      setTyped(starter.endsWith('…')?starter.slice(0,-1)+' ':starter);typedRef.current?.focus();
+     }}>{starter}</button>)}
+    </div>}
     <label htmlFor={'jl-typed-'+(surface?.kind||'ask')}>{voiceOff?'Type to Jeremiah':'Or type to Jeremiah'}</label>
     <div className="jl-type-row">
      <input id={'jl-typed-'+(surface?.kind||'ask')} ref={typedRef} type="text" maxLength={500} autoComplete="off" value={typed} onChange={e=>setTyped(e.target.value)} placeholder="Type a question…"/>

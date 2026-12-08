@@ -126,7 +126,8 @@ export const TEACHER_INSTRUCTIONS=[
 ].join(' ');
 const ASK_CONVERSATION_INSTRUCTIONS=[
  'In Ask, talk through one idea at a time. Usually one or two short sentences are enough.',
- 'Give a definite answer to the actual question in your first sentence. Use the next sentence for the clearest reason or Scripture connection, if needed.',
+ 'Give a definite answer to the actual question in your first sentence. Match the learner’s level of detail. Explain one unfamiliar idea in plain language before adding another.',
+ 'Break up dense sentences. Leave room for a natural pause after the main point. When the learner is exploring or sounds unsure of where to start, offer one specific next question they could ask or one part of the passage you could look at together. Avoid a generic offer and do not end every turn with a question.',
  'Speak like a caring Bible teacher sitting across from the learner. Let your interest show in the explanation: say what stands out in the passage and why it matters to their question.',
  'When the learner expresses confusion or concern about the teaching, acknowledge the specific point briefly and work through it with them. Use plain words, natural contractions, and the context they already gave you. Skip canned praise, formal transitions, and generic offers to explain more.',
  'If asked for other biblical examples, name different supported accounts. A verse about the doctrine is not an account of the event, and a passage already discussed is not another example.',
@@ -223,7 +224,7 @@ export function createSpeaker({apiKey,request,reserve,fetcher,voice,maxChars=900
  if(typeof speechLock?.finish!=='function'||typeof newNonce!=='function')throw Object.assign(new Error('speech_lock_missing'),{status:503,code:'speech_lock_missing'});
  return async function speak({text,validatedTeaching=false,onFirstBytes=()=>{},onChunk=null}){
   if(typeof text!=='string'||!text||text.length>maxChars)throw Object.assign(new Error('tts_text'),{code:'tts_text'});
-  const speed=conversationalAsk&&validatedTeaching?1.06:NARRATOR.speed;
+  const speed=conversationalAsk&&validatedTeaching?1:NARRATOR.speed;
   const body=JSON.stringify({model:profile.model,voice,input:text,...(profile.instructions?{instructions:NARRATOR.instructions}:{}),speed,response_format:'mp3'});
   const nonce=newNonce();
   // `held` is set by the ledger once the atomic reservation has taken this

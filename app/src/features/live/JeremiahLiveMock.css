@@ -69,6 +69,7 @@
 /* Shared Live conversation on every surface (#81 7412625248) */
 .jl-type{margin:12px auto 0;max-width:520px;text-align:left}
 .jl-type label{display:block;margin:0 0 6px;color:var(--jl-muted);font-size:.88rem;font-weight:650}
+.jl-starters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
 .jl-type-row{display:flex;gap:8px}
 .jl-type input{flex:1;min-width:0;min-height:48px;padding:10px 14px;border:1px solid var(--jl-line);border-radius:14px;background:var(--jl-card);color:var(--jl-ink);font:inherit}
 .jl-type input:focus-visible{outline:3px solid var(--jl-warm);outline-offset:2px}
