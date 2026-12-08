@@ -162,19 +162,19 @@ function outputText(data){
 }
 export function createTeacher({apiKey,model,request,reserve,fetcher,conversationalAsk=false}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
- return async function generate({question,standards,history,lessonContextReview=false,quotationRepair=false,opening=false}){
+ return async function generate({question,standards,history,lessonContextReview=false,evidenceRepair=false,opening=false}){
   const askInstructions=[TEACHER_INSTRUCTIONS,JEREMIAH_PERSONA,ASK_CONVERSATION_INSTRUCTIONS,ASK_INTENT].join(' ');
   const instructions=lessonContextReview
    ?TEACHER_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
    :opening?askInstructions+' The input is an app-generated direction for the first spoken line. Return greeting with one very short casual hello and no sources. Keep it under twelve words. No self-introduction or lesson menu.'
-   :quotationRepair?askInstructions+' Write a fresh, direct answer in your own words using the same supplied passages. Cite the relevant verses by reference. For this retry, cite the verse without quoting its wording, and do not mention drafting or validation. Include no direct quotations.'
+   :evidenceRepair?askInstructions+' Write a fresh, direct answer in your own words using the same supplied passages. Use a verse reference only if it is explicitly supported by a standard you list. If no matching reference is available, explain the approved teaching in plain words and omit the citation. Do not mention drafting or validation. Include no direct quotations.'
    :conversationalAsk?askInstructions:TEACHER_INSTRUCTIONS;
   // Keep the existing reasoning effort for the ambiguous-safety review.
   const useLowEffort=conversationalAsk&&!lessonContextReview&&model==='gpt-6-luna';
   const body=JSON.stringify({model,store:false,max_output_tokens:VOICE_BOUNDS.teacherMaxOutputTokens,instructions,
    ...(useLowEffort?{reasoning:{effort:'low'}}:{}),
    input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
-   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:conversationalAsk&&!quotationRepair?ASK_SCHEMA:TEACHER_SCHEMA}}});
+   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:conversationalAsk&&!evidenceRepair?ASK_SCHEMA:TEACHER_SCHEMA}}});
   const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
   let data,parsed;
   try{data=await res.json();}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
@@ -183,9 +183,9 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
    throw Object.assign(new Error(code),{code});
   }
   try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
-  if(conversationalAsk&&!lessonContextReview&&!quotationRepair&&parsed?.status==='greeting'
+  if(conversationalAsk&&!lessonContextReview&&!evidenceRepair&&parsed?.status==='greeting'
    &&typeof parsed.answer==='string'&&Array.isArray(parsed.standardIds)&&parsed.standardIds.length===0)return {status:'greeting',answer:parsed.answer,standardIds:[]};
-  if(conversationalAsk&&!lessonContextReview&&!quotationRepair&&parsed?.status==='clarify'
+  if(conversationalAsk&&!lessonContextReview&&!evidenceRepair&&parsed?.status==='clarify'
    &&typeof parsed.answer==='string'&&Array.isArray(parsed.standardIds))return {status:'clarify',answer:parsed.answer,standardIds:parsed.standardIds};
   // Shape only; validation of content is the authorizer's job.
   return {status:parsed?.status===(lessonContextReview?'lesson_only':'answered')?parsed.status:'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[]};

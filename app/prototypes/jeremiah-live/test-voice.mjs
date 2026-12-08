@@ -1416,6 +1416,35 @@ test('Ask uses brisker authorized teaching audio and low reasoning only for ordi
  ]);
 });
 
+test('Ask can repair an unsupported reference on the owner’s One God follow-up',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first="Oh, I just wanted to talk a little bit about the one God doctrine of the apostolic movement. What's on yours?";
+ const follow="Why would the apostles care about one God? Where does that come from? What's the root of it?";
+ const bad='The apostles inherited Israel’s confession that God is one (Genesis 15:17).';
+ const good='The roots go back to Israel’s confession that the Lord is one. Jesus reaffirmed it, and the apostles carried it forward.';
+ let attempts=0;
+ const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
+  let answer='There is one God. Jesus reaffirmed that confession.';
+  if(input.question===follow){
+   assert.equal(input.history.at(-1).text,answer);
+   attempts++;
+   if(attempts===2)assert.match(body.instructions,/omit the citation/);
+   answer=attempts===1?bad:good;
+  }
+  return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+   status:'answered',answer,standardIds:[input.standards[0].id],
+  })}]}]};
+ }});
+ await r.open();
+ assert.equal((await r.say(first)).json.decision,'teach');
+ const reply=await r.say(follow);
+ assert.equal(attempts,2);
+ assert.equal(reply.json.decision,'teach');
+ assert.equal(reply.json.captions,good);
+ assert.ok(r.prov.calls.some(c=>c.kind==='moderation'&&c.input===good));
+ assert.ok(!r.prov.calls.some(c=>c.kind==='tts'&&c.input===bad));
+});
+
 test('Ask repairs an unsupported quotation once and moderates the new answer before speech',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const bad='Acts 2:38 says, "Be baptized in any name you choose."';

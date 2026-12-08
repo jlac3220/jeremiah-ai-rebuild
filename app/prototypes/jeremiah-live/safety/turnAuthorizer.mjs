@@ -229,7 +229,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
   const historySnapshot=recovering?[]:history.slice();
-  const startTeacher=(lessonContextReview=false,quotationRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview,quotationRepair}),quotationRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
+  const startTeacher=(lessonContextReview=false,evidenceRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview,evidenceRepair}),evidenceRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
   if(!recovering&&cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});
@@ -290,7 +290,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    if(question.length>180||!question.endsWith('?')||question.indexOf('?')!==question.length-1||/["“”]/.test(question))return deny(turnId,trace);
   }
   let v=validateTeachingAnswer({...result,status:'answered'},validationContext);
-  if(reviewScope&&!recovering&&!softLessonReview&&!clarification&&v.check==='unsupported-quotation'){
+  if(reviewScope&&!recovering&&!softLessonReview&&!clarification&&['unsupported-quotation','unsupported-reference','unparsed-reference'].includes(v.check)){
    // Ask for a fresh answer using the same evidence. Never speak or reuse
    // the rejected text, and put the replacement through the full checks.
    let replacement;
