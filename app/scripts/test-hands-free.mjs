@@ -1,6 +1,6 @@
 // Hands-free turn detector checks (assignment #81 7390915920). Offline, pure.
 import assert from 'node:assert/strict';
-import {createTurnDetector,rms,HANDS_FREE_DEFAULTS as D} from '../src/features/live/handsFree.js';
+import {createTurnDetector,endSilenceForSurface,rms,HANDS_FREE_DEFAULTS as D} from '../src/features/live/handsFree.js';
 const tests=[];const test=(n,f)=>tests.push([n,f]);
 // Feed a level script: [[level,ms],...] at 20 ms frames. Returns events with times.
 function run(det,script,{speaking=()=>false,t0=0}={}){
@@ -19,6 +19,18 @@ test('a spoken sentence starts once and ends after the silence window',()=>{
 test('short pauses inside a sentence do not end the turn',()=>{
  const ev=run(createTurnDetector(),[[QUIET,600],[VOICE,700],[QUIET,500],[VOICE,700],[QUIET,1200]]);
  assert.deepEqual(T(ev),['start','end']);
+});
+test('Ask sends sooner while preserving a 600 ms pause and measuring from last voice',()=>{
+ const speech=[[QUIET,600],[VOICE,700],[QUIET,600],[VOICE,700],[QUIET,1200]];
+ const ask=run(createTurnDetector({endSilenceMs:endSilenceForSurface('ask')}),speech);
+ const lesson=run(createTurnDetector({endSilenceMs:endSilenceForSurface('lesson')}),speech);
+ assert.deepEqual(T(ask),['start','end']);
+ assert.deepEqual(T(lesson),['start','end']);
+ const askEnd=ask.at(-1),lessonEnd=lesson.at(-1);
+ assert.equal(askEnd.lastVoiceAt,lessonEnd.lastVoiceAt);
+ assert.equal(askEnd.t-askEnd.lastVoiceAt,700);
+ assert.equal(lessonEnd.t-askEnd.t,160,'150 ms setting difference rounded to the 20 ms detector frame');
+ assert.equal(endSilenceForSurface('practice'),D.endSilenceMs);
 });
 test('a click or cough (too little voice) is discarded locally, never sent',()=>{
  const ev=run(createTurnDetector(),[[QUIET,600],[VOICE,200],[QUIET,1200]]);

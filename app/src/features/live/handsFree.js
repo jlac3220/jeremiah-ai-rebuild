@@ -26,6 +26,10 @@ export const HANDS_FREE_DEFAULTS=Object.freeze({
  floorAlpha:0.04,      // noise-floor adaptation (only on non-voice frames)
 });
 
+export function endSilenceForSurface(kind){
+ return kind==='ask'?700:HANDS_FREE_DEFAULTS.endSilenceMs;
+}
+
 export function createTurnDetector(options={}){
  const c={...HANDS_FREE_DEFAULTS,...options};
  let floor=c.minLevel/c.ratio;
