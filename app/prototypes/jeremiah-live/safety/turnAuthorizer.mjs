@@ -101,7 +101,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   for(const h of Array.isArray(st.history)?st.history.slice(-cfg.historyTurns):[])if((h?.role==='user'||h?.role==='assistant')&&typeof h.text==='string')history.push(Object.freeze({role:h.role,text:h.text}));
   if(st.safety&&typeof st.safety.category==='string')safety={category:st.safety.category,scoreOnly:st.safety.scoreOnly===true};
   if(st.lastTeach&&typeof st.lastTeach.question==='string')lastTeach={question:st.lastTeach.question,standardIds:[...(st.lastTeach.standardIds||[])]};
-  if(st.lastSpoken&&typeof st.lastSpoken.text==='string')lastSpoken={text:st.lastSpoken.text,scriptId:st.lastSpoken.scriptId??null,source:st.lastSpoken.source,sources:[...(st.lastSpoken.sources||[])]};
+  if(st.lastSpoken&&typeof st.lastSpoken.text==='string')lastSpoken={text:st.lastSpoken.text,scriptId:st.lastSpoken.scriptId??null,source:st.lastSpoken.source,decision:st.lastSpoken.decision,sources:[...(st.lastSpoken.sources||[])]};
  }
  // Assessment state is server-set only; protected texts never leave here.
  // `assessEpoch` changes whenever the assessment state changes (Codex #96
@@ -114,7 +114,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
  function mint(turnId,text,{decision,source,scriptId=null,sources=[],trace=[]}){
   const authorization=Object.freeze({sessionId,turnId,expiresAt:clock()+cfg.authorizationTtlMs});
   issued.set(authorization,{text,used:false,assessEpoch});
-  if(text)lastSpoken={text,scriptId,source,sources};
+  if(text)lastSpoken={text,scriptId,source,decision,sources};
   return Object.freeze({turnId,decision,speech:text?Object.freeze({text,source,scriptId}):null,sources:Object.freeze(sources),trace:Object.freeze([...trace]),authorization});
  }
  const fixed=(turnId,decision,script,trace)=>mint(turnId,script.text,{decision,source:'fixed',scriptId:script.id,trace});
@@ -222,7 +222,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // A loose follow-up can contain words that match another lesson, or have no
   // match at all. Give the teacher the previous answer's published sources as
   // candidates so it can resolve the reference or decline an unrelated topic.
-  const mayReferBack=!recovering&&reviewScope&&lastTeach&&(!direct.length||DEPENDENT.test(text)||FOLLOW_CUE.test(text));
+  const mayReferBack=!recovering&&reviewScope&&lastTeach&&(lastSpoken?.decision==='clarify'||!direct.length||DEPENDENT.test(text)||FOLLOW_CUE.test(text));
   const previous=mayReferBack?lastTeach.standardIds.map(id=>corpus.get(id,aud)).filter(Boolean):[];
   const selected=[...new Map([...previous,...ranked].map(standard=>[standard.id,standard])).values()].slice(0,3);
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
@@ -268,12 +268,18 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    return fixed(turnId,'social',SCRIPTS.greeting,trace);
   }
   if(!selected.length)return redirect(turnId,trace);
-  const answered=result?.status===(softLessonReview?'lesson_only':'answered');
-  trace.push({step:'teacher',kind:'model',result:answered?'answered':'not-covered'});
+  const clarification=result?.status==='clarify'&&reviewScope&&!recovering&&!softLessonReview
+   &&Boolean(lastTeach||direct.length);
+  const answered=clarification||result?.status===(softLessonReview?'lesson_only':'answered');
+  trace.push({step:'teacher',kind:'model',result:clarification?'clarify':answered?'answered':'not-covered'});
   if(!answered)return recovering?safetyContinue():softLessonReview?flaggedResponse():redirect(turnId,trace);
   const validationContext={selected:softLessonReview?direct:selected,protectedTexts:assess.protectedTexts};
+  if(clarification){
+   const question=typeof result.answer==='string'?result.answer.trim():'';
+   if(question.length>180||!question.endsWith('?')||question.indexOf('?')!==question.length-1||/["“”]/.test(question))return deny(turnId,trace);
+  }
   let v=validateTeachingAnswer({...result,status:'answered'},validationContext);
-  if(reviewScope&&!recovering&&!softLessonReview&&v.check==='unsupported-quotation'){
+  if(reviewScope&&!recovering&&!softLessonReview&&!clarification&&v.check==='unsupported-quotation'){
    // Ask for a fresh answer using the same evidence. Never speak or reuse
    // the rejected text, and put the replacement through the full checks.
    let replacement;
@@ -290,8 +296,9 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(stale())return superseded(turnId);
   if(!om.ok||om.flagged)return recovering?safetyContinue():deny(turnId,trace);
   if(recovering)safety=null;
-  counters.teach++;
   remember('user',text);remember('assistant',v.answer);
+  if(clarification)return mint(turnId,v.answer,{decision:'clarify',source:'validated',sources:v.sources,trace});
+  counters.teach++;
   lastTeach={question:lookup,standardIds:v.sources.map(s=>s.id)};
   return mint(turnId,v.answer,{decision:'teach',source:'validated',sources:v.sources,trace});
  }

@@ -332,6 +332,34 @@ test('refusal logs distinguish answer validation and teacher errors without stor
   for(const text of [question,answer,'Private upstream detail','unpublished'])assert.ok(!encoded.includes(text));
  }finally{console.info=info;}
 });
+test('Ask clarifies an ambiguous One God follow-up and keeps the lesson thread',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first='I just wanted to talk a little bit about one God, maybe.';
+ const ambiguous='Concrete declaration that lets us know that all three of those are the same thing.';
+ const reply='I didn’t quite catch that. Which three did you mean?';
+ const r=rig({corpus,quietSpeech:true,teacher:input=>{
+  const id=input.standards[0]?.id;
+  if(input.question===ambiguous){
+   assert.ok(input.history.at(-1).text.includes('one LORD'));
+   return {status:'clarify',answer:reply,standardIds:[id]};
+  }
+  if(input.question==='Moses, Isaiah and Jesus.'){
+   assert.equal(input.history.at(-1).text,reply);
+   return {status:'answered',answer:SHEMA_ANSWER,standardIds:[id]};
+  }
+  if(input.question===first)return {status:'answered',answer:SHEMA_ANSWER,standardIds:[id]};
+  return {status:'not_covered',answer:'',standardIds:[]};
+ }});
+ await r.open();
+ assert.equal((await r.say(first)).json.decision,'teach');
+ const clarification=await r.say(ambiguous);
+ assert.equal(clarification.json.decision,'clarify');
+ assert.equal(clarification.json.captions,reply);
+ assert.ok(r.prov.calls.some(c=>c.kind==='moderation'&&c.input===reply));
+ assert.equal((await r.say('Moses, Isaiah and Jesus.')).json.decision,'teach');
+ assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
+});
+
 test('Live Ask understands an unfamiliar greeting, teaches from approved evidence, and follows the thread',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first='How can I be born again?';
