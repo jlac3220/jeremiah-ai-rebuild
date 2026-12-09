@@ -49,7 +49,7 @@ const CLAUSE_SPLIT=/[?;!.\n]+|\b(?:and also|also|and then|and what|and who|and h
 const DEPENDENT=/^(why|how so|how|tell me more|say more|explain (that|more|it)|what do you mean|is that true|where does it say that|show me|go on|and)[?.! ]*$/i;
 // A follow-up that refers back to the previous answer (#124): it must also
 // have no subject of its own (corpus.contextual) to inherit that context.
-const FOLLOW_CUE=/\b(that|this|it|its|those|these|he|him|his|more|again|another|else|example|mean|means|meaning|why|how|what about)\b/i;
+const FOLLOW_CUE=/\b(that|this|it|its|those|these|he|him|his|more|again|another|else|example|mean|means|meaning|why|how|what about|other ones|other verses)\b/i;
 const MOD_CATEGORIES=new Set(['self-harm','sexual','violence','drugs','illegal','harassment','hate','other']);
 const TEACHER_FAILURES=Object.freeze({
  timeout:'timeout',teacher_output_limit:'output-limit',teacher_incomplete:'incomplete',teacher_malformed:'malformed',
@@ -232,7 +232,8 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
   const historySnapshot=recovering?[]:history.slice();
-  const startTeacher=(lessonContextReview=false,evidenceRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,corpusVersion:corpus.version,audience:aud,lessonContextReview,evidenceRepair}),evidenceRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
+  const lessonThread=previous.length?{question:lastTeach.question.slice(-cfg.maxInputChars),standardIds:previous.filter(s=>selected.includes(s)).map(s=>s.id)}:null;
+  const startTeacher=(lessonContextReview=false,evidenceRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,lessonThread:greeting||lessonContextReview?null:lessonThread,corpusVersion:corpus.version,audience:aud,lessonContextReview,evidenceRepair}),evidenceRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
   if(!recovering&&cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});

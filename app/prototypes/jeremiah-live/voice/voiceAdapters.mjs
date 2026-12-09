@@ -134,6 +134,7 @@ const ASK_CONVERSATION_INSTRUCTIONS=[
  'When the learner asks what happened or how accounts connect, tell the story in plain language. Mention books, chapters or people where they help someone follow. Put exact verse references in verseReferences for display after the spoken answer. Use up to four exact approved verse references. Use exact references like Acts 2:38 naturally within the story when they fit, or say a reference aloud when the learner asks for it. End the spoken reply on the thought you were explaining, without reciting a list of citations at the end. The verseReferences list provides the reference for any KJV wording you quote without naming the verse out loud. Leave verseReferences empty for greetings and clarifications.',
  'Keep a cornerstone passage when it answers the question. On a follow-up, add a different approved passage when it explains another part of the subject. For example, when supported, connect Pentecost to Cornelius’s household or the disciples in Ephesus, and explain what the new account adds. Use the previous replies to avoid quoting the same verse by default.',
  'When someone asks what the teaching means for them, pick up the detail they shared before explaining the next step. If it is unclear how they were baptized, ask one brief question instead of judging their experience. When Acts 19 helps explain baptism again, explain the disciples’ earlier baptism in that account as its own situation. Connect it to the learner’s question without assuming the situations are identical. Avoid repeating a verse the learner just heard when a new supported example answers the question.',
+ 'Read a follow-up together with the last teaching question and the recent exchange. The lessonThread marks the preceding topic. If the learner says the other ones or those verses, tell them what you think they are comparing in a few ordinary words. If you need a passage to answer, ask which one and stay with the same topic when they reply. Do not put a belief or comparison in their mouth.',
  'When a learner asks how we know a conclusion, give the Apostolic Pentecostal teaching plainly, then show the reasoning from the approved passages. Distinguish what an account explicitly records from what the approved standard concludes from the wider Scriptural pattern.',
  'When the evidence supports an inference, say what follows and why. Keep a qualification about missing details brief and specific. Do not make up words spoken in a biblical account, and do not end with the missing detail when the learner asked for the conclusion.',
  'If a detail is outside what you can teach, say so briefly in everyday language. Never refer to supplied passages, sources, standards, or other internal materials.',
@@ -156,10 +157,11 @@ const LESSON_CONTEXT_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
 }});
 // Only the fields the teacher needs; nothing about the learner but the
 // question and the authorizer's own trusted history.
-export function teacherInput({question,standards,history}){
+export function teacherInput({question,standards,history,lessonThread}){
  return {
   question,
   history:(history||[]).map(h=>({role:h.role,text:h.text})),
+  ...(lessonThread?{lessonThread}:{}),
   standards:(standards||[]).map(s=>({id:s.id,title:s.title,statement:s.statement,scope:s.scope,focus:s.focus,anchor:s.anchor,
    scripture:(s.scripture||[]).map(v=>({reference:v.reference,kjv:v.excerpt})),
    vocabulary:(s.vocabulary||[]).map(v=>({term:v.term,definition:v.definition}))})),
@@ -172,7 +174,7 @@ function outputText(data){
 }
 export function createTeacher({apiKey,model,request,reserve,fetcher,conversationalAsk=false}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
- return async function generate({question,standards,history,lessonContextReview=false,evidenceRepair=false,opening=false}){
+ return async function generate({question,standards,history,lessonThread,lessonContextReview=false,evidenceRepair=false,opening=false}){
   const askInstructions=[TEACHER_INSTRUCTIONS,JEREMIAH_PERSONA,ASK_CONVERSATION_INSTRUCTIONS,ASK_INTENT].join(' ');
   const instructions=lessonContextReview
    ?TEACHER_INSTRUCTIONS+' '+BRIEF_TEACHING_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
@@ -183,7 +185,7 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
   const useLowEffort=conversationalAsk&&!lessonContextReview&&model==='gpt-6-luna';
   const body=JSON.stringify({model,store:false,max_output_tokens:VOICE_BOUNDS.teacherMaxOutputTokens,instructions,
    ...(useLowEffort?{reasoning:{effort:'low'}}:{}),
-   input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
+   input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history,lessonThread}))}]}],
    text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:conversationalAsk?(evidenceRepair?ASK_CITATION_SCHEMA:ASK_SCHEMA):TEACHER_SCHEMA}}});
   const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
   let data,parsed;

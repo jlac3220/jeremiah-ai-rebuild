@@ -360,6 +360,43 @@ test('Ask clarifies an ambiguous One God follow-up and keeps the lesson thread',
  assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
 });
 
+test('an incomplete comparison carries the last approved topic into the next question',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first='What does the Shema say about one God?';
+ const follow="Then, of course, there's other ones that make it sound like there's one, so what's your thoughts on that?";
+ const clarification='I think you’re asking how those passages fit with the Shema. Which one did you have in mind?';
+ let prior;
+ const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
+  assert.match(body.instructions,/Do not put a belief or comparison in their mouth/);
+  let result;
+  if(input.question===first){
+   prior=input.standards[0].id;
+   result={status:'answered',answer:SHEMA_ANSWER,standardIds:[prior]};
+  }else{
+   assert.deepEqual(input.lessonThread,{question:first,standardIds:[prior]});
+   if(input.question===follow){
+    assert.ok(input.standards.some(s=>s.id===prior));
+    result={status:'clarify',answer:clarification,standardIds:[prior]};
+   }else{
+    assert.equal(input.question,'Isaiah 44:6');
+    assert.equal(input.history.at(-1).text,clarification);
+    const source=input.standards.find(s=>s.scripture.some(v=>v.reference==='Isa. 44:6'||v.reference==='Isaiah 44:6'));
+    assert.ok(source);
+    result={status:'answered',answer:'Isaiah carries the same confession forward. He says there is no God beside the Lord.',standardIds:[source.id],verseReferences:['Isaiah 44:6']};
+   }
+  }
+  return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]};
+ }});
+ await r.open();
+ assert.equal((await r.say(first)).json.decision,'teach');
+ const check=await r.say(follow);
+ assert.equal(check.json.decision,'clarify');
+ assert.equal(check.json.captions,clarification);
+ const next=await r.say('Isaiah 44:6');
+ assert.equal(next.json.decision,'teach');
+ assert.deepEqual(next.json.verseReferences,['Isaiah 44:6']);
+});
+
 test('Live Ask understands an unfamiliar greeting, teaches from approved evidence, and follows the thread',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first='How can I be born again?';
