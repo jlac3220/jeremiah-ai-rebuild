@@ -143,7 +143,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  function emit(e){
   if(e.type==='thinking')go('thinking');
   if(e.type==='talking')go('listening');
-  if(e.type==='answer'){setLines(l=>[...l,...(e.entry.heard?[{who:'you',text:e.entry.heard}]:[]),...(e.entry.captions?[{who:'jeremiah',text:e.entry.captions,decision:e.entry.decision}]:[])]);if(phaseRef.current!=='listening')go('ready');}
+  if(e.type==='answer'){setLines(l=>[...l,...(e.entry.heard?[{who:'you',text:e.entry.heard}]:[]),...(e.entry.captions?[{who:'jeremiah',text:e.entry.captions,decision:e.entry.decision,verseReferences:e.entry.verseReferences}]:[])]);if(phaseRef.current!=='listening')go('ready');}
   if(e.type==='onset'){if(phaseRef.current!=='listening')go('speaking');setStats(latencySummary(client.current.results()));}
   if(e.type==='answer'||e.type==='onset'||e.type==='discarded')setResults(client.current.results());
   if(e.type==='error'){
@@ -317,7 +317,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   </section>}
   {lines.length>0&&<section className="jl-card jl-captions" aria-label="Captions">
    <p className="jl-eyebrow">Captions <span>(exactly the approved text)</span></p>
-   <ol>{lines.map((c,i)=><li key={i} className={'jl-line jl-'+c.who}><span className="jl-who">{c.who==='you'?'You (as heard)':'Jeremiah'}</span><span className="jl-text">{c.text}</span>{c.decision&&<span className="jl-source">{c.decision}</span>}</li>)}</ol>
+   <ol>{lines.map((c,i)=><li key={i} className={'jl-line jl-'+c.who}><span className="jl-who">{c.who==='you'?'You (as heard)':'Jeremiah'}</span><span className="jl-text">{c.text}</span>{Boolean(c.verseReferences?.length)&&<span className="jl-hint">Scripture · {c.verseReferences.join(" · ")}</span>}{c.decision&&<span className="jl-source">{c.decision}</span>}</li>)}</ol>
   </section>}
   {results.some(r=>r.server)&&<details className="jl-card" aria-label="Response timing">
    <summary className="jl-eyebrow">Measured response time (real calls)</summary>

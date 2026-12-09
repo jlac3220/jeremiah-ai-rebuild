@@ -94,6 +94,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
    audio:spoken.played?.audio??null,
    speechSource:decision.speech?.source??null,scriptId:decision.speech?.scriptId??null,
    sources:decision.sources.map(s=>s.id),
+   verseReferences:decision.verseReferences||[],
    // Model/deterministic step names and outcomes only (no text).
    trace:decision.trace.map(t=>({step:t.step,kind:t.kind,result:t.result})),
    heard,
@@ -133,7 +134,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
    stages.mark('authorized');
    // A disclosure is never echoed back or kept (#70 7382680483).
    const heard=decision.decision==='safety'||decision.decision==='safety-continue'?null:transcript;
-   const spoken=await speakDecision(authorizer,decision,stages,turnId,withMeta(stream,{decision:decision.decision,heard}));
+   const spoken=await speakDecision(authorizer,decision,stages,turnId,withMeta(stream,{decision:decision.decision,heard,verseReferences:decision.verseReferences||[]}));
    return result({decision,authorizer,stages,spoken,heard});
   },
  });

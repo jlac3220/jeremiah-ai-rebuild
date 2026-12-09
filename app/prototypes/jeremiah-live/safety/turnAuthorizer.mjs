@@ -101,7 +101,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   for(const h of Array.isArray(st.history)?st.history.slice(-cfg.historyTurns):[])if((h?.role==='user'||h?.role==='assistant')&&typeof h.text==='string')history.push(Object.freeze({role:h.role,text:h.text}));
   if(st.safety&&typeof st.safety.category==='string')safety={category:st.safety.category,scoreOnly:st.safety.scoreOnly===true};
   if(st.lastTeach&&typeof st.lastTeach.question==='string')lastTeach={question:st.lastTeach.question,standardIds:[...(st.lastTeach.standardIds||[])]};
-  if(st.lastSpoken&&typeof st.lastSpoken.text==='string')lastSpoken={text:st.lastSpoken.text,scriptId:st.lastSpoken.scriptId??null,source:st.lastSpoken.source,decision:st.lastSpoken.decision,sources:[...(st.lastSpoken.sources||[])]};
+  if(st.lastSpoken&&typeof st.lastSpoken.text==='string')lastSpoken={text:st.lastSpoken.text,scriptId:st.lastSpoken.scriptId??null,source:st.lastSpoken.source,decision:st.lastSpoken.decision,sources:[...(st.lastSpoken.sources||[])],verseReferences:[...(st.lastSpoken.verseReferences||[])]};
  }
  // Assessment state is server-set only; protected texts never leave here.
  // `assessEpoch` changes whenever the assessment state changes (Codex #96
@@ -111,11 +111,11 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
  let assess={active:Boolean(assessment?.active),protectedTexts:Object.freeze([...(assessment?.protectedTexts||[])])};
  let assessEpoch=0,assessSig=assessKey(assessment);
 
- function mint(turnId,text,{decision,source,scriptId=null,sources=[],trace=[]}){
+ function mint(turnId,text,{decision,source,scriptId=null,sources=[],verseReferences=[],trace=[]}){
   const authorization=Object.freeze({sessionId,turnId,expiresAt:clock()+cfg.authorizationTtlMs});
   issued.set(authorization,{text,used:false,assessEpoch});
-  if(text)lastSpoken={text,scriptId,source,decision,sources};
-  return Object.freeze({turnId,decision,speech:text?Object.freeze({text,source,scriptId}):null,sources:Object.freeze(sources),trace:Object.freeze([...trace]),authorization});
+  if(text)lastSpoken={text,scriptId,source,decision,sources,verseReferences};
+  return Object.freeze({turnId,decision,speech:text?Object.freeze({text,source,scriptId}):null,sources:Object.freeze(sources),verseReferences:Object.freeze(verseReferences),trace:Object.freeze([...trace]),authorization});
  }
  const fixed=(turnId,decision,script,trace)=>mint(turnId,script.text,{decision,source:'fixed',scriptId:script.id,trace});
  const none=(turnId,decision,trace=[])=>Object.freeze({turnId,decision,speech:null,sources:[],trace:Object.freeze([...trace]),authorization:null});
@@ -193,7 +193,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    if(c.repeat&&assess.active){trace.push({step:'assessment',kind:'deterministic',result:'hold-repeat'});return fixed(turnId,'assessment-hold',SCRIPTS.assessmentHold,trace);}
    if(c.repeat&&lastSpoken){
     if(lastSpoken.source!=='fixed'&&protectedHit(lastSpoken.text,assess.protectedTexts)){trace.push({step:'repeat',kind:'deterministic',result:'recall-protected'});return deny(turnId,trace);}
-    return mint(turnId,lastSpoken.text,{decision:'repeat',source:lastSpoken.source,scriptId:lastSpoken.scriptId,sources:lastSpoken.sources,trace});
+    return mint(turnId,lastSpoken.text,{decision:'repeat',source:lastSpoken.source,scriptId:lastSpoken.scriptId,sources:lastSpoken.sources,verseReferences:lastSpoken.verseReferences,trace});
    }
    return none(turnId,'operational',trace);
   }
@@ -311,7 +311,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(clarification)return mint(turnId,v.answer,{decision:'clarify',source:'validated',sources:v.sources,trace});
   counters.teach++;
   lastTeach={question:lookup,standardIds:v.sources.map(s=>s.id)};
-  return mint(turnId,v.answer,{decision:'teach',source:'validated',sources:v.sources,trace});
+  return mint(turnId,v.answer,{decision:'teach',source:'validated',sources:v.sources,verseReferences:v.verseReferences,trace});
  }
 
  return Object.freeze({

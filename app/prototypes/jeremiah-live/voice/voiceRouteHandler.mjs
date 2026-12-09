@@ -168,7 +168,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  }
  const payload=(r,token,{withAudio=true}={})=>({ok:true,sessionToken:token,turnId:r.turnId,decision:r.decision,captions:r.captions,
   audio:withAudio&&r.audio?{type:'audio/mpeg',base64:r.audio.toString('base64')}:null,
-  speechSource:r.speechSource,scriptId:r.scriptId,sources:r.sources,trace:r.trace,heard:r.heard,timing:r.timing});
+  speechSource:r.speechSource,scriptId:r.scriptId,sources:r.sources,verseReferences:r.verseReferences,trace:r.trace,heard:r.heard,timing:r.timing});
 
  // The rejection marker is written by the speaker's atomic finish (marker +
  // lock release in one step). Readiness reads the marker AND the lock on
@@ -209,9 +209,9 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   const line=o=>{if(gone)return false;res.write(JSON.stringify(o)+'\n');return true;};
   return {
    get begun(){return begun;},
-   begin({turnId,captions,decision,heard}){
+   begin({turnId,captions,decision,heard,verseReferences}){
     if(!begun){begun=true;res.statusCode=200;res.setHeader('Content-Type','application/x-ndjson; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Accel-Buffering','no');res.flushHeaders?.();}
-    line({type:'meta',turnId,decision,captions,heard});
+    line({type:'meta',turnId,decision,captions,heard,verseReferences});
    },
    chunk:bytes=>line({type:'audio',b64:Buffer.from(bytes).toString('base64')}),
    done(body){line({type:'done',...body});res.end();},

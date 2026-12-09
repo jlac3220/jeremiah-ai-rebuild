@@ -73,7 +73,15 @@ export function validateTeachingAnswer(result,{selected,protectedTexts=[],limits
  if(!q.spans.every(supported))return fail('unsupported-quotation');
  // Never speak a protected recall passage (assessed recall answers).
  if(protectedHit(answer,protectedTexts))return fail('recall-protected');
- return {ok:true,answer,sources:cited.map(s=>({id:s.id,title:s.title}))};
+ const verseReferences=[];
+ for(const value of Array.isArray(result.verseReferences)?result.verseReferences.slice(0,4):[]){
+  if(typeof value!=='string'||value.length>80||/[\r\n]/.test(value))continue;
+  const label=value.trim().replace(/[–—]/g,'-');
+  const [ref,...extra]=parseReferences(label);
+  if(!ref||extra.length||ref.raw!==label||ref.from===null||!referenceSupported(ref,evidenceRefs))continue;
+  if(!verseReferences.includes(label))verseReferences.push(label);
+ }
+ return {ok:true,answer,sources:cited.map(s=>({id:s.id,title:s.title})),verseReferences};
 }
 // Any five consecutive words of a protected recall passage in `text`.
 export function protectedHit(text,protectedTexts=[]){

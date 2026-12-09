@@ -1365,6 +1365,28 @@ test('Ask supplies the previous lesson evidence for natural rephrasing and expla
  assert.equal(inputs.length,4);
 });
 
+test('Ask speaks the story and displays only supported exact verse references',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const story='At Pentecost they spoke in tongues. The same thing happened at Cornelius’s house, and again when Paul laid hands on the disciples in Ephesus.';
+ const refs=['Acts 2:4','Acts 10:46','Acts 19:6'];
+ const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
+  const standard=input.standards.find(s=>s.scripture.some(v=>v.reference==='Acts 19:1–6'));
+  assert.ok(standard);
+  assert.match(body.instructions,/tell the story in plain language/);
+  assert.ok(body.text.format.schema.required.includes('verseReferences'));
+  return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+   status:'answered',answer:story,standardIds:[standard.id],verseReferences:[...refs,'Genesis 1:1'],
+  })}]}]};
+ }});
+ await r.open();
+ const result=await r.say('What does speaking in tongues mean?',{stream:true});
+ assert.equal(result.json.decision,'teach');
+ assert.equal(result.json.captions,story);
+ assert.deepEqual(result.json.verseReferences,refs);
+ assert.deepEqual(result.stream.find(item=>item.type==='meta').verseReferences,refs);
+ assert.equal(r.prov.calls.find(c=>c.kind==='tts').input,story);
+});
+
 test('Ask has plain-language guidance and varied approved Scripture for an utterance follow-up',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first='What does speaking in tongues mean?';

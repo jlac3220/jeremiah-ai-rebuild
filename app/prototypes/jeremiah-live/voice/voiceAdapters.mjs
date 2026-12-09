@@ -131,6 +131,7 @@ const ASK_CONVERSATION_INSTRUCTIONS=[
  'Explain one unfamiliar idea at a time. Define unfamiliar Bible words in everyday language the first time they matter. If you quote the King James Version, keep the quote exact and explain unfamiliar wording in your own words. If the learner asks about a term, say what it means before giving a verse. Join the conclusion and the reason with ordinary transitions, and use punctuation the voice can pause on. Avoid clipped fragments, canned praise, and the same sentence starter every turn.',
  'When the learner seems unsure about the teaching, respond to the specific point they raised. When a next question would help, offer one connected to their interest. Let the learner take the next turn without a question when the explanation is enough.',
  'If asked for other biblical examples, name different supported accounts. A verse about the doctrine is not an account of the event, and a passage already discussed is not another example.',
+ 'When the learner asks what happened or how accounts connect, tell the story in plain language. Mention books, chapters or people where they help someone follow. Put exact verse references in verseReferences for display after the spoken answer. Use up to four exact approved verse references. If a precise citation fits the story or the learner asks for it aloud, it may also appear in the answer. The verseReferences list provides the reference for any KJV wording you quote without naming the verse out loud. Leave verseReferences empty for greetings and clarifications.',
  'Keep a cornerstone passage when it answers the question. On a follow-up, add a different approved passage when it explains another part of the subject. For example, when supported, connect Pentecost to Cornelius’s household or the disciples in Ephesus, and explain what the new account adds. Use the previous replies to avoid quoting the same verse by default.',
  'When a learner asks how we know a conclusion, give the Apostolic Pentecostal teaching plainly, then show the reasoning from the approved passages. Distinguish what an account explicitly records from what the approved standard concludes from the wider Scriptural pattern.',
  'When the evidence supports an inference, say what follows and why. Keep a qualification about missing details brief and specific. Do not make up words spoken in a biblical account, and do not end with the missing detail when the learner asked for the conclusion.',
@@ -141,8 +142,12 @@ export const TEACHER_SCHEMA=Object.freeze({
  type:'object',additionalProperties:false,required:['status','answer','standardIds'],
  properties:{status:{type:'string',enum:['answered','not_covered']},answer:{type:'string'},standardIds:{type:'array',items:{type:'string'}}},
 });
-const ASK_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
- ...TEACHER_SCHEMA.properties,status:{type:'string',enum:['answered','greeting','clarify','not_covered']},
+const ASK_CITATION_SCHEMA=Object.freeze({...TEACHER_SCHEMA,
+ required:[...TEACHER_SCHEMA.required,'verseReferences'],
+ properties:{...TEACHER_SCHEMA.properties,verseReferences:{type:'array',items:{type:'string'}}},
+});
+const ASK_SCHEMA=Object.freeze({...ASK_CITATION_SCHEMA,properties:{
+ ...ASK_CITATION_SCHEMA.properties,status:{type:'string',enum:['answered','greeting','clarify','not_covered']},
 }});
 const ASK_INTENT='Understand the complete turn in context. If it is only a friendly greeting, return greeting with a brief conversational answer and no standard IDs, even if it uses unfamiliar phrasing. Respond to the actual greeting or invitation to talk. If the learner repeats an opening, treat it as a continuation of the conversation. Acknowledge the repeated intent and move it forward. Do not greet them again or repeat your last line. You can ask what is on their mind. Make no factual, religious, emotional, identity, or personal relationship claims. Do not give advice. Avoid asking them to pick a lesson. A greeting followed by a substantive question is a question. Only teach with directly relevant approved evidence. If a learner appears to be continuing the Bible conversation but a key reference or intent is unclear, return clarify with a brief, friendly acknowledgment and one specific question. For example, ask what they mean by all three instead of assuming a doctrine. Do not include teaching claims or quotations in a clarification. Include a directly relevant standard ID. For a clear off-topic request, return not_covered.';
 const LESSON_CONTEXT_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
@@ -178,7 +183,7 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
   const body=JSON.stringify({model,store:false,max_output_tokens:VOICE_BOUNDS.teacherMaxOutputTokens,instructions,
    ...(useLowEffort?{reasoning:{effort:'low'}}:{}),
    input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(teacherInput({question,standards,history}))}]}],
-   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:conversationalAsk&&!evidenceRepair?ASK_SCHEMA:TEACHER_SCHEMA}}});
+   text:{format:{type:'json_schema',name:'jeremiah_live_answer',strict:true,schema:lessonContextReview?LESSON_CONTEXT_SCHEMA:conversationalAsk?(evidenceRepair?ASK_CITATION_SCHEMA:ASK_SCHEMA):TEACHER_SCHEMA}}});
   const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
   let data,parsed;
   try{data=await res.json();}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
@@ -192,7 +197,7 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
   if(conversationalAsk&&!lessonContextReview&&!evidenceRepair&&parsed?.status==='clarify'
    &&typeof parsed.answer==='string'&&Array.isArray(parsed.standardIds))return {status:'clarify',answer:parsed.answer,standardIds:parsed.standardIds};
   // Shape only; validation of content is the authorizer's job.
-  return {status:parsed?.status===(lessonContextReview?'lesson_only':'answered')?parsed.status:'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[]};
+  return {status:parsed?.status===(lessonContextReview?'lesson_only':'answered')?parsed.status:'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[],verseReferences:conversationalAsk&&!lessonContextReview?parsed?.verseReferences:undefined};
  };
 }
 
