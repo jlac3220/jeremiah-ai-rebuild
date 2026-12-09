@@ -27,7 +27,7 @@ export const HANDS_FREE_DEFAULTS=Object.freeze({
 });
 
 export function endSilenceForSurface(kind){
- return kind==='ask'?700:HANDS_FREE_DEFAULTS.endSilenceMs;
+ return kind==='ask'?{endSilenceMs:950,longEndSilenceMs:1250,longSpeechMs:2400}:{endSilenceMs:HANDS_FREE_DEFAULTS.endSilenceMs};
 }
 
 export function createTurnDetector(options={}){
@@ -64,7 +64,8 @@ export function createTurnDetector(options={}){
    // speaking
    if(voice){lastVoice=t;voicedMs+=dt;}
    const durationMs=t-turnStart;
-   if(t-lastVoice>=c.endSilenceMs||durationMs>=c.maxTurnMs){
+   const endSilenceMs=voicedMs>=c.longSpeechMs?c.longEndSilenceMs:c.endSilenceMs;
+   if(t-lastVoice>=endSilenceMs||durationMs>=c.maxTurnMs){
     state='idle';
     if(voicedMs<c.minSpeechMs)return {type:'discard',reason:'too-short',voicedMs,durationMs};
     // lastVoiceAt: the last voiced frame, i.e. the true end of speech. The

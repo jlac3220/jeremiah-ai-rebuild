@@ -138,7 +138,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  const canRecord=typeof window!=='undefined'&&typeof window.MediaRecorder!=='undefined'&&window.MediaRecorder.isTypeSupported?.(MP4);
  const go=p=>{phaseRef.current=p;setPhase(p);};
  const surfaceKey=JSON.stringify(surface||{kind:'ask'});
- const endSilenceMs=endSilenceForSurface(surface?.kind||'ask');
+ const silenceSettings=endSilenceForSurface(surface?.kind||'ask');
 
  function emit(e){
   if(e.type==='thinking')go('thinking');
@@ -195,7 +195,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   const ctx=new Ctx();ctx.resume?.();
   const src=ctx.createMediaStreamSource(stream.current);
   const an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
-  const buf=new Float32Array(an.fftSize);const det=createTurnDetector({endSilenceMs});
+  const buf=new Float32Array(an.fftSize);const det=createTurnDetector(silenceSettings);
   const id=setInterval(()=>{
    if(mutedRef.current||openingRef.current||phaseRef.current==='ended')return;
    an.getFloatTimeDomainData(buf);
@@ -321,7 +321,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   </section>}
   {results.some(r=>r.server)&&<details className="jl-card" aria-label="Response timing">
    <summary className="jl-eyebrow">Measured response time (real calls)</summary>
-   {stats&&<p className="jl-hint">End of speech → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}. Hands-free turns include the {endSilenceMs/1000} s silence wait.</p>}
+   {stats&&<p className="jl-hint">End of speech → first audio: p50 {stats.p50} ms · p90 {stats.p90} ms · p95 {stats.p95} ms · n={stats.n}. Hands-free turns include a brief pause to tell when you’re done speaking.</p>}
    <button type="button" className="jl-quiet" data-testid="copy-trial-report" onClick={copyTrialReport}>Copy trial report</button>
    {reportNote&&<p className="jl-hint" role="status">{reportNote}</p>}
    <ol className="jl-timing">{results.filter(r=>r.turnId>0).map(r=><li key={r.turnId}><strong>Turn {r.turnId}</strong> · {r.decision} · {r.endToEndMs!=null?r.endToEndMs+' ms to audio':'no audio'}{r.server?.marks&&<span> · server: transcript {r.server.marks.transcriptFinal??'–'} · authorized {r.server.marks.authorized??'–'} · first TTS bytes {r.server.marks.ttsFirstBytes??'–'} · ready {r.server.marks.responseReady??'–'} ms{r.server.scriptCache==='hit'?' (cached script)':''}</span>}</li>)}</ol>

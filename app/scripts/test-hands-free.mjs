@@ -20,17 +20,19 @@ test('short pauses inside a sentence do not end the turn',()=>{
  const ev=run(createTurnDetector(),[[QUIET,600],[VOICE,700],[QUIET,500],[VOICE,700],[QUIET,1200]]);
  assert.deepEqual(T(ev),['start','end']);
 });
-test('Ask sends sooner while preserving a 600 ms pause and measuring from last voice',()=>{
- const speech=[[QUIET,600],[VOICE,700],[QUIET,600],[VOICE,700],[QUIET,1200]];
- const ask=run(createTurnDetector({endSilenceMs:endSilenceForSurface('ask')}),speech);
- const lesson=run(createTurnDetector({endSilenceMs:endSilenceForSurface('lesson')}),speech);
+test('Ask gives a short question room for an 800 ms hesitation',()=>{
+ const speech=[[QUIET,600],[VOICE,700],[QUIET,800],[VOICE,700],[QUIET,1200]];
+ const ask=run(createTurnDetector(endSilenceForSurface('ask')),speech);
  assert.deepEqual(T(ask),['start','end']);
- assert.deepEqual(T(lesson),['start','end']);
- const askEnd=ask.at(-1),lessonEnd=lesson.at(-1);
- assert.equal(askEnd.lastVoiceAt,lessonEnd.lastVoiceAt);
- assert.equal(askEnd.t-askEnd.lastVoiceAt,700);
- assert.equal(lessonEnd.t-askEnd.t,160,'150 ms setting difference rounded to the 20 ms detector frame');
- assert.equal(endSilenceForSurface('practice'),D.endSilenceMs);
+ assert.equal(ask.at(-1).t-ask.at(-1).lastVoiceAt,960);
+ assert.equal(endSilenceForSurface('lesson').endSilenceMs,D.endSilenceMs);
+ assert.equal(endSilenceForSurface('practice').endSilenceMs,D.endSilenceMs);
+});
+test('Ask gives a longer question room for a 1.1 second thinking pause',()=>{
+ const speech=[[QUIET,600],[VOICE,2600],[QUIET,1100],[VOICE,700],[QUIET,1500]];
+ const ask=run(createTurnDetector(endSilenceForSurface('ask')),speech);
+ assert.deepEqual(T(ask),['start','end']);
+ assert.equal(ask.at(-1).t-ask.at(-1).lastVoiceAt,1260);
 });
 test('a click or cough (too little voice) is discarded locally, never sent',()=>{
  const ev=run(createTurnDetector(),[[QUIET,600],[VOICE,200],[QUIET,1200]]);
