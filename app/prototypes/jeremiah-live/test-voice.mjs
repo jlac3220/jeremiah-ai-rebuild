@@ -1369,7 +1369,7 @@ test('Ask carries approved baptism evidence into a question about the Apostolic 
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first='What happened when Philip baptized the Ethiopian eunuch in Acts 8:35–39?';
  const follow='So how do you know how he was baptized? Just because he preached Jesus to him?';
- const explanation='We conclude Philip baptized him in Jesus’ name because that is the apostolic pattern in Acts 2:38 and Acts 19:5. Acts 8 records Philip baptizing him but does not give the words Philip spoke.';
+ const explanation='That’s a fair question. The fact that Philip preached Jesus is part of the story, but the reason we understand the eunuch was baptized in Jesus’ name is the pattern we see across Acts. Peter calls for baptism in Jesus’ name in Acts 2:38, and Acts 19:5 shows the same practice. Luke tells us Philip baptized the eunuch without recording Philip’s exact words.';
  const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
   const standard=input.standards.find(s=>s.scripture.some(v=>v.reference==='Acts 8:35–39'));
   assert.ok(standard,'include the approved baptism accounts');
@@ -1432,7 +1432,10 @@ test('Ask uses a conversational pace for authorized teaching audio and low reaso
  assert.equal((await r.say('Who won the Super Bowl?')).json.decision,'redirect');
  const [normal,review]=r.prov.calls.filter(c=>c.kind==='teacher').map(c=>c.body);
  assert.deepEqual(normal.reasoning,{effort:'low'});
- assert.match(normal.instructions,/Give a definite answer/);
+ assert.match(normal.instructions,/Speak in connected, natural sentences/);
+ assert.match(normal.instructions,/pick up their point/);
+ assert.doesNotMatch(normal.instructions,/one to three short spoken sentences/);
+ assert.match(review.instructions,/one to three short spoken sentences/);
  assert.equal(normal.max_output_tokens,VOICE_BOUNDS.teacherMaxOutputTokens);
  assert.equal(review.reasoning,undefined);
  assert.match(review.instructions,/Return lesson_only/);
