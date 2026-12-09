@@ -30,6 +30,7 @@
 // Steps 5, 7 and 9 are model judgements and can be wrong; every other step
 // is deterministic. A model failure never falls back to an unchecked answer.
 import {classifyInput} from './inputClassifier.mjs';
+import {asksAboutRebaptism} from './approvedCorpus.mjs';
 import {validateTeachingAnswer,validateGreeting,protectedHit} from './outputValidator.mjs';
 import {SCRIPTS,safetyScriptFor} from './scripts.mjs';
 
@@ -223,9 +224,11 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   // A loose follow-up can contain words that match another lesson, or have no
   // match at all. Give the teacher the previous answer's published sources as
   // candidates so it can resolve the reference or decline an unrelated topic.
-  const mayReferBack=!recovering&&reviewScope&&lastTeach&&(lastSpoken?.decision==='clarify'||!direct.length||DEPENDENT.test(text)||FOLLOW_CUE.test(text));
+  const mayReferBack=!recovering&&reviewScope&&lastTeach&&(lastSpoken?.decision==='clarify'||!direct.length||DEPENDENT.test(text)||FOLLOW_CUE.test(text)||asksAboutRebaptism(text));
   const previous=mayReferBack?lastTeach.standardIds.map(id=>corpus.get(id,aud)).filter(Boolean):[];
-  const selected=[...new Map([...previous,...ranked].map(standard=>[standard.id,standard])).values()].slice(0,3);
+  // Retain the strongest prior source while giving a new direct match room.
+  const ordered=direct.length?[...previous.slice(0,1),...ranked,...previous.slice(1)]:[...previous,...ranked];
+  const selected=[...new Map(ordered.map(standard=>[standard.id,standard])).values()].slice(0,3);
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
   const historySnapshot=recovering?[]:history.slice();

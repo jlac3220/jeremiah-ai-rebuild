@@ -1436,6 +1436,33 @@ test('Ask carries approved baptism evidence into a question about the Apostolic 
  assert.equal((await r.say(follow)).json.captions,explanation);
 });
 
+test('rebaptism follow-ups carry one prior source and make room for approved Acts 19 evidence',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first='I was baptized in the name of the Father, Son and Holy Ghost. Is that the same thing?';
+ const response='You’re asking what this means for the baptism you already had. If you haven’t been baptized in Jesus’ name, that is the step we teach. Acts 19 gives an example of people whose previous baptism was followed by baptism in Jesus’ name.';
+ for(const question of ['Do I need to be re-baptized?','Do I need to be rebaptized?','Should I be baptized again?']){
+  let earlier;
+  const r=rig({corpus,quietSpeech:true,teacher:input=>{
+   if(input.question===first){
+    earlier=input.standards.map(s=>s.id);
+    assert.equal(earlier.length,3);
+    return {status:'answered',answer:'Acts shows the apostles baptizing in Jesus’ name.',standardIds:earlier};
+   }
+   assert.ok(input.history.at(-1).text.includes('Jesus'));
+   assert.equal(input.standards.length,3);
+   assert.equal(input.standards.filter(s=>earlier.includes(s.id)).length,1);
+   const ephesus=input.standards.find(s=>s.scripture.some(v=>v.reference==='Acts 19:1–6'));
+   assert.ok(ephesus,question);
+   return {status:'answered',answer:response,standardIds:[ephesus.id],verseReferences:['Acts 19:1–5']};
+  }});
+  await r.open();
+  assert.equal((await r.say(first)).json.decision,'teach');
+  const answer=await r.say(question);
+  assert.equal(answer.json.captions,response);
+  assert.deepEqual(answer.json.verseReferences,['Acts 19:1-5']);
+ }
+});
+
 test('Ask retrieves distinct baptism accounts after teaching Acts 2:38 and blocks internal phrasing',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first="I was just going to ask you about Jesus' name baptism. Is it necessary?";

@@ -39,6 +39,9 @@ const JESUS_IDENTITY_QUESTION=/^(?:is jesus(?: christ)? (?:really )?god|is jesus
 // A request for baptism accounts should surface the published narrative
 // evidence before standards that only discuss the doctrine or the name.
 const BAPTISM_ACCOUNTS=/\b(other|instances?|examples?|accounts?|where else)\b.*\b(baptis[em]|baptiz)\w*\b|\b(baptis[em]|baptiz)\w*\b.*\b(instances?|examples?|accounts?)\b/;
+const REBAPTISM=/\bre[ -]?bapti[sz]\w*\b|\bbapti[sz]\w* (?:again|twice|a second time)\b/i;
+export const asksAboutRebaptism=text=>REBAPTISM.test(text);
+const EPHESUS_BAPTISM=parseReferences('Acts 19:5')[0];
 const BAPTISM_ACCOUNTS_THEME={
  terms:['apostolic pattern of the new birth','baptism in the name of jesus'],
  boost:12,
@@ -158,13 +161,21 @@ export function createApprovedCorpus({studies,manifest}){
   const query=tokens(clean);
   const theme=inferQuestionTheme(clean)||(JESUS_IDENTITY_QUESTION.test(title)?JESUS_IDENTITY_THEME:null);
   const accounts=!theme&&BAPTISM_ACCOUNTS.test(title);
+  const rebaptism=!theme&&asksAboutRebaptism(clean);
   const altTheme=theme?null:lordOneTheme(clean);
   if(!query.length&&!theme&&!altTheme)return [];
   // A question that names a passage or a book the standard does not use as
   // evidence is about something else.
   const refs=parseReferences(text),books=bookNamesIn(text);
   const fits=entry=>refs.every(r=>referenceSupported(r,entry.references))&&books.every(b=>entry.references.some(r=>r.book===b));
-  return allowed.map(id=>({entry:entries.get(id),...scored(entries.get(id),query,theme,refs,altTheme)}))
+  return allowed.map(id=>{
+   const entry=entries.get(id);
+   const match=scored(entry,query,theme,refs,altTheme);
+   if(rebaptism&&entry.studyId==='NB'&&referenceSupported(EPHESUS_BAPTISM,entry.references)){
+    return {entry,score:match.score+40,specific:['rebaptism']};
+   }
+   return {entry,...match};
+  })
    .filter(x=>x.score>=3&&(candidates||x.specific.length>0)&&fits(x.entry))
    .map(x=>accounts&&x.entry.studyId==='NB'&&BAPTISM_ACCOUNTS_THEME.terms.some(term=>normalizeQuery(x.entry.domainTitle+' '+x.entry.title).includes(term))
     ?{...x,score:x.score+BAPTISM_ACCOUNTS_THEME.boost}:x)
