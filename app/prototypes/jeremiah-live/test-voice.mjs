@@ -1365,6 +1365,29 @@ test('Ask supplies the previous lesson evidence for natural rephrasing and expla
  assert.equal(inputs.length,4);
 });
 
+test('Ask has plain-language guidance and varied approved Scripture for an utterance follow-up',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first='What does speaking in tongues mean?';
+ const follow='and utterance and other languages.';
+ const prior='At Pentecost, the Spirit enabled them to speak in other tongues, as Acts 2:4 describes.';
+ const answer='Utterance means speaking. In this passage, the Holy Spirit gave them the words to speak. You see people speak in tongues again at Cornelius’s house in Acts 10:46 and in Ephesus in Acts 19:6.';
+ const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
+  const source=input.standards.find(s=>s.scripture.some(v=>v.reference==='Acts 10:44–47')&&s.scripture.some(v=>v.reference==='Acts 19:1–6'));
+  assert.ok(source,'include approved passages beyond Acts 2');
+  if(input.question===follow){
+   assert.match(body.instructions,/Define unfamiliar Bible words in everyday language/);
+   assert.match(body.instructions,/Keep a cornerstone passage/);
+   assert.equal(input.history.at(-1).text,prior);
+  }
+  return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+   status:'answered',answer:input.question===follow?answer:prior,standardIds:[source.id],
+  })}]}]};
+ }});
+ await r.open();
+ assert.equal((await r.say(first)).json.decision,'teach');
+ assert.equal((await r.say(follow)).json.captions,answer);
+});
+
 test('Ask carries approved baptism evidence into a question about the Apostolic inference',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first='What happened when Philip baptized the Ethiopian eunuch in Acts 8:35–39?';
