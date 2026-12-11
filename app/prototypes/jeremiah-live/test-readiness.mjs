@@ -75,6 +75,12 @@ test('owner trial approval is confined to the designated preview and $1',async()
  const report=activationReport(env,{now:Date.parse('2026-12-04T15:00:00Z')});
  assert.equal(report.ready,true,JSON.stringify(report.sections));
  assert.equal(report.records.paidApproval.capCents,100);
+ const trial='codex/jeremiah-iphone-trial';
+ const renewed={...env,VERCEL_GIT_COMMIT_REF:trial,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:trial,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'200',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'1000'};
+ const expires=Date.parse('2026-12-19T06:00:00Z');
+ assert.equal(activationReport(renewed,{now:expires-1}).ready,true);
+ assert.equal(activationReport(renewed,{now:expires}).ready,false);
+ assert.equal(activationReport({...renewed,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'201'},{now:expires-1}).ready,false);
  assert.equal(activationReport({...env,VERCEL_ENV:'production'},{now:NOW}).records.paidApproval.approved,false);
  assert.equal(activationReport(env,{now:Date.parse('2026-12-10T20:00:00Z')}).ready,false);
 });

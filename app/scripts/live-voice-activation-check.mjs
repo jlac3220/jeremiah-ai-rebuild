@@ -17,7 +17,7 @@ import {trustedPreviewContext,previewContextBlockers} from '../prototypes/jeremi
 import {createApprovedCorpus} from '../prototypes/jeremiah-live/safety/approvedCorpus.mjs';
 import {LIVE_CORPUS_MANIFEST} from '../prototypes/jeremiah-live/safety/liveCorpusManifest.mjs';
 import {CURRICULUM_STUDIES} from '../src/core/classroom/content/curriculumContent.js';
-import {VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST,voiceRouteAcceptance,ownerPrivateTestBlockers} from '../prototypes/jeremiah-live/voice/acceptance.mjs';
+import {VOICE_SAFETY_ACCEPTANCE,privateTestForPreview,voiceRouteAcceptance,ownerPrivateTestBlockers} from '../prototypes/jeremiah-live/voice/acceptance.mjs';
 import {voicePreviewPaidApproval,paidApprovalBlockers} from '../prototypes/jeremiah-live/voice/paidApproval.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {configBlockers,ttsRetirementBlockers} from '../prototypes/jeremiah-live/voice/voiceRouteHandler.mjs';
@@ -45,12 +45,13 @@ export function redactedEnv(env){
 }
 
 export function activationReport(env,{now=Date.now()}={}){
+ const ownerTest=privateTestForPreview(env);
  const gate=voicePreviewGate(env,null);
  const paidApproval=voicePreviewPaidApproval(env);
  const context=trustedPreviewContext({env,ownerVerified:true});
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const never=async()=>{throw new Error('activation check makes no provider call');};
- const pipeline=createVoicePipeline({corpus,review:SCRIPT_REVIEW,acceptance:voiceRouteAcceptance(VOICE_SAFETY_ACCEPTANCE,OWNER_PRIVATE_TEST,now),context,transcribe:never,speak:never,generate:never,moderate:never});
+ const pipeline=createVoicePipeline({corpus,review:SCRIPT_REVIEW,acceptance:voiceRouteAcceptance(VOICE_SAFETY_ACCEPTANCE,ownerTest,now),context,transcribe:never,speak:never,generate:never,moderate:never});
  const sections=[
   {lock:'1. Preview gate (env; 404 when closed)',blockers:[...gate.reasons]},
   {lock:'2. Trusted owner-only adult US context',blockers:previewContextBlockers({env,ownerVerified:true}),note:'Owner identity is checked per request by the route; this assumes a verified owner.'},
@@ -67,7 +68,7 @@ export function activationReport(env,{now=Date.now()}={}){
   records:{
    scriptReview:{reviewed:SCRIPT_REVIEW?.reviewed===true,ref:SCRIPT_REVIEW?.approvalRef??SCRIPT_REVIEW?.reviewedBy??null},
    safetyAcceptance:{accepted:VOICE_SAFETY_ACCEPTANCE.independentSafetyAcceptance===true,reviewer:VOICE_SAFETY_ACCEPTANCE.reviewer},
-   ownerPrivateTest:{inForce:ownerPrivateTestBlockers(OWNER_PRIVATE_TEST,now).length===0,ref:OWNER_PRIVATE_TEST.approvalRef,expiresAt:OWNER_PRIVATE_TEST.expiresAt,blockers:ownerPrivateTestBlockers(OWNER_PRIVATE_TEST,now)},
+   ownerPrivateTest:{inForce:ownerPrivateTestBlockers(ownerTest,now).length===0,ref:ownerTest.approvalRef,expiresAt:ownerTest.expiresAt,blockers:ownerPrivateTestBlockers(ownerTest,now)},
    paidApproval:{approved:paidApproval.approved===true,ref:paidApproval.approvalRef,expiresAt:paidApproval.expiresAt,capCents:paidApproval.capCents,models:paidApproval.models,voice:paidApproval.voice,voiceVerified:paidApproval.voiceVerified},
    streamingStt:{approved:STREAMING_STT_APPROVAL.approved===true,model:STREAMING_STT_APPROVAL.model,handsFree:STREAMING_STT_APPROVAL.handsFree===true},
    retirements:MODEL_RETIREMENTS,

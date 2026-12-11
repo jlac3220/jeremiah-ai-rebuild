@@ -1,3 +1,4 @@
+import {ownerRenewal, renewedOwnerPreview} from './ownerRenewal.mjs';
 // Paid-activation approval for the Jeremiah Live voice preview AND the
 // real-provider latency benchmark (assignment #81 7384207221).
 //
@@ -121,7 +122,9 @@ const OWNER_TRIAL_PAID_APPROVAL=Object.freeze({
  benchmark:Object.freeze({approved:false,maxTurns:120}),
 });
 
+const renewedPaidApproval = Object.freeze({...OWNER_TRIAL_PAID_APPROVAL, ...ownerRenewal, capCents:200});
 export function voicePreviewPaidApproval(env={}){
+ if(renewedOwnerPreview(env)) return renewedPaidApproval;
  return env.VERCEL==='1'&&env.VERCEL_ENV==='preview'&&OWNER_TRIAL_BRANCHES.has(env.VERCEL_GIT_COMMIT_REF)
   ?OWNER_TRIAL_PAID_APPROVAL:VOICE_PAID_APPROVAL;
 }

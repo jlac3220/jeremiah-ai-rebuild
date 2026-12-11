@@ -1,3 +1,4 @@
+import {ownerRenewal, renewedOwnerPreview} from './ownerRenewal.mjs';
 // Independent safety acceptance record for the Jeremiah Live voice preview
 // (assignment #81 7383683310; owner decision #70 7382804638: "Independent
 // acceptance tests before release").
@@ -40,6 +41,10 @@ export const OWNER_PRIVATE_TEST=Object.freeze({
  audience:'adult',
  expiresAt:'2026-12-10T20:00:00Z',
 });
+const renewedTest = Object.freeze({...OWNER_PRIVATE_TEST, ...ownerRenewal, confirmedRef:ownerRenewal.approvalRef});
+export function privateTestForPreview(env) {
+ return renewedOwnerPreview(env) ? renewedTest : OWNER_PRIVATE_TEST;
+}
 const OWNER_TEST_REF=/^#(70|81) \d{6,}$/;
 // Fixed codes; [] means the owner private test is in force at `now`.
 export function ownerPrivateTestBlockers(rec,now=Date.now()){
