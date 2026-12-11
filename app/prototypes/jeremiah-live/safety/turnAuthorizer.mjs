@@ -233,7 +233,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
   const historySnapshot=recovering?[]:history.slice();
   const lessonThread=reviewScope&&!recovering&&lastTeach?{question:lastTeach.question.slice(-cfg.maxInputChars),standardIds:previous.filter(s=>selected.includes(s)).map(s=>s.id)}:null;
-  const startTeacher=(lessonContextReview=false,evidenceRepair=false,expandedEvidence=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,lessonThread:greeting||lessonContextReview?null:lessonThread,corpusVersion:corpus.version,audience:aud,lessonContextReview,evidenceRepair,expandedEvidence}),evidenceRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
+  const startTeacher=(lessonContextReview=false,evidenceRepair=false,expandedEvidence=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,lessonThread:greeting||lessonContextReview?null:lessonThread,corpusVersion:corpus.version,audience:aud,lessonContextReview,evidenceRepair,expandedEvidence}),(evidenceRepair||expandedEvidence)?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
   if(!recovering&&cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});
@@ -276,7 +276,10 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
     selected=[...new Map([...extra,...selected].map(standard=>[standard.id,standard])).values()].slice(0,3);
     expandedEvidence=true;
     trace.push({step:'context-retrieval',kind:'deterministic',result:'standards:'+selected.map(s=>s.id).join(',')});
-    try{result=await startTeacher(false,false,true);}catch{return stale()?superseded(turnId):deny(turnId,trace);}
+    try{result=await startTeacher(false,false,true);}catch{
+     trace.push({step:'context-retrieval',kind:'model',result:'answer-unavailable'});
+     return stale()?superseded(turnId):deny(turnId,trace);
+    }
     if(stale())return superseded(turnId);
    }
   }

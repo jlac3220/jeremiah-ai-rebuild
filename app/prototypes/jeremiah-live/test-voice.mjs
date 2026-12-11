@@ -381,9 +381,9 @@ test('Live Ask follows New Birth dialogue by expanding approved evidence from th
     result={status:'find_evidence',answer:'',standardIds:[],verseReferences:[],searchQuery:'Cornelius household received the Holy Ghost Acts 10:44-48'};
    }else{
     assert.match(body.instructions,/newly found evidence/);
-    const added=input.standards.find(s=>!firstIds.includes(s.id));
+    const added=input.standards.find(s=>!firstIds.includes(s.id)&&s.scripture.some(v=>v.reference==='Acts 10:44–48'));
     assert.ok(added);
-    result={status:'answered',answer:'You mean Cornelius’s household. They received the Holy Ghost while Peter was still speaking.',standardIds:[added.id]};
+    result={status:'answered',answer:'You mean Cornelius’s household. They received the Holy Ghost while Peter was still speaking.',standardIds:[added.id],verseReferences:['Acts 10:44–48']};
    }
   }else if(input.question!==opening){
    result={status:'not_covered',answer:'',standardIds:[]};
@@ -396,6 +396,7 @@ test('Live Ask follows New Birth dialogue by expanding approved evidence from th
  const changed=await r.say(correction);
  assert.equal(changed.json.decision,'teach');
  assert.match(changed.json.captions,/Cornelius/);
+ assert.deepEqual(changed.json.verseReferences,['Acts 10:44-48']);
  assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
  assert.ok(calls>=4&&calls<=5);
 });

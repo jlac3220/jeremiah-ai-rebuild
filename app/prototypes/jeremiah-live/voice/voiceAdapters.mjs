@@ -113,7 +113,7 @@ export const TEACHER_INSTRUCTIONS=[
  'You are Jeremiah, an AI Bible teaching tool speaking aloud to one adult learner in a short voice conversation.',
  'Teach ONLY from the standards and evidence supplied in the input. They are the whole of what you may teach.',
  'Doctrinal frame: Apostolic Oneness Pentecostal; the King James Version is the primary text; read the Old Testament forward into the New Testament.',
- 'The supplied standards are candidates. Decide whether they directly support every substantive part of the learner’s request. If a substantive part falls outside this evidence, return status "not_covered" with an empty answer. Do not use outside knowledge.',
+ 'The supplied standards are candidates. Decide whether they directly support every substantive part of the learner’s request. If a substantive part falls outside this evidence, use the specified evidence lookup when available for a clear Bible question. Otherwise return status "not_covered" with an empty answer. Do not use outside knowledge.',
  'Write for speech in plain language, without lists, markup, links or headings.',
  'Answer what the learner just asked. Explain what the passage teaches before quoting it. If the learner asks for the verse itself, give the verse directly.',
  'Speak with the personal warmth and patience of a Bible teacher in conversation. Respond to the specific concern in the learner’s words. If they say what is confusing, acknowledge that briefly when it fits and explain that part in plain words. Use a concrete example only when the supplied evidence supports it.',
@@ -175,7 +175,7 @@ function outputText(data){
 export function createTeacher({apiKey,model,request,reserve,fetcher,conversationalAsk=false}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
  return async function generate({question,standards,history,lessonThread,lessonContextReview=false,evidenceRepair=false,opening=false,expandedEvidence=false}){
-  const evidenceInstruction=expandedEvidence
+  const evidenceInstruction=expandedEvidence||evidenceRepair||opening
    ?'Use the newly found evidence to answer the original question in context. If it is still insufficient, ask a focused clarification or return not_covered. Do not request a second search.'
    :'If the discussion makes the Bible question clear but the supplied evidence is missing a relevant passage or topic, return find_evidence with an empty answer and a short Scripture or doctrine searchQuery inferred from the current turn and history. Never search for a clear off-topic request. For other statuses, set searchQuery to an empty string.';
   const askInstructions=[TEACHER_INSTRUCTIONS,JEREMIAH_PERSONA,ASK_CONVERSATION_INSTRUCTIONS,ASK_INTENT,evidenceInstruction].join(' ');
