@@ -360,6 +360,31 @@ test('Ask clarifies an ambiguous One God follow-up and keeps the lesson thread',
  assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
 });
 
+test('a broad new birth invitation gets a short spoken opening and keeps context for a follow-up',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const first='Jeremiah, just wanted to talk a little bit about the new birth experience.';
+ const follow='What happened there?';
+ const opening='Yeah, let’s talk about it. Jesus is talking about a new life with God. Want to start with water and the Spirit, or what happened at Pentecost?';
+ const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
+  assert.match(body.instructions,/treat it as an invitation to explore/);
+  assert.match(body.instructions,/Save the full overview and verse quotation/);
+  const id=input.standards[0].id;
+  const initial=input.question===first;
+  if(!initial){
+   assert.equal(input.question,follow);
+   assert.equal(input.lessonThread.question,first);
+   assert.equal(input.history.at(-1).text,opening);
+  }
+  const answer=initial?opening:'At Pentecost, the Holy Ghost came, and Peter told the people how to respond.';
+  return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({status:'answered',answer,standardIds:[id]})}]}]};
+ }});
+ await r.open();
+ const response=await r.say(first);
+ assert.equal(response.json.decision,'teach');
+ assert.equal(response.json.captions,opening);
+ assert.equal((await r.say(follow)).json.decision,'teach');
+});
+
 test('an incomplete comparison carries the last approved topic into the next question',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first='What does the Shema say about one God?';
