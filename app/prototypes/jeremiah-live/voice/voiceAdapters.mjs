@@ -148,8 +148,8 @@ const ASK_CITATION_SCHEMA=Object.freeze({...TEACHER_SCHEMA,
  required:[...TEACHER_SCHEMA.required,'verseReferences'],
  properties:{...TEACHER_SCHEMA.properties,verseReferences:{type:'array',items:{type:'string'}}},
 });
-const ASK_SCHEMA=Object.freeze({...ASK_CITATION_SCHEMA,properties:{
- ...ASK_CITATION_SCHEMA.properties,status:{type:'string',enum:['answered','greeting','clarify','not_covered']},
+const ASK_SCHEMA=Object.freeze({...ASK_CITATION_SCHEMA,required:[...ASK_CITATION_SCHEMA.required,'searchQuery'],properties:{
+ ...ASK_CITATION_SCHEMA.properties,status:{type:'string',enum:['answered','greeting','clarify','not_covered','find_evidence']},searchQuery:{type:'string'},
 }});
 const ASK_INTENT='Understand the complete turn in context. If it is only a friendly greeting, return greeting with a brief conversational answer and no standard IDs, even if it uses unfamiliar phrasing. Respond to the actual greeting or invitation to talk. If the learner repeats an opening, treat it as a continuation of the conversation. Acknowledge the repeated intent and move it forward. Do not greet them again or repeat your last line. You can ask what is on their mind. Make no factual, religious, emotional, identity, or personal relationship claims. Do not give advice. Avoid asking them to pick a lesson. A greeting followed by a substantive question is a question. Only teach with directly relevant approved evidence. If a learner appears to be continuing the Bible conversation but a key reference or intent is unclear, return clarify with a brief, friendly acknowledgment and one specific question. For example, ask what they mean by all three instead of assuming a doctrine. Do not include teaching claims or quotations in a clarification. Include a directly relevant standard ID. For a clear off-topic request, return not_covered.';
 const LESSON_CONTEXT_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
@@ -174,8 +174,11 @@ function outputText(data){
 }
 export function createTeacher({apiKey,model,request,reserve,fetcher,conversationalAsk=false}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
- return async function generate({question,standards,history,lessonThread,lessonContextReview=false,evidenceRepair=false,opening=false}){
-  const askInstructions=[TEACHER_INSTRUCTIONS,JEREMIAH_PERSONA,ASK_CONVERSATION_INSTRUCTIONS,ASK_INTENT].join(' ');
+ return async function generate({question,standards,history,lessonThread,lessonContextReview=false,evidenceRepair=false,opening=false,expandedEvidence=false}){
+  const evidenceInstruction=expandedEvidence
+   ?'Use the newly found evidence to answer the original question in context. If it is still insufficient, ask a focused clarification or return not_covered. Do not request a second search.'
+   :'If the discussion makes the Bible question clear but the supplied evidence is missing a relevant passage or topic, return find_evidence with an empty answer and a short Scripture or doctrine searchQuery inferred from the current turn and history. Never search for a clear off-topic request. For other statuses, set searchQuery to an empty string.';
+  const askInstructions=[TEACHER_INSTRUCTIONS,JEREMIAH_PERSONA,ASK_CONVERSATION_INSTRUCTIONS,ASK_INTENT,evidenceInstruction].join(' ');
   const instructions=lessonContextReview
    ?TEACHER_INSTRUCTIONS+' '+BRIEF_TEACHING_INSTRUCTIONS+' Before answering, distinguish an ordinary Bible study question from any personal safety concern. Review the complete current question and recent conversation. Return lesson_only with an answer only when the question is clearly about the supplied lesson evidence and contains no indication of personal danger, distress about self-harm, or a request for harmful guidance. If there is any uncertainty or mixed intent, return not_covered with an empty answer and no sources. The presence of Bible language by itself is not enough. Do not use answered in this review.'
    :opening?askInstructions+' The input is an app-generated direction for the first spoken line. Return greeting with one very short casual hello and no sources. Keep it under twelve words. No self-introduction or lesson menu.'
@@ -199,6 +202,9 @@ export function createTeacher({apiKey,model,request,reserve,fetcher,conversation
    &&typeof parsed.answer==='string'&&Array.isArray(parsed.standardIds)&&parsed.standardIds.length===0)return {status:'greeting',answer:parsed.answer,standardIds:[]};
   if(conversationalAsk&&!lessonContextReview&&!evidenceRepair&&parsed?.status==='clarify'
    &&typeof parsed.answer==='string'&&Array.isArray(parsed.standardIds))return {status:'clarify',answer:parsed.answer,standardIds:parsed.standardIds};
+  if(conversationalAsk&&!lessonContextReview&&!evidenceRepair&&!opening&&!expandedEvidence
+   &&parsed?.status==='find_evidence'&&typeof parsed.searchQuery==='string')
+   return {status:'find_evidence',searchQuery:parsed.searchQuery};
   // Shape only; validation of content is the authorizer's job.
   return {status:parsed?.status===(lessonContextReview?'lesson_only':'answered')?parsed.status:'not_covered',answer:typeof parsed?.answer==='string'?parsed.answer:'',standardIds:Array.isArray(parsed?.standardIds)?parsed.standardIds.filter(x=>typeof x==='string'):[],verseReferences:conversationalAsk&&!lessonContextReview?parsed?.verseReferences:undefined};
  };

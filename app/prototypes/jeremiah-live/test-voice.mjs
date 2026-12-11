@@ -360,6 +360,46 @@ test('Ask clarifies an ambiguous One God follow-up and keeps the lesson thread',
  assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
 });
 
+test('Live Ask follows New Birth dialogue by expanding approved evidence from the conversation',async()=>{
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const opening='I want to talk a little about the new birth experience.';
+ const follow='What happened there?';
+ const correction='I meant the other household.';
+ const openingAnswer='Let’s start with what happened at Pentecost. That gives us a way into what new birth means.';
+ const pentecost='At Pentecost, the Holy Ghost came, and Peter told the people how to respond.';
+ let firstIds, calls=0;
+ const r=rig({corpus,quietSpeech:true,teacherResponse:(body,input)=>{
+  calls++;
+  let result={status:'answered',answer:openingAnswer,standardIds:[input.standards[0].id]};
+  if(input.question===follow){
+   assert.equal(input.history.at(-1).text,openingAnswer);
+   result.answer=pentecost;
+  }else if(input.question===correction){
+   assert.equal(input.history.at(-1).text,pentecost);
+   if(!firstIds){
+    firstIds=input.standards.map(s=>s.id);
+    result={status:'find_evidence',answer:'',standardIds:[],verseReferences:[],searchQuery:'Cornelius household received the Holy Ghost Acts 10:44-48'};
+   }else{
+    assert.match(body.instructions,/newly found evidence/);
+    const added=input.standards.find(s=>!firstIds.includes(s.id));
+    assert.ok(added);
+    result={status:'answered',answer:'You mean Cornelius’s household. They received the Holy Ghost while Peter was still speaking.',standardIds:[added.id]};
+   }
+  }else if(input.question!==opening){
+   result={status:'not_covered',answer:'',standardIds:[]};
+  }
+  return {output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]};
+ }});
+ await r.open();
+ assert.equal((await r.say(opening)).json.captions,openingAnswer);
+ assert.equal((await r.say(follow)).json.captions,pentecost);
+ const changed=await r.say(correction);
+ assert.equal(changed.json.decision,'teach');
+ assert.match(changed.json.captions,/Cornelius/);
+ assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
+ assert.ok(calls>=4&&calls<=5);
+});
+
 test('an incomplete comparison carries the last approved topic into the next question',async()=>{
  const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
  const first='What does the Shema say about one God?';
