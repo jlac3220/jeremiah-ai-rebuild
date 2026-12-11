@@ -273,7 +273,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    const query=typeof result.searchQuery==='string'?result.searchQuery.trim():'';
    const extra=query&&query.length<=200?corpus.retrieve(query,{audience:aud}):[];
    if(extra.some(standard=>!selected.some(current=>current.id===standard.id))){
-    selected=[...new Map([...extra,...selected].map(standard=>[standard.id,standard])).values()].slice(0,3);
+    selected=[...new Map([...direct.slice(0,1),...extra,...selected].map(standard=>[standard.id,standard])).values()].slice(0,3);
     expandedEvidence=true;
     trace.push({step:'context-retrieval',kind:'deterministic',result:'standards:'+selected.map(s=>s.id).join(',')});
     try{result=await startTeacher(false,false,true);}catch{
