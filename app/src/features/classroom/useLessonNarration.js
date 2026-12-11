@@ -10,6 +10,9 @@ export default function useLessonNarration({ text, key: sceneKey }) {
  const [speaking, setSpeaking] = useState(false);
  const [loading, setLoading] = useState(false);
  const [error, setError] = useState('');
+ // True when the clip itself could not be served (not an autoplay block): the
+ // player then shows the line as a caption so the learner still gets the words.
+ const [unavailable, setUnavailable] = useState(false);
  const audioRef = useRef(null);
  const lastSceneRef = useRef(null);
 
@@ -35,6 +38,7 @@ export default function useLessonNarration({ text, key: sceneKey }) {
   }
   stop();
   setError('');
+  setUnavailable(false);
   setLoading(true);
   const audio = new window.Audio(urlFor(words));
   audio.preload = 'auto';
@@ -52,6 +56,7 @@ export default function useLessonNarration({ text, key: sceneKey }) {
     audioRef.current = null;
     setSpeaking(false);
     setLoading(false);
+    setUnavailable(true);
     setError('Audio is unavailable right now.');
    }
   };
@@ -62,6 +67,7 @@ export default function useLessonNarration({ text, key: sceneKey }) {
    setSpeaking(false);
    setLoading(false);
    if (e?.name === 'NotAllowedError') setError('Tap Replay to hear this moment on your device.');
+   else if (e?.name === 'NotSupportedError') { setUnavailable(true); setError('Audio is unavailable right now.'); }
    else if (e?.name !== 'AbortError') setError('Jeremiah narration could not play. Try Replay.');
   });
   return true;
@@ -97,5 +103,6 @@ export default function useLessonNarration({ text, key: sceneKey }) {
   };
  }, [stop]);
 
- return { enabled, supported, speaking, loading, error:(enabled&&text)||manualRequest===sceneKey?error:'', toggle, speak, stop };
+ const shown=(enabled&&text)||manualRequest===sceneKey;
+ return { enabled, supported, speaking, loading, error:shown?error:'', unavailable:Boolean(shown&&error&&unavailable), toggle, speak, stop };
 }

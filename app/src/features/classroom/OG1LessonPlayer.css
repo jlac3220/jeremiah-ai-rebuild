@@ -571,6 +571,8 @@
  cursor:pointer;
 }
 .ogp-voice-error button:hover{background:#fbe5d2}
+/* Shown when a narration clip cannot be served (e.g. after the speech model retires). */
+.ogp-voice-caption{flex-basis:100%;margin:0;max-width:62ch;color:#3f2a1a;font-size:1rem;line-height:1.55;font-style:italic}
 @media(max-width:720px){
  .ogp-voice-error{font-size:.79rem}
  .ogp-narration-disclosure{font-size:.69rem}
