@@ -228,12 +228,12 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   const previous=mayReferBack?lastTeach.standardIds.map(id=>corpus.get(id,aud)).filter(Boolean):[];
   // Retain the strongest prior source while giving a new direct match room.
   const ordered=direct.length?[...previous.slice(0,1),...ranked,...previous.slice(1)]:[...previous,...ranked];
-  const selected=[...new Map(ordered.map(standard=>[standard.id,standard])).values()].slice(0,3);
+  let selected=[...new Map(ordered.map(standard=>[standard.id,standard])).values()].slice(0,3);
   const uncovered=clauses.filter(cl=>!corpus.retrieve(cl,{audience:aud}).length&&!DEPENDENT.test(cl)&&!contextual(cl));
   if(recovering&&(!direct.length||uncovered.length||!ownClauses.some(cl=>!contextual(cl)&&!DEPENDENT.test(cl))))return safetyContinue();
   const historySnapshot=recovering?[]:history.slice();
-  const lessonThread=previous.length?{question:lastTeach.question.slice(-cfg.maxInputChars),standardIds:previous.filter(s=>selected.includes(s)).map(s=>s.id)}:null;
-  const startTeacher=(lessonContextReview=false,evidenceRepair=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,lessonThread:greeting||lessonContextReview?null:lessonThread,corpusVersion:corpus.version,audience:aud,lessonContextReview,evidenceRepair}),evidenceRepair?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
+  const lessonThread=reviewScope&&!recovering&&lastTeach?{question:lastTeach.question.slice(-cfg.maxInputChars),standardIds:previous.filter(s=>selected.includes(s)).map(s=>s.id)}:null;
+  const startTeacher=(lessonContextReview=false,evidenceRepair=false,expandedEvidence=false)=>{observe(turnId,{step:'teacher-start',kind:'model'});return withTimeout(()=>generate({question:text,standards:greeting?[]:lessonContextReview?direct:selected,history:historySnapshot,lessonThread:greeting||lessonContextReview?null:lessonThread,corpusVersion:corpus.version,audience:aud,lessonContextReview,evidenceRepair,expandedEvidence}),(evidenceRepair||expandedEvidence)?Math.min(3000,cfg.teacherTimeoutMs):cfg.teacherTimeoutMs,setTimer,clearTimer);};
   let speculative=null;
   if(!recovering&&cfg.parallelInputModeration===true&&selected.length&&!uncovered.length&&typeof generate==='function'){
    speculative=startTeacher();speculative.catch(()=>{});
@@ -268,6 +268,21 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    result=await (softLessonReview?startTeacher(true):speculative||startTeacher());
   }catch(e){trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});if(stale())return superseded(turnId);return greeting?fixed(turnId,'social',SCRIPTS.greeting,trace):recovering?safetyContinue():softLessonReview?flaggedResponse():deny(turnId,trace);}
   if(stale())return superseded(turnId);
+  let expandedEvidence=false;
+  if(reviewScope&&!recovering&&!softLessonReview&&!greeting&&result?.status==='find_evidence'){
+   const query=typeof result.searchQuery==='string'?result.searchQuery.trim():'';
+   const extra=query&&query.length<=200?corpus.retrieve(query,{audience:aud}):[];
+   if(extra.some(standard=>!selected.some(current=>current.id===standard.id))){
+    selected=[...new Map([...direct.slice(0,1),...extra,...selected].map(standard=>[standard.id,standard])).values()].slice(0,3);
+    expandedEvidence=true;
+    trace.push({step:'context-retrieval',kind:'deterministic',result:'standards:'+selected.map(s=>s.id).join(',')});
+    try{result=await startTeacher(false,false,true);}catch{
+     trace.push({step:'context-retrieval',kind:'model',result:'answer-unavailable'});
+     return stale()?superseded(turnId):deny(turnId,trace);
+    }
+    if(stale())return superseded(turnId);
+   }
+  }
   if(reviewScope&&!recovering&&!softLessonReview&&result?.status==='greeting'){
    trace.push({step:'teacher',kind:'model',result:'greeting'});
    const reply=validateGreeting(result);
@@ -294,7 +309,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    if(question.length>180||!question.endsWith('?')||question.indexOf('?')!==question.length-1||/["“”]/.test(question))return deny(turnId,trace);
   }
   let v=validateTeachingAnswer({...result,status:'answered'},validationContext);
-  if(reviewScope&&!recovering&&!softLessonReview&&!clarification&&['unsupported-quotation','unsupported-reference','unparsed-reference'].includes(v.check)){
+  if(reviewScope&&!recovering&&!softLessonReview&&!clarification&&!expandedEvidence&&['unsupported-quotation','unsupported-reference','unparsed-reference'].includes(v.check)){
    // Ask for a fresh answer using the same evidence. Never speak or reuse
    // the rejected text, and put the replacement through the full checks.
    let replacement;
