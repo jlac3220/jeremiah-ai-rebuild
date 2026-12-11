@@ -56,6 +56,13 @@ const allowedText = new Set([
   ),
 ]);
 
+// Every authored line the narrator may speak, in the approved voice. Used by
+// scripts/prewarm-narration.mjs to save each clip to private Blob before the
+// current speech model retires (Jan 6, 2027), so the lesson keeps its voice.
+export function listAuthoredNarrationTexts() {
+  return [...allowedText];
+}
+
 export function isAllowedNarrationText(text) {
   return typeof text === "string" && text.length <= 1200 && allowedText.has(text);
 }

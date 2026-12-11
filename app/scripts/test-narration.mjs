@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {OG1_SCENE_NARRATION,OG1_AUTHORED_NARRATION_TEXTS} from "../src/core/classroom/og1NarrationManifest.js";
-import { NARRATOR, handleNarrationApi, isAllowedNarrationText } from "../server/narrationHandler.mjs";
+import { NARRATOR, handleNarrationApi, isAllowedNarrationText, listAuthoredNarrationTexts } from "../server/narrationHandler.mjs";
 
 // This test never calls the paid TTS service. It verifies the fixed voice
 // configuration, the GET-only route and the authored-script allowlist.
@@ -56,5 +56,12 @@ assert.ok(!player.includes("current?.kind==='identity'&&moment===0"),
  'Identity narration should not be suppressed by its actual scene index');
 assert.match(player,/current\?\.kind==='identity'&&evidenceIndex===0\s*\? OG1_SCENE_NARRATION\.identity/,
  'Identity narration plays on its first reveal regardless of its scene index, without repeating for each passage pair');
+
+// The pre-warm list must be exactly the server allowlist, so every clip the
+// player can request is saved before the speech model retires.
+const prewarm=listAuthoredNarrationTexts();
+assert.equal(new Set(prewarm).size,prewarm.length,'Pre-warm list has no duplicates');
+for(const speech of OG1_AUTHORED_NARRATION_TEXTS)assert.ok(prewarm.includes(speech),'Pre-warm must include player scene: '+speech);
+for(const speech of prewarm)assert.equal(isAllowedNarrationText(speech),true,'Pre-warm must only request allowed text');
 
 console.log("PASS: Jeremiah narrator is fixed and narration accepts only authored lesson text.");
