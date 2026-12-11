@@ -290,7 +290,7 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
  return <div className={`ogp-page ogp-stage1 ogp-stage2 ogp-theme-${chapter} ogp-scene-${sceneClass}`}>
   <OG1LessonToolbar standalone={standalone} narration={narration} narrationText={narrationText} onNavigate={onNavigate} onRestart={()=>setConfirmRestart(true)} chapters={content.lessonChapters} chapterNumber={chapterNumber} finish={finish} onOpenMap={()=>setChapterMapOpen(true)}/>
   <div className="ogp-progress" role="progressbar" aria-label="OG.1 teaching coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={displayProgress}><span style={{width:displayProgress+'%'}}/></div>
-  {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span></div>}
+  {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span>{narration.unavailable&&narrationText&&<p className="ogp-voice-caption"><span className="ogp-visually-hidden">Jeremiah says: </span>{narrationText}</p>}</div>}
   {confirmRestart && <OG1RestartDialog onCancel={()=>setConfirmRestart(false)} onRestart={restart}/>}
   <main className="ogp-shell" key={move.id}>
    <div className="ogp-compact-header">
