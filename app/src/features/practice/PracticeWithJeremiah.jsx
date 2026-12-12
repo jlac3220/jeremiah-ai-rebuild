@@ -321,7 +321,7 @@ export default function PracticeWithJeremiah(){
  useEffect(()=>{if(inputMode==='typing'){suspendMic();setStage(null);}},[inputMode]);
 
  const saveConsent=(key,set)=>c=>{try{storage()?.setItem(key,JSON.stringify(c));}catch{/* optional */}set(c);};
- if(!consent)return <Shell><ConsentGate onAccept={saveConsent(CONSENT_KEY,setConsent)}/></Shell>;
+ if(!consent)return <Shell><ConsentGate onAccept={saveConsent(CONSENT_KEY,setConsent)}/><a className="pwj-link" href="#practice-young">Practice for young children</a></Shell>;
  if(persistent&&!uploadConsent)return <Shell><UploadConsentGate onAccept={saveConsent(UPLOAD_CONSENT_KEY,setUploadConsent)}/></Shell>;
 
  const c=controllerRef.current;
@@ -442,6 +442,7 @@ export default function PracticeWithJeremiah(){
   </section>}
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
 
+ <a className="pwj-link" href="#practice-young">Practice for young children</a>
  <div className="pwj-home">
    <div className="pwj-col-main">
    <article className="pwj-today" aria-labelledby="pwj-today-title">

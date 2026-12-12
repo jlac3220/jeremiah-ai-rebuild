@@ -5,3 +5,7 @@ export function practiceEnabled(env=import.meta.env){return env?.VITE_PRACTICE_W
 export function isPracticeRoute(hash=typeof window==='undefined'?'':window.location.hash,env=import.meta.env){
  return practiceEnabled(env)&&String(hash).replace(/^#\/?/,'')==='practice';
 }
+
+export function isYoungPracticeRoute(hash=typeof window==='undefined'?'':window.location.hash,env=import.meta.env){
+ return practiceEnabled(env)&&String(hash).replace(/^#\/?/,'')==='practice-young';
+}
