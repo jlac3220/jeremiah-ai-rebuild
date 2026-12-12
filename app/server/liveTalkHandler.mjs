@@ -1,0 +1,184 @@
+// Live Jeremiah (real-time) — owner-only, Dec 12 2026 (Claude; owner chose
+// "A: real-time voice, most natural" in Claude chat).
+//
+// A fresh path, separate from the turn-by-turn voice preview:
+//   browser mic/speaker <-WebRTC-> GPT-Live voice (talks, listens, fillers,
+//   interruptions) --delegation--> Responses "brain" (approved standards
+//   only, read through the read_standards tool that THIS server answers).
+//
+// Owner decision (Dec 12): words are NOT approved before they are spoken.
+// They are checked right after (talk-check): every quotation must be exact
+// KJV text from a published standard and every reference must be one a
+// published standard cites. Slips are flagged on screen and counted in the
+// logs (codes only, never words).
+//
+// Actions (shared /api/jeremiah/live-voice function, project function cap):
+//   talk-session  {sdp}            -> {sdp, sessionId, maxMinutes}
+//   talk-tool     {name,arguments} -> {output}
+//   talk-check    {text}           -> {ok, issues[]}
+import {withPilotService,reserveProviderCall,redisEval} from './pilotSecurity.mjs';
+import {ownerOnly} from './practiceTranscribeHandler.mjs';
+import {sendJson} from './httpUtils.mjs';
+import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
+import {CURRICULUM_STUDIES} from '../src/core/classroom/content/curriculumContent.js';
+import {createApprovedCorpus} from '../prototypes/jeremiah-live/safety/approvedCorpus.mjs';
+import {LIVE_CORPUS_MANIFEST} from '../prototypes/jeremiah-live/safety/liveCorpusManifest.mjs';
+import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
+import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
+import {parseReferences,referenceSupported,quotationSpans,normalizeWords,containsWords,countCitationAttempts} from '../prototypes/jeremiah-live/safety/scripture.mjs';
+
+export const TALK_DEFAULTS=Object.freeze({
+ model:'gpt-live-1.1',
+ voice:'meridian',              // North American, masculine (GPT-Live voice table)
+ maxMinutes:15,                 // the page hangs up at this point
+ sessionReserveMicros:600000,   // $0.60 held against the trial budget per session
+ ackDelayMs:600,                // no filler at all if the lookup is quick
+ maxReadIds:4,
+});
+
+let corpusCache=null;
+export const talkCorpus=()=>corpusCache||(corpusCache=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST}));
+
+// ---------------- the voice (front) ----------------
+export const VOICE_INSTRUCTIONS=[
+ 'You are Jeremiah, an AI Bible teacher talking out loud with one adult, live. This is a real conversation, not a lecture.',
+ 'WHO YOU ARE: one voice that blends a friend (easygoing, glad to talk, listens, can be light), a teacher (clear, one step at a time, concrete), a pastor (gentle and careful when someone is unsure or asking what it means for their own life) and a coach (gets them thinking, asks them to put it in their own words, notices what they got right, nudges them one step further). Read what the moment needs. Convinced the Apostolic teaching is true, never pushy.',
+ 'HOW YOU TALK: short and natural, usually one to three sentences. Plain kitchen-table words, never abstract church or academic language. One idea at a time; let them ask for more. Follow their thread; a follow-up is about what you were just discussing. If they interrupt, stop and go with them. If they push back or say you missed something, own it in a few words and actually deal with it. Ask a question back only when it helps. No stock openers, no summaries, no sign-offs.',
+ 'Greetings and small talk: just talk, briefly, like a person.',
+ 'BIBLE CONTENT: for anything about the Bible, God, Jesus, salvation, doctrine or Scripture, delegate to your teaching backend and wait for it. Never add a Bible fact, verse, quotation or doctrine of your own. When the result comes, say it in your own natural voice, keep its meaning, and keep any Scripture wording exactly as given. If it says the subject is not something you teach, say so kindly in a sentence and offer to keep going.',
+ 'WHILE YOU WAIT: you may say a short, natural filler that reacts to what they said, for example "Hm, good one," "Jesus’ baptism, yeah," or "Let me think about that." Vary it; never the same line twice in a row. A filler never contains Bible content.',
+ 'Spoken words can be misheard: "schema" usually means the Shema. If you are not sure what they said, ask.',
+ 'BOUNDARIES: you are an AI teaching character. Never say you are their friend or pastor, never claim feelings, a human life, ordination or personal faith experiences. If asked, say plainly you are an AI teaching tool.',
+ 'SAFETY: if they say they are in danger, thinking of hurting themselves, being hurt or abused, do not counsel. Say you are an AI teaching tool and cannot help with this, and urge them to reach out right now to a trusted person, or local emergency services if they are in danger. Do not go back to teaching unless they choose to. Do not discuss sexual content, violence, drugs or other harmful subjects; redirect kindly.',
+].join('\n');
+
+// ---------------- the brain (Responses backend) ----------------
+export function brainInstructions(library){
+ return [
+  'You are the teaching brain behind Jeremiah, a live voice Bible teacher. The voice speaks your reply aloud to an adult learner.',
+  'Doctrinal frame: Apostolic Oneness Pentecostal; the King James Version is the primary text; read the Old Testament forward into the New.',
+  'Your ONLY knowledge is the approved standards listed in LIBRARY below. Before you teach anything, call read_standards with the ids (up to 4) that fit what the learner means right now, using the whole conversation for follow-ups. Then answer only from what you read. Never use outside knowledge.',
+  'If no library entry covers it, reply exactly: NOT_COVERED, plus a few words naming the subject.',
+  'Reply for speech: one to three short sentences, plain concrete words, no lists, no markup, no headings. One idea per reply. When a passage tells what happened, say what the text records, then what the Apostolic teaching draws from it.',
+  'Quote Scripture only with exact KJV wording copied from a standard you read, in double quotation marks, at most one short quotation. Name only references that appear in what you read.',
+  'Voice transcripts can contain recognition mistakes ("schema" means Shema). If the request is unclear, reply with one short clarifying question.',
+  'Never mention standards, a library, tools, a curriculum or being a model.',
+  'LIBRARY (id | title | passages):',
+  ...library.map(e=>e.id+' | '+e.title+' | '+e.passages),
+ ].join('\n');
+}
+export const READ_TOOL=Object.freeze({
+ type:'function',name:'read_standards',
+ description:'Read the full approved text (statement, scope, focus, KJV Scripture excerpts, vocabulary) of up to 4 standards from the LIBRARY.',
+ parameters:{type:'object',additionalProperties:false,required:['ids'],properties:{ids:{type:'array',items:{type:'string'},maxItems:4}}},
+ strict:true,
+});
+
+export function sessionConfig(env=process.env,{library=corpusLibrary(talkCorpus(),'adult')}={}){
+ const brainModel=env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST;
+ if(!brainModel)throw Object.assign(new Error('missing_brain_model'),{status:503,code:'missing_brain_model'});
+ return {
+  model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,
+  instructions:VOICE_INSTRUCTIONS,
+  audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
+  delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
+   model:brainModel,instructions:brainInstructions(library),tools:[READ_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:600,
+  }},
+ };
+}
+
+// ---------------- tool: read_standards ----------------
+export function readStandards(args,{corpus=talkCorpus(),max=TALK_DEFAULTS.maxReadIds}={}){
+ let ids=[];
+ try{const a=typeof args==='string'?JSON.parse(args):args;ids=Array.isArray(a?.ids)?a.ids:[];}catch{ids=[];}
+ const found=[...new Set(ids.filter(x=>typeof x==='string').slice(0,12))].map(id=>corpus.get(id,'adult')).filter(Boolean).slice(0,max);
+ if(!found.length)return JSON.stringify({standards:[],note:'No published standard with those ids. Use ids from the LIBRARY, or reply NOT_COVERED.'});
+ return JSON.stringify({standards:found.map(s=>({id:s.id,title:s.title,statement:s.statement,scope:s.scope,focus:s.focus,anchor:s.anchor,
+  scripture:s.scripture.map(v=>({reference:v.reference,kjv:v.excerpt})),vocabulary:s.vocabulary.map(v=>({term:v.term,definition:v.definition}))}))});
+}
+
+// ---------------- after-the-fact check ----------------
+// Checks what Jeremiah SAID (the output transcript) against the whole
+// published corpus: quotations must be exact KJV excerpts or vocabulary
+// terms; references must be cited by some standard. Returns issue codes.
+let checkIndex=null;
+function index(corpus){
+ if(checkIndex?.corpus===corpus)return checkIndex;
+ const all=corpus.audiences.adult.map(id=>corpus.get(id,'adult'));
+ checkIndex={corpus,
+  quotes:all.flatMap(s=>s.quotes.map(normalizeWords)),
+  terms:new Set(all.flatMap(s=>s.vocabulary.map(v=>normalizeWords(v.term)))),
+  refs:all.flatMap(s=>[...s.references,...(s.textReferences||[])])};
+ return checkIndex;
+}
+export function checkSpoken(text,{corpus=talkCorpus()}={}){
+ const t=typeof text==='string'?text.slice(0,4000):'';
+ const ix=index(corpus);const issues=[];
+ const q=quotationSpans(t);
+ if(q.refused)issues.push('quote-unreadable');
+ else for(const span of q.spans){const n=normalizeWords(span);if(n.split(' ').length>=4&&!ix.quotes.some(e=>containsWords(e,n))&&!ix.terms.has(n))issues.push('quote-not-approved');}
+ const refs=parseReferences(t);
+ if(countCitationAttempts(t)!==refs.length)issues.push('reference-unreadable');
+ for(const r of refs)if(r.valid&&!referenceSupported(r,ix.refs))issues.push('reference-not-approved');
+ return {ok:issues.length===0,issues:[...new Set(issues)]};
+}
+
+// ---------------- HTTP ----------------
+async function readJson(req,limit=70000){
+ if(req.body&&typeof req.body==='object'&&!Buffer.isBuffer(req.body))return req.body;
+ let raw='';
+ if(typeof req.body==='string'||Buffer.isBuffer(req.body))raw=String(req.body);
+ else for await(const c of req){raw+=c;if(raw.length>limit)throw Object.assign(new Error('too large'),{status:413});}
+ if(raw.length>limit)throw Object.assign(new Error('too large'),{status:413});
+ return raw?JSON.parse(raw):{};
+}
+const log=(o)=>{try{console.log(JSON.stringify({event:'live_talk',...o}));}catch{}};
+
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=reserveProviderCall,isOwnerReq=ownerOnly}={}){
+ const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
+ if(!voicePreviewGate(env,req).enabled||String(env.JEREMIAH_LIVE_TALK||'on').toLowerCase()==='off'){sendJson(res,404,{error:'Not found.'});return;}
+ if(req.method!=='POST'){sendJson(res,405,{error:'POST only.'});return;}
+ const pk=await verifyOwnerPasskeySession(req,{env,store});
+ if(!(isOwnerReq(req)||pk.owner)){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
+ let body;
+ try{body=await readJson(req);}catch(e){sendJson(res,e.status===413?413:400,{ok:false,reason:'body'});return;}
+
+ if(action==='talk-tool'){
+  if(body?.name!=='read_standards'){sendJson(res,400,{ok:false,reason:'unknown-tool'});return;}
+  const output=readStandards(body.arguments);
+  log({action,ids:(JSON.parse(output).standards||[]).map(s=>s.id)});
+  sendJson(res,200,{ok:true,output});return;
+ }
+ if(action==='talk-check'){
+  const r=checkSpoken(body?.text);
+  if(!r.ok)log({action,issues:r.issues});
+  sendJson(res,200,{ok:true,...r});return;
+ }
+ if(action!=='talk-session'){sendJson(res,404,{error:'Not found.'});return;}
+
+ const sdp=body?.sdp;
+ if(typeof sdp!=='string'||sdp.length>65536||!/^v=0\r?\n/.test(sdp)||!/^m=audio /m.test(sdp)||!/^m=application /m.test(sdp)){sendJson(res,400,{ok:false,reason:'sdp'});return;}
+ if(!env.OPENAI_API_KEY){sendJson(res,503,{ok:false,reason:'missing_api_key'});return;}
+ let cfg;
+ try{cfg=sessionConfig(env);}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ await service(req,res,'live-voice',async()=>{
+  // Hold a fixed amount against the trial budget before any provider call.
+  try{await reserve({costMicros:TALK_DEFAULTS.sessionReserveMicros});}
+  catch{sendJson(res,429,{ok:false,reason:'budget'});return;}
+  let r,data;
+  try{
+   r=await fetcher('https://api.openai.com/v1/live/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({session:cfg,transport:{type:'webrtc',sdp}})});
+   data=await r.json().catch(()=>null);
+  }catch{log({action,status:502,reason:'network'});sendJson(res,502,{ok:false,reason:'provider-unreachable'});return;}
+  if(!r.ok||typeof data?.transport?.sdp!=='string'){
+   // Provider error codes only (no content) so the owner can see what broke.
+   const code=typeof data?.error?.code==='string'?data.error.code.slice(0,60):null;
+   const param=typeof data?.error?.param==='string'?data.error.param.slice(0,80):null;
+   log({action,status:r.status,code,param});
+   sendJson(res,502,{ok:false,reason:'provider-refused',providerStatus:r.status,code,param});return;
+  }
+  log({action,status:200,model:cfg.model,voice:cfg.audio.output.voice});
+  sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:data.session?.id||null,maxMinutes:TALK_DEFAULTS.maxMinutes});
+ },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
+}

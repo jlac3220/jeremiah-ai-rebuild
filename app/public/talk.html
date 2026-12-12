@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1530">
+<title>Talk with Jeremiah</title>
+<style>
+ :root{--navy:#0b1530;--deep:#121f45;--amber:#f2a516;--flame:#e4572e;--ink:#f6f1e7;--muted:#aab3cc;--you:#1d2d5c;--warn:#ffcf5a}
+ *{box-sizing:border-box}
+ html,body{margin:0;height:100%;background:radial-gradient(120% 80% at 50% 0%,#1b2b63 0%,var(--navy) 60%);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+ main{max-width:640px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 18px)}
+ header{display:flex;align-items:center;gap:12px}
+ header h1{font:700 22px/1.1 Georgia,serif;margin:0;letter-spacing:.2px}
+ header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+ .flame{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 50% 65%,var(--amber),var(--flame) 70%);box-shadow:0 0 0 0 rgba(242,165,22,.6)}
+ .flame.live{animation:pulse 2.2s infinite}
+ .flame.speaking{animation:pulse .9s infinite}
+ @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(242,165,22,.55)}70%{box-shadow:0 0 0 18px rgba(242,165,22,0)}100%{box-shadow:0 0 0 0 rgba(242,165,22,0)}}
+ #status{margin:14px 0 8px;color:var(--muted);font-size:15px;min-height:22px}
+ #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 0 12px}
+ .msg{max-width:88%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
+ .msg.you{align-self:flex-end;background:var(--you);border-bottom-right-radius:6px}
+ .msg.jer{align-self:flex-start;background:var(--deep);border:1px solid #2a3a6e;border-bottom-left-radius:6px}
+ .who{display:block;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--amber);margin-bottom:2px}
+ .msg.you .who{color:#9fb4ff}
+ .flag{display:block;margin-top:6px;font-size:12.5px;color:var(--warn)}
+ .controls{display:flex;gap:10px;padding-top:10px}
+ button{flex:1;border:0;border-radius:16px;padding:16px;font:600 17px/1 inherit;cursor:pointer}
+ #start{background:linear-gradient(135deg,var(--amber),var(--flame));color:#1a0f00}
+ #mute{background:#24356b;color:var(--ink)}
+ #end{background:#3a1d2a;color:#ffd7d7}
+ button:disabled{opacity:.45}
+ .hidden{display:none}
+ .note{color:var(--muted);font-size:13px;text-align:center;margin-top:10px}
+ a{color:var(--amber)}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <div id="flame" class="flame" aria-hidden="true"></div>
+  <div><h1>Talk with Jeremiah</h1><p>Private test · real-time voice</p></div>
+ </header>
+ <div id="status" role="status" aria-live="polite">Tap Start and say hello.</div>
+ <div id="log" aria-live="polite"></div>
+ <div class="controls">
+  <button id="start">Start talking</button>
+  <button id="mute" class="hidden">Mute</button>
+  <button id="end" class="hidden">End</button>
+ </div>
+ <p class="note">Jeremiah is an AI teaching tool. He teaches only from the approved standards; anything he quotes is checked as he says it.</p>
+</main>
+<script>
+(()=>{
+ const API='/api/jeremiah/live-voice?action=';
+ const $=id=>document.getElementById(id);
+ const status=t=>{$('status').textContent=t;};
+ let pc=null,dc=null,mic=null,audioEl=null,timer=null,ended=false,muted=false;
+ let jerBubble=null,jerText='',youBubble=null,checkTimer=null;
+ const pendingOutputs=[];let flushTimer=null;
+
+ function bubble(kind){
+  const d=document.createElement('div');d.className='msg '+kind;
+  const w=document.createElement('span');w.className='who';w.textContent=kind==='you'?'You':'Jeremiah';
+  const t=document.createElement('span');d.append(w,t);$('log').append(d);d.scrollIntoView({block:'end'});
+  return {el:d,text:t};
+ }
+ function addYou(delta){
+  if(jerBubble){finishJeremiah();}
+  if(!youBubble)youBubble=bubble('you');
+  youBubble.text.textContent+=delta;youBubble.el.scrollIntoView({block:'end'});
+ }
+ function addJeremiah(delta){
+  youBubble=null;
+  if(!jerBubble){jerBubble=bubble('jer');jerText='';}
+  jerText+=delta;jerBubble.text.textContent=jerText;jerBubble.el.scrollIntoView({block:'end'});
+  $('flame').className='flame speaking';
+  clearTimeout(checkTimer);checkTimer=setTimeout(finishJeremiah,1800);
+ }
+ async function finishJeremiah(){
+  clearTimeout(checkTimer);
+  const b=jerBubble,text=jerText;jerBubble=null;jerText='';
+  if(!ended)$('flame').className='flame live';
+  if(!b||!text.trim())return;
+  try{
+   const r=await post('talk-check',{text});
+   if(r.ok&&r.json.ok===false){const f=document.createElement('span');f.className='flag';
+    f.textContent='⚠ Check: '+r.json.issues.map(i=>({'quote-not-approved':'a quotation is not exact approved KJV text','reference-not-approved':'a verse reference is outside the approved standards','quote-unreadable':'a quotation could not be checked','reference-unreadable':'a reference could not be read'}[i]||i)).join('; ');
+    b.el.append(f);}
+  }catch{}
+ }
+ async function post(action,body){
+  const r=await fetch(API+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let json=null;try{json=await r.json();}catch{}
+  return {ok:r.ok,status:r.status,json};
+ }
+ const send=ev=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({event_id:'c_'+Math.random().toString(36).slice(2,12),...ev}));};
+
+ // Backend tool calls: run each one, then resume the backend once.
+ async function runTool(item){
+  let output;
+  try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
+  catch{output=JSON.stringify({error:'unavailable'});}
+  pendingOutputs.push({type:'function_call_output',call_id:item.call_id,output});
+  clearTimeout(flushTimer);flushTimer=setTimeout(flush,250);
+ }
+ function flush(){
+  if(!pendingOutputs.length)return;
+  while(pendingOutputs.length)send({type:'response.item.create',item:pendingOutputs.shift()});
+  send({type:'response.create'});
+ }
+
+ function onEvent(e){
+  let m;try{m=JSON.parse(e.data);}catch{return;}
+  switch(m.type){
+   case 'session.started':status('Live. Go ahead and talk; you can interrupt him anytime.');$('flame').className='flame live';break;
+   case 'session.input_transcript.delta':if(m.delta)addYou(m.delta);break;
+   case 'session.output_transcript.delta':if(m.delta)addJeremiah(m.delta);break;
+   case 'response.event':{
+    const ev=m.event||{};
+    if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){status('Looking that up…');runTool(ev.item).then(()=>status('Live.'));}
+    break;}
+   case 'error':{const code=m.error?.code||m.code||'error';status('Problem: '+code);console.warn('live error',m);break;}
+   case 'session.closed':cleanup('Conversation ended.');break;
+   default:break;
+  }
+ }
+
+ async function start(){
+  ended=false;$('start').disabled=true;status('Starting… allow the microphone.');
+  try{
+   mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  }catch{status('Microphone permission is needed to talk.');$('start').disabled=false;return;}
+  pc=new RTCPeerConnection();
+  audioEl=new Audio();audioEl.autoplay=true;audioEl.playsInline=true;
+  pc.ontrack=ev=>{audioEl.srcObject=ev.streams[0];audioEl.play().catch(()=>{});};
+  mic.getTracks().forEach(t=>pc.addTrack(t,mic));
+  dc=pc.createDataChannel('oai-events');dc.onmessage=onEvent;
+  pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc?.connectionState)&&!ended)cleanup('Connection lost. Tap Start to try again.');};
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res();}});});
+  status('Connecting to Jeremiah…');
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp});
+  if(!r.ok){
+   const reason=r.json?.reason;
+   cleanup(r.status===403?'':reason==='budget'?'The test budget is used up.':r.status===404?'Live Jeremiah is not switched on for this link.':'Could not start'+(r.json?.code?' ('+r.json.code+(r.json.param?': '+r.json.param:'')+')':reason?' ('+reason+')':'')+'.');
+   if(r.status===403){$('status').innerHTML='Sign in as the owner first: <a href="/">open Jeremiah</a>, sign in, then come back here.';}
+   return;
+  }
+  await pc.setRemoteDescription({type:'answer',sdp:r.json.sdp});
+  $('start').classList.add('hidden');$('mute').classList.remove('hidden');$('end').classList.remove('hidden');
+  const minutes=r.json.maxMinutes||15;
+  timer=setTimeout(()=>{status('Time limit reached.');end();},minutes*60000);
+ }
+ function toggleMute(){
+  muted=!muted;mic?.getAudioTracks().forEach(t=>{t.enabled=!muted;});
+  send({type:muted?'session.input_audio.mute':'session.input_audio.unmute'});
+  $('mute').textContent=muted?'Unmute':'Mute';status(muted?'Muted. Jeremiah can’t hear you.':'Live.');
+ }
+ async function end(){
+  if(ended)return;
+  mic?.getTracks().forEach(t=>{t.enabled=false;});
+  send({type:'session.close'});status('Ending…');
+  setTimeout(()=>cleanup('Conversation ended.'),5000);
+ }
+ function cleanup(msg){
+  if(ended&&!msg)return;
+  ended=true;clearTimeout(timer);finishJeremiah();
+  try{dc?.close();}catch{}try{pc?.close();}catch{}
+  mic?.getTracks().forEach(t=>t.stop());
+  pc=dc=mic=null;if(audioEl){audioEl.srcObject=null;}
+  $('flame').className='flame';
+  $('start').classList.remove('hidden');$('start').disabled=false;$('start').textContent='Start again';
+  $('mute').classList.add('hidden');$('end').classList.add('hidden');muted=false;$('mute').textContent='Mute';
+  if(msg)status(msg);
+ }
+ $('start').onclick=()=>start().catch(()=>cleanup('Could not start. Tap Start to try again.'));
+ $('mute').onclick=toggleMute;
+ $('end').onclick=end;
+ window.addEventListener('pagehide',()=>{if(!ended)send({type:'session.close'});});
+})();
+</script>
+</body>
+</html>

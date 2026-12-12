@@ -8,9 +8,12 @@
 import {handleLiveVoice} from '../../server/liveVoiceHandler.mjs';
 import {handleOwnerPasskey,redisPasskeyStore} from '../../server/ownerPasskey.mjs';
 import {redisEval} from '../../server/pilotSecurity.mjs';
+import {handleLiveTalk} from '../../server/liveTalkHandler.mjs';
 
 export default async function handler(req,res){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
+ // `?action=talk-*`: real-time Live Jeremiah (server/liveTalkHandler.mjs).
+ if(action.startsWith('talk-')){await handleLiveTalk(req,res);return;}
  if(action.startsWith('passkey-')){await handleOwnerPasskey(req,res,{store:redisPasskeyStore(redisEval)});return;}
  await handleLiveVoice(req,res);
 }
