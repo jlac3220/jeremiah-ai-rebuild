@@ -227,14 +227,15 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   if(openingRef.current)return;
   openingRef.current=true;
   try{
-   player.current.prepare();
+   if(voice)player.current.prepare();
    setError('');setLines([]);setResults([]);setStats(null);mutedRef.current=false;setMuted(false);
-   if(voice)await openMic();else setVoiceOff('Voice is off for this conversation. You can turn it on at any time.');
+   const voiceReady=voice?await openMic():false;
+   if(!voice)setVoiceOff('Voice is off for this conversation. You can turn it on at any time.');
    go('thinking');
-   await client.current.open(surface);
+   await client.current.open(surface,{textOnly:!voiceReady});
   }finally{openingRef.current=false;}
  }
- async function retryVoice(){setError('');if(await openMic()&&phaseRef.current==='ready')go('ready');}
+ async function retryVoice(){player.current.prepare();setError('');if(await openMic()&&phaseRef.current==='ready')go('ready');}
  function toggleMute(){
   const m=!mutedRef.current;mutedRef.current=m;setMuted(m);
   if(m){finishRecording(false);mic.current?.det.reset();setHearing(false);if(phaseRef.current==='listening')go('ready');}

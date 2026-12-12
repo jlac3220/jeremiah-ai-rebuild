@@ -83,7 +83,7 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   // `surface` (#81 7412625248): {kind:'ask'} | {kind:'lesson',lessonId,step}
   // | {kind:'practice',passage,mode}. The server validates it and seals it
   // into the session; it can only narrow what Jeremiah may say.
-  open(surface){
+  open(surface,{textOnly=false}={}){
    if(generation>0&&!closed)player.stop();
    const session=++generation;
    closed=false;
@@ -94,7 +94,7 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
    interruptions.length=0;
    const opening={turnId:0,speechEnd:null,mode:'open',session};
    const run=async()=>{
-    const r=await post('open',{headers:{'Content-Type':'application/json'},body:JSON.stringify(surface?{surface}:{})},opening);
+    const r=await post('open',{headers:{'Content-Type':'application/json'},body:JSON.stringify({...surface&&{surface},...textOnly&&{textOnly:true}})},opening);
     if(session!==generation||closed)return null;
     if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',blockers:r.json.blockers});return null;}
     token=r.json.sessionToken;

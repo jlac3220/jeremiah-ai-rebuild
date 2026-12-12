@@ -54,8 +54,8 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
  function sinkFor(stages,out,stream){
   return {
    async play({text,captions,turnId}){
-    if(out.quiet){
-     out.played={text,captions:turnId===0?null:captions,audio:null};
+    if(out.textOnly||out.quiet){
+     out.played={text,captions:turnId===0&&out.quiet?null:captions,audio:null};
      return;
     }
     stages.mark('ttsRequest');
@@ -77,8 +77,8 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
    stop(){},
   };
  }
- async function speakDecision(authorizer,decision,stages,turnId,stream){
-  const out={quiet:quietSpeech&&(decision.decision==='identity-notice'||decision.decision==='safety-continue'),fixed:decision.speech?.source==='fixed',validatedTeaching:decision.speech?.source==='validated',played:null,cache:null,ttsError:null};
+ async function speakDecision(authorizer,decision,stages,turnId,stream,{textOnly=false}={}){
+  const out={textOnly,quiet:quietSpeech&&(decision.decision==='identity-notice'||decision.decision==='safety-continue'),fixed:decision.speech?.source==='fixed',validatedTeaching:decision.speech?.source==='validated',played:null,cache:null,ttsError:null};
   const channel=createSpeechChannel({authorizer,sink:sinkFor(stages,out,stream),maxTurnLatencyMs,clock,log});
   if(turnId>0)channel.beginTurn(turnId);
   const r=await channel.deliver(decision);
@@ -106,18 +106,18 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
  return Object.freeze({
   blockers:Object.freeze(blockers),ready:blockers.length===0,acceptanceMode:probe.acceptanceMode,
   // Open Ask with a brief social greeting when enabled.
-  async open({sessionId,stream=null}){
+  async open({sessionId,stream=null,textOnly=false}){
    if(blockers.length)throw Object.assign(new Error('blocked'),{code:'blocked',blockers});
    const stages=createStageClock(clock);
    const authorizer=instrumented(stages).restoreSession(sessionId,null,{assessment});
    const decision=openingGreeting&&surface?.kind==='ask'&&!assessment.active?await authorizer.openingGreeting():authorizer.openingNotice();
    stages.mark('authorized');
-   const spoken=await speakDecision(authorizer,decision,stages,0,withMeta(stream,{decision:decision.decision,heard:null}));
+   const spoken=await speakDecision(authorizer,decision,stages,0,withMeta(stream,{decision:decision.decision,heard:null}),{textOnly});
    return result({decision,authorizer,stages,spoken,heard:null});
   },
   // One final learner turn. `state` comes from the verified session token.
   // `text` (typed turn, already bounded by the route) replaces transcription;
-  // everything after it is the same authorizer and speech path.
+  // both inputs use the same authorizer. Ask typed turns stop before synthesis.
   async turn({sessionId,state,turnId,audio,type,text=null,stream=null}){
    if(blockers.length)throw Object.assign(new Error('blocked'),{code:'blocked',blockers});
    const stages=createStageClock(clock);
@@ -134,7 +134,7 @@ export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate
    stages.mark('authorized');
    // A disclosure is never echoed back or kept (#70 7382680483).
    const heard=decision.decision==='safety'||decision.decision==='safety-continue'?null:transcript;
-   const spoken=await speakDecision(authorizer,decision,stages,turnId,withMeta(stream,{decision:decision.decision,heard,verseReferences:decision.verseReferences||[]}));
+   const spoken=await speakDecision(authorizer,decision,stages,turnId,withMeta(stream,{decision:decision.decision,heard,verseReferences:decision.verseReferences||[]}),{textOnly:surface?.kind==='ask'&&typeof text==='string'});
    return result({decision,authorizer,stages,spoken,heard});
   },
  });

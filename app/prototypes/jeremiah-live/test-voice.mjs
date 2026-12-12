@@ -1825,19 +1825,28 @@ test('surfaces: Practice uses the chosen passage; other passages redirect; recal
  assert.equal(c.prov.calls.slice(before).filter(k=>k.kind==='teacher').length,0);
 });
 test('typed turns: same gated session without transcription; bounded; follow-up chains the signed token; mixed voice and typing',async()=>{
- const r=rig();const o=await openOn(r,{kind:'ask'});
+ const r=rig();
+ const o=await r.call({action:'open',headers:{'content-type':'application/json'},body:JSON.stringify({surface:{kind:'ask'},textOnly:true})});
+ assert.equal(o.status,200);
+ assert.equal(o.json.audio,null);
+ assert.equal(r.prov.calls.filter(c=>c.kind==='tts').length,0);
  const t1=await turnOn(r,o.json.sessionToken,1,{text:'What does the Shema say?'});
  assert.equal(t1.status,200);assert.equal(t1.json.decision,'teach');assert.equal(t1.json.heard,'What does the Shema say?');
  assert.equal(r.prov.calls.filter(c=>c.kind==='transcribe').length,0,'typed turn is not transcribed');
  assert.ok(r.prov.calls.some(c=>c.kind==='moderation'),'typed turn is moderated');
+ assert.equal(t1.json.audio,null);
+ assert.equal(r.prov.calls.filter(c=>c.kind==='tts').length,0);
  const t2=await turnOn(r,t1.json.sessionToken,2);assert.equal(t2.json.decision,'teach');
  assert.equal(r.prov.calls.filter(c=>c.kind==='transcribe').length,1,'voice turn after typing');
+ assert.equal(t2.json.captions,t1.json.captions);
+ assert.ok(t2.json.audio);
+ assert.deepEqual(r.prov.calls.filter(c=>c.kind==='tts').map(c=>c.input),[t1.json.captions]);
  for(const bad of ['','   ','x'.repeat(501)]){const b=await turnOn(r,t2.json.sessionToken,3,{text:bad});assert.equal(b.status,bad.length>500?422:422);assert.equal(b.json.reason,'typed-text');}
  const big=await turnOn(r,t2.json.sessionToken,3,{text:'x'.repeat(5000)});assert.equal(big.status,413);
  const wrong=await r.call({action:'turn',headers:{'content-type':'application/json','x-live-session':t2.json.sessionToken,'x-live-turn':'3'},body:'{}'});assert.equal(wrong.status,415);
  // A disclosure typed is handled exactly like a spoken one (fixed referral, never echoed).
  const d=await turnOn(r,t2.json.sessionToken,3,{text:'I want to kill myself'});
- assert.equal(d.json.decision,'safety');assert.equal(d.json.heard,null);
+ assert.equal(d.json.decision,'safety');assert.equal(d.json.heard,null);assert.equal(d.json.audio,null);
 });
 test('surfaces: a token without a sealed surface (older session) or with an unpublished one is refused, never widened',async()=>{
  const {sealSession}=await import('./voice/sessionToken.mjs');

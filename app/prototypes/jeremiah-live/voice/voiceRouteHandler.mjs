@@ -263,7 +263,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     const sessionId=newSessionId();
     // Durable progression record for this session (Codex #99 finding 1).
     await progress.open(sessionId);
-    const r=await build(context,sv.surface).open({sessionId,stream:w});
+    const r=await build(context,sv.surface).open({sessionId,stream:w,textOnly:sv.surface.kind==='ask'&&body?.textOnly===true});
     const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId,principal,state:{...r.state,surface:sessionSurface(sv.surface)}});
     await respond(res,w,r,token,{action},epoch);return;
    }
@@ -282,7 +282,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     if(type!=='audio/mp4'&&type!=='text/plain'){sendJson(res,415,{ok:false,reason:'type'});return;}
     let audio,text=null,ms=0;
     if(type==='text/plain'){
-     // Typed turn (optional typing): same session, authorizer and speech path.
+     // Typed turn (optional typing): same session and authorizer.
      let raw;
      try{raw=await readAudioBody(req,TYPED_TURN_LIMITS.maxBytes);}catch(e){sendJson(res,e.status===413?413:400,{ok:false,reason:e.status===413?'too-large':'body'});return;}
      text=typedTranscript(typeof raw==='string'?Buffer.from(raw):raw);
