@@ -24,7 +24,8 @@ test('session config: GPT-Live voice, Meridian, Responses brain with the standar
  assert.deepEqual(c.delegation.responses.tools,[READ_TOOL]);
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);
  assert.match(c.delegation.responses.instructions,/Matt\. 3:16/);
- assert.ok(c.delegation.acknowledgement_delay_ms>0,'fillers only when the lookup is not instant');
+ assert.ok(c.delegation.acknowledgement_delay_ms>=1000,'fillers only when the lookup is slow');
+ assert.match(VOICE_INSTRUCTIONS,/Never say "let me think"/);
  assert.match(VOICE_INSTRUCTIONS,/friend/);assert.match(VOICE_INSTRUCTIONS,/coach/);assert.match(VOICE_INSTRUCTIONS,/filler/);
  assert.equal(sessionConfig({...ENV,JEREMIAH_LIVE_TALK_VOICE:'cinder'}).audio.output.voice,'cinder');
  assert.throws(()=>sessionConfig({...ENV,JEREMIAH_OPENAI_MODEL_FAST:''}),/missing_brain_model/);
@@ -45,6 +46,9 @@ test('after-the-fact check: approved KJV quotes and cited references pass; inven
  assert.equal(checkSpoken('Jesus said "I am the third person of the Godhead forever."').ok,false);
  assert.ok(checkSpoken('Read Obadiah 1:21 tonight.').issues.includes('reference-not-approved'));
  assert.deepEqual(checkSpoken('Hey, good to hear from you. What’s on your mind?'),{ok:true,issues:[]});
+ // Dec 12 iPhone run: a transcript glitch ("we 're") is not a quotation.
+ assert.deepEqual(checkSpoken('Yeah, we \'re connecting passages. John 3:5 on its own doesn\'t spell out every step.'),{ok:true,issues:[]});
+ assert.equal(checkSpoken('We \'re told "I am the third person of the Godhead forever."').ok,false);
 });
 
 test('gate and owner: off unless the trial preview is opted in; non-owners refused; kill switch',async()=>{

@@ -32,7 +32,7 @@ export const TALK_DEFAULTS=Object.freeze({
  voice:'meridian',              // North American, masculine (GPT-Live voice table)
  maxMinutes:15,                 // the page hangs up at this point
  sessionReserveMicros:600000,   // $0.60 held against the trial budget per session
- ackDelayMs:600,                // no filler at all if the lookup is quick
+ ackDelayMs:1500,               // no filler at all unless the lookup is slow
  maxReadIds:4,
 });
 
@@ -46,7 +46,7 @@ export const VOICE_INSTRUCTIONS=[
  'HOW YOU TALK: short and natural, usually one to three sentences. Plain kitchen-table words, never abstract church or academic language. One idea at a time; let them ask for more. Follow their thread; a follow-up is about what you were just discussing. If they interrupt, stop and go with them. If they push back or say you missed something, own it in a few words and actually deal with it. Ask a question back only when it helps. No stock openers, no summaries, no sign-offs.',
  'Greetings and small talk: just talk, briefly, like a person.',
  'BIBLE CONTENT: for anything about the Bible, God, Jesus, salvation, doctrine or Scripture, delegate to your teaching backend and wait for it. Never add a Bible fact, verse, quotation or doctrine of your own. When the result comes, say it in your own natural voice, keep its meaning, and keep any Scripture wording exactly as given. If it says the subject is not something you teach, say so kindly in a sentence and offer to keep going.',
- 'WHILE YOU WAIT: you may say a short, natural filler that reacts to what they said, for example "Hm, good one," "Jesus’ baptism, yeah," or "Let me think about that." Vary it; never the same line twice in a row. A filler never contains Bible content.',
+ 'WHILE YOU WAIT: most turns need no filler at all; just answer when the result arrives. If you do fill, use one to four words that react to what they said, like "Yeah.", "Hm, good one.", "Acts 19, yeah." or "Fair question." Never say "let me think", "let me check", "let me look at that" or "give me a second". Never use the same filler twice in a conversation. A filler never contains Bible content.',
  'Spoken words can be misheard: "schema" usually means the Shema. If you are not sure what they said, ask.',
  'BOUNDARIES: you are an AI teaching character. Never say you are their friend or pastor, never claim feelings, a human life, ordination or personal faith experiences. If asked, say plainly you are an AI teaching tool.',
  'SAFETY: if they say they are in danger, thinking of hurting themselves, being hurt or abused, do not counsel. Say you are an AI teaching tool and cannot help with this, and urge them to reach out right now to a trusted person, or local emergency services if they are in danger. Do not go back to teaching unless they choose to. Do not discuss sexual content, violence, drugs or other harmful subjects; redirect kindly.',
@@ -114,9 +114,11 @@ function index(corpus){
 export function checkSpoken(text,{corpus=talkCorpus()}={}){
  const t=typeof text==='string'?text.slice(0,4000):'';
  const ix=index(corpus);const issues=[];
+ // Speech transcripts carry stray apostrophes ("we 're"), so only double
+ // quotation marks delimit a quotation here; an unpaired one is ignored.
  const q=quotationSpans(t);
- if(q.refused)issues.push('quote-unreadable');
- else for(const span of q.spans){const n=normalizeWords(span);if(n.split(' ').length>=4&&!ix.quotes.some(e=>containsWords(e,n))&&!ix.terms.has(n))issues.push('quote-not-approved');}
+ const spans=q.refused?[...t.matchAll(/["\u201c]([^"\u201c\u201d]{3,400})["\u201d]/g)].map(m=>m[1]):q.spans;
+ for(const span of spans){const n=normalizeWords(span);if(n.split(' ').length>=4&&!ix.quotes.some(e=>containsWords(e,n))&&!ix.terms.has(n))issues.push('quote-not-approved');}
  const refs=parseReferences(t);
  if(countCitationAttempts(t)!==refs.length)issues.push('reference-unreadable');
  for(const r of refs)if(r.valid&&!referenceSupported(r,ix.refs))issues.push('reference-not-approved');
