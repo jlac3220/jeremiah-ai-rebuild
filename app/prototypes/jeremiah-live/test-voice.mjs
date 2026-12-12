@@ -633,6 +633,20 @@ test('recording limits: unverifiable or over-long audio is refused before any pa
  assert.equal((await r.call({action:'turn',headers:{'content-type':'audio/webm','x-live-session':r.token,'x-live-turn':'1'},body:mp4(1000)})).status,415);
  assert.equal(r.prov.calls.length,0);
 });
+test('private Ask accepts a long Safari turn and reserves its verified duration',async()=>{
+ const r=rig({acceptance:VOICE_SAFETY_ACCEPTANCE});
+ assert.equal((await r.open()).status,200);
+ r.pilot.length=0;
+ const audio=mp4(29_000,48_000,{fragmented:true});
+ const question='What does the Shema say about one God?';
+ const result=await r.say(question,{audio});
+ assert.equal(result.status,200);
+ assert.equal(result.json.heard,question);
+ assert.equal(r.pilot[0].costMicros,Math.ceil(mp4AudioBound(audio).ms/10));
+ const attempts=r.prov.calls.length;
+ assert.equal((await r.say(question,{ms:43_000})).status,413);
+ assert.equal(r.prov.calls.length,attempts);
+});
 test('cost: every attempt reserves a verified bound against the trial ledger; exhaustion stops calls',async()=>{
  const r=rig();await r.open();await r.say('What does the Shema say?');
  const k=VOICE_LEDGER.prefix;

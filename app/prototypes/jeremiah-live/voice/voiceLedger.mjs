@@ -33,12 +33,12 @@ export function parsePricing(env){try{return JSON.parse(env.PILOT_MODEL_PRICING_
 // Micro-dollar reservation for one attempt of a stage. `pricing` is the
 // APPROVED pricing record (paidApproval.pricing); `env` is accepted only for
 // the configuration readiness check and older callers.
-export function stageReservation(stage,{model,body,env,pricing}){
+export function stageReservation(stage,{model,body,env,pricing,recordingBoundMs=VOICE_BOUNDS.maxVerifiedRecordingMs}){
  const p=(pricing||parsePricing(env))[model];
  const ok=(v,max)=>Number.isFinite(v)&&v>0&&v<=max;
  if(stage==='transcribe'){
   if(!ok(p?.transcriptionUsdPerMinute,0.1))throw fail(503,'pricing_not_configured');
-  return Math.ceil(p.transcriptionUsdPerMinute*1e6*VOICE_BOUNDS.maxVerifiedRecordingMs/60000);
+  return Math.ceil(p.transcriptionUsdPerMinute*1e6*recordingBoundMs/60000);
  }
  if(stage==='tts'){
   // Exact pre-call ceiling from the EXACT request body (#81 7414709458): the
@@ -87,7 +87,7 @@ const STAGE_KEY=Object.freeze({transcribe:'transcribe',moderation:'moderation',t
 //    closed.
 //  - `reserve.beforeSend` is the synchronous expiry check openAIRequest runs
 //    immediately before EVERY fetcher call (Codex #105 finding 1).
-export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,now=()=>Date.now(),preSend=null,speechReserve=null}){
+export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,now=()=>Date.now(),preSend=null,speechReserve=null,recordingBoundMs}){
  const beforeSend=()=>{if(!approvalLive(approval,now()))throw fail(503,'approval_expired');};
  return Object.assign(async function reserve(stage,{model,body,speech}={}){
   if(!approvalLive(approval,now()))throw fail(503,'approval_expired');
@@ -95,7 +95,7 @@ export function createVoiceLedger({env,evalFn,pilotReserve=async()=>{},approval,
   if(!key||typeof model!=='string'||approval.models?.[key]!==model)throw fail(503,'model_not_approved');
   const caps=ledgerCaps(env);
   if(!caps.cents||!caps.attempts)throw fail(503,'ledger_misconfigured');
-  const micros=stageReservation(stage,{model,body,pricing:approval.pricing||{}});
+  const micros=stageReservation(stage,{model,body,recordingBoundMs,pricing:approval.pricing||{}});
   if(stage==='tts'){
    if(typeof speechReserve!=='function'||!speech?.nonce||!speech?.voice)throw fail(503,'speech_lock_missing');
    await speechReserve({voice:speech.voice,nonce:speech.nonce,attemptCap:caps.attempts,microsCap:caps.cents*10000,micros,now:now()});

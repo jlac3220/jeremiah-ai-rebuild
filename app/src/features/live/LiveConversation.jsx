@@ -3,6 +3,7 @@ import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {createVoicePreviewClient,latencySummary,trialReport} from './voicePreviewClient.js';
 import {createTurnDetector,endSilenceForSurface,rms} from './handsFree.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
+import {startAskVoiceCapture} from './askVoiceCapture.js';
 import {surfaceOffered} from './liveSurfaces.js';
 import './JeremiahLiveMock.css';
 
@@ -29,6 +30,7 @@ const REASONS={
  'trial_ceiling':'The preview’s trial budget is used up.',
  'session':'The session expired. Start again.',
  'surface-unavailable':'Live conversation isn’t available here.',
+ 'too-long':'That recording ran long. Could you try the question in two parts?',
  'typed-text':'That message is empty or too long (500 characters at most).',
 };
 const BLOCKERS={
@@ -191,6 +193,24 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
 
  // ---- microphone level loop -> turn detector ----
  function startListening(){
+  if(surface?.kind==='ask'&&status?.acceptance?.mode==='owner-private-test'){
+   mic.current=startAskVoiceCapture({
+    stream:stream.current,
+    isPlaying:()=>player.current.isPlaying(),
+    suspended:()=>mutedRef.current||openingRef.current||phaseRef.current==='ended',
+    onStart:()=>{setError('');setHearing(true);client.current.beginTalking();},
+    onTurn:(blob,timing)=>{
+     setHearing(false);
+     client.current.submit(blob,timing).catch(()=>{
+      setError('The connection dropped. Could you try again?');
+      go('ready');
+     });
+    },
+    onRetry:message=>{setHearing(false);setError(message);go('ready');},
+    onFault:()=>{stopListening();setVoiceOff('The microphone stopped. You can type or try voice again.');go('ready');},
+   });
+   return;
+  }
   const Ctx=window.AudioContext||window.webkitAudioContext;
   const ctx=new Ctx();ctx.resume?.();
   const src=ctx.createMediaStreamSource(stream.current);
@@ -211,7 +231,11 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  }
  function stopListening(){
   finishRecording(false);
-  if(mic.current){clearInterval(mic.current.id);mic.current.ctx.close?.().catch?.(()=>{});mic.current=null;}
+  if(mic.current){
+   if(mic.current.stop)mic.current.stop();
+   else{clearInterval(mic.current.id);mic.current.ctx.close?.().catch?.(()=>{});}
+   mic.current=null;
+  }
   stream.current?.getTracks().forEach(t=>{t.onended=null;t.stop();});stream.current=null;setHearing(false);
  }
  // Microphone for this conversation. On failure voice is off and typing
@@ -221,7 +245,9 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   try{stream.current=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch{setVoiceOff('The microphone isn’t available, so voice is off. Type to Jeremiah below, or allow the microphone and try voice again.');return false;}
   stream.current.getAudioTracks?.().forEach(t=>{t.onended=()=>{stopListening();setVoiceOff('The microphone stopped. Type to Jeremiah below, or try voice again.');};});
-  setVoiceOff('');startListening();return true;
+  setVoiceOff('');
+  try{startListening();return true;}
+  catch{stopListening();setVoiceOff('The microphone could not start. You can type or try voice again.');return false;}
  }
  async function start({voice=true}={}){
   if(openingRef.current)return;
@@ -238,7 +264,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
  async function retryVoice(){player.current.prepare();setError('');if(await openMic()&&phaseRef.current==='ready')go('ready');}
  function toggleMute(){
   const m=!mutedRef.current;mutedRef.current=m;setMuted(m);
-  if(m){finishRecording(false);mic.current?.det.reset();setHearing(false);if(phaseRef.current==='listening')go('ready');}
+  if(m){finishRecording(false);mic.current?.det?.reset();mic.current?.cancel?.();setHearing(false);if(phaseRef.current==='listening')go('ready');}
  }
  function end(){stopListening();client.current.end();}
  function sendTyped(e){
@@ -247,7 +273,7 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   setTyped('');submitText(t);
  }
  function submitText(text){
-  finishRecording(false);mic.current?.det.reset();setHearing(false);
+  finishRecording(false);mic.current?.det?.reset();mic.current?.cancel?.();setHearing(false);
   setError('');client.current.submitText(text);
  }
 

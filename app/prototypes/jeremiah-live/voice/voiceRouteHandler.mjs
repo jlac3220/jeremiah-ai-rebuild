@@ -1,3 +1,4 @@
+import {ASK_VERIFIED_LIMIT_MS} from '../../voice-reset/turnBoundary.mjs';
 // Owner-only Jeremiah Live voice preview route (assignment #81 7383683310).
 // Mounted at /api/jeremiah/live-voice (app/api/jeremiah/live-voice.mjs).
 //
@@ -31,7 +32,7 @@ import {readAudioBody} from '../../../server/practiceTranscribeHandler.mjs';
 import {sendJson} from '../../../server/httpUtils.mjs';
 import {SCRIPT_REVIEW} from '../safety/scripts.mjs';
 import {trustedPreviewContext,previewContextBlockers} from '../safety/previewContext.mjs';
-import {VOICE_SAFETY_ACCEPTANCE,privateTestForPreview,voiceRouteAcceptance} from './acceptance.mjs';
+import {VOICE_SAFETY_ACCEPTANCE,privateTestForPreview,ownerPrivateTestBlockers,voiceRouteAcceptance} from './acceptance.mjs';
 import {voicePreviewPaidApproval,paidApprovalBlockers,configuredVoice} from './paidApproval.mjs';
 import {isModelRetired,approvalOutlivesModel} from '../../../server/modelRetirement.mjs';
 import {VOICE_BOUNDS,VOICE_LEDGER,createVoiceLedger,ledgerSnapshot,parsePricing} from './voiceLedger.mjs';
@@ -142,7 +143,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
  // configuration alone (previewContext.mjs). Request data never feeds it.
  // `surface` (surfaceContext.mjs, #81 7412625248) is resolved by the route
  // from the `open` body and afterwards only from the signed token.
- function build(context,surface=null){
+ function build(context,surface=null,recordingBoundMs){
   // The DURABLE voice-rejection marker and the per-voice synthesis lock are
   // checked by the ledger's atomic speech reservation BEFORE any charge, on
   // every TTS attempt and every instance (Codex #105 7388161206 findings 2
@@ -153,7 +154,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
    if(voiceRejected)throw Object.assign(new Error('tts_voice_rejected'),{status:503,code:'tts_voice_rejected'});
    if(speechHalted)throw Object.assign(new Error(speechHalted),{status:503,code:speechHalted});
   };
-  const reserve=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now,preSend:voiceGate,speechReserve:args=>reserveSpeech(evalFn,args)});
+  const reserve=createVoiceLedger({env,evalFn,pilotReserve,approval:paidApproval,now,recordingBoundMs,preSend:voiceGate,speechReserve:args=>reserveSpeech(evalFn,args)});
   const base={apiKey:env.OPENAI_API_KEY,request,reserve,fetcher,conversationalAsk:surface?.kind==='ask'};
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   // Independent acceptance, or the owner's private-test authorization
@@ -281,6 +282,9 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     const type=String(req.headers?.['content-type']||'').split(';')[0].trim().toLowerCase();
     if(type!=='audio/mp4'&&type!=='text/plain'){sendJson(res,415,{ok:false,reason:'type'});return;}
     let audio,text=null,ms=0;
+    const privateAsk=sv.surface.kind==='ask'&&acceptance?.independentSafetyAcceptance!==true
+     &&ownerPrivateTestBlockers(ownerTest,now()).length===0;
+    const recordingLimit=privateAsk?ASK_VERIFIED_LIMIT_MS:VOICE_BOUNDS.maxVerifiedRecordingMs;
     if(type==='text/plain'){
      // Typed turn (optional typing): same session and authorizer.
      let raw;
@@ -294,7 +298,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
      const bound=mp4AudioBound(audio);
      if(!bound){sendJson(res,422,{ok:false,reason:'duration-unverified'});return;}
      ms=bound.ms;
-     if(ms>VOICE_BOUNDS.maxVerifiedRecordingMs){sendJson(res,413,{ok:false,reason:'too-long'});return;}
+     if(ms>recordingLimit){sendJson(res,413,{ok:false,reason:'too-long'});return;}
     }
     // Atomic, cross-instance session progression (Codex #99 finding 1): only
     // the LATEST token may continue, and only once. An older token (rolled
@@ -302,7 +306,7 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
     const claim=await progress.claim(s.sessionId,{lastDecided,turnId});
     if(claim!=='claimed'){log({action,status:409,reason:claim==='unknown'?'session-unknown':'session-superseded'});sendJson(res,409,{ok:false,reason:claim==='unknown'?'session-unknown':'session-superseded'});return;}
     try{
-     const r=await build(context,sv.surface).turn({sessionId:s.sessionId,state:s.state,turnId,audio,type,text,stream:w});
+     const r=await build(context,sv.surface,privateAsk&&ms>VOICE_BOUNDS.maxVerifiedRecordingMs?Math.ceil(ms):undefined).turn({sessionId:s.sessionId,state:s.state,turnId,audio,type,text,stream:w});
      const token=sealSession({secret:env.PILOT_SESSION_SECRET,sessionId:s.sessionId,principal,state:{...r.state,surface:sessionSurface(sv.surface)}});
      await respond(res,w,r,token,{action,ms,typed:text!==null,surface:sv.surface.kind},epoch);
     }catch(e){
