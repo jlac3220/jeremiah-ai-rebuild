@@ -1318,9 +1318,10 @@ test('Codex #105 F4: a rejected or locked voice is refused BEFORE any charge (sh
 
 // ---------------- surfaces: Ask, Lessons, Practice (#81 7412625248) ----------------
 const openOn=async(r,surface)=>r.call({action:'open',headers:{'content-type':'application/json'},body:JSON.stringify(surface===undefined?{}:{surface})});
-const turnOn=async(r,tok,turnId,{text,transcript='What does the Shema say?'}={})=>{r.prov.state.transcript=transcript;
- return text!==undefined?r.call({action:'turn',headers:{'content-type':'text/plain','x-live-session':tok,'x-live-turn':String(turnId)},body:Buffer.from(text)})
-  :r.call({action:'turn',headers:{'content-type':'audio/mp4','x-live-session':tok,'x-live-turn':String(turnId)},body:mp4(2000)});};
+const turnOn=async(r,tok,turnId,{text,transcript='What does the Shema say?',stream=false}={})=>{r.prov.state.transcript=transcript;
+ const accept=stream?{accept:'application/x-ndjson'}:{};
+ return text!==undefined?r.call({action:'turn',headers:{...accept,'content-type':'text/plain','x-live-session':tok,'x-live-turn':String(turnId)},body:Buffer.from(text)})
+  :r.call({action:'turn',headers:{...accept,'content-type':'audio/mp4','x-live-session':tok,'x-live-turn':String(turnId)},body:mp4(2000)});};
 const sealedSurface=tok=>openSession({secret:ENV.PILOT_SESSION_SECRET,token:tok,principal:'owner',now:NOW})?.state?.surface;
 test('surfaces: status reports where Live may be offered (Ask, the OG.1 lesson, Deuteronomy 6:4 only), free',async()=>{
  const r=rig();const s=await r.call({method:'GET',action:'status'});
@@ -1840,13 +1841,26 @@ test('typed turns: same gated session without transcription; bounded; follow-up 
  assert.equal(r.prov.calls.filter(c=>c.kind==='transcribe').length,1,'voice turn after typing');
  assert.equal(t2.json.captions,t1.json.captions);
  assert.ok(t2.json.audio);
- assert.deepEqual(r.prov.calls.filter(c=>c.kind==='tts').map(c=>c.input),[t1.json.captions]);
+ assert.deepEqual(r.prov.calls.filter(c=>c.kind==='tts').map(c=>c.input),[t2.json.captions]);
  for(const bad of ['','   ','x'.repeat(501)]){const b=await turnOn(r,t2.json.sessionToken,3,{text:bad});assert.equal(b.status,bad.length>500?422:422);assert.equal(b.json.reason,'typed-text');}
  const big=await turnOn(r,t2.json.sessionToken,3,{text:'x'.repeat(5000)});assert.equal(big.status,413);
  const wrong=await r.call({action:'turn',headers:{'content-type':'application/json','x-live-session':t2.json.sessionToken,'x-live-turn':'3'},body:'{}'});assert.equal(wrong.status,415);
  // A disclosure typed is handled exactly like a spoken one (fixed referral, never echoed).
  const d=await turnOn(r,t2.json.sessionToken,3,{text:'I want to kill myself'});
  assert.equal(d.json.decision,'safety');assert.equal(d.json.heard,null);assert.equal(d.json.audio,null);
+ const mixed=rig();
+ const start=await openOn(mixed,{kind:'ask'});
+ const typed=await turnOn(mixed,start.json.sessionToken,1,{text:'What does the Shema say?',stream:true});
+ assert.match(typed.contentType,/application\/json/);
+ assert.equal(typed.stream,undefined);
+ assert.equal(typed.json.audio,null);
+ const spoken=await turnOn(mixed,typed.json.sessionToken,2,{stream:true});
+ const meta=spoken.stream[0],done=spoken.stream.at(-1);
+ assert.equal(meta.type,'meta');
+ assert.equal(done.type,'done');
+ assert.ok(spoken.stream.some(line=>line.type==='audio'));
+ assert.equal(meta.captions,done.captions);
+ assert.equal(mixed.prov.calls.filter(c=>c.kind==='tts').at(-1).input,meta.captions);
 });
 test('surfaces: a token without a sealed surface (older session) or with an unpublished one is refused, never widened',async()=>{
  const {sealSession}=await import('./voice/sessionToken.mjs');
