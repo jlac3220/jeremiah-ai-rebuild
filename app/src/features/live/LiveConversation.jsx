@@ -197,7 +197,10 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   const an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
   const buf=new Float32Array(an.fftSize);const det=createTurnDetector(silenceSettings);
   const id=setInterval(()=>{
-   if(mutedRef.current||openingRef.current||phaseRef.current==='ended')return;
+   if(mutedRef.current||phaseRef.current==='ended')return;
+   // Live Ask can hear the learner while the greeting is being prepared or played.
+   // The client queues their first turn behind the session token and cancels stale audio.
+   if(openingRef.current&&(surface?.kind||'ask')!=='ask')return;
    an.getFloatTimeDomainData(buf);
    const e=det.frame(rms(buf),nowMs(),{jeremiahSpeaking:player.current.isPlaying()});
    if(!e)return;
