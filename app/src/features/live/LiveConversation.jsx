@@ -250,14 +250,15 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
   setError('');client.current.submitText(text);
  }
 
+ const isAsk=(surface?.kind||'ask')==='ask';
  const lastDecision=lines.at(-1)?.decision;
- const showStarters=(surface?.kind||'ask')==='ask'&&['ready','speaking'].includes(phase)&&!typed&&!error
+ const showStarters=isAsk&&['ready','speaking'].includes(phase)&&!typed&&!error
   &&(!lastDecision||['opening-greeting','social','teach'].includes(lastDecision));
  const starters=lastDecision==='teach'?ASK_FOLLOW_UPS:ASK_STARTERS;
  const safetyReply=lastDecision==='safety'||lastDecision==='safety-continue';
  const ownerTest=status?.acceptance?.mode==='owner-private-test';
  const live=['ready','speaking','listening','thinking'].includes(phase);
- const listeningLabel=voiceOff?'Type your question below.':'Listening. Ask your question.';
+ const listeningLabel=voiceOff?'Type your question below.':isAsk?'I’m listening.':'Listening. Ask your question.';
  const statusText=muted&&!['idle','ended'].includes(phase)?'Microphone muted. Tap Unmute to talk, or type.':{idle:'Ready when you are.',listening:'Listening…',thinking:'Jeremiah is preparing an answer…',speaking:voiceOff?'Jeremiah is speaking. Type to interrupt.':'Jeremiah is speaking. Just talk to interrupt.',ready:listeningLabel,ended:'Conversation ended.'}[phase];
  return <div className={'jl-conversation'+(compact?' is-compact':'')} data-surface={surface?.kind||'ask'} data-phase={phase}>
   <p className="jl-mock-note" role="note">Jeremiah is an AI Bible teaching tool.{ownerTest&&<> Private owner preview.</>}</p>
