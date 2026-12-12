@@ -32,7 +32,7 @@ export const TALK_DEFAULTS=Object.freeze({
  voice:'meridian',              // North American, masculine (GPT-Live voice table)
  maxMinutes:15,                 // the page hangs up at this point
  sessionReserveMicros:600000,   // $0.60 held against the trial budget per session
- ackDelayMs:1500,               // no filler at all unless the lookup is slow
+ ackDelayMs:800,                // provider max is below 1500 (Dec 12 iPhone error); docs example uses 800
  maxReadIds:4,
 });
 

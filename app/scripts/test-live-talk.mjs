@@ -24,7 +24,7 @@ test('session config: GPT-Live voice, Meridian, Responses brain with the standar
  assert.deepEqual(c.delegation.responses.tools,[READ_TOOL]);
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);
  assert.match(c.delegation.responses.instructions,/Matt\. 3:16/);
- assert.ok(c.delegation.acknowledgement_delay_ms>=1000,'fillers only when the lookup is slow');
+ assert.ok(c.delegation.acknowledgement_delay_ms===800,'within the provider limit');
  assert.match(VOICE_INSTRUCTIONS,/Never say "let me think"/);
  // Dec 12 iPhone run: evolution vs creation got a filler, then silence.
  assert.match(VOICE_INSTRUCTIONS,/NEVER GO SILENT/);
