@@ -89,10 +89,17 @@ function replyJson(res, status, error) {
 
 const isMp3=bytes=>bytes.length>1000&&((bytes[0]===73&&bytes[1]===68&&bytes[2]===51)||(bytes[0]===255&&(bytes[1]&224)===224));
 
-async function getAudio(text, voice = NARRATOR.voice) {
-  const key = createHash("sha256").update(
+// The content key of one clip. The endpoint stores it in private Blob at
+// narrationBlobPath(text); the pre-warm script checks that exact path.
+export function narrationKey(text, voice = NARRATOR.voice) {
+  return createHash("sha256").update(
     JSON.stringify([NARRATOR.version, NARRATOR.model, voice, NARRATOR.speed, NARRATOR.instructions, text])
   ).digest("hex");
+}
+export const narrationBlobPath = (text, voice = NARRATOR.voice) => "jeremiah-audio/" + narrationKey(text, voice) + ".mp3";
+
+async function getAudio(text, voice = NARRATOR.voice) {
+  const key = narrationKey(text, voice);
   if (memory.has(key)) return { bytes: memory.get(key), key };
 
   if (!pending.has(key)) {
@@ -108,7 +115,7 @@ async function getAudio(text, voice = NARRATOR.voice) {
       // Across Vercel Function instances, keep narration stable in private Blob
       // rather than regenerating every authored MP3 after each cold start.
       let privateBlob=null;
-      const audioPath='jeremiah-audio/'+key+'.mp3';
+      const audioPath=narrationBlobPath(text,voice);
       if(process.env.VERCEL==='1' && (process.env.BLOB_READ_WRITE_TOKEN||process.env.VERCEL_OIDC_TOKEN)){
         try {
           privateBlob=await import('@vercel/blob');

@@ -11,7 +11,7 @@
     "start": "node server.mjs",
     "serve": "node server.mjs",
     "test:brain": "node scripts/validate-standards.mjs && node scripts/test-standards-driven.mjs && node scripts/smoke-learning-engine.mjs",
-    "test:narration": "node scripts/test-narration.mjs",
+    "test:narration": "node scripts/test-narration.mjs && node scripts/test-narration-prewarm.mjs",
     "prewarm:narration": "node scripts/prewarm-narration.mjs",
     "test:everyday-photos": "node scripts/test-everyday-photos.mjs",
     "test:biblical-visuals": "node scripts/test-biblical-visuals.mjs",
