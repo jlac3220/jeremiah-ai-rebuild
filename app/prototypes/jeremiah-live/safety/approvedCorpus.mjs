@@ -101,6 +101,10 @@ export function createApprovedCorpus({studies,manifest}){
     keyTerms:new Set(tokens([standard.title,domain.title||'',domain.anchor||'',...(domain.vocabulary||[]).map(v=>v.term),...scripture.flatMap(v=>[v.reference,v.excerpt])].join(' '))),
     quotes:Object.freeze([...scripture.map(v=>v.excerpt),...anchorQuotes]),
     references:Object.freeze([...scripture.flatMap(v=>parseReferences(v.reference)),...parseReferences(domain.anchor||'')]),
+    // Passages the standard's own text cites (e.g. OG.9.3 scope: "Spirit of
+    // God" (Gen. 1:2; Matt. 3:16)). Conversation mode only: they may be
+    // NAMED, never quoted (no KJV text is approved for them here).
+    textReferences:Object.freeze([standard.statement,standard.scope,standard.focus].flatMap(t=>parseReferences(String(t||''))).filter(r=>r.valid)),
    }));
   }
  }

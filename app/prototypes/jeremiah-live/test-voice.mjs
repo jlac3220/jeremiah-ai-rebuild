@@ -37,7 +37,7 @@ const SECRET='s'.repeat(40);
 const PRICING={'whisper-1':{transcriptionUsdPerMinute:0.006},'gpt-4o-mini-tts':{maxAuthoredClipUsd:0.05},'tts-1':{usdPerMillionChars:15},'teacher-model':{inputUsdPerMillion:0.4,outputUsdPerMillion:1.6}};
 const ENV=Object.freeze({JEREMIAH_LIVE_PREVIEW_LOCALE:'US',VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'claude/live-voice-preview',VERCEL_URL:'jv-abc.vercel.app',VERCEL_BRANCH_URL:'jv-branch.vercel.app',
  JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'claude/live-voice-preview',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
- OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_LIVE_VOICE_TTS_VOICE:'onyx',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
+ OPENAI_API_KEY:'sk-test-not-real',JEREMIAH_LIVE_VOICE_TTS_VOICE:'onyx',JEREMIAH_OPENAI_MODEL_FAST:'teacher-model',JEREMIAH_LIVE_CONVERSATION:'off',PILOT_MODEL_PRICING_JSON:JSON.stringify(PRICING),PILOT_SESSION_SECRET:SECRET});
 
 // A complete, unexpired approval record for tests only (the shipped record
 // is unapproved). Prices equal PRICING above.
@@ -1884,6 +1884,26 @@ test('surfaces: a token without a sealed surface (older session) or with an unpu
   const before=r.prov.calls.length;const t=await turnOn(r,tok,1);
   assert.equal(t.status,409);assert.equal(t.json.reason,'surface-unavailable');assert.equal(r.prov.calls.length,before);
  }
+});
+
+test('conversation mode (default for Ask): the teacher reads the conversation, looks up the standard it needs, and the spoken words are exactly the approved caption',async()=>{
+ const {JEREMIAH_LIVE_CONVERSATION,...env}=ENV;
+ const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
+ const answer='Matthew 3:16 records the Spirit coming down like a dove as Jesus came up from the water, and calls it the Spirit of God. It is one Spirit, not a second person.';
+ const r=rig({env,corpus,teacher:input=>{
+  assert.ok('learnerNow' in input,'conversation input shape');
+  if(/baptized/.test(input.learnerNow))return input.library?{status:'lookup',answer:'',standardIds:['OG.9.3.18'],verseReferences:[]}
+   :{status:'answer',answer,standardIds:['OG.9.3.18'],verseReferences:['Matt. 3:16']};
+  assert.equal(input.conversation.at(-1).text,answer,'the previous answer is in the conversation');
+  return {status:'chat',answer:'You’re right, I kept going back there. What part of the baptism do you want to dig into?',standardIds:[],verseReferences:[]};
+ }});
+ const o=await openOn(r,{kind:'ask'});
+ const t1=await turnOn(r,o.json.sessionToken,1,{transcript:'When Jesus was baptized and the Spirit came down like a dove, what does that show?'});
+ assert.equal(t1.json.decision,'teach');assert.equal(t1.json.captions,answer);assert.deepEqual(t1.json.sources,['OG.9.3.18']);
+ assert.equal(r.prov.calls.filter(c=>c.kind==='teacher').length,2,'lookup then answer');
+ assert.equal(r.prov.calls.filter(c=>c.kind==='tts').at(-1).input,answer,'spoken = approved caption');
+ const t2=await turnOn(r,t1.json.sessionToken,2,{transcript:'You keep going back to the Shema. I wanted a biblical explanation.'});
+ assert.equal(t2.json.decision,'social');assert.notEqual(t2.json.captions,SCRIPTS.resume.text);
 });
 
 for(const [name,fn] of tests){try{await fn();passed++;console.log('ok - '+name);}catch(e){console.error('not ok - '+name);throw e;}}

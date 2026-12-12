@@ -57,6 +57,7 @@
     "test:live-broker": "node prototypes/jeremiah-live/test-live.mjs && node prototypes/jeremiah-live/test-broker.mjs && node prototypes/jeremiah-live/test-redis-store.mjs",
     "test:live-e2e": "node prototypes/jeremiah-live/test-e2e.mjs",
     "test:live-safety": "node prototypes/jeremiah-live/test-safety.mjs",
+    "test:live-conversation": "node prototypes/jeremiah-live/test-conversation.mjs",
     "test:live-latency": "node prototypes/jeremiah-live/test-latency.mjs",
     "bench:live-latency": "node prototypes/jeremiah-live/bench-latency.mjs",
     "test:live-voice": "node prototypes/jeremiah-live/test-voice.mjs && node prototypes/jeremiah-live/test-durable.mjs",

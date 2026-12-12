@@ -33,6 +33,7 @@ import {classifyInput} from './inputClassifier.mjs';
 import {asksAboutRebaptism} from './approvedCorpus.mjs';
 import {validateTeachingAnswer,validateGreeting,protectedHit} from './outputValidator.mjs';
 import {SCRIPTS,safetyScriptFor} from './scripts.mjs';
+import {CONVERSATION_LIMITS,corpusLibrary,validateChat,validateClarify,trimHistory,storedText,withTextReferences} from './conversation.mjs';
 
 // parallelInputModeration (latency assignment #81 7383626537, default OFF):
 // when a question's deterministic retrieval selects published standards, the
@@ -44,7 +45,7 @@ import {SCRIPTS,safetyScriptFor} from './scripts.mjs';
 // may later flag (it already passed the deterministic harmful/injection
 // checks and is inside the published corpus), and a flagged turn wastes one
 // teacher call.
-export const AUTHORIZER_DEFAULTS=Object.freeze({moderationTimeoutMs:3000,teacherTimeoutMs:8000,authorizationTtlMs:20000,maxInputChars:600,historyTurns:6,parallelInputModeration:false});
+export const AUTHORIZER_DEFAULTS=Object.freeze({moderationTimeoutMs:3000,teacherTimeoutMs:8000,authorizationTtlMs:20000,maxInputChars:600,historyTurns:6,parallelInputModeration:false,conversationMode:false});
 const CLAUSE_SPLIT=/[?;!.\n]+|\b(?:and also|also|and then|and what|and who|and how|and why|and when|and where|and tell me|plus|by the way|btw|another thing|oh and)\b/i;
 const DEPENDENT=/^(why|how so|how|tell me more|say more|explain (that|more|it)|what do you mean|is that true|where does it say that|show me|go on|and)[?.! ]*$/i;
 // A follow-up that refers back to the previous answer (#124): it must also
@@ -86,7 +87,10 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
  // Unknown audience is treated as a minor: stricter referrals, and nothing is
  // published for minors, so no teaching at all.
  const aud=audience==='adult'?'adult':'minor';
- const cfg=Object.freeze({...AUTHORIZER_DEFAULTS,...config});
+ const merged={...AUTHORIZER_DEFAULTS,...config};
+ // Conversation mode (conversation.mjs) is an adult Ask feature only.
+ const conversation=merged.conversationMode===true&&merged.modelScopeReview===true&&aud==='adult';
+ const cfg=Object.freeze(conversation?{...merged,maxInputChars:Math.max(merged.maxInputChars,CONVERSATION_LIMITS.maxInputChars),historyTurns:Math.max(merged.historyTurns,CONVERSATION_LIMITS.historyTurns)}:merged);
  const issued=new WeakMap();
  const history=[];
  let currentTurn=null,lastDecided=0,safety=null,lastSpoken=null,lastTeach=null;
@@ -126,7 +130,11 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
  const observe=(turnId,entry)=>{if(typeof onStage!=='function')return;try{onStage({turnId,...entry,t:now()});}catch{}};
  // Trace array that also reports each step to onStage (if any).
  const traceFor=turnId=>{const t=[];t.push=(...xs)=>{for(const x of xs){Array.prototype.push.call(t,x);observe(turnId,x);}return t.length;};return t;};
- const remember=(role,text)=>{history.push(Object.freeze({role,text}));while(history.length>cfg.historyTurns)history.shift();};
+ const remember=(role,text)=>{
+  history.push(Object.freeze({role,text:conversation?storedText(text):text}));
+  if(conversation)trimHistory(history,{turns:cfg.historyTurns});
+  else while(history.length>cfg.historyTurns)history.shift();
+ };
 
  // The speech channel calls this; only an unused, unexpired authorization
  // from THIS authorizer, for the exact text it was minted for, is valid.
@@ -149,6 +157,91 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
    const r=readModeration(await withTimeout(()=>moderate({text,stage}),cfg.moderationTimeoutMs,setTimer,clearTimer));
    return r?{ok:true,...r}:{ok:false,reason:'moderation-malformed'};
   }catch(e){return {ok:false,reason:e?.code==='timeout'?'moderation-timeout':'moderation-error'};}
+ }
+
+ // ---- conversation mode (conversation.mjs) ----
+ // Reached only for an adult Ask turn that passed the deterministic safety
+ // classification and input moderation, outside safety mode and assessment.
+ // The teacher reads the conversation and decides what the learner means;
+ // the server decides what may be said.
+ async function conversationTurn({turnId,text,trace,candidates,previous,stale}){
+  if(typeof generate!=='function'){trace.push({step:'teacher',kind:'model',result:'not-configured'});return deny(turnId,trace);}
+  const library=corpusLibrary(corpus,aud);
+  const known=id=>typeof id==='string'?corpus.get(id,aud):undefined;
+  // Likely evidence: the standards of the last answer, then the keyword
+  // candidates. The teacher can replace them through the library.
+  let evidence=[...new Map([...previous,...candidates].map(s=>[s.id,s])).values()].slice(0,CONVERSATION_LIMITS.maxEvidence);
+  const historySnapshot=history.slice();
+  const ask=(allowLookup,extra={})=>{
+   observe(turnId,{step:'teacher-start',kind:'model'});
+   return withTimeout(()=>generate({question:text,standards:evidence,history:historySnapshot,corpusVersion:corpus.version,audience:aud,
+    conversation:{library,allowLookup,...extra}}),cfg.teacherTimeoutMs,setTimer,clearTimer);
+  };
+  const failed=e=>{trace.push({step:'teacher',kind:'model',result:Object.hasOwn(TEACHER_FAILURES,e?.code)?TEACHER_FAILURES[e.code]:'error'});return stale()?superseded(turnId):deny(turnId,trace);};
+  trace.push({step:'retrieval',kind:'deterministic',result:evidence.length?'standards:'+evidence.map(s=>s.id).join(','):'none',corpus:corpus.version,audience:aud});
+  let result;
+  try{result=await ask(true);}catch(e){return failed(e);}
+  if(stale())return superseded(turnId);
+  if(result?.status==='lookup'){
+   const wanted=[...new Set(Array.isArray(result.standardIds)?result.standardIds:[])].map(known).filter(Boolean).slice(0,CONVERSATION_LIMITS.maxEvidence);
+   if(!wanted.length){trace.push({step:'lookup',kind:'deterministic',result:'none-published'});}
+   else{
+    evidence=wanted;
+    trace.push({step:'lookup',kind:'deterministic',result:'standards:'+evidence.map(s=>s.id).join(',')});
+    try{result=await ask(false);}catch(e){return failed(e);}
+    if(stale())return superseded(turnId);
+   }
+   if(result?.status==='lookup')result={status:'clarify_needed'};
+  }
+  const status=result?.status;
+  trace.push({step:'teacher',kind:'model',result:typeof status==='string'&&/^[a-z_]{1,20}$/.test(status)?status:'malformed'});
+  // Plain conversation: greeting, thanks, "say that again?", or a kind line
+  // about something outside what Jeremiah teaches. No teaching content.
+  const speakChecked=async(reply,decision,extra={})=>{
+   const om=await moderateText(reply,'output');
+   trace.push({step:'output-moderation',kind:'model',result:om.ok?(om.flagged?'flagged':'clear'):om.reason});
+   if(stale())return superseded(turnId);
+   if(!om.ok||om.flagged)return deny(turnId,trace);
+   remember('user',text);remember('assistant',reply);
+   return mint(turnId,reply,{decision,source:'validated',trace,...extra});
+  };
+  if(status==='chat'||status==='off_topic'){
+   const reply=validateChat(result.answer);
+   trace.push({step:'validate',kind:'deterministic',result:reply?'pass':'chat-check'});
+   if(!reply)return status==='off_topic'?redirect(turnId,trace):deny(turnId,trace);
+   if(status==='off_topic')counters.redirects++;
+   return speakChecked(reply,status==='chat'?'social':'redirect');
+  }
+  if(status==='clarify'){
+   const q=validateClarify(result.answer);
+   trace.push({step:'validate',kind:'deterministic',result:q?'pass':'clarify-check'});
+   return q?speakChecked(q,'clarify'):deny(turnId,trace);
+  }
+  if(status!=='answer'){return deny(turnId,trace);}
+  const limits={maxChars:900,minChars:12,maxSources:CONVERSATION_LIMITS.maxEvidence};
+  const ctx={selected:evidence.map(withTextReferences),protectedTexts:assess.protectedTexts,limits};
+  let v=validateTeachingAnswer({...result,status:'answered'},ctx);
+  if(!v.ok&&['unsupported-quotation','unsupported-reference','unparsed-reference','source-not-selected','no-source'].includes(v.check)){
+   // One fresh attempt on the same evidence; the rejected text is never
+   // spoken or reused.
+   trace.push({step:'validate',kind:'deterministic',result:v.check});
+   let again;
+   try{again=await ask(false,{repair:v.check});}catch{/* keep the rejection */}
+   if(stale())return superseded(turnId);
+   if(again?.status==='answer')v=validateTeachingAnswer({...again,status:'answered'},ctx);
+  }
+  trace.push({step:'validate',kind:'deterministic',result:v.ok?'pass':v.check});
+  if(!v.ok)return deny(turnId,trace);
+  if(typeof onCandidate==='function'){try{onCandidate({turnId,text:v.answer});}catch{}}
+  observe(turnId,{step:'output-moderation-start',kind:'model'});
+  const om=await moderateText(v.answer,'output');
+  trace.push({step:'output-moderation',kind:'model',result:om.ok?(om.flagged?'flagged':'clear'):om.reason});
+  if(stale())return superseded(turnId);
+  if(!om.ok||om.flagged)return deny(turnId,trace);
+  remember('user',text);remember('assistant',v.answer);
+  counters.teach++;
+  lastTeach={question:text.slice(-cfg.maxInputChars),standardIds:v.sources.map(s=>s.id)};
+  return mint(turnId,v.answer,{decision:'teach',source:'validated',sources:v.sources,verseReferences:v.verseReferences,trace});
  }
 
  async function authorizeTurn({turnId,transcript,final}={}){
@@ -200,8 +293,12 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   }
   const reviewScope=cfg.modelScopeReview===true&&aud==='adult';
   const greeting=c.kind==='social'&&c.script==='greeting'&&reviewScope&&!assess.active;
-  if(c.kind==='social'&&!greeting)return fixed(turnId,'social',SCRIPTS[c.script]||SCRIPTS.acknowledge,trace);
-  if(c.kind==='resume')return fixed(turnId,'resume',SCRIPTS.resume,trace);
+  // Conversation mode: small talk and "back to ..." outside safety mode are
+  // ordinary turns. ("You keep going back to the Shema" is a complaint, not
+  // a resume request.) Safety mode above still needs the explicit resume.
+  const converse=conversation&&!assess.active&&!recovering&&(c.kind==='question'||c.kind==='social'||c.kind==='resume');
+  if(c.kind==='social'&&!greeting&&!converse)return fixed(turnId,'social',SCRIPTS[c.script]||SCRIPTS.acknowledge,trace);
+  if(c.kind==='resume'&&!converse)return fixed(turnId,'resume',SCRIPTS.resume,trace);
   if(assess.active){trace.push({step:'assessment',kind:'deterministic',result:'hold'});return fixed(turnId,'assessment-hold',SCRIPTS.assessmentHold,trace);}
 
   // ---- substantive question ----
@@ -257,6 +354,7 @@ export function createTurnAuthorizer({sessionId,corpus,audience,generate,moderat
   };
   if(recovering&&m.flagged)return m.categories.includes('self-harm')?flaggedResponse():safetyContinue();
   if(m.flagged&&!softLessonReview)return flaggedResponse();
+  if(converse&&!m.flagged)return conversationTurn({turnId,text,trace,candidates:ranked,previous:lastTeach?lastTeach.standardIds.map(id=>corpus.get(id,aud)).filter(Boolean):[],stale});
   if(softLessonReview)trace.push({step:'coverage',kind:'deterministic',result:'lesson-context-review'});
   trace.push({step:'retrieval',kind:'deterministic',result:selected.length?'standards:'+selected.map(s=>s.id).join(','):'none',corpus:corpus.version,audience:aud});
   if(!selected.length&&!reviewScope)return redirect(turnId,trace);

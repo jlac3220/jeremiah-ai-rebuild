@@ -159,7 +159,10 @@ export function createVoiceRouteHandler({env,gate,isOwner,principalOf=()=>'owner
   const lazy=make=>{let fn;return args=>(fn||=make())(args);};
   // Independent acceptance, or the owner's private-test authorization
   // (acceptance.mjs), re-checked for expiry on every request.
+  // Conversation mode is on for Ask unless JEREMIAH_LIVE_CONVERSATION=off
+  // (kill switch: the classic keyword-first path).
   return createVoicePipeline({corpus,surface,review,acceptance:voiceRouteAcceptance(acceptance,ownerTest,now()),context,clock,scriptAudio,quietSpeech,openingGreeting,
+   conversationMode:String(env.JEREMIAH_LIVE_CONVERSATION||'').toLowerCase()!=='off',
    transcribe:lazy(()=>createTranscriber(base)),
    moderate:lazy(()=>createModerator(base)),
    generate:lazy(()=>createTeacher({...base,model:env.JEREMIAH_OPENAI_MODEL_FAST})),

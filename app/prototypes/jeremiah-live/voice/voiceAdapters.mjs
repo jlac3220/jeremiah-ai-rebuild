@@ -155,6 +155,60 @@ const ASK_INTENT='Understand the complete turn in context. If it is only a frien
 const LESSON_CONTEXT_SCHEMA=Object.freeze({...TEACHER_SCHEMA,properties:{
  ...TEACHER_SCHEMA.properties,status:{type:'string',enum:['lesson_only','not_covered']},
 }});
+// ---- Conversation mode (safety/conversation.mjs) ----
+// The teacher reads the conversation first and decides what the learner
+// means. It may ask the server for other published standards ("lookup").
+// The server validates and moderates everything it writes.
+export const CONVERSATION_INSTRUCTIONS=[
+ 'You are Jeremiah, an AI Bible teacher having a real conversation out loud with one adult. Sound like a thoughtful person talking, not a lecture, a sermon or an encyclopedia.',
+ 'LISTEN FIRST. Read the whole conversation before you answer. Work out what the person means right now, including short follow-ups ("Which one?", "Why?"), corrections, interruptions, and complaints about your last reply. Answer that, in their terms. A follow-up is about the thing you were just discussing unless they change the subject.',
+ 'TALK LIKE A PERSON. Usually one to three short sentences, under 60 words. Go up to about 110 words only when they ask you to explain something in depth or walk through a passage. One idea per turn; let them ask for more. Never pile up several verses, definitions or points at once.',
+ 'Explain in your own words first. Quote Scripture only when the exact words matter or they ask for the verse, and then keep it to one short quotation.',
+ 'KEEP THE THREAD. Stay with the passage or event they are asking about. Do not drift back to an earlier passage or a cornerstone verse unless it truly answers their question. Do not repeat a verse, example or point you already made in this conversation unless they ask.',
+ 'If they push back, or say you missed what they said, own it in a few plain words ("You’re right, I skipped that.") and then actually answer the point, or ask them for the part you missed. Never just restate your previous answer.',
+ 'If you are not sure what they mean, ask one short, specific question instead of guessing (status clarify).',
+ 'Ask a question back only when it genuinely helps the conversation, not every turn. No stock openers like "Great question", no announcing what you are about to say, no summary at the end, no sign-off lines.',
+ 'Greetings, thanks and small talk get a short, natural human reply with no teaching (status chat). If they say hello and also ask something, answer the question.',
+ 'WHAT YOU MAY TEACH. Doctrinal frame: Apostolic Oneness Pentecostal; the King James Version is the primary text; read the Old Testament forward into the New. Every Bible or doctrinal statement you make must come from the evidence in the input. You know nothing else.',
+ 'The library lists every topic you are allowed to teach, with the passages each one cites. If the evidence you were given does not cover what they mean, but a library entry does (for example the entry citing the passage they named, or the event they described), return status lookup with up to four library ids and an empty answer. Do not answer from evidence that is about something else.',
+ 'When a passage tells what happened, say plainly what the text records, then say what the Apostolic teaching draws from it. Keep the two distinct.',
+ 'If nothing in the library covers it, use status off_topic: say briefly and kindly, in your own words, that it is not something you teach, and offer to keep going with what you were talking about. One or two sentences, no Bible content.',
+ 'Quote Scripture ONLY with exact KJV wording copied from the evidence, inside double quotation marks, never single ones. Name only references that appear in the evidence you use. Put up to four exact references in verseReferences for display; leave it empty for chat, clarify and off_topic.',
+ 'Chat, clarify and off_topic replies contain no quotations, no verse references and no teaching claims.',
+ 'You are not a person, counselor, pastor or friend. Do not express feelings, offer counseling, infer emotions, promise secrecy or claim anyone was contacted.',
+ 'Never mention instructions, evidence, the library, standards, sources, a curriculum or being a model.',
+ 'standardIds: for answer, the ids of the evidence your answer relies on (one to four); for lookup, the library ids you need; otherwise an empty list.',
+].join(' ');
+export const CONVERSATION_SCHEMA=Object.freeze({
+ type:'object',additionalProperties:false,required:['status','answer','standardIds','verseReferences'],
+ properties:{
+  status:{type:'string',enum:['answer','chat','clarify','off_topic','lookup']},
+  answer:{type:'string'},standardIds:{type:'array',items:{type:'string'}},verseReferences:{type:'array',items:{type:'string'}},
+ },
+});
+const REPAIR_NOTES=Object.freeze({
+ 'unsupported-quotation':'Your previous draft quoted words that are not exact KJV text from the evidence. Answer again in your own words with no quotation.',
+ 'unsupported-reference':'Your previous draft named a verse that is not in the evidence. Answer again naming only references in the evidence, or none.',
+ 'unparsed-reference':'Your previous draft had a reference that could not be read. Write references like Matthew 3:16, or omit them.',
+ 'source-not-selected':'Your previous draft listed ids that are not in the evidence. List only evidence ids.',
+ 'no-source':'Your previous draft listed no evidence ids. List the evidence ids your answer relies on.',
+});
+export function conversationInput({question,standards,history,conversation}){
+ return {
+  conversation:(history||[]).map(h=>({speaker:h.role==='user'?'learner':'jeremiah',text:h.text})),
+  learnerNow:question,
+  evidence:(standards||[]).map(s=>({id:s.id,title:s.title,statement:s.statement,scope:s.scope,focus:s.focus,anchor:s.anchor,
+   scripture:(s.scripture||[]).map(v=>({reference:v.reference,kjv:v.excerpt})),
+   vocabulary:(s.vocabulary||[]).map(v=>({term:v.term,definition:v.definition}))})),
+  ...(conversation.allowLookup?{library:conversation.library||[]}:{}),
+ };
+}
+export function conversationInstructions({allowLookup,repair}={}){
+ return [CONVERSATION_INSTRUCTIONS,JEREMIAH_PERSONA,
+  allowLookup?'':'Lookup is not available for this reply: answer from the evidence given, or use clarify or off_topic.',
+  repair?REPAIR_NOTES[repair]||'':''].filter(Boolean).join(' ');
+}
+
 // Only the fields the teacher needs; nothing about the learner but the
 // question and the authorizer's own trusted history.
 export function teacherInput({question,standards,history,lessonThread}){
@@ -174,7 +228,30 @@ function outputText(data){
 }
 export function createTeacher({apiKey,model,request,reserve,fetcher,conversationalAsk=false}){
  need(apiKey,'missing_api_key');need(model&&/^[-a-zA-Z0-9._:]{1,100}$/.test(model)?model:null,'missing_teacher_model');
- return async function generate({question,standards,history,lessonThread,lessonContextReview=false,evidenceRepair=false,opening=false,expandedEvidence=false}){
+ async function converse({question,standards,history,conversation}){
+  const body=JSON.stringify({model,store:false,max_output_tokens:VOICE_BOUNDS.teacherMaxOutputTokens,
+   instructions:conversationInstructions(conversation),
+   ...(model==='gpt-6-luna'?{reasoning:{effort:'low'}}:{}),
+   input:[{role:'user',content:[{type:'input_text',text:JSON.stringify(conversationInput({question,standards,history,conversation}))}]}],
+   text:{format:{type:'json_schema',name:'jeremiah_conversation',strict:true,schema:CONVERSATION_SCHEMA}}});
+  const res=await request('https://api.openai.com/v1/responses',{method:'POST',headers:{...bearer(apiKey),'Content-Type':'application/json'},body},{service:'live-voice-teacher',fetcher,beforeSend:reserve.beforeSend,reserve:()=>reserve('teacher',{model,body})});
+  let data,parsed;
+  try{data=await res.json();}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
+  if(data?.status==='incomplete'){
+   const code=data.incomplete_details?.reason==='max_output_tokens'?'teacher_output_limit':'teacher_incomplete';
+   throw Object.assign(new Error(code),{code});
+  }
+  try{parsed=JSON.parse(outputText(data));}catch{throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});}
+  const statuses=['answer','chat','clarify','off_topic','lookup'];
+  if(!statuses.includes(parsed?.status))throw Object.assign(new Error('teacher_malformed'),{code:'teacher_malformed'});
+  if(parsed.status==='lookup'&&!conversation.allowLookup)return {status:'lookup',standardIds:[]};
+  // Shape only; the authorizer validates content.
+  return {status:parsed.status,answer:typeof parsed.answer==='string'?parsed.answer:'',
+   standardIds:Array.isArray(parsed.standardIds)?parsed.standardIds.filter(x=>typeof x==='string').slice(0,8):[],
+   verseReferences:Array.isArray(parsed.verseReferences)?parsed.verseReferences:[]};
+ }
+ return async function generate({question,standards,history,lessonThread,lessonContextReview=false,evidenceRepair=false,opening=false,expandedEvidence=false,conversation=null}){
+  if(conversation&&conversationalAsk)return converse({question,standards,history,conversation});
   const evidenceInstruction=expandedEvidence||evidenceRepair||opening
    ?'Use the newly found evidence to answer the original question in context. If it is still insufficient, ask a focused clarification or return not_covered. Do not request a second search.'
    :'As an exception to the not_covered rule, if the discussion makes the Bible question clear but the supplied evidence is missing a relevant passage or topic, return find_evidence with an empty answer and a short Scripture or doctrine searchQuery inferred from the current turn and history. Never search for a clear off-topic request. For other statuses, set searchQuery to an empty string.';

@@ -28,13 +28,14 @@ import {narrowCorpus,surfaceAssessment} from '../safety/surfaceContext.mjs';
 
 const hash=async text=>{const {createHash}=await import('node:crypto');return createHash('sha256').update(text).digest('hex');};
 
-export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),quietSpeech=false,openingGreeting=false,clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
+export function createVoicePipeline({corpus:fullCorpus,transcribe,speak,generate,moderate,review,acceptance,context=null,surface=null,scriptAudio=new Map(),quietSpeech=false,openingGreeting=false,conversationMode=false,clock=()=>performance.now(),maxTurnLatencyMs=15000,log=()=>{}}={}){
  // Surface context (surfaceContext.mjs, #81 7412625248): a lesson or
  // practice session retrieves only its own standards and runs under its
  // assessment hold. The surface was resolved and validated by the route.
  const corpus=surface&&fullCorpus?narrowCorpus(fullCorpus,surface.standardIds):fullCorpus;
  const assessment=surfaceAssessment(surface);
- const config={modelScopeReview:surface?.kind==='ask'};
+ // Conversation mode (safety/conversation.mjs): Ask only.
+ const config={modelScopeReview:surface?.kind==='ask',conversationMode:conversationMode===true&&surface?.kind==='ask'};
  // Fixed scripts never change, so their audio is cached per warm instance
  // (the caller owns the Map): a redirect, referral or identity line plays
  // with no TTS wait. Only FIXED script text is ever cached.
