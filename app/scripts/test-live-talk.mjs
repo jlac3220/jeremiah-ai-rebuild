@@ -26,6 +26,9 @@ test('session config: GPT-Live voice, Meridian, Responses brain with the standar
  assert.match(c.delegation.responses.instructions,/Matt\. 3:16/);
  assert.ok(c.delegation.acknowledgement_delay_ms>=1000,'fillers only when the lookup is slow');
  assert.match(VOICE_INSTRUCTIONS,/Never say "let me think"/);
+ // Dec 12 iPhone run: evolution vs creation got a filler, then silence.
+ assert.match(VOICE_INSTRUCTIONS,/NEVER GO SILENT/);
+ assert.doesNotMatch(c.delegation.responses.instructions,/NOT_COVERED/);
  assert.match(VOICE_INSTRUCTIONS,/friend/);assert.match(VOICE_INSTRUCTIONS,/coach/);assert.match(VOICE_INSTRUCTIONS,/filler/);
  assert.equal(sessionConfig({...ENV,JEREMIAH_LIVE_TALK_VOICE:'cinder'}).audio.output.voice,'cinder');
  assert.throws(()=>sessionConfig({...ENV,JEREMIAH_OPENAI_MODEL_FAST:''}),/missing_brain_model/);
