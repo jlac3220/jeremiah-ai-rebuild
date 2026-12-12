@@ -200,8 +200,9 @@ export default function LiveConversation({surface={kind:'ask'},compact=false,onS
     suspended:()=>mutedRef.current||openingRef.current||phaseRef.current==='ended',
     onStart:()=>{setError('');setHearing(true);client.current.beginTalking();},
     onTurn:(blob,timing)=>{
-     setHearing(false);
+     if(!timing.superseded)setHearing(false);
      client.current.submit(blob,timing).catch(()=>{
+      if(timing.superseded)return;
       setError('The connection dropped. Could you try again?');
       go('ready');
      });

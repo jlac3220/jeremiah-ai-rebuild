@@ -49,7 +49,7 @@ export function createAskTurnBoundary() {
       }
 
       const durationMs = at - first;
-      const silenceMs = lastVoice - first >= 1800 ? 2200 : 1200;
+      const silenceMs = lastVoice - first >= 1800 ? 3400 : 1200;
       if (at - lastVoice >= silenceMs) {
         const speechEnd = lastVoice;
         reset();

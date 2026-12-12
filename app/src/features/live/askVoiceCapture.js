@@ -8,6 +8,7 @@ export function startAskVoiceCapture({ stream, isPlaying, suspended, onStart, on
   const boundary = createAskTurnBoundary();
   let recording;
   let generation = 0;
+  let speechSequence = 0;
   let timer;
   let stopped = false;
 
@@ -22,9 +23,10 @@ export function startAskVoiceCapture({ stream, isPlaying, suspended, onStart, on
     const { recorder, chunks } = recording;
     recording = undefined;
     const current = generation;
+    const sequence = speechSequence;
     recorder.onstop = () => {
       if (current !== generation || !turn) return;
-      if (chunks.length) onTurn(new Blob(chunks, { type: ASK_RECORDING_TYPE }), turn);
+      if (chunks.length) onTurn(new Blob(chunks, { type: ASK_RECORDING_TYPE }), { ...turn, superseded: sequence !== speechSequence });
       else onRetry('I missed that recording. Would you try again?');
     };
     if (recorder.state !== 'inactive') recorder.stop();
@@ -66,7 +68,7 @@ export function startAskVoiceCapture({ stream, isPlaying, suspended, onStart, on
           recorder.onerror = fail;
           recorder.start();
         } else if (event?.type === 'start') {
-          generation++;
+          speechSequence++;
           onStart();
         } else if (event?.type === 'finish') {
           finish({ recordingMs: event.durationMs, speechEnd: event.speechEnd });

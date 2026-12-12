@@ -1,3 +1,5 @@
+// Standalone design experiment. The private Ask preview uses askVoiceCapture.js
+// and the signed voice preview client to preserve one authoritative session.
 // The new session owns turn-taking. Capture emits a completed transcript only
 // after its end-of-turn signal. Teach returns speech approved by the standards
 // service. Playback accepts only that service's audio or a conversational cue.

@@ -5,15 +5,15 @@ import { ASK_CAPTURE_LIMIT_MS, createAskTurnBoundary } from './turnBoundary.mjs'
 test('keeps a long question with thinking pauses together', () => {
   const boundary = createAskTurnBoundary();
   const events = [];
-  for (let at = 0; at <= 32_000; at += 20) {
-    const quiet = (at >= 6000 && at < 7500) || (at >= 15_000 && at < 17_000) || at >= 29_000;
+  for (let at = 0; at <= 33_000; at += 20) {
+    const quiet = (at >= 6000 && at < 7500) || (at >= 15_000 && at < 18_000) || at >= 29_000;
     const event = boundary.frame(quiet ? 0.003 : 0.055, at, false);
     if (event) events.push(event);
   }
   assert.deepEqual(events, [
     { type: 'candidate' },
     { type: 'start' },
-    { type: 'finish', durationMs: 31_180, speechEnd: 28_980 },
+    { type: 'finish', durationMs: 32_380, speechEnd: 28_980 },
   ]);
 });
 

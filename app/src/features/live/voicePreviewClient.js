@@ -67,8 +67,8 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   if(r.streamed)return r.entry||{turnId,decision:r.json.decision,captions:null,played:false};
   const entry={turnId,mode,decision:r.json.decision,captions:r.json.captions,heard:r.json.heard,verseReferences:r.json.verseReferences||[],sources:r.json.sources||[],server:r.json.timing||null,speechEnd,audioOnset:null,endToEndMs:null,played:false};
   results.push(entry);
-  if(!r.json.audio){emit({type:'answer',entry});return entry;}
   if(turnId!==latest||closed){entry.discarded=true;emit({type:'discarded',entry});return entry;}
+  if(!r.json.audio){emit({type:'answer',entry});return entry;}
   emit({type:'answer',entry});
   await player.play(base64ToBytes(r.json.audio.base64),{onPlaying:()=>{
    if(session!==generation||turnId!==latest||closed)return;
@@ -126,16 +126,16 @@ export function createVoicePreviewClient({fetchImpl=(...a)=>fetch(...a),now=()=>
   // Learner pressed Talk: barge-in. Anything playing stops now.
   beginTalking(){if(player.isPlaying?.())interruptions.push(turn);player.stop();latest=turn+1;emit({type:'talking'});},
   // Learner released Talk: one final turn (audio/mp4 Blob).
-  submit(blob,{speechEnd=now(),recordingMs}={}){
+  submit(blob,{speechEnd=now(),recordingMs,superseded=false}={}){
    const session=generation;
-   const turnId=++turn;latest=turnId;
+   const turnId=++turn;latest=superseded?turnId+1:turnId;
    const run=async()=>{
     if(session!==generation||closed)return null;
-    emit({type:'thinking',turnId});
+    if(turnId===latest)emit({type:'thinking',turnId});
     const r=await post('turn',{headers:{'Content-Type':'audio/mp4','X-Live-Session':token||'','X-Live-Turn':String(turnId),'X-Recording-Ms':String(Math.round(recordingMs||0))},body:blob},{turnId,speechEnd,session});
     if(session!==generation||closed)return null;
     if(r.json.sessionToken)token=r.json.sessionToken;
-    if(r.status!==200){emit({type:'error',status:r.status,reason:r.json.reason||'failed',turnId});return null;}
+    if(r.status!==200){if(turnId===latest)emit({type:'error',status:r.status,reason:r.json.reason||'failed',turnId});return null;}
     return speak(r,{turnId,speechEnd,session});
    };
    const p=chain.then(run,run);chain=p.catch(()=>{});return p;
