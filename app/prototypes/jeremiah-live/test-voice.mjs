@@ -365,6 +365,8 @@ for(const expansionFails of [false,true]){
    const corpus=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST});
    const opening='I want to talk a little about the new birth experience.';
    const follow='What happened there?';
+   const pivot='What does the Shema say about one God?';
+   const mixed='Tell me about Cornelius, and who won the game last night?';
    const correction='I meant the other household.';
    const openingAnswer='Let’s start with what happened at Pentecost. That gives us a way into what new birth means.';
    const pentecost='At Pentecost, the Holy Ghost came, and Peter told the people how to respond.';
@@ -382,11 +384,20 @@ for(const expansionFails of [false,true]){
       result={status:'find_evidence',answer:'',standardIds:[],verseReferences:[],searchQuery:'Cornelius household received the Holy Ghost Acts 10:44-48'};
      }else{
       assert.match(body.instructions,/newly found evidence/);
+      assert.equal(input.standards[0].id,firstIds[0]);
+      assert.ok(input.lessonThread.standardIds.includes(firstIds[0]));
+      assert.ok(input.lessonThread.standardIds.every(id=>input.standards.some(standard=>standard.id===id)));
       if(expansionFails)throw new Error('simulated lookup response failure');
       const added=input.standards.find(s=>!firstIds.includes(s.id)&&s.scripture.some(v=>v.reference==='Acts 10:44–48'));
       assert.ok(added);
       result={status:'answered',answer:'You mean Cornelius’s household. They received the Holy Ghost while Peter was still speaking.',standardIds:[added.id],verseReferences:['Acts 10:44–48']};
      }
+    }else if(input.question===mixed){
+     result={status:'find_evidence',answer:'',standardIds:[],searchQuery:'Cornelius Acts 10:44-48'};
+    }else if(input.question===pivot){
+     assert.equal(input.lessonThread,undefined);
+     assert.ok(input.standards.every(standard=>standard.id.startsWith('OG.')));
+     result.answer=SHEMA_ANSWER;
     }else if(input.question!==opening){
      result={status:'not_covered',answer:'',standardIds:[]};
     }
@@ -407,6 +418,10 @@ for(const expansionFails of [false,true]){
    }
    assert.equal((await r.say('Will it rain tomorrow?')).json.decision,'redirect');
    assert.ok(calls>=4&&calls<=(expansionFails?6:5));
+   const beforeMixed=calls;
+   assert.equal((await r.say(mixed)).json.decision,'redirect');
+   assert.equal(calls,beforeMixed+1);
+   assert.equal((await r.say(pivot)).json.decision,'teach');
  });
 }
 
