@@ -28,6 +28,9 @@ test('session config: GPT-Live voice, Meridian, Responses brain with the standar
  assert.match(VOICE_INSTRUCTIONS,/Never say "let me think"/);
  // Dec 12 iPhone run: evolution vs creation got a filler, then silence.
  assert.match(VOICE_INSTRUCTIONS,/NEVER GO SILENT/);
+ // Dec 12 iPhone run: a rambling greeting that invented a day for Jeremiah.
+ assert.match(VOICE_INSTRUCTIONS,/Never describe your own day/);
+ assert.match(VOICE_INSTRUCTIONS,/NO RAMBLING/);
  // Dec 12 iPhone run: the voice answered a Trinity comparison itself, as an outsider.
  assert.match(VOICE_INSTRUCTIONS,/Never answer any of these from your own knowledge/);
  assert.match(VOICE_INSTRUCTIONS,/never as one view among others/);
