@@ -1,4 +1,5 @@
 import { BrandFlame } from '../../shared/brand/BrandLogo';
+import BrandLogo from '../../shared/brand/BrandLogo';
 import { ROUTES } from '../../app/routes';
 import { setBibleReaderIntent } from '../../core/bible/bibleReaderIntent';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
@@ -11,8 +12,8 @@ import { practiceEnabled } from '../practice/practiceRoute';
 import './HomeFlame.css';
 
 // Home (owner, Dec 13 2026: "not clear what to do… too busy… not color
-// consistent… my flame"). One greeting, one clear next step, two quiet tiles,
-// today's verse. Colours come from the Jeremiah flame (index.css --flame-*).
+// consistent… my flame"). Logo, one clear next step (with Jeremiah 20:9),
+// two quiet tiles, today's verse. Colours come from the Jeremiah flame (index.css --flame-*).
 // Talking to Jeremiah is the flame in the menu.
 
 // A small, verified KJV reading rotation while the old Rapid Fire service is
@@ -27,7 +28,6 @@ const DAILY_SCRIPTURES = Object.freeze([
  {reference:'Acts 2:38',text:'Then Peter said unto them, Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins, and ye shall receive the gift of the Holy Ghost.'}
 ]);
 const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
-const NAME_KEY = 'jeremiah.profile.name.v1';
 const store = () => { try { return window.localStorage; } catch { return null; } };
 
 function scriptureForToday() {
@@ -35,12 +35,7 @@ function scriptureForToday() {
  const day=Math.floor(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())/86400000);
  return DAILY_SCRIPTURES[day%DAILY_SCRIPTURES.length];
 }
-function greeting(now=new Date()) {
- const h=now.getHours();
- return h<12?'Good morning':h<17?'Good afternoon':'Good evening';
-}
 function readJson(key) { try { return JSON.parse(store()?.getItem(key)||'null'); } catch { return null; } }
-function firstName() { try { return (store()?.getItem(NAME_KEY)||'').trim().split(/\s+/)[0]||''; } catch { return ''; } }
 
 export default function HomePage({onNavigate}) {
  const data=getLearningDashboard();
@@ -51,7 +46,6 @@ export default function HomePage({onNavigate}) {
  const due=practice?.due.length||0;
  const streak=withPractice?practiceStreak(store()):0;
  const lastRead=readJson(BIBLE_LAST_KEY);
- const name=firstName();
 
  function openLesson() {
   if (!active) {onNavigate(ROUTES.CLASSROOM);return;}
@@ -73,16 +67,13 @@ export default function HomePage({onNavigate}) {
   <div className="hm-glow" aria-hidden="true"/>
   <div className="hm-column">
    <header className="hm-top">
+    <BrandLogo/>
     <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
     </button>
    </header>
 
-   <section className="hm-greet">
-    <h1>{greeting()}{name?`, ${name}`:''}.</h1>
-    <p>Here’s your next step.</p>
-    {streak>0&&<span className="hm-streak"><BrandFlame/>{streak}-day streak</span>}
-   </section>
+   {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
 
    <section className="hm-next" aria-label="Your next step">
     <span className="hm-next-glow" aria-hidden="true"/>
