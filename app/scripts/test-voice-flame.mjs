@@ -1,0 +1,53 @@
+// The Jeremiah flame in the bottom menu (owner, Dec 13 2026): offline checks
+// for moving around the whole app by voice and the Profile on/off switch.
+import assert from 'node:assert/strict';
+import {parseGoTo,parseReadingReference,markAutostart,takeAutostart,GO_TO_TARGETS,AUTOSTART_KEY} from '../src/features/live/liveNavigation.js';
+import {GO_TO_TOOL,GO_TO_TARGETS as SERVER_TARGETS,VOICE_INSTRUCTIONS,brainInstructions} from '../server/liveTalkHandler.mjs';
+import {voiceFlameOn,VOICE_FLAME_KEY} from '../src/features/live/liveVoiceStore.js';
+
+const mem=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+const args=(target,reference='',question='')=>JSON.stringify({target,reference,question});
+let passed=0;const ok=(n,f)=>{f();passed++;console.log('ok - '+n);};
+
+ok('the app places are on both sides of the go_to tool, in the strict schema',()=>{
+ for(const t of ['home','lessons','my_lesson','read_bible','progress','profile'])assert.ok(GO_TO_TARGETS.includes(t),t);
+ assert.deepEqual([...GO_TO_TARGETS],[...SERVER_TARGETS]);
+ assert.deepEqual(GO_TO_TOOL.parameters.properties.target.enum,[...GO_TO_TARGETS]);
+});
+ok('the voice delegates moving around; the brain knows the new places',()=>{
+ assert.match(VOICE_INSTRUCTIONS,/MOVING AROUND THE APP/);
+ const b=brainInstructions([]);
+ assert.match(b,/read_bible/);assert.match(b,/start or continue their lesson/);
+});
+ok('reading a chapter: spoken references, ordinals, number words; unknown books and chapters refused',()=>{
+ assert.deepEqual(parseReadingReference('acts chapter two'),{book:'Acts',chapter:2,verse:null,reference:'Acts 2'});
+ assert.equal(parseReadingReference('First John 3').reference,'1 John 3');
+ assert.equal(parseReadingReference('John 3:16').reference,'John 3:16');
+ assert.equal(parseReadingReference('psalm 23').reference,'Psalms 23');
+ assert.equal(parseReadingReference('Hezekiah 2'),null);
+ assert.equal(parseReadingReference('Acts 99'),null);
+});
+ok('go_to: app places carry a hash and a confirmation; a lesson ends the call',()=>{
+ const r=parseGoTo(args('read_bible','acts 2'));
+ assert.equal(r.hash,'bibleSupport');assert.equal(r.say,'Opening Acts 2.');assert.equal(r.reading.chapter,2);
+ const l=parseGoTo(args('my_lesson'));
+ assert.equal(l.hash,'lesson');assert.equal(l.endsCall,true);
+ assert.equal(parseGoTo(args('home')).hash,'home');
+ assert.equal(parseGoTo(args('read_bible','nowhere 5')),null);
+ // Practice places still go to the Practice page, not a hash.
+ const p=parseGoTo(args('passage','Acts 2:38'));
+ assert.equal(p.route,'talk-practice');assert.equal(p.hash,undefined);
+});
+ok('handing a call to Practice: autostart only right after the move, once',()=>{
+ const s=mem(),t=Date.parse('2026-12-13T20:00:00Z');
+ markAutostart(s,t);assert.equal(takeAutostart(s,t+3000),true);assert.equal(takeAutostart(s,t+3000),false);
+ markAutostart(s,t);assert.equal(takeAutostart(s,t+60000),false,'stale');
+ assert.equal(s.getItem(AUTOSTART_KEY),null);
+});
+ok('the flame: preview builds only; on unless switched off in Profile',()=>{
+ const s=mem();
+ assert.equal(voiceFlameOn(s,false),false,'never in production');
+ assert.equal(voiceFlameOn(s,true),true);
+ s.setItem(VOICE_FLAME_KEY,'off');assert.equal(voiceFlameOn(s,true),false);
+});
+console.log(`Live voice checks passed (${passed})`);

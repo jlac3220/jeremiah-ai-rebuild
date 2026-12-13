@@ -4,7 +4,7 @@ import PassagePicker from '../practice/PassagePicker.jsx';
 import JeremiahFlame from './JeremiahFlame.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
-import {parseGoTo,goToResult,savePendingGo,takePendingGo} from './liveNavigation.js';
+import {parseGoTo,goToResult,savePendingGo,takePendingGo,openAppPlace,takeAutostart} from './liveNavigation.js';
 import {flameState,alwaysListeningOn,setAlwaysListening} from './liveFlameState.js';
 import {createLivePracticeTools,LIVE_PRACTICE_TOOL_NAMES} from '../../core/practice/livePracticeTools.js';
 import {OG1_PRACTICE_ITEMS} from '../../core/practice/og1Practice.js';
@@ -167,12 +167,21 @@ export default function JeremiahLivePractice(){
     if(!s.learning.length)return {opened:'keep_learning',then:'Say only: "You have nothing in progress." Then offer today’s verse.'};
     if(await chooseIds([s.learning[0]]))return await started(go);
     break;
-   default:break;
+   default:
+    // The rest of the app ("start lesson one", "open Acts 2"): leaving
+    // Practice ends this call; the flame in the menu picks up from there.
+    if(go?.hash){setTimeout(()=>openAppPlace(go),2600);return goToResult(go);}
+    break;
   }
   return goToResult(null);
  }
  // A move made from Ask Jeremiah ("start my review") lands here.
- useEffect(()=>{const go=takePendingGo(session());if(go&&go.route==='talk-practice')goTo(go);},[]);// eslint-disable-line react-hooks/exhaustive-deps
+ // From the flame in the bottom menu, the call carries on here by itself.
+ useEffect(()=>{
+  const go=takePendingGo(session());
+  if(go&&go.route==='talk-practice')goTo(go);
+  if(takeAutostart(session()))connect();
+ },[]);// eslint-disable-line react-hooks/exhaustive-deps
 
  // One stable tool box for the whole call: practice tools for the current
  // round, plus go_to. No round yet: he asks what to practice.

@@ -70,6 +70,21 @@ export default function BibleSupportPage({ onNavigate }) {
   const [error, setError] = useState("");
 
   const currentBook = BIBLE_BOOKS[bookIndex] || BIBLE_BOOKS[0];
+
+  // Jeremiah's voice can open a chapter while this page is already showing
+  // (features/live/liveNavigation.js openAppPlace).
+  useEffect(() => {
+    function openIntent() {
+      const intent = getBibleReaderIntent();
+      if (!intent?.book) return;
+      const book = findBibleBook(intent.book);
+      setBookIndex(Math.max(0, BIBLE_BOOKS.findIndex((b) => b.bookId === book.bookId)));
+      setChapter(Math.min(Math.max(Number(intent.chapter) || 1, 1), book.chapters));
+      setHighlightVerse(intent.verse ? Number(intent.verse) : null);
+    }
+    window.addEventListener("jeremiah:bible-intent", openIntent);
+    return () => window.removeEventListener("jeremiah:bible-intent", openIntent);
+  }, []);
   const activeTranslation = getBibleTranslation(translationId);
 
   useEffect(() => {

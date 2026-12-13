@@ -110,6 +110,7 @@ export const VOICE_INSTRUCTIONS=[
  CHARACTER.mishear,
  CHARACTER.boundaries,
  CHARACTER.safety,
+ 'MOVING AROUND THE APP: when they ask to open, go to, start, read or practice something ("start lesson one", "open Acts 2", "let\'s practice Acts 2:38", "go home"), delegate to your teaching backend; it opens it. Then say its short confirmation ("Opening Acts 2.") and nothing else. Never say you opened something your backend did not confirm.',
 ].join('\n');
 
 // ---------------- Live practice (Scripture memorization, adults) ----------------
@@ -176,9 +177,11 @@ export const PRACTICE_TOOL_NAMES=Object.freeze(PRACTICE_TOOLS.map(t=>t.name));
 // question about the Shema' goes to Ask Jeremiah." A fixed list of places,
 // answered on the device: he can only open what is listed, never submit
 // anything. He confirms every move ("Opening your review.").
-export const GO_TO_TARGETS=Object.freeze(['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses','passage','ask_jeremiah']);
+// Dec 13 (owner): the flame in the bottom menu makes the whole app hands-free,
+// so the app's own places are listed too (home, lessons, the Bible...).
+export const GO_TO_TARGETS=Object.freeze(['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses','passage','ask_jeremiah','home','lessons','my_lesson','read_bible','progress','profile']);
 export const GO_TO_TOOL=Object.freeze({type:'function',name:'go_to',strict:true,
- description:'Open a place in the Jeremiah app when the learner asks to go somewhere or to do something that lives elsewhere. target passage = practice a verse they name: put it in reference, like "Acts 2:38" or "John 3:16-17". question: their question when target is ask_jeremiah. Unused fields are empty strings.',
+ description:'Open a place in the Jeremiah app when the learner asks to go somewhere or to do something that lives elsewhere. target passage = practice (memorize) a verse they name: put it in reference, like "Acts 2:38" or "John 3:16-17". target read_bible = open the Bible to read a chapter or verse they name: put it in reference, like "Acts 2" or "John 3:16". my_lesson = start or continue their lesson ("lesson one", "my lesson"); lessons = the list of lessons. question: their question when target is ask_jeremiah. Unused fields are empty strings.',
  // No maxLength: strict tool schemas reject it (Dec 13 trial:
  // invalid_request_error). The device trims both strings.
  parameters:Object.freeze({type:'object',additionalProperties:false,required:['target','reference','question'],properties:{
@@ -186,7 +189,7 @@ export const GO_TO_TOOL=Object.freeze({type:'function',name:'go_to',strict:true,
   reference:Object.freeze({type:'string'}),
   question:Object.freeze({type:'string'}),
  }})});
-const GO_TO_RULE='MOVING AROUND: when they ask to go somewhere in the app (practice, review, today\'s verse, lesson verses, my verses, Ask Jeremiah), name a verse to learn ("Acts 2:38": target passage with that reference), or ask a Bible question during practice, call go_to with that place. Then confirm in a few words exactly as its result says ("Opening Ask Jeremiah."). Never claim to open anything go_to does not list.';
+const GO_TO_RULE='MOVING AROUND: when they ask to go somewhere in the app (home, lessons, start or continue their lesson, read a Bible chapter, progress, profile, practice, review, today\'s verse, lesson verses, my verses, Ask Jeremiah), name a verse to learn ("Acts 2:38": target passage with that reference) or to read ("open Acts 2": target read_bible), or ask a Bible question during practice, call go_to with that place. Then confirm in a few words exactly as its result says ("Opening Ask Jeremiah."). Never claim to open anything go_to does not list.';
 
 // ---------------- the brain (Responses backend) ----------------
 export function brainInstructions(library){

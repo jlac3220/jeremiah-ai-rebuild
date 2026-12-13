@@ -2,18 +2,19 @@ import {lazy,Suspense,useEffect,useState} from 'react';
 import OG1EvaluationApp from './features/pilot/OG1EvaluationApp';
 import {isStandalonePilot} from './features/pilot/standalonePilot';
 import {isPracticeRoute} from './features/practice/practiceRoute';
-import {isLiveMockRoute,isLiveVoiceRoute,isLiveTalkRoute,isLivePracticeRoute} from './features/live/liveRoute.js';
 import AppShell from "./app/AppShell";
 import RouteErrorBoundary from "./app/RouteErrorBoundary";
 import BottomNav from './shared/layout/BottomNav';
 import { PRACTICE_NAV_ID } from './shared/layout/navItems';
-import LiveLauncher from './features/live/LiveLauncher';
+import {isLiveMockRoute,isLiveVoiceRoute,isLiveTalkRoute,isLivePracticeRoute,LIVE_MOCK_PREVIEW_BUILD} from './features/live/liveRoute.js';
 
 const PracticeWithJeremiah=lazy(()=>import('./features/practice/PracticeWithJeremiah.jsx'));
 const JeremiahLiveMock=lazy(()=>import('./features/live/JeremiahLiveMock.jsx'));
 const JeremiahVoicePreview=lazy(()=>import('./features/live/JeremiahVoicePreview.jsx'));
 const JeremiahRealtimeTalk=lazy(()=>import('./features/live/JeremiahRealtimeTalk.jsx'));
 const JeremiahLivePractice=lazy(()=>import('./features/live/JeremiahLivePractice.jsx'));
+// The Jeremiah flame's call: preview builds only, so production never loads it.
+const LiveVoiceController=lazy(()=>import('./features/live/LiveVoiceController.jsx'));
 
 export default function App() {
   // The pilot host is checked first and never shows the practice prototype.
@@ -31,6 +32,12 @@ export default function App() {
     return ()=>window.removeEventListener('hashchange',sync);
   },[pilot]);
   if(pilot)return <OG1EvaluationApp/>;
+  return <><AppScreen practice={practice} liveMock={liveMock} liveVoice={liveVoice} liveTalk={liveTalk} livePractice={livePractice}/>{LIVE_MOCK_PREVIEW_BUILD&&<Suspense fallback={null}><LiveVoiceController/></Suspense>}</>;
+}
+
+// One screen at a time; the Jeremiah flame's call (LiveVoiceController) stays
+// mounted beside it, so it keeps going as you move around.
+function AppScreen({practice,liveMock,liveVoice,liveTalk,livePractice}){
   if(livePractice)return <RouteErrorBoundary key="live-practice" name="Jeremiah Live"><Suspense fallback={null}><JeremiahLivePractice/></Suspense></RouteErrorBoundary>;
   if(liveTalk)return <RouteErrorBoundary key="live-talk" name="Jeremiah Live"><Suspense fallback={null}><JeremiahRealtimeTalk/></Suspense></RouteErrorBoundary>;
   if(liveVoice)return <RouteErrorBoundary key="live-voice" name="Jeremiah Live"><Suspense fallback={null}><JeremiahVoicePreview/></Suspense></RouteErrorBoundary>;
@@ -48,7 +55,6 @@ export default function App() {
           window.scrollTo(0, 0);
         }
       }} />
-      <LiveLauncher aboveNav />
     </div>
   );
   return <RouteErrorBoundary key="shell" name="Jeremiah"><AppShell /></RouteErrorBoundary>;
