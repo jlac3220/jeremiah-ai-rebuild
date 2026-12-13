@@ -128,9 +128,12 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  // Only send a mute/unmute when it actually changes: a repeated one may be
  // refused (Dec 13 trial: "invalid_request_error" after tap to talk).
+ // Tap to talk gates what Jeremiah HEARS with the session's own mute
+ // (session.input_audio.mute/unmute). The phone's microphone track stays on:
+ // switching it on and off mid-call made his voice choppy and robotic on
+ // iPhone (Dec 13 trial), where the audio session re-routes each time.
  let micOn=true;
  function setMic(on){
-  mic?.getAudioTracks().forEach(t=>{t.enabled=on;});
   if(micOn===on)return;
   micOn=on;send({type:on?'session.input_audio.unmute':'session.input_audio.mute'});
  }
