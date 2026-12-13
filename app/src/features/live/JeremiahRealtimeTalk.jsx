@@ -4,7 +4,7 @@ import JeremiahFlame from './JeremiahFlame.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
 import {parseGoTo,goToResult,savePendingGo,takePendingGo} from './liveNavigation.js';
-import {flameState,alwaysListeningOn,setAlwaysListening} from './liveFlameState.js';
+import {flameState} from './liveFlameState.js';
 import './JeremiahLiveMock.css';
 import './JeremiahLivePractice.css';
 
@@ -19,7 +19,11 @@ import './JeremiahLivePractice.css';
 // is owner-only and 404 unless the trial preview is switched on.
 const storage=()=>{try{return window.localStorage;}catch{return null;}};
 const session=()=>{try{return window.sessionStorage;}catch{return null;}};
-const READY='Tap the flame and ask Jeremiah anything about the lessons.';
+// Ask's own advanced switch: keep the conversation open until the flame is tapped.
+const NO_IDLE_KEY='jeremiah.live.askNoIdleEnd.v1';
+const noIdleOn=st=>{try{return st?.getItem(NO_IDLE_KEY)==='on';}catch{return false;}};
+const setNoIdle=(st,on)=>{try{if(on)st?.setItem(NO_IDLE_KEY,'on');else st?.removeItem(NO_IDLE_KEY);}catch{/* optional */}};
+const READY='Tap the flame to start a conversation. Tap it again, or go quiet, to end.';
 
 export default function JeremiahRealtimeTalk(){
  const [phase,setPhase]=useState('idle');
@@ -29,7 +33,7 @@ export default function JeremiahRealtimeTalk(){
  const [needOwner,setNeedOwner]=useState(false);
  const [ownerBusy,setOwnerBusy]=useState(false);
  const [copied,setCopied]=useState(false);
- const [always,setAlways]=useState(()=>alwaysListeningOn(storage()));
+ const [always,setAlways]=useState(()=>noIdleOn(storage()));
  // A question asked during Practice ("I have a question about the Shema").
  const [question]=useState(()=>{const g=takePendingGo(session());return g?.route==='talk'?g.question:'';});
  const talk=useRef(null);
@@ -52,19 +56,19 @@ export default function JeremiahRealtimeTalk(){
   setNeedOwner(false);
   talk.current?.close();
   talk.current=createRealtimeTalk({
-   mode:'talk',localTools:tools.current,tapToTalk:!always,
-   silenceMs:1800,
-   startedStatus:always?'Live. Just talk; you can interrupt him anytime.':'Connected. Ask away. Tap the flame whenever you want to talk again.',
+   // Ask is a conversation (owner, Dec 13): one tap starts it, then it is
+   // hands-free until a quiet minute ends it or the flame is tapped again.
+   mode:'talk',localTools:tools.current,tapToTalk:false,idleEndMs:always?0:45000,
+   startedStatus:'Listening. Just talk. Tap the flame to end.',
    onPhase:setPhase,onStatus:setStatus,onLines:setLines,
    onEnded:msg=>{setMuted(false);if(msg==='owner-only'){setNeedOwner(true);setStatus('Only the owner can talk here. Verify it’s you first.');}else if(msg)setStatus(msg);},
   });
-  talk.current.start().then(()=>{if(!always)talk.current?.talkStart();}).catch(()=>{setPhase('error');setStatus('Could not start. Try again.');});
+  talk.current.start().catch(()=>{setPhase('error');setStatus('Could not start. Try again.');});
  }
  function tapFlame(){
   const t=talk.current;
   if(!live||!t?.isLive()){connect();return;}
-  if(always){setMuted(t.toggleMute());return;}
-  if(t.isTalking())t.talkEnd();else t.talkStart();
+  t.end();
  }
  async function verifyOwner(){
   setOwnerBusy(true);
@@ -72,7 +76,7 @@ export default function JeremiahRealtimeTalk(){
   catch{setStatus('Passkey check didn’t finish. Try again.');}
   finally{setOwnerBusy(false);}
  }
- function toggleAlways(){const next=!always;setAlways(next);setAlwaysListening(storage(),next);setStatus(next?'Always listening is on. It starts with your next call.':'Tap to talk is on. It starts with your next call.');}
+ function toggleAlways(){const next=!always;setAlways(next);setNoIdle(storage(),next);setStatus(next?'Conversations stay open until you tap the flame. Starts next time.':'A quiet 45 seconds ends the conversation. Starts next time.');}
  async function copy(){
   const t=talk.current?.transcript()||'';
   if(!t){setStatus('Nothing to copy yet.');return;}
@@ -113,9 +117,9 @@ export default function JeremiahRealtimeTalk(){
     <div className="jl-controls" style={{marginTop:14}}>
      <button type="button" className="jl-quiet" onClick={copy}>{copied?'Copied ✓':'Copy transcript'}</button>
     </div>
-    <label className="lp-switch"><input type="checkbox" checked={always} onChange={toggleAlways}/> Always listening (advanced). Off: tap the flame to talk.</label>
+    <label className="lp-switch"><input type="checkbox" checked={always} onChange={toggleAlways}/> Keep talking until I end it (advanced). Off: a quiet 45 seconds ends the conversation.</label>
    </div>
   </main>
-  <JeremiahFlame state={always&&live&&muted?'listening':flameState(phase,live)} onTap={tapFlame}/>
+  <JeremiahFlame state={flameState(phase,live)} onTap={tapFlame} labels={{idle:'Tap to talk',listening:'Listening · tap to end',talking:'Listening · tap to end',speaking:'Tap to end',thinking:'Tap to end'}}/>
  </div>;
 }

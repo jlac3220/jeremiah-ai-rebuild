@@ -43,9 +43,13 @@ const budgetMessage=which=>which==='month'?'This month’s Live budget is used u
 //   soon as isComplete(whatTheySaidThisTurn) says they have finished (Live
 //   practice: the last words of the verse), or after noSpeechMs if they never
 //   start. A second tap still stops it early.
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+// idleEndMs: end the call by itself after this long with nobody talking
+//   (Ask, owner Dec 13: "kicks on until conversation ends by silence or
+//   pushing the flame"). 0 = never.
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
+ let lastActivity=0,idleWatch=null;
  let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
  const pending=[];let flushTimer=null;
  const emit=()=>onLines(lines.map(l=>({...l})));
@@ -53,6 +57,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  const send=ev=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({event_id:'c_'+Math.random().toString(36).slice(2,12),...ev}));};
 
  function add(who,delta){
+  lastActivity=Date.now();
   if(who==='you'){lastHeardAt=Date.now();if(talking){turnText+=delta;if(!completeAt&&isComplete?.(turnText))completeAt=Date.now();}}
   if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null};lines.push(current);}
   current.text+=delta;emit();
@@ -86,6 +91,11 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  function onEvent(e){
   let m;try{m=JSON.parse(e.data);}catch{return;}
   if(m.type==='session.started'){
+   lastActivity=Date.now();
+   if(idleEndMs>0){clearInterval(idleWatch);idleWatch=setInterval(()=>{
+    if(ended){clearInterval(idleWatch);return;}
+    if(Date.now()-lastActivity>=idleEndMs){onStatus('Ended after a quiet moment. Tap the flame to talk again.');end();}
+   },1000);}
    if(tapToTalk&&!talking)setMic(false);
    phase('listening');onStatus(startedStatus);if(speakFirst)send({type:'response.create'});
   }
@@ -176,7 +186,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  function cleanup(msg,kind='ended'){
   if(ended&&kind!=='error')return;
-  ended=true;talking=false;clearTimeout(talkTail);clearInterval(talkWatch);clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
+  ended=true;talking=false;clearTimeout(talkTail);clearInterval(talkWatch);clearInterval(idleWatch);clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
   try{dc?.close();}catch{/* closed */}try{pc?.close();}catch{/* closed */}
   mic?.getTracks().forEach(t=>t.stop());
   pc=dc=mic=null;if(audio)audio.srcObject=null;

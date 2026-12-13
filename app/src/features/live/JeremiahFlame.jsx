@@ -17,8 +17,9 @@ const VIEW=Object.freeze({
  error:{mood:'error',label:'Tap to try again'},
 });
 
-export default function JeremiahFlame({state='idle',onTap,disabled=false}){
- const v=VIEW[state]||VIEW.idle;
+// labels: per-page wording, e.g. Ask's "Listening · tap to end".
+export default function JeremiahFlame({state='idle',onTap,disabled=false,labels={}}){
+ const v={...(VIEW[state]||VIEW.idle),...(labels[state]?{label:labels[state]}:{})};
  return <div className="jf-wrap">
   <span className={'jf-label'+(state==='talking'?' jf-label-on':'')} aria-hidden="true">{v.label}</span>
   <button type="button" className={'jf-button jf-'+state} onClick={onTap} disabled={disabled||state==='connecting'}
