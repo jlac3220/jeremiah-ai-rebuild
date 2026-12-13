@@ -36,8 +36,10 @@ export const TALK_DEFAULTS=Object.freeze({
  // flat $0.60 hold per session was eating the pilot's $10 month). GPT-Live is
  // about $0.05 a minute, so hold $0.15 to start and $0.15 more for each
  // further 3 minutes the page stays connected (talk-extend). 15 minutes = $0.75 at most.
- startReserveMicros:150000,
- extendReserveMicros:150000,
+ // Dec 13 trial: holds still ran ~3x the real OpenAI spend (Jeremiah project
+ // $3.59 -> $5.04 while the app counted $5), so holds are $0.10 now.
+ startReserveMicros:100000,
+ extendReserveMicros:100000,
  extendEveryMinutes:3,
  ackDelayMs:800,                // provider max is below 1500 (Dec 12 iPhone error); docs example uses 800
  maxReadIds:4,
@@ -47,10 +49,10 @@ export const TALK_DEFAULTS=Object.freeze({
 // Day and month counters of held dollars, in their own Redis keys, so Live
 // testing can never spend the pilot learners' allowance. Limits are Vercel
 // env vars, in cents, with a code ceiling:
-//   JEREMIAH_LIVE_DAILY_BUDGET_CENTS   default 500  ($5/day),   at most 2000
+//   JEREMIAH_LIVE_DAILY_BUDGET_CENTS   default 1000 ($10/day),  at most 2000
 //   JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS default 3000 ($30/month), at most 10000
 // Also keep the OpenAI project's own monthly limit at or above the monthly figure.
-export const LIVE_BUDGET=Object.freeze({prefix:'{jeremiah-live-v1}:spend:',daily:[500,2000],monthly:[3000,10000]});
+export const LIVE_BUDGET=Object.freeze({prefix:'{jeremiah-live-v1}:spend:',daily:[1000,2000],monthly:[3000,10000]});
 export function liveBudgetCaps(env=process.env){
  const pick=(name,[fallback,max])=>{const v=env[name];if(v===undefined||v==='')return fallback;const n=Number(v);return Number.isSafeInteger(n)&&n>0?Math.min(n,max):0;};
  return {dailyCents:pick('JEREMIAH_LIVE_DAILY_BUDGET_CENTS',LIVE_BUDGET.daily),monthlyCents:pick('JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS',LIVE_BUDGET.monthly)};

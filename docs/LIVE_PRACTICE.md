@@ -47,8 +47,8 @@ After the first run, the owner said: "I want to try to memorize, not just Jeremi
 Live talk and Live practice used to hold a flat $0.60 per session against the **pilot's** budget ($10/month in code). That stopped the owner's practice ("The test budget is used up"), even though all of December's real OpenAI spend was $2.37.
 
 - **Separate budget.** Live now has its own Redis keys (`{jeremiah-live-v1}:spend:*`) and never touches the pilot's.
-- **Holds closer to the real cost.** $0.15 is held at the start, then `talk-extend` holds $0.15 more every 3 minutes while the call is connected. A full 15 minutes is $0.75 at most. If the budget runs out mid-call, the page ends politely and says whether it was the day's or the month's budget.
+- **Holds closer to the real cost.** $0.10 is held at the start, then `talk-extend` holds $0.10 more every 3 minutes while the call is connected (lowered Dec 13: holds ran about 3x the real spend). If the budget runs out mid-call, the page ends politely and says whether it was the day's or the month's budget.
 - **Limits (Vercel env, in cents):**
-  - `JEREMIAH_LIVE_DAILY_BUDGET_CENTS`: default 500 ($5), at most 2000.
+  - `JEREMIAH_LIVE_DAILY_BUDGET_CENTS`: default 1000 ($10), at most 2000.
   - `JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS`: default 3000 ($30), at most 10000.
 - **OpenAI's limit.** The OpenAI project "Jeremiah AI Testing" has its own monthly limit ($5 as of Dec 13). It must be at least the Live monthly figure, or OpenAI refuses first.

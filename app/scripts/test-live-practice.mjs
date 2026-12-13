@@ -170,18 +170,18 @@ function fakeRedis(){
   return 0;};
  return {db,calls,evalFn};
 }
-test('Live budget: its own keys, never the pilot\'s; $5/day and $30/month by default; code ceilings',async()=>{
- assert.deepEqual(liveBudgetCaps({}),{dailyCents:500,monthlyCents:3000});
+test('Live budget: its own keys, never the pilot\'s; $10/day and $30/month by default; code ceilings',async()=>{
+ assert.deepEqual(liveBudgetCaps({}),{dailyCents:1000,monthlyCents:3000});
  assert.deepEqual(liveBudgetCaps({JEREMIAH_LIVE_DAILY_BUDGET_CENTS:'99999',JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS:'999999'}),{dailyCents:2000,monthlyCents:10000});
  assert.equal(liveBudgetCaps({JEREMIAH_LIVE_DAILY_BUDGET_CENTS:'-1'}).dailyCents,0);
  const r=fakeRedis();const reserve=createLiveBudget({env:{},evalFn:r.evalFn,now:()=>Date.parse('2026-12-13T12:00:00Z')});
  await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});
  assert.deepEqual(r.calls[0],[LIVE_BUDGET.prefix+'day:2026-12-13',LIVE_BUDGET.prefix+'month:2026-12']);
  assert.ok(r.calls[0].every(k=>k.startsWith('{jeremiah-live-v1}:')&&!k.includes('jeremiah-pilot')));
- // $5 a day at $0.15 a hold = 33 holds, then the day is used up.
- for(let i=1;i<33;i++)await reserve({costMicros:150000});
- await assert.rejects(reserve({costMicros:150000}),e=>e.code==='budget'&&e.which==='day');
- assert.equal(TALK_DEFAULTS.startReserveMicros,150000);assert.equal(TALK_DEFAULTS.extendReserveMicros,150000);
+ // $10 a day at $0.10 a hold = 100 holds, then the day is used up.
+ for(let i=1;i<100;i++)await reserve({costMicros:100000});
+ await assert.rejects(reserve({costMicros:100000}),e=>e.code==='budget'&&e.which==='day');
+ assert.equal(TALK_DEFAULTS.startReserveMicros,100000);assert.equal(TALK_DEFAULTS.extendReserveMicros,100000);
  assert.ok(TALK_DEFAULTS.extendReserveMicros*(TALK_DEFAULTS.maxMinutes/TALK_DEFAULTS.extendEveryMinutes)<=750000,'a full 15 minutes holds at most $0.75');
 });
 test('talk-extend holds a little more; when the Live budget is used up the page is told which limit',async()=>{
