@@ -16,6 +16,9 @@
 .hm-next-glow{position:absolute;right:-40px;top:-50px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,#FD762566 0%,#FD762500 65%);pointer-events:none}
 .hm-next-flame{position:absolute;right:-16px;top:-6px;opacity:.28;pointer-events:none}
 .hm-next-flame .brand-flame{width:120px;height:120px}
+.hm-fire{position:relative;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid #ffffff26;max-width:82%;font:italic 1rem/1.5 Georgia,"Times New Roman",serif;color:#fff}
+.hm-fire q{quotes:"“" "”"}
+.hm-fire span{display:block;margin-top:6px;font:700 .68rem/1 var(--font-body,Inter,sans-serif);font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:#FD7625}
 .hm-kicker{position:relative;margin:0;font:700 .7rem/1.3 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#FCC823;max-width:78%}
 .hm-next h2{position:relative;margin:10px 0 4px;font:700 1.38rem/1.25 var(--font-body,Inter,sans-serif);max-width:85%;color:#fff}
 .hm-sub{position:relative;margin:0;color:#ffffffc8;font-size:.9rem}

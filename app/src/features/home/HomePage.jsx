@@ -89,6 +89,8 @@ export default function HomePage({onNavigate}) {
    <section className="hm-next" aria-label="Your next step">
     <span className="hm-next-glow" aria-hidden="true"/>
     <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
+    {/* Why the flame (owner, Dec 13 2026): KJV, Jeremiah 20:9. */}
+    <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
     {active?<>
      <p className="hm-kicker">{active.content.studyTitle||'Your lesson'}{lessonCode?` · ${lessonCode}`:''}</p>
      <h2>{active.content.standardTitle}</h2>
@@ -123,13 +125,6 @@ export default function HomePage({onNavigate}) {
     <span>{verse.reference} · Today’s verse</span>
    </button>
 
-   {withPractice&&<p className="hm-quiet"><button type="button" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}>Prefer typing? Ask Jeremiah</button></p>}
-
-   {/* Why the flame (owner, Dec 13 2026). KJV, Jeremiah 20:9. */}
-   <footer className="hm-sign">
-    <span className="hm-sign-flame" aria-hidden="true"><BrandFlame/></span>
-    <p><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
-   </footer>
   </div>
  </div>;
 }
