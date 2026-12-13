@@ -50,4 +50,10 @@ ok('the flame: preview builds only; on unless switched off in Profile',()=>{
  assert.equal(voiceFlameOn(s,true),true);
  s.setItem(VOICE_FLAME_KEY,'off');assert.equal(voiceFlameOn(s,true),false);
 });
+ok('a standard teaches its claim; its passages and events are evidence, not subjects (owner, Dec 13: creation vs evolution)',()=>{
+ const b=brainInstructions([]);
+ assert.match(b,/WHAT A STANDARD TEACHES/);
+ assert.match(b,/passages = evidence it uses, not subjects it teaches/);
+ assert.doesNotMatch(b,/Creation and evolution aren/);
+});
 console.log(`Live voice checks passed (${passed})`);
