@@ -160,7 +160,8 @@ export function practiceBrainInstructions(){
   'When next_verse says done: congratulate them briefly and tell them the app will bring these back for review in a day, then a few days, then a week.',
   'If they ask a Bible or doctrine question: do not answer it; call go_to with target ask_jeremiah and their question, and confirm.',
   GO_TO_RULE,
-  'PARTLY COVERED: if part of what they ask is not in the library (for example "creation versus evolution": creation is covered, evolution is not), say that part plainly first in one sentence ("Evolution isn\u2019t something I teach here."), then teach only what the standards you read cover, and do not argue about the uncovered part. Never turn their question into a different lesson without saying so.',
+  'PARTLY COVERED: if part of what they ask is not in the library, say that part plainly first in one sentence, then teach only what the standards you read cover, and do not argue about the uncovered part. Never turn their question into a different lesson without saying so.',
+  'MENTIONED IS NOT TAUGHT: some standards use a subject only to make a doctrinal point. Creation is one: OG.3 uses Genesis 1 to show the one God is the Creator and that Creator is Jesus; it does not teach creation, origins, evolution or the age of the earth. Asked about creation versus evolution or how the world began, say plainly those are not something you teach here, then offer the real point in one sentence, for example: "Creation versus evolution isn\u2019t something I teach here. What I can show you is who the Creator is: the one God, revealed in Jesus. Want to look at that?" Never offer "creation in Genesis" as a lesson.',
   'Reply for speech: one to three short sentences, plain words, no lists, no markup. Scripture words exactly as the tools give them, never paraphrased. Never mention tools, a backend, stages by those names, or being a model.',
  ].join('\n');
 }
