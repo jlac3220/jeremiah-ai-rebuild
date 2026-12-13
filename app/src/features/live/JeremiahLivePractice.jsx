@@ -195,7 +195,7 @@ export default function JeremiahLivePractice(){
     {ladder&&live&&<section className="jl-card lp-ladder" aria-label="Memory steps">
      <p className="jl-eyebrow">{ladder.reference}{ladder.review?' · review':''}</p>
      <ol className="lp-steps">{STEP_NAMES.map(([id,label])=><li key={id} aria-current={ladder.stage===id?'step':undefined} className={ladder.stage===id?'lp-on':STEP_NAMES.findIndex(x=>x[0]===id)<STEP_NAMES.findIndex(x=>x[0]===ladder.stage)?'lp-done':''}>{label}</li>)}</ol>
-     <p className="lp-screen" aria-live="polite">{ladder.stage==='fade'?ladder.screen:ladder.stage==='test'?'Say it from memory.':ladder.stage==='build'?`Phrase ${ladder.chunk+1} of ${ladder.chunks}. Listen, then say it from the start.`:'Just listen.'}</p>
+     <p className="lp-screen" aria-live="polite">{ladder.stage==='fade'?ladder.screen:ladder.stage==='test'?'Say it from memory.':ladder.stage==='build'?<><span className="lp-new">New phrase ({ladder.chunk+1} of {ladder.chunks})</span>{'“'+ladder.phrase+'”'}<span className="lp-then">Then say it all from the start.</span></>:'Just listen.'}</p>
     </section>}
     <section className={'jl-stage jl-phase-'+(phase==='speaking'?'jeremiah-speaking':phase)} aria-label="Practice">
      <VoicePresence mood={MOOD[phase]||'tap'}/>

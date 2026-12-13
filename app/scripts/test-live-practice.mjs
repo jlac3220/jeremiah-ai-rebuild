@@ -114,7 +114,7 @@ test('review passages go straight to the memory test; two misses bring back firs
  let said='';const outcomes=[];
  const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said,isReview:()=>true,onOutcome:(i,o)=>outcomes.push(o.result)});
  const st=await run(tools,'get_step');
- assert.equal(st.stage,'test');assert.equal(st.jeremiah_says,null);assert.match(st.then,/review/);
+ assert.equal(st.stage,'test');assert.equal(st.jeremiah_says,null);assert.match(st.then,/From memory/);assert.ok(!/Screen is clear/.test(st.then),'a review has no fade to clear');
  said=multi.phrases[0];await run(tools,'check_recitation');
  const back=await run(tools,'check_recitation');
  assert.equal(back.stage,'fade');assert.equal(back.round,3);assert.equal(back.result,'close');

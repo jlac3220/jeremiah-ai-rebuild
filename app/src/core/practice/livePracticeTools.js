@@ -86,7 +86,7 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
  }
  function publish(){
   onState({index,of:items.length,reference:item().reference,stage:s.stage,review:s.review,
-   chunk:s.chunk,chunks:phrases().length,fade:s.fade,screen:screen()});
+   chunk:s.chunk,chunks:phrases().length,phrase:s.stage==='build'?phrases()[s.chunk]:null,fade:s.fade,screen:screen()});
  }
  // The words the learner must say right now.
  function target(){
@@ -100,23 +100,23 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
   const base={passage:index+1,of:items.length,stage:s.stage,...ref()};
   if(s.stage==='hear')return {...base,
    jeremiah_says:`${item().spokenReference||item().reference}. ${item().kjvText}`,
-   then:phrases().length>1?'Tell them that was just to hear it once. Say you will build it one phrase at a time, then say then_say exactly and ask them to say it back.':'Tell them that was just to hear it once. Next their screen shows it with a few words blank: ask them to say it, filling in the blanks.',
+   then:phrases().length>1?'Then say only: "Now one phrase at a time." Then say then_say exactly, then "Your turn." Nothing more.':'Then say only: "Now look at your screen and say it, filling in the blanks." Nothing more.',
    then_say:phrases().length>1?phrases()[0]:null,
   };
   if(s.stage==='build'){
    const p=phrases();
    return {...base,phrase:s.chunk+1,of_phrases:p.length,
     jeremiah_says:p[s.chunk],
-    then:s.chunk===0?'Ask them to say that phrase back.':'That was the next phrase: say it as "Next: …". Then ask them to say everything from the very start, including this new phrase, from memory. Do not read the earlier phrases to them.',
+    then:s.chunk===0?'Say it, then only "Your turn."':'Say it as "Next: …", then only "From the start." Nothing more: no praise sentence, no explanation, never the earlier phrases.',
    };
   }
   if(s.stage==='fade')return {...base,round:s.fade,of_rounds:FADE_LEVELS,
    jeremiah_says:null,
-   then:s.fade===1?'Tell them to look at their screen: some words are now blank. Ask them to say the whole passage, filling in the blanks.':s.fade===2?'Half the words are gone now. Ask them to say the whole passage again.':'Only first letters are left. Ask them to say the whole passage.',
+   then:s.fade===1?'Say only: "Look at your screen. Say it all."':s.fade===2?'Say only: "Fewer words now. Say it all."':'Say only: "Just first letters. Say it all."',
   };
   return {...base,
    jeremiah_says:null,
-   then:s.review?'This is a review. Say only the reference and ask them to say the passage from memory. Do not read any of it to them.':'The screen is clear now. Say only the reference and ask them to say the whole passage from memory, with no help.',
+   then:s.review?'Say only the reference, then "From memory." Do not read any of it.':'Say only: "Screen is clear." Then the reference, then "From memory." Do not read any of it.',
   };
  }
 

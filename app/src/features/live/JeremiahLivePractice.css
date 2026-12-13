@@ -34,3 +34,5 @@
 .lp-chip-memorized{background:#E3F4EA;color:#1F6B3D}
 .lp-how{margin:0 0 6px;padding-left:1.2rem;display:flex;flex-direction:column;gap:6px;line-height:1.45}
 .lp-captions{list-style:none;margin:0;padding:0;max-height:240px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+.lp-new{display:block;font-family:Inter,system-ui,sans-serif;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8A4700;margin-bottom:4px}
+.lp-then{display:block;font-family:Inter,system-ui,sans-serif;font-size:.85rem;color:#4A5272;margin-top:6px}
