@@ -180,7 +180,11 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
    const out={result:'close',stage:s.stage,
     // Exact KJV words only, taken from the passage, never from the learner.
     correct_so_far:r.missedPhrase>0?p.slice(0,r.missedPhrase).join(' '):null,
-    focus,tries:s.misses};
+    focus,tries:s.misses,
+    // The KJV word(s) they missed or changed, so Jeremiah can say exactly
+    // what to fix ("the KJV says …"). Passage words only.
+    kjv_words:[...new Set((r.differences||[]).filter(d=>d.expected).map(d=>d.expected))].slice(0,3),
+    added_words:(r.differences||[]).some(d=>d.type==='extra')};
    // A review that misses twice steps back to first letters, then tests again.
    if(s.stage==='test'&&s.misses>=2){
     s.usedHelp=true;s.stage='fade';s.fade=FADE_LEVELS;s.misses=0;publish();

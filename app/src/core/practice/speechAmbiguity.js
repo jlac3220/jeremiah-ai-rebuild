@@ -18,6 +18,30 @@ export const RECOGNIZER_CONFUSIONS=Object.freeze({
 
 const isConfusion=(expected,given)=>(RECOGNIZER_CONFUSIONS[expected]||[]).includes(given);
 
+// KJV spellings of words a recognizer can only write in modern spelling
+// (owner's Dec 13 trial: Acts 2:42 "stedfastly", heard as "steadfastly", was
+// marked wrong three times). These are the SAME word, said the same way, not a
+// guess, so for speech the modern spelling is read as the KJV one. Applied
+// only when the passage itself has that KJV spelling; typed answers stay strict.
+export const KJV_SPELLINGS=Object.freeze({
+ steadfast:'stedfast',steadfastly:'stedfastly',steadfastness:'stedfastness',
+ show:'shew',showed:'shewed',shown:'shewn',showeth:'sheweth',showing:'shewing',shows:'shews',
+ fullness:'fulness',jail:'gaol',soap:'sope',chestnut:'chesnut',music:'musick',
+});
+const wordsOf=text=>new Set(String(text??'').toLowerCase().replace(/[’']/g,"'").match(/[a-z']+/g)||[]);
+export function toKjvSpelling(said,kjvText){
+ const kjv=wordsOf(kjvText);
+ return String(said??'').replace(/[A-Za-z]+/g,w=>{
+  const lower=w.toLowerCase();
+  const mapped=KJV_SPELLINGS[lower];
+  if(mapped&&kjv.has(mapped))return mapped;
+  // British -our spellings: Saviour, honour, labourers, neighbour…
+  const our=lower.length>=5?lower.replace(/or(s|ed|er|ers|ing|eth)?$/,'our$1'):lower; // not for/nor -> four
+  if(our!==lower&&kjv.has(our))return our;
+  return w;
+ });
+}
+
 // Recognizers split "Israel" into "is real".
 const joinSplitWords=text=>String(text??'').replace(/\bis\s+real\b/gi,'Israel');
 
@@ -41,7 +65,7 @@ function firstMissedPhrase(item,steps){
 
 // source: 'voice' | 'typed'. confidence: recognizer score 0..1 when known.
 export function checkRecall(item,transcript,{source='voice',confidence=null}={}){
- const said=source==='voice'?joinSplitWords(transcript):String(transcript??'');
+ const said=source==='voice'?toKjvSpelling(joinSplitWords(transcript),item.kjvText):String(transcript??'');
  const result=compareScriptureRecall(item.kjvText,said);
  if(result.status==='empty')return {status:'empty',differences:[],missedPhrase:0};
  if(result.status==='exact')return {status:'exact',differences:[],missedPhrase:0};

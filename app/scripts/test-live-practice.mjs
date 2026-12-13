@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {createLiveBudget,liveBudgetCaps,LIVE_BUDGET,TALK_DEFAULTS,handleLiveTalk,sessionConfig,CHARACTER,VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions,PRACTICE_TOOLS,PRACTICE_TOOL_NAMES} from '../server/liveTalkHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
+import {toKjvSpelling,checkRecall} from '../src/core/practice/speechAmbiguity.js';
 import {createLivePracticeTools,cleanRecitation,fadeText,LIVE_PRACTICE_TOOL_NAMES} from '../src/core/practice/livePracticeTools.js';
 import {buildPassageItem} from '../src/core/practice/passageSource.js';
 import {OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
@@ -187,6 +188,28 @@ test('talk-extend holds a little more; when the Live budget is used up the page 
  assert.equal((await call('talk-extend',{},{owner:false,reserve})).status,403);
  const start=await call('talk-session',{sdp:SDP,mode:'practice'},{reserve:async()=>{throw Object.assign(new Error('x'),{code:'budget',which:'day'});}});
  assert.equal(start.status,429);assert.equal(start.json.reason,'budget');assert.equal(start.json.which,'day');
+});
+
+test('KJV spellings: spoken modern spelling counts (Acts 2:42 "stedfastly"), typed stays strict, no false matches',async()=>{
+ const acts={id:'a',reference:'Acts 2:42',spokenReference:'Acts chapter two, verse forty two',kjvText:"And they continued stedfastly in the apostles' doctrine and fellowship,",phrases:["And they continued stedfastly in the apostles' doctrine and fellowship,"]};
+ const said='And they continued steadfastly in the apostles’ doctrine and fellowship';
+ assert.equal(checkRecall(acts,said,{source:'voice'}).status,'exact');
+ assert.equal(checkRecall(acts,said,{source:'typed'}).status,'close');
+ assert.equal(toKjvSpelling('our Savior, the labor of love','our Saviour, the labour of love'),'our saviour, the labour of love');
+ assert.equal(toKjvSpelling('for the four','for the four'),'for the four','short words never change');
+ assert.equal(toKjvSpelling('show me','show me thy ways'),'show me','only when the passage has the KJV spelling');
+ const tools=createLivePracticeTools({items:[acts],learnerText:async()=>said,isReview:()=>true});
+ assert.equal(JSON.parse(await tools.run('check_recitation')).result,'memorized');
+});
+test('a miss says exactly what to fix: the KJV words, or that a word was added',async()=>{
+ const v={id:'b',reference:'John 11:35',spokenReference:'John eleven thirty five',kjvText:'Jesus wept.',phrases:['Jesus wept.']};
+ let said='Jesus cried';
+ const tools=createLivePracticeTools({items:[v],learnerText:async()=>said,isReview:()=>true});
+ const r=JSON.parse(await tools.run('check_recitation'));
+ assert.equal(r.result,'close');assert.deepEqual(r.kjv_words,['wept']);assert.equal(r.added_words,false);
+ said='Jesus wept a lot';
+ const r2=JSON.parse(await tools.run('check_recitation'));
+ assert.equal(r2.added_words,true);
 });
 
 let passed=0;
