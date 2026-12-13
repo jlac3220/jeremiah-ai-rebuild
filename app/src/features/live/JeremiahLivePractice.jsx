@@ -126,6 +126,14 @@ export default function JeremiahLivePractice(){
  const lessonRound=()=>choose(selectRound(LESSON_POOL,loadProgress(storage()),{limit:5}));
 
  // ---------- moving around by voice ----------
+ // Opening a verse hands back its first step in the same reply, so Jeremiah
+ // says "Opening Acts 2:38" and starts it with no second tool call (Dec 13:
+ // two calls in one turn ended in "Responses handoff incomplete").
+ async function started(go){
+  let first={};try{first=JSON.parse(await round.current.run('get_step'));}catch{/* he can still call get_step */}
+  return {opened:go.target,...first,opening_line:go.say,
+   then:`First say only: "${go.say}" Then say jeremiah_says exactly and do this: ${first.then||'call get_step.'}`};
+ }
  async function goTo(go){
   const s=summarize(progressRef.current);
   switch(go.target){
@@ -140,24 +148,24 @@ export default function JeremiahLivePractice(){
     // A verse they named ("Acts 2:38"): the lesson's own text when it is a
     // lesson verse, otherwise read from the KJV source. Never from the model.
     const p=go.passage,known=verifiedItemFor(p);
-    if(known){choose([known]);return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});}
+    if(known){choose([known]);return await started(go);}
     setLoading(true);
     try{
      const ch=await loadKjvChapter(p.book,p.chapter);
      const built=ch.error?ch:buildPassageItem({book:p.book,chapter:p.chapter,from:p.from,to:p.to,verses:ch.verses});
-     if(built.item){choose([built.item]);return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});}
+     if(built.item){choose([built.item]);return await started(go);}
      return {error:built.error||'not-found',then:built.error==='too-long'||built.error==='too-many'?'Say that passage is too long to memorize in one go, and ask for fewer verses.':'Say you could not open that passage, and ask them to say the reference again.'};
     }finally{setLoading(false);}
    }
-   case 'todays_verse':if(!today)break;choose([today]);return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
-   case 'lesson_verses':lessonRound();return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
+   case 'todays_verse':if(!today)break;choose([today]);return await started(go);
+   case 'lesson_verses':lessonRound();return await started(go);
    case 'review':
     if(!s.due.length)return {opened:'review',then:'Say only: "Nothing is due for review right now." Then offer today’s verse.'};
-    if(await chooseIds(s.due.slice(0,5)))return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
+    if(await chooseIds(s.due.slice(0,5)))return await started(go);
     break;
    case 'keep_learning':
     if(!s.learning.length)return {opened:'keep_learning',then:'Say only: "You have nothing in progress." Then offer today’s verse.'};
-    if(await chooseIds([s.learning[0]]))return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
+    if(await chooseIds([s.learning[0]]))return await started(go);
     break;
    default:break;
   }
