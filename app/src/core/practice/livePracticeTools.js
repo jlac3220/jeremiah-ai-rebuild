@@ -100,13 +100,14 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
   const base={passage:index+1,of:items.length,stage:s.stage,...ref()};
   if(s.stage==='hear')return {...base,
    jeremiah_says:`${item().spokenReference||item().reference}. ${item().kjvText}`,
-   then:'After saying it, tell them that was just to hear it once. Then say you will build it together one phrase at a time, and give the first phrase from next.',
+   then:phrases().length>1?'Tell them that was just to hear it once. Say you will build it one phrase at a time, then say then_say exactly and ask them to say it back.':'Tell them that was just to hear it once. Next their screen shows it with a few words blank: ask them to say it, filling in the blanks.',
+   then_say:phrases().length>1?phrases()[0]:null,
   };
   if(s.stage==='build'){
    const p=phrases();
    return {...base,phrase:s.chunk+1,of_phrases:p.length,
     jeremiah_says:p[s.chunk],
-    then:s.chunk===0?'Ask them to say that phrase back.':'Ask them to say it from the very start, everything so far, from memory. Do not read the earlier phrases to them.',
+    then:s.chunk===0?'Ask them to say that phrase back.':'That was the next phrase: say it as "Next: …". Then ask them to say everything from the very start, including this new phrase, from memory. Do not read the earlier phrases to them.',
    };
   }
   if(s.stage==='fade')return {...base,round:s.fade,of_rounds:FADE_LEVELS,
@@ -136,16 +137,31 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
  const tools={
   get_step:async()=>{
    const out=step();
-   // Hearing it is not a recitation: once heard, the next call builds.
-   if(s.stage==='hear'){advance();out.next=step();}
+   // Hearing it is not a recitation: once heard, the next step begins
+   // (the first phrase is already in then_say).
+   if(s.stage==='hear')advance();
    return out;
   },
 
   check_recitation:async()=>{
    if(s.stage==='hear')return {result:'not-yet',then:'They have not been asked to say anything yet. Call get_step.'};
-   const t=target();
-   const said=cleanRecitation(await learnerText(),t.kjvText);
-   const r=checkRecall(t,said,{source:'voice'});
+   let t=target();
+   const heard=await learnerText();
+   let said=cleanRecitation(heard,t.kjvText);
+   let r=checkRecall(t,said,{source:'voice'});
+   // Running ahead while building (Dec 13 trial: he said the whole verse at
+   // phrase 2 and was told three times to work on it): if they said MORE
+   // phrases than asked, all exact, count the longest exact run and move on.
+   if(s.stage==='build'&&r.status!=='exact'&&r.status!=='empty'){
+    const p=phrases();
+    for(let k=p.length-1;k>s.chunk;k--){
+     const ahead={...item(),kjvText:p.slice(0,k+1).join(' '),phrases:p.slice(0,k+1)};
+     const sayAhead=cleanRecitation(heard,ahead.kjvText);
+     if(checkRecall(ahead,sayAhead,{source:'voice'}).status==='exact'){
+      s.chunk=k;t=ahead;said=sayAhead;r={status:'exact'};break;
+     }
+    }
+   }
    if(r.status==='empty')return {result:'empty',stage:s.stage};
    if(r.status==='ambiguous')return {result:'unclear',stage:s.stage};
    if(r.status==='exact'){
@@ -156,7 +172,8 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
       then:clean?'They said it from memory, word for word. Celebrate briefly and ask if they want the next passage.':'Word for word, with a little help. Encourage them; it will come back for review. Ask if they want the next passage.'};
     }
     const was=s.stage;advance();
-    return {result:'exact',stage:was,next:step()};
+    // Flat, so the brain reads the new step's words first-hand.
+    return {result:'exact',finished_step:was,...step()};
    }
    s.misses++;s.missedPhrase=r.missedPhrase;
    const p=t.phrases,focus=p[Math.max(0,Math.min(p.length-1,r.missedPhrase))];
@@ -167,8 +184,7 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
    // A review that misses twice steps back to first letters, then tests again.
    if(s.stage==='test'&&s.misses>=2){
     s.usedHelp=true;s.stage='fade';s.fade=FADE_LEVELS;s.misses=0;publish();
-    out.then='Kindly say you will put the first letters back on their screen for one round, then try it clear again.';
-    out.next=step();
+    Object.assign(out,step(),{result:'close',then:'Kindly say you will put the first letters back on their screen for one round. Ask them to say the whole passage with the first letters showing.'});
    }
    return out;
   },

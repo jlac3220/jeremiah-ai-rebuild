@@ -65,22 +65,39 @@ test('the ladder: hear once, build phrase by phrase, fade three rounds, then fro
  const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said,onState:x=>states.push(x),onOutcome:(i,o)=>outcomes.push(o.result)});
  const hear=await run(tools,'get_step');
  assert.equal(hear.stage,'hear');assert.ok(hear.jeremiah_says.endsWith(multi.kjvText),'hears the exact KJV once');
- assert.equal(hear.next.stage,'build');assert.equal(hear.next.jeremiah_says,multi.phrases[0],'build gives only the first phrase');
+ assert.equal(hear.then_say,multi.phrases[0],'build gives only the first phrase');assert.equal(states.at(-1).stage,'build');
  for(let k=0;k<multi.phrases.length;k++){
   said=multi.phrases.slice(0,k+1).join(' ');
   const r=await run(tools,'check_recitation');
   assert.equal(r.result,'exact');
-  if(k<multi.phrases.length-1){assert.equal(r.next.stage,'build');assert.equal(r.next.jeremiah_says,multi.phrases[k+1],'only the new phrase is given');}
-  else assert.equal(r.next.stage,'fade');
+  if(k<multi.phrases.length-1){assert.equal(r.stage,'build');assert.equal(r.jeremiah_says,multi.phrases[k+1],'only the new phrase is given, at the top of the result');}
+  else assert.equal(r.stage,'fade');
  }
  for(let level=1;level<=3;level++){
   const st=states.at(-1);assert.equal(st.stage,'fade');assert.equal(st.fade,level);assert.equal(st.screen,fadeText(multi.kjvText,level));
   said=multi.kjvText;const r=await run(tools,'check_recitation');
-  assert.equal(r.result,'exact');assert.equal(r.next.jeremiah_says,null,'fade and test never read the passage');
+  assert.equal(r.result,'exact');assert.equal(r.jeremiah_says,null,'fade and test never read the passage');
  }
  assert.equal(states.at(-1).stage,'test');assert.equal(states.at(-1).screen,null);
  said='Okay, '+multi.kjvText+' I\'m done.';
  assert.equal((await run(tools,'check_recitation')).result,'memorized');assert.deepEqual(outcomes,['memorized']);
+});
+test('running ahead while building: saying more phrases than asked, all right, moves on (Dec 13 trial)',async()=>{
+ const long=ITEMS.concat(OG1_PRACTICE_ITEMS).find(i=>i.phrases.length>=3);
+ let said='';
+ const tools=createLivePracticeTools({items:[long],learnerText:async()=>said});
+ await run(tools,'get_step');
+ said=long.phrases[0];assert.equal((await run(tools,'check_recitation')).result,'exact');
+ said=long.kjvText;
+ const r=await run(tools,'check_recitation');
+ assert.equal(r.result,'exact');assert.equal(r.stage,'fade','the whole passage, right, skips the rest of building');
+ const tools2=createLivePracticeTools({items:[long],learnerText:async()=>said});
+ await run(tools2,'get_step');said=long.phrases[0];await run(tools2,'check_recitation');
+ said=long.phrases.slice(0,3).join(' ');
+ const r2=await run(tools2,'check_recitation');
+ if(long.phrases.length>3){assert.equal(r2.result,'exact');assert.equal(r2.stage,'build');assert.equal(r2.jeremiah_says,long.phrases[3]);}
+ said=long.kjvText.replace(/\w+\W*$/,'');
+ assert.notEqual((await run(tools2,'check_recitation')).result,'exact','running ahead must still be word for word');
 });
 test('building checks only the phrases so far; a miss names the exact KJV focus phrase',async()=>{
  let said='';
@@ -99,7 +116,7 @@ test('review passages go straight to the memory test; two misses bring back firs
  assert.equal(st.stage,'test');assert.equal(st.jeremiah_says,null);assert.match(st.then,/review/);
  said=multi.phrases[0];await run(tools,'check_recitation');
  const back=await run(tools,'check_recitation');
- assert.equal(back.next.stage,'fade');assert.equal(back.next.round,3);
+ assert.equal(back.stage,'fade');assert.equal(back.round,3);assert.equal(back.result,'close');
  said=multi.kjvText;await run(tools,'check_recitation');
  assert.equal((await run(tools,'check_recitation')).result,'exact-with-help','help means it is not a clean memory');
  assert.deepEqual(outcomes,['exact-with-help']);
@@ -115,7 +132,7 @@ test('hints: a few words, then the stuck phrase, then all of it; hints spoil "me
 test('one-phrase verse skips building; next_verse moves on and reports done',async()=>{
  const outcomes=[];
  const tools=createLivePracticeTools({items:[john,multi],learnerText:async()=>'',onOutcome:(i,o)=>outcomes.push([i.id,o.result])});
- const h=await run(tools,'get_step');assert.equal(h.next.stage,'fade');
+ const h=await run(tools,'get_step');assert.equal(h.then_say,null);assert.equal(tools.state().stage,'fade');
  const n=await run(tools,'next_verse');assert.equal(n.done,false);assert.equal(n.first_step.stage,'hear');
  const d=await run(tools,'next_verse');assert.equal(d.done,true);assert.equal(d.memorized,0);
  assert.deepEqual(outcomes,[[john.id,'learning'],[multi.id,'learning']]);
