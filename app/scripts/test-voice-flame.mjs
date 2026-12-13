@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {parseGoTo,parseReadingReference,markAutostart,takeAutostart,GO_TO_TARGETS,AUTOSTART_KEY} from '../src/features/live/liveNavigation.js';
 import {GO_TO_TOOL,GO_TO_TARGETS as SERVER_TARGETS,VOICE_INSTRUCTIONS,brainInstructions} from '../server/liveTalkHandler.mjs';
 import {voiceFlameOn,VOICE_FLAME_KEY} from '../src/features/live/liveVoiceStore.js';
+import {CORE,FOCUS_NAMES,voiceInstructions,mindInstructions} from '../server/jeremiahMind.mjs';
+import {PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions} from '../server/liveTalkHandler.mjs';
 
 const mem=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
 const args=(target,reference='',question='')=>JSON.stringify({target,reference,question});
@@ -55,5 +57,15 @@ ok('a standard teaches its claim; its passages and events are evidence, not subj
  assert.match(b,/WHAT A STANDARD TEACHES/);
  assert.match(b,/passages = evidence it uses, not subjects it teaches/);
  assert.doesNotMatch(b,/Creation and evolution aren/);
+});
+ok('one Jeremiah (owner, Dec 13): every area starts from the same core; only the focus differs',()=>{
+ for(const f of FOCUS_NAMES){
+  assert.ok(voiceInstructions(f).startsWith(CORE.voice.join('\n')),'voice core first: '+f);
+  assert.ok(mindInstructions(f).startsWith(CORE.brain.join('\n')),'mind core first: '+f);
+  assert.match(mindInstructions(f),/FOCUS: /);
+ }
+ // A core rule reaches every area at once, Practice included.
+ for(const text of [VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS])for(const rule of [/SCRIPTURE ONLY FROM YOUR BACKEND/,/BACKGROUND VOICES/,/SAFETY:/,/ONE JEREMIAH/])assert.match(text,rule);
+ for(const text of [brainInstructions([]),practiceBrainInstructions()])for(const rule of [/WHAT A STANDARD TEACHES/,/PARTLY COVERED/,/Apostolic Oneness Pentecostal/,/MOVING AROUND/])assert.match(text,rule);
 });
 console.log(`Live voice checks passed (${passed})`);

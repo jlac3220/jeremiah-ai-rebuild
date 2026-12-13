@@ -65,3 +65,14 @@ The Jan 6 narration successor must also use `ash`. Never add a second voice.
 4. **Adults only for now.** Kids get a restricted Guided mode later (same voice,
    prepared lines only, no open AI chat). Not in scope yet — do not expose Live
    mode to child profiles.
+
+## One mind: core + focus (owner, Dec 13, 2026)
+
+"The whole app is one conscience with different options to stay focused on those areas."
+
+Every live surface builds its instructions from `app/server/jeremiahMind.mjs`:
+
+- **Core** (written once, used everywhere): who Jeremiah is, the Apostolic frame, KJV only, doctrine only from the approved standards, never invent Scripture, a standard teaches its claim and not its examples, partly-covered and out-of-scope answers, sources, moving around the app, background voices, boundaries, safety.
+- **Focus** (one short section per area): `ask` (conversation from the standards; Talk with Jeremiah and the flame in the menu) and `practice` (memorizing Scripture). Lessons will be a new focus, never a copy of the core.
+
+A rule about who he is or what he teaches goes in the core. `npm run test:voice-flame` fails if any area stops starting from the same core.
