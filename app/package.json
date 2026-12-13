@@ -60,6 +60,7 @@
     "test:live-conversation": "node prototypes/jeremiah-live/test-conversation.mjs",
     "test:live-talk": "node scripts/test-live-talk.mjs",
     "test:live-practice": "node scripts/test-live-practice.mjs",
+    "test:practice-banners": "node scripts/test-practice-banners.mjs",
     "test:live-latency": "node prototypes/jeremiah-live/test-latency.mjs",
     "bench:live-latency": "node prototypes/jeremiah-live/bench-latency.mjs",
     "test:live-voice": "node prototypes/jeremiah-live/test-voice.mjs && node prototypes/jeremiah-live/test-durable.mjs",

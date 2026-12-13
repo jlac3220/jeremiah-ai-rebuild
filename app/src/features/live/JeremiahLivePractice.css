@@ -4,3 +4,31 @@
 .lp-steps li.lp-done{opacity:.85;border-color:#c9801f}
 .lp-steps li.lp-on{opacity:1;background:rgba(214,130,30,.18);border-color:#d6821e}
 .lp-screen{font-family:Georgia,'Times New Roman',serif;font-size:1.15rem;line-height:1.7;margin:0;white-space:pre-wrap;word-spacing:.08em}
+
+/* Practice home: six section banners (owner, Dec 13 2026). */
+.lp-head-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lp-head-row h1{margin:0}
+.lp-streak{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);font-size:.9rem;font-weight:600;white-space:nowrap}
+.lp-banners{display:flex;flex-direction:column;gap:12px}
+.lp-banner{width:100%;min-height:92px;border:0;border-radius:20px;padding:16px;display:flex;align-items:center;gap:14px;text-align:left;background:#fff;color:#141B34;box-shadow:0 2px 10px rgba(22,48,138,.08);font:inherit;cursor:pointer}
+.lp-banner:disabled{cursor:default;opacity:.7;color:#141B34}
+.lp-banner-primary:disabled{color:#fff;background:#6A73D6}
+.lp-banner-primary{background:#3B47C9;color:#fff}
+.lp-banner-icon{width:48px;height:48px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#E7EAFB;color:#26309A}
+.lp-banner-primary .lp-banner-icon{background:rgba(255,255,255,.16);color:#fff}
+.lp-banner-text{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.lp-banner-title{font-family:'Source Serif 4',Georgia,serif;font-size:1.2rem;font-weight:700}
+.lp-banner-sub{font-size:.85rem;color:#4A5272}
+.lp-banner-primary .lp-banner-sub{color:#DDE2FF}
+.lp-banner-count{min-width:28px;height:28px;padding:0 8px;box-sizing:border-box;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:700;background:#FFB54C;color:#3A1F00}
+.lp-banner-chev{flex:none;opacity:.7}
+.lp-back{align-self:flex-start;border:0;background:none;color:#3B47C9;font:inherit;font-weight:600;padding:8px 0;min-height:44px;cursor:pointer}
+.lp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.lp-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:12px 0;border-top:1px solid #E3E7F2}
+.lp-list-title{font-weight:700;flex:1 1 auto}
+.lp-list-sub{flex:1 1 100%;font-size:.85rem;color:#4A5272;order:3}
+.lp-soon{font-size:.75rem;font-weight:600;padding:3px 9px;border-radius:999px;background:#F0F2F8;color:#4A5272}
+.lp-chip{font-size:.78rem;font-weight:600;padding:4px 10px;border-radius:999px}
+.lp-chip-due{background:#FFE7C4;color:#8A4700}
+.lp-chip-learning{background:#E7EAFB;color:#26309A}
+.lp-chip-memorized{background:#E3F4EA;color:#1F6B3D}
