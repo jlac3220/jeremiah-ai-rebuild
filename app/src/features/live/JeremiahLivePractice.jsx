@@ -132,7 +132,7 @@ export default function JeremiahLivePractice(){
  async function started(go){
   let first={};try{first=JSON.parse(await round.current.run('get_step'));}catch{/* he can still call get_step */}
   return {opened:go.target,...first,opening_line:go.say,
-   then:`First say only: "${go.say}" Then say jeremiah_says exactly and do this: ${first.then||'call get_step.'}`};
+   then:first.jeremiah_says?`Say "${go.say}" then jeremiah_says exactly, then stop and wait. Add nothing.`:'Say the opening_line, then call get_step.'};
  }
  async function goTo(go){
   const s=summarize(progressRef.current);

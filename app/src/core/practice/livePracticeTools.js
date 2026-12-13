@@ -113,29 +113,33 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
  }
  const ref=()=>({reference:item().reference,say_reference_as:item().spokenReference});
 
- // Exactly what Jeremiah says (Scripture words verbatim) and what to ask.
+ // Exactly what Jeremiah says, as one complete line (Scripture words
+ // verbatim). Owner's Dec 13 trial: given only directions ("say the
+ // reference, then 'From memory'"), the voice added verse words of its own
+ // ("Peter replied"). So every step is a full line to read out, nothing to
+ // compose, and he says nothing else.
  function step(){
   const base={passage:index+1,of:items.length,stage:s.stage,...ref()};
-  if(s.stage==='hear')return {...base,
-   jeremiah_says:`${item().spokenReference||item().reference}. ${item().kjvText}`,
-   then:phrases().length>1?'Then say only: "Now one phrase at a time." Then say then_say exactly, then "Your turn." Nothing more.':'Then say only: "Now look at your screen and say it, filling in the blanks." Nothing more.',
-   then_say:phrases().length>1?phrases()[0]:null,
-  };
+  const say=item().spokenReference||item().reference;
+  const done='Say jeremiah_says exactly, then stop and wait. Add nothing.';
+  if(s.stage==='hear'){
+   const p=phrases();
+   return {...base,
+    jeremiah_says:p.length>1?`${say}. ${item().kjvText} Now one phrase at a time. ${p[0]} Your turn.`:`${say}. ${item().kjvText} Now look at your screen and say it, filling in the blanks.`,
+    then:done};
+  }
   if(s.stage==='build'){
    const p=phrases();
    return {...base,phrase:s.chunk+1,of_phrases:p.length,
-    jeremiah_says:p[s.chunk],
-    then:s.chunk===0?'Say it, then only "Your turn."':'Say it as "Next: …", then only "Your turn." Nothing more: no praise sentence, no explanation, never the earlier phrases.',
-   };
+    jeremiah_says:s.chunk===0?`${p[0]} Your turn.`:`Next: ${p[s.chunk]} Your turn.`,
+    then:done};
   }
   if(s.stage==='fade')return {...base,round:s.fade,of_rounds:FADE_LEVELS,
-   jeremiah_says:null,
-   then:s.fade===1?'Say only: "Look at your screen. Say it all."':s.fade===2?'Say only: "Fewer words now. Say it all."':'Say only: "Just first letters. Say it all."',
-  };
+   jeremiah_says:s.fade===1?'Look at your screen. Say it all.':s.fade===2?'Fewer words now. Say it all.':'Just first letters. Say it all.',
+   then:done};
   return {...base,
-   jeremiah_says:null,
-   then:s.review?'Say only the reference, then "From memory." Do not read any of it.':'Say only: "Screen is clear." Then the reference, then "From memory." Do not read any of it.',
-  };
+   jeremiah_says:s.review?`${say}. From memory.`:`Screen is clear. ${say}. From memory.`,
+   then:done};
  }
 
  function advance(){

@@ -68,19 +68,19 @@ test('the ladder: hear once, build phrase by phrase, fade three rounds, then fro
  let said='';const states=[],outcomes=[];
  const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said,onState:x=>states.push(x),onOutcome:(i,o)=>outcomes.push(o.result)});
  const hear=await run(tools,'get_step');
- assert.equal(hear.stage,'hear');assert.ok(hear.jeremiah_says.endsWith(multi.kjvText),'hears the exact KJV once');
- assert.equal(hear.then_say,multi.phrases[0],'build gives only the first phrase');assert.equal(states.at(-1).stage,'build');
+ assert.equal(hear.stage,'hear');assert.ok(hear.jeremiah_says.includes(multi.kjvText),'hears the exact KJV once');
+ assert.ok(hear.jeremiah_says.endsWith(multi.phrases[0]+' Your turn.'),'then only the first phrase');assert.equal(states.at(-1).stage,'build');
  for(let k=0;k<multi.phrases.length;k++){
   said=multi.phrases.slice(0,k+1).join(' ');
   const r=await run(tools,'check_recitation');
   assert.equal(r.result,'exact');
-  if(k<multi.phrases.length-1){assert.equal(r.stage,'build');assert.equal(r.jeremiah_says,multi.phrases[k+1],'only the new phrase is given, at the top of the result');}
+  if(k<multi.phrases.length-1){assert.equal(r.stage,'build');assert.equal(r.jeremiah_says,'Next: '+multi.phrases[k+1]+' Your turn.','only the new phrase, as a complete line');}
   else assert.equal(r.stage,'fade');
  }
  for(let level=1;level<=3;level++){
   const st=states.at(-1);assert.equal(st.stage,'fade');assert.equal(st.fade,level);assert.equal(st.screen,fadeText(multi.kjvText,level));
   said=multi.kjvText;const r=await run(tools,'check_recitation');
-  assert.equal(r.result,'exact');assert.equal(r.jeremiah_says,null,'fade and test never read the passage');
+  assert.equal(r.result,'exact');assert.ok(!r.jeremiah_says.includes(multi.phrases[0]),'fade and test never read the passage');
  }
  assert.equal(states.at(-1).stage,'test');assert.equal(states.at(-1).screen,null);
  said='Okay, '+multi.kjvText+' I\'m done.';
@@ -99,7 +99,7 @@ test('running ahead while building: saying more phrases than asked, all right, m
  await run(tools2,'get_step');said=long.phrases[0];await run(tools2,'check_recitation');
  said=long.phrases.slice(0,3).join(' ');
  const r2=await run(tools2,'check_recitation');
- if(long.phrases.length>3){assert.equal(r2.result,'exact');assert.equal(r2.stage,'build');assert.equal(r2.jeremiah_says,long.phrases[3]);}
+ if(long.phrases.length>3){assert.equal(r2.result,'exact');assert.equal(r2.stage,'build');assert.equal(r2.jeremiah_says,'Next: '+long.phrases[3]+' Your turn.');}
  said=long.kjvText.replace(/\w+\W*$/,'');
  assert.notEqual((await run(tools2,'check_recitation')).result,'exact','running ahead must still be word for word');
 });
@@ -117,7 +117,7 @@ test('review passages go straight to the memory test; two misses bring back firs
  let said='';const outcomes=[];
  const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said,isReview:()=>true,onOutcome:(i,o)=>outcomes.push(o.result)});
  const st=await run(tools,'get_step');
- assert.equal(st.stage,'test');assert.equal(st.jeremiah_says,null);assert.match(st.then,/From memory/);assert.ok(!/Screen is clear/.test(st.then),'a review has no fade to clear');
+ assert.equal(st.stage,'test');assert.equal(st.jeremiah_says,multi.spokenReference+'. From memory.','a review: the reference, nothing of the verse');
  said=multi.phrases[0];await run(tools,'check_recitation');
  const back=await run(tools,'check_recitation');
  assert.equal(back.stage,'fade');assert.equal(back.round,3);assert.equal(back.result,'close');
@@ -136,7 +136,7 @@ test('hints: a few words, then the stuck phrase, then all of it; hints spoil "me
 test('one-phrase verse skips building; next_verse moves on and reports done',async()=>{
  const outcomes=[];
  const tools=createLivePracticeTools({items:[john,multi],learnerText:async()=>'',onOutcome:(i,o)=>outcomes.push([i.id,o.result])});
- const h=await run(tools,'get_step');assert.equal(h.then_say,null);assert.equal(tools.state().stage,'fade');
+ const h=await run(tools,'get_step');assert.match(h.jeremiah_says,/look at your screen/);assert.equal(tools.state().stage,'fade');
  const n=await run(tools,'next_verse');assert.equal(n.done,false);assert.equal(n.first_step.stage,'hear');
  const d=await run(tools,'next_verse');assert.equal(d.done,true);assert.equal(d.memorized,0);
  assert.deepEqual(outcomes,[[john.id,'learning'],[multi.id,'learning']]);
@@ -220,7 +220,7 @@ test('building: the new phrase alone counts (Acts 2:2 trial), so does everything
  let said='';const tools=createLivePracticeTools({items:[acts],learnerText:async()=>said});
  await run(tools,'get_step');
  said='And suddenly there came a sound from heaven as of a rushing mighty wind';
- const r1=await run(tools,'check_recitation');assert.equal(r1.result,'exact');assert.equal(r1.jeremiah_says,acts.phrases[1]);assert.match(r1.then,/Your turn/);
+ const r1=await run(tools,'check_recitation');assert.equal(r1.result,'exact');assert.equal(r1.jeremiah_says,'Next: '+acts.phrases[1]+' Your turn.');
  said='And it filled all the house where they were sitting';
  const r2=await run(tools,'check_recitation');assert.equal(r2.result,'exact');assert.equal(r2.stage,'fade');
  const t2=createLivePracticeTools({items:[acts],learnerText:async()=>said});
@@ -290,6 +290,15 @@ test('a verse you name opens it (Dec 13 trial: "Acts 2:38"); the tool schema has
  const props=GO_TO_TOOL.parameters.properties;
  assert.deepEqual(GO_TO_TOOL.parameters.required.sort(),Object.keys(props).sort(),'strict: every property required');
  assert.ok(!JSON.stringify(GO_TO_TOOL).match(/maxLength|minLength|pattern/),'strict schemas reject maxLength (invalid_request_error)');
+});
+
+test('every step is a complete line to read out; from-memory steps contain none of the verse (Dec 13: "Peter replied")',async()=>{
+ const v={id:'a238',reference:'Acts 2:38',spokenReference:'Acts chapter two, verse thirty eight',kjvText:'Then Peter said unto them, Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins, and ye shall receive the gift of the Holy Ghost.',phrases:['Then Peter said unto them,','Repent, and be baptized every one of you','in the name of Jesus Christ for the remission of sins,','and ye shall receive the gift of the Holy Ghost.']};
+ const tools=createLivePracticeTools({items:[v],learnerText:async()=>'',isReview:()=>true});
+ const st=await run(tools,'get_step');
+ assert.equal(st.jeremiah_says,'Acts chapter two, verse thirty eight. From memory.');
+ for(const w of ['Peter','Repent','baptized'])assert.ok(!st.jeremiah_says.includes(w));
+ assert.match(st.then,/Add nothing/);
 });
 
 let passed=0;
