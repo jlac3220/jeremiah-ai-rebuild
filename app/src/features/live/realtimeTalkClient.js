@@ -29,7 +29,9 @@ async function post(action,body,fetchImpl=fetch){
 //   the device's KJV tool output.
 const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':'Today’s Live budget is used up. It resets tomorrow.';
 
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true}={}){
+// speakFirst: Jeremiah opens the call himself (Live practice, owner Dec 13:
+//   "Jeremiah should open … kinda don't know what to do when first opened").
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true,speakFirst=false,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
  const pending=[];let flushTimer=null;
@@ -66,7 +68,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  function onEvent(e){
   let m;try{m=JSON.parse(e.data);}catch{return;}
-  if(m.type==='session.started'){phase('listening');onStatus('Live. Just talk; you can interrupt him anytime.');}
+  if(m.type==='session.started'){phase('listening');onStatus(startedStatus);if(speakFirst)send({type:'response.create'});}
   else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
   else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);
   else if(m.type==='response.event'){const ev=m.event||{};if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){phase('thinking');runTool(ev.item);}}

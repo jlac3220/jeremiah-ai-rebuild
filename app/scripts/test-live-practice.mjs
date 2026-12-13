@@ -35,7 +35,7 @@ test('practice session: memorization-only voice, coaching brain, four no-argumen
  const c=sessionConfig(ENV,{mode:'practice'});
  assert.equal(c.instructions,PRACTICE_VOICE_INSTRUCTIONS);
  assert.match(c.instructions,/memorization only/);assert.match(c.instructions,/Never say a verse, a reference, or even one word of Scripture from your own memory/);
- assert.match(c.instructions,/Do not jump in during a pause/);assert.match(c.instructions,/Ask Jeremiah is the place for questions/);
+ assert.match(c.instructions,/Do not jump in during a pause/);assert.match(c.instructions,/you speak first/);assert.match(c.instructions,/Ask Jeremiah is the place for questions/);
  const r=c.delegation.responses;
  assert.equal(r.instructions,practiceBrainInstructions());assert.ok(!r.instructions.includes('LIBRARY'));
  assert.deepEqual(r.tools.map(t=>t.name),['get_step','check_recitation','give_hint','next_verse']);

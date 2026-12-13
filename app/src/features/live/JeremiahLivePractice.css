@@ -32,3 +32,4 @@
 .lp-chip-due{background:#FFE7C4;color:#8A4700}
 .lp-chip-learning{background:#E7EAFB;color:#26309A}
 .lp-chip-memorized{background:#E3F4EA;color:#1F6B3D}
+.lp-how{margin:0 0 6px;padding-left:1.2rem;display:flex;flex-direction:column;gap:6px;line-height:1.45}

@@ -27,7 +27,7 @@ const MOOD={connecting:'preparing',listening:'listening','user-speaking':'listen
 const storage=()=>{try{return window.localStorage;}catch{return null;}};
 const LESSON_POOL=OG1_PRACTICE_ITEMS.filter(i=>!i.excerpt);
 const STEP_NAMES=[['hear','Hear'],['build','Build'],['fade','Fade'],['test','From memory']];
-const READY='Tap Start, then say “I’m ready.”';
+const READY='Tap Start. Jeremiah will begin.';
 
 const ICONS={
  review:'M3 12a9 9 0 1 0 3-6.7M3 4v5h5',
@@ -112,7 +112,8 @@ export default function JeremiahLivePractice(){
    },
   });
   return createRealtimeTalk({
-   mode:'practice',localTools:tools,checkLines:false,
+   mode:'practice',localTools:tools,checkLines:false,speakFirst:true,
+   startedStatus:'Jeremiah is starting. Listen, then say it back when he asks.',
    onPhase:setPhase,onStatus:setStatus,onLines:setLines,
    onEnded:msg=>{setMuted(false);if(msg==='owner-only'){setNeedOwner(true);setStatus('Only the owner can practice here. Verify it’s you first.');}else if(msg)setStatus(msg);},
   });
@@ -205,6 +206,16 @@ export default function JeremiahLivePractice(){
        :<p className="jl-hint">This browser can’t use passkeys. Use Safari or a current Chrome.</p>}
      </div>}
     </section>
+    {!live&&<section className="jl-card" aria-label="How it works">
+     <p className="jl-eyebrow">How it works</p>
+     <ol className="lp-how">
+      <li><strong>Hear it.</strong> Jeremiah says the verse once.</li>
+      <li><strong>Build it.</strong> He gives a phrase; you say everything so far.</li>
+      <li><strong>Fade it.</strong> Words disappear from your screen; you say it whole.</li>
+      <li><strong>From memory.</strong> Just the reference. Say it word for word.</li>
+     </ol>
+     <p className="jl-hint">Just talk. Stuck? Say “help.” Know it already? Say the whole verse.</p>
+    </section>}
     {lines.some(l=>l.text.trim())&&<section className="jl-card jl-captions" aria-label="Captions">
      <p className="jl-eyebrow">Captions</p>
      <ol>{lines.filter(l=>l.text.trim()).map((l,i)=><li key={i} className={'jl-line jl-'+l.who}>
