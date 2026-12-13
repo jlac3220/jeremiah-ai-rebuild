@@ -33,3 +33,4 @@
 .lp-chip-learning{background:#E7EAFB;color:#26309A}
 .lp-chip-memorized{background:#E3F4EA;color:#1F6B3D}
 .lp-how{margin:0 0 6px;padding-left:1.2rem;display:flex;flex-direction:column;gap:6px;line-height:1.45}
+.lp-captions{list-style:none;margin:0;padding:0;max-height:240px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}

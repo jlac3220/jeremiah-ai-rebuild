@@ -74,15 +74,19 @@ export default function JeremiahLivePractice(){
  const [ladder,setLadder]=useState(null);
  const [progress,setProgress]=useState(()=>loadProgress(storage()));
  const [loading,setLoading]=useState(false);
+ // Captions are off by default (owner, Dec 13: the transcript "pulls the
+ // screen there while I am trying to work"). When on, they scroll inside
+ // their own box and never move the page.
+ const [showCaptions,setShowCaptions]=useState(false);
+ const capRef=useRef(null);
  const talk=useRef(null);
- const endRef=useRef(null);
  const today=useMemo(()=>todaysVerse(),[]);
  const sum=useMemo(()=>summarize(progress),[progress]);
  const streak=practiceStreak(storage()); // recomputed on each render (progress changes re-render)
  const keepId=sum.learning[0]||null;
 
  useEffect(()=>()=>talk.current?.close(),[]);
- useEffect(()=>{endRef.current?.scrollIntoView?.({block:'end',behavior:'smooth'});},[lines]);
+ useEffect(()=>{const box=capRef.current;if(box)box.scrollTop=box.scrollHeight;},[lines,showCaptions]);
 
  function goHome(){talk.current?.close();talk.current=null;setPhase('idle');setProgress(loadProgress(storage()));setScreen('home');}
  function choose(list){
@@ -216,13 +220,12 @@ export default function JeremiahLivePractice(){
      </ol>
      <p className="jl-hint">Just talk. Stuck? Say “help.” Know it already? Say the whole verse.</p>
     </section>}
-    {lines.some(l=>l.text.trim())&&<section className="jl-card jl-captions" aria-label="Captions">
-     <p className="jl-eyebrow">Captions</p>
-     <ol>{lines.filter(l=>l.text.trim()).map((l,i)=><li key={i} className={'jl-line jl-'+l.who}>
+    {lines.some(l=>l.text.trim())&&<section className="jl-card" aria-label="Captions">
+     <button type="button" className="lp-back" aria-expanded={showCaptions} onClick={()=>setShowCaptions(v=>!v)}>{showCaptions?'Hide captions':'Show captions'}</button>
+     {showCaptions&&<ol className="lp-captions" ref={capRef}>{lines.filter(l=>l.text.trim()).map((l,i)=><li key={i} className={'jl-line jl-'+l.who}>
       <span className="jl-who">{l.who==='you'?'You (as heard)':'Jeremiah'}</span>
       <span className="jl-text">{l.text.trim()}</span>
-     </li>)}</ol>
-     <div ref={endRef}/>
+     </li>)}</ol>}
     </section>}
    </div>}
   </main>
