@@ -19,7 +19,7 @@ function call(action,body,{env=ENV,owner=true,fetcher,reserve=async()=>{}}={}){
 
 test('session config: GPT-Live voice, Meridian, Responses brain with the standards library and one read tool',()=>{
  const c=sessionConfig(ENV);
- assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'meridian');
+ assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'ash');
  assert.equal(c.delegation.type,'responses');assert.equal(c.delegation.responses.model,'gpt-6-luna');
  assert.deepEqual(c.delegation.responses.tools,[READ_TOOL]);
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);

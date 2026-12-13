@@ -29,7 +29,7 @@ import {parseReferences,referenceSupported,quotationSpans,normalizeWords,contain
 
 export const TALK_DEFAULTS=Object.freeze({
  model:'gpt-live-1.1',
- voice:'meridian',              // North American, masculine (GPT-Live voice table)
+ voice:'ash',                   // One Jeremiah voice everywhere (owner, Dec 12): same voice as narration and Practice. docs/JEREMIAH_ONE_VOICE.md
  maxMinutes:15,                 // the page hangs up at this point
  sessionReserveMicros:600000,   // $0.60 held against the trial budget per session
  ackDelayMs:800,                // provider max is below 1500 (Dec 12 iPhone error); docs example uses 800

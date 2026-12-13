@@ -56,9 +56,12 @@ usecarly.com GPT-Live voice list, community.openai.com realtime voice enum.
 - `cedar`: OpenAI's recommended Realtime voice. Needs every narration and
   Practice clip re-rendered.
 
-**Owner choice pending:** `ash` or `cedar`. Live then switches from `meridian`
-to it. The sound comes mostly from the GPT-Live model, not the voice name,
-so Live keeps its natural delivery either way.
+**Owner chose `ash` (Dec 12, 2026).** Jeremiah's one voice is `ash` on every
+surface. Live's default voice is switched from `meridian` to `ash`
+(`TALK_DEFAULTS.voice` in `server/liveTalkHandler.mjs`). If the Vercel env var
+`JEREMIAH_LIVE_TALK_VOICE` is set, it overrides the default: it must be `ash`
+or unset. Existing narration and Practice clips are already `ash` and are kept.
+The Jan 6 narration successor must also use `ash`. Never add a second voice.
 
 4. **Adults only for now.** Kids get a restricted Guided mode later (same voice,
    prepared lines only, no open AI chat). Not in scope yet — do not expose Live

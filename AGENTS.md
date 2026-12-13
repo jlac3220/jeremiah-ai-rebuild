@@ -29,7 +29,7 @@
 - Biblical scenes should match the *specific* scripture or event. Distinct figures (Moses, Isaiah, Jesus, Paul) must look distinct. Ordinary-life visuals should feel modern and varied. Scripture-only moments can use clean Bible imagery.
 - Keep coherent visual style; avoid redundant visuals, unnecessary manuscript distractions, and unsupported image/disclaimer text.
 - OG.1 should offer a clear chapter overview after its opener, a persistent but quiet chapter/progress indicator, inline 'read in context' access, progressive reveals, meaningful narration, and a purposeful ending.
-- One Jeremiah everywhere: one voice (target: Live Jeremiah's voice; replaces the earlier Ash preference), one shared character sheet, on every surface. See `docs/JEREMIAH_ONE_VOICE.md` (owner decision, Dec 12, 2026). Keep short optional auto-narration on slide entry and an off control; avoid a distracting voice picker.
+- One Jeremiah everywhere: one voice, `ash` (owner decision; Live switched from meridian), one shared character sheet, on every surface. See `docs/JEREMIAH_ONE_VOICE.md` (owner decision, Dec 12, 2026). Keep short optional auto-narration on slide entry and an off control; avoid a distracting voice picker.
 - OG.1's assessment target is 10 standalone, non-leading questions with standard/depth tags; weighted understanding score; Level 1–4 explanation before final summary.
 - Preserve and test the existing end-of-lesson pilot survey, feedback submission path, and reports. Never silently discard survey responses or change the schema without a migration plan.
 
