@@ -212,6 +212,20 @@ test('a miss says exactly what to fix: the KJV words, or that a word was added',
  assert.equal(r2.added_words,true);
 });
 
+test('building: the new phrase alone counts (Acts 2:2 trial), so does everything so far; a slip in "so far" gets feedback on that',async()=>{
+ const acts={id:'acts2-2',reference:'Acts 2:2',spokenReference:'Acts chapter two, verse two',kjvText:'And suddenly there came a sound from heaven as of a rushing mighty wind, and it filled all the house where they were sitting.',phrases:['And suddenly there came a sound from heaven as of a rushing mighty wind,','and it filled all the house where they were sitting.']};
+ let said='';const tools=createLivePracticeTools({items:[acts],learnerText:async()=>said});
+ await run(tools,'get_step');
+ said='And suddenly there came a sound from heaven as of a rushing mighty wind';
+ const r1=await run(tools,'check_recitation');assert.equal(r1.result,'exact');assert.equal(r1.jeremiah_says,acts.phrases[1]);assert.match(r1.then,/Your turn/);
+ said='And it filled all the house where they were sitting';
+ const r2=await run(tools,'check_recitation');assert.equal(r2.result,'exact');assert.equal(r2.stage,'fade');
+ const t2=createLivePracticeTools({items:[acts],learnerText:async()=>said});
+ await run(t2,'get_step');said=acts.phrases[0];await run(t2,'check_recitation');
+ said='And suddenly there came a sound from heaven as of a mighty wind and it filled all the house where they were sitting';
+ const miss=await run(t2,'check_recitation');assert.equal(miss.result,'close');assert.deepEqual(miss.kjv_words,['rushing']);
+});
+
 let passed=0;
 for(const [n,f] of tests){try{await f();passed++;console.log('ok - '+n);}catch(e){console.log('not ok - '+n);console.error(e);process.exitCode=1;}}
 console.log(process.exitCode?`Live practice checks FAILED (${passed}/${tests.length})`:`Live practice checks passed (${passed})`);

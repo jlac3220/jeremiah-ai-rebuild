@@ -6,8 +6,10 @@
 // last rung counts as memorized:
 //
 //   hear   Jeremiah says the passage once.
-//   build  Phrase by phrase: he gives the next phrase only; the learner says
-//          everything so far from the start, from memory.
+//   build  Phrase by phrase: he gives the next phrase; the learner says it
+//          back. Saying everything so far (or further) also counts. (Owner,
+//          Dec 13: saying everything so far each time was too much to hold;
+//          the fade rounds that follow are where it is said whole.)
 //   fade   On screen the passage loses words each round: some blanks, half
 //          blank, first letters only. The learner says it whole each time.
 //   test   Reference only, nothing on screen, nothing read first. Word for
@@ -90,7 +92,7 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
  }
  // The words the learner must say right now.
  function target(){
-  if(s.stage==='build'){const p=phrases().slice(0,s.chunk+1);return {...item(),kjvText:p.join(' '),phrases:p};}
+  if(s.stage==='build'){const p=[phrases()[s.chunk]];return {...item(),kjvText:p[0],phrases:p};}
   return item();
  }
  const ref=()=>({reference:item().reference,say_reference_as:item().spokenReference});
@@ -107,7 +109,7 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
    const p=phrases();
    return {...base,phrase:s.chunk+1,of_phrases:p.length,
     jeremiah_says:p[s.chunk],
-    then:s.chunk===0?'Say it, then only "Your turn."':'Say it as "Next: …", then only "From the start." Nothing more: no praise sentence, no explanation, never the earlier phrases.',
+    then:s.chunk===0?'Say it, then only "Your turn."':'Say it as "Next: …", then only "Your turn." Nothing more: no praise sentence, no explanation, never the earlier phrases.',
    };
   }
   if(s.stage==='fade')return {...base,round:s.fade,of_rounds:FADE_LEVELS,
@@ -149,17 +151,21 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
    const heard=await learnerText();
    let said=cleanRecitation(heard,t.kjvText);
    let r=checkRecall(t,said,{source:'voice'});
-   // Running ahead while building (Dec 13 trial: he said the whole verse at
-   // phrase 2 and was told three times to work on it): if they said MORE
-   // phrases than asked, all exact, count the longest exact run and move on.
+   // Building: the new phrase alone, everything so far, or running ahead
+   // (Dec 13 trial: he said the whole verse at phrase 2), all word for word.
+   // The longest exact run wins and the ladder moves past it.
    if(s.stage==='build'&&r.status!=='exact'&&r.status!=='empty'){
     const p=phrases();
-    for(let k=p.length-1;k>s.chunk;k--){
-     const ahead={...item(),kjvText:p.slice(0,k+1).join(' '),phrases:p.slice(0,k+1)};
-     const sayAhead=cleanRecitation(heard,ahead.kjvText);
-     if(checkRecall(ahead,sayAhead,{source:'voice'}).status==='exact'){
-      s.chunk=k;t=ahead;said=sayAhead;r={status:'exact'};break;
-     }
+    for(let k=p.length-1;k>=s.chunk;k--){
+     const run={...item(),kjvText:p.slice(0,k+1).join(' '),phrases:p.slice(0,k+1)};
+     const sayRun=cleanRecitation(heard,run.kjvText);
+     if(checkRecall(run,sayRun,{source:'voice'}).status==='exact'){s.chunk=k;t=run;said=sayRun;r={status:'exact'};break;}
+    }
+    // Still a miss: if they clearly tried everything so far, give feedback on that.
+    if(r.status!=='exact'&&s.chunk>0){
+     const words=String(heard||'').split(/\s+/).filter(Boolean).length;
+     const alone=String(p[s.chunk]).split(/\s+/).length;
+     if(words>alone*1.5){const sofar={...item(),kjvText:p.slice(0,s.chunk+1).join(' '),phrases:p.slice(0,s.chunk+1)};t=sofar;said=cleanRecitation(heard,sofar.kjvText);r=checkRecall(sofar,said,{source:'voice'});}
     }
    }
    if(r.status==='empty')return {result:'empty',stage:s.stage};

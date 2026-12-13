@@ -9,7 +9,7 @@ Owner, Dec 12, 2026 (Claude chat): the owner wants Live Jeremiah to help with Sc
 After the first run, the owner said: "I want to try to memorize, not just Jeremiah telling, I repeat." So every new passage now climbs four steps, and only the last one counts:
 
 1. **Hear.** Jeremiah says the passage once.
-2. **Build.** He gives one phrase at a time. Each time, the learner says everything so far from the start, from memory. He never reads the earlier phrases back.
+2. **Build.** He gives one phrase at a time and the learner says it back. Saying everything so far, or further, also counts (changed Dec 13: saying everything so far each time was too much to hold).
 3. **Fade.** The passage is on screen, losing words each round: every 4th word blank, then half, then first letters only. The learner says it whole each time. Jeremiah reads nothing.
 4. **From memory.** Only the reference is given, and nothing is on screen. Word for word with no hint means **memorized**, and spaced repetition moves the passage up (1, 3, 7, 14, then 30 days).
 
