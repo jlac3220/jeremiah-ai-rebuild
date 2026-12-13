@@ -1,0 +1,13 @@
+{
+  "appId": "app.jeremiah.mobile",
+  "appName": "Jeremiah",
+  "webDir": "dist",
+  "server": {
+    "url": "https://jeremiah.app",
+    "allowNavigation": ["*.vercel.app", "jeremiah.app", "*.jeremiah.app"]
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
