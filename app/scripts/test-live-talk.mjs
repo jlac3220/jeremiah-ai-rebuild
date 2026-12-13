@@ -28,6 +28,10 @@ test('session config: GPT-Live voice, Meridian, Responses brain with the standar
  assert.match(VOICE_INSTRUCTIONS,/Never say "let me think"/);
  // Dec 12 iPhone run: evolution vs creation got a filler, then silence.
  assert.match(VOICE_INSTRUCTIONS,/NEVER GO SILENT/);
+ // Dec 12 iPhone run: the voice answered a Trinity comparison itself, as an outsider.
+ assert.match(VOICE_INSTRUCTIONS,/Never answer any of these from your own knowledge/);
+ assert.match(VOICE_INSTRUCTIONS,/never as one view among others/);
+ assert.match(c.delegation.responses.instructions,/convinced Apostolic teacher/);
  assert.doesNotMatch(c.delegation.responses.instructions,/NOT_COVERED/);
  assert.match(VOICE_INSTRUCTIONS,/friend/);assert.match(VOICE_INSTRUCTIONS,/coach/);assert.match(VOICE_INSTRUCTIONS,/filler/);
  assert.equal(sessionConfig({...ENV,JEREMIAH_LIVE_TALK_VOICE:'cinder'}).audio.output.voice,'cinder');
@@ -49,6 +53,8 @@ test('after-the-fact check: approved KJV quotes and cited references pass; inven
  assert.equal(checkSpoken('Jesus said "I am the third person of the Godhead forever."').ok,false);
  assert.ok(checkSpoken('Read Obadiah 1:21 tonight.').issues.includes('reference-not-approved'));
  assert.deepEqual(checkSpoken('Hey, good to hear from you. What’s on your mind?'),{ok:true,issues:[]});
+ // Dec 12 iPhone run: modern spelling in the transcript of an exact KJV quote.
+ assert.deepEqual(checkSpoken('As it says, “For in him dwelleth all the fullness of the Godhead bodily”, which is Colossians 2:9.'),{ok:true,issues:[]});
  // Dec 12 iPhone run: a transcript glitch ("we 're") is not a quotation.
  assert.deepEqual(checkSpoken('Yeah, we \'re connecting passages. John 3:5 on its own doesn\'t spell out every step.'),{ok:true,issues:[]});
  assert.equal(checkSpoken('We \'re told "I am the third person of the Godhead forever."').ok,false);
