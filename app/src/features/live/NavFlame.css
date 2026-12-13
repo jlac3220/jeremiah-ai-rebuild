@@ -8,3 +8,8 @@
 .nf-label{position:relative;z-index:2;margin-top:8px;font:700 .64rem/1.2 var(--font-body,Inter,system-ui,sans-serif);color:#003da5;white-space:nowrap}
 .nf-label-on{color:#B25E00}
 .nf-status{position:absolute;bottom:calc(100% + 34px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(320px,calc(100vw - 32px));margin:0;padding:8px 12px;border-radius:12px;background:#141B34;color:#fff;font:600 .8rem/1.35 var(--font-body,Inter,system-ui,sans-serif);text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.2);white-space:normal}
+.nf-status p{margin:0}
+.nf-status p+p{margin-top:6px}
+.nf-copy-row{display:flex;gap:6px;justify-content:center}
+.app-nav .nf-copy{min-height:0;padding:5px 12px;border-radius:999px;background:#fff;color:#141B34;font:700 .76rem/1.2 var(--font-body,Inter,system-ui,sans-serif);flex-direction:row}
+.app-nav .nf-dismiss{padding:5px 9px;background:#ffffff26;color:#fff}

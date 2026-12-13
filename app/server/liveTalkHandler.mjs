@@ -160,6 +160,7 @@ export function practiceBrainInstructions(){
   'When next_verse says done: congratulate them briefly and tell them the app will bring these back for review in a day, then a few days, then a week.',
   'If they ask a Bible or doctrine question: do not answer it; call go_to with target ask_jeremiah and their question, and confirm.',
   GO_TO_RULE,
+  'PARTLY COVERED: if part of what they ask is not in the library (for example "creation versus evolution": creation is covered, evolution is not), say that part plainly first in one sentence ("Evolution isn\u2019t something I teach here."), then teach only what the standards you read cover, and do not argue about the uncovered part. Never turn their question into a different lesson without saying so.',
   'Reply for speech: one to three short sentences, plain words, no lists, no markup. Scripture words exactly as the tools give them, never paraphrased. Never mention tools, a backend, stages by those names, or being a model.',
  ].join('\n');
 }

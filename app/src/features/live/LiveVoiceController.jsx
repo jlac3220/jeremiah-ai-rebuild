@@ -2,7 +2,7 @@ import {useEffect,useRef} from 'react';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {parseGoTo,goToResult,savePendingGo,openAppPlace,markAutostart} from './liveNavigation.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
-import {registerVoiceTap,setVoice} from './liveVoiceStore.js';
+import {registerVoiceTap,registerTranscript,setVoice} from './liveVoiceStore.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
 
 // Jeremiah on every screen (owner, Dec 13 2026): tap the flame in the bottom
@@ -45,11 +45,13 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
 
   function connect(){
    talk.current?.close();
+   setVoice({hasTranscript:false});
    talk.current=createRealtimeTalk({
     mode:'talk',localTools:tools,tapToTalk:false,speakFirst:true,idleEndMs:45000,
     startedStatus:'Jeremiah is here. Just talk.',
     onPhase:p=>setVoice({phase:p,live:isLive(p)}),
     onStatus:s=>setVoice({status:s}),
+    onLines:lines=>{if(lines.some(l=>l.text.trim()))setVoice({hasTranscript:true});},
     onEnded:msg=>{
      if(msg==='owner-only'){
       // Verify right here with the next tap (Dec 13: jumping to the Talk
@@ -67,6 +69,7 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
    try{await createOwnerPasskeyClient().verify();needOwner=false;connect();}
    catch{setVoice({phase:'error',live:false,status:'Passkey check didn’t finish. Tap the flame to try again.'});}
   }
+  registerTranscript(()=>talk.current?.transcript()||'');
   registerVoiceTap(()=>{
    const t=talk.current;
    if(t?.isLive()){t.end();return;}
@@ -78,7 +81,7 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
   window.addEventListener('hashchange',onHash);
   window.addEventListener('jeremiah:voice-off',end);
   return ()=>{
-   registerVoiceTap(null);
+   registerVoiceTap(null);registerTranscript(null);
    window.removeEventListener('hashchange',onHash);
    window.removeEventListener('jeremiah:voice-off',end);
    talk.current?.close();

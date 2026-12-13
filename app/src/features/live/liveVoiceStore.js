@@ -14,8 +14,9 @@ export function voiceFlameOn(storage=local(),build=LIVE_MOCK_PREVIEW_BUILD){
  try{return storage?.getItem(VOICE_FLAME_KEY)!=='off';}catch{return true;}
 }
 
-let state={ready:false,enabled:false,phase:'idle',live:false,status:''};
+let state={ready:false,enabled:false,phase:'idle',live:false,status:'',hasTranscript:false};
 let tapHandler=null;
+let transcriptSource=()=>'';
 const subscribers=new Set();
 
 export const getVoice=()=>state;
@@ -25,6 +26,19 @@ export function subscribeVoice(f){subscribers.add(f);return ()=>{subscribers.del
 // The controller registers how a tap works; until it does, no flame shows.
 export function registerVoiceTap(fn){tapHandler=fn||null;setVoice({ready:Boolean(fn),enabled:Boolean(fn)&&voiceFlameOn()});}
 export function tapVoice(){tapHandler?.();}
+
+// The words of the last conversation, for "Copy transcript" by the flame.
+export function registerTranscript(fn){transcriptSource=fn||(()=>'');}
+export const voiceTranscript=()=>transcriptSource()||'';
+export async function copyVoiceTranscript(){
+ const t=voiceTranscript();
+ if(!t)return false;
+ try{await navigator.clipboard.writeText(t);return true;}
+ catch{
+  const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';
+  document.body.append(a);a.select();let done=false;try{done=document.execCommand('copy');}catch{/* unsupported */}a.remove();return done;
+ }
+}
 
 export function setVoiceFlame(on,storage=local()){
  try{if(on)storage?.removeItem(VOICE_FLAME_KEY);else storage?.setItem(VOICE_FLAME_KEY,'off');}catch{/* optional */}
