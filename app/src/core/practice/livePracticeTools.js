@@ -62,6 +62,22 @@ export function cleanRecitation(said,kjvText){
  return t.trim();
 }
 
+// Background voices (owner's Dec 13 trial: a TV in the room was heard as him,
+// but only in his pauses, never over his voice). Something that shares almost
+// no words with the passage is not a try at it: it is ignored, not graded.
+const LEARNER_WORDS=new Set(['help','stuck','wrong','again','repeat','next','skip','ready','done','jeremiah','hint','what','how','why','slower','pause','stop','start']);
+const wordList=t=>String(t||'').toLowerCase().replace(/[’']/g,'').match(/[a-z]+/g)||[];
+export function looksLikeThePassage(heard,kjvText){
+ const said=wordList(heard);
+ if(!said.length)return true;           // empty is handled as "empty"
+ if(said.length<=3)return true;         // short replies ("help", "done") pass through
+ // Talking to Jeremiah ("what am I doing wrong", "say it again") is never noise.
+ if(said.some(w=>LEARNER_WORDS.has(w)))return true;
+ const passage=new Set(wordList(kjvText));
+ const hits=said.filter(w=>passage.has(w)).length;
+ return hits/said.length>=0.4;
+}
+
 // items: practice items ({id, reference, spokenReference, kjvText, phrases}).
 // learnerText(): Promise<string>, what the learner said in their last turn.
 // isReview(item): true when the passage was learned before and is due again.
@@ -149,6 +165,8 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
    if(s.stage==='hear')return {result:'not-yet',then:'They have not been asked to say anything yet. Call get_step.'};
    let t=target();
    const heard=await learnerText();
+   if(!looksLikeThePassage(heard,item().kjvText))
+    return {result:'not-them',then:'That was not them saying the verse (likely a TV or other people nearby). Say nothing at all; wait for them.'};
    let said=cleanRecitation(heard,t.kjvText);
    let r=checkRecall(t,said,{source:'voice'});
    // Building: the new phrase alone, everything so far, or running ahead

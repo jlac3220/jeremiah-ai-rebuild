@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createLiveBudget,liveBudgetCaps,LIVE_BUDGET,TALK_DEFAULTS,handleLiveTalk,sessionConfig,CHARACTER,VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions,PRACTICE_TOOLS,PRACTICE_TOOL_NAMES} from '../server/liveTalkHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {toKjvSpelling,checkRecall} from '../src/core/practice/speechAmbiguity.js';
-import {createLivePracticeTools,cleanRecitation,fadeText,LIVE_PRACTICE_TOOL_NAMES} from '../src/core/practice/livePracticeTools.js';
+import {createLivePracticeTools,cleanRecitation,fadeText,looksLikeThePassage,LIVE_PRACTICE_TOOL_NAMES} from '../src/core/practice/livePracticeTools.js';
 import {buildPassageItem} from '../src/core/practice/passageSource.js';
 import {OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
 import {isLivePracticeRoute} from '../src/features/live/liveRoute.js';
@@ -224,6 +224,20 @@ test('building: the new phrase alone counts (Acts 2:2 trial), so does everything
  await run(t2,'get_step');said=acts.phrases[0];await run(t2,'check_recitation');
  said='And suddenly there came a sound from heaven as of a mighty wind and it filled all the house where they were sitting';
  const miss=await run(t2,'check_recitation');assert.equal(miss.result,'close');assert.deepEqual(miss.kjv_words,['rushing']);
+});
+
+test('background voices are ignored, not graded (Dec 13 trial: TV heard in his pauses)',async()=>{
+ const acts={id:'acts2-2b',reference:'Acts 2:2',spokenReference:'Acts chapter two, verse two',kjvText:'And suddenly there came a sound from heaven as of a rushing mighty wind, and it filled all the house where they were sitting.',phrases:['And suddenly there came a sound from heaven as of a rushing mighty wind,','and it filled all the house where they were sitting.']};
+ const tv='So Amy and Peter thought it was only appropriate to bring one more to be in the presence of such mug of greatness.';
+ assert.equal(looksLikeThePassage(tv,acts.kjvText),false);
+ assert.equal(looksLikeThePassage('And suddenly there came a sound from heaven',acts.kjvText),true);
+ assert.equal(looksLikeThePassage('And suddenly there came a sound from heaven as of a mighty rushing storm',acts.kjvText),true,'a real try with mistakes is still graded');
+ assert.equal(looksLikeThePassage('help me',acts.kjvText),true);
+ assert.equal(looksLikeThePassage('What am I doing wrong here',acts.kjvText),true,'questions to Jeremiah are never noise');
+ let said=tv;const tools=createLivePracticeTools({items:[acts],learnerText:async()=>said,isReview:()=>true});
+ const r=await run(tools,'check_recitation');
+ assert.equal(r.result,'not-them');assert.equal(tools.state().misses,0,'not counted as a miss');
+ said=acts.kjvText;assert.equal((await run(tools,'check_recitation')).result,'memorized');
 });
 
 let passed=0;
