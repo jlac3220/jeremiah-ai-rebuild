@@ -56,7 +56,11 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   if(who==='you'){lastHeardAt=Date.now();if(talking){turnText+=delta;if(!completeAt&&isComplete?.(turnText))completeAt=Date.now();}}
   if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null};lines.push(current);}
   current.text+=delta;emit();
-  if(who==='jeremiah'){if(talking)return;phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted&&!talking)phase('listening');},1800);}
+  // He started answering while the mic was still open (the server heard the
+  // end of their turn first): in Ask that means they are done, so close the
+  // mic now. In practice, recitations wait for the done signal anyway.
+  if(who==='jeremiah'&&talking&&!isComplete)talkEnd();
+  if(who==='jeremiah'){phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted&&!talking)phase('listening');},1800);}
   else phase(talking||!tapToTalk?'user-speaking':'listening');
  }
  async function finishJeremiah(){
@@ -136,7 +140,8 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   if(ended||talking)return;
   clearTimeout(talkTail);talking=true;muted=false;
   talkStartedAt=Date.now();turnText='';completeAt=0;
-  if(audio)audio.muted=true;
+  // His voice is NOT silenced while they talk: that cut off the first words
+  // of every answer (Dec 13 trial: "the first words getting cut off").
   setMic(true);phase('talking');
   clearInterval(talkWatch);
   talkWatch=setInterval(()=>{
@@ -151,7 +156,6 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  function talkEnd(){
   if(ended||!talking)return;
   talking=false;clearInterval(talkWatch);
-  if(audio)audio.muted=false;
   phase('thinking');
   clearTimeout(talkTail);talkTail=setTimeout(()=>{if(!talking&&tapToTalk)setMic(false);},450);
  }
