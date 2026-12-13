@@ -265,6 +265,21 @@ test('floating flame: states from the call; always listening is an advanced swit
  assert.equal(alwaysListeningOn(st),false);setAlwaysListening(st,true);assert.equal(alwaysListeningOn(st),true);setAlwaysListening(st,false);assert.equal(alwaysListeningOn(st),false);
 });
 
+test('tap to start, stops on its own: the mic can close the moment the last words of this step are said',async()=>{
+ const v={id:'mt1',reference:'Matthew 1:1',spokenReference:'Matthew chapter one, verse one',kjvText:'The book of the generation of Jesus Christ, the son of David, the son of Abraham.',phrases:['The book of the generation of Jesus Christ,','the son of David,','the son of Abraham.']};
+ let said='';const tools=createLivePracticeTools({items:[v],learnerText:async()=>said});
+ assert.equal(tools.isComplete('The book of the generation of Jesus Christ'),false,'not while he is still reading it to them');
+ await run(tools,'get_step');                       // hear -> build, phrase 1
+ assert.equal(tools.isComplete('The book of the'),false);
+ assert.equal(tools.isComplete('The book of the generation of Jesus Christ'),true);
+ said=v.phrases[0];await run(tools,'check_recitation'); // phrase 2
+ assert.equal(tools.isComplete('the son of David'),true);
+ assert.equal(tools.isComplete('the son of'),false,'a pause mid-phrase does not close it');
+ const jw={id:'jw',reference:'John 11:35',spokenReference:'John eleven thirty five',kjvText:'Jesus wept.',phrases:['Jesus wept.']};
+ const t2=createLivePracticeTools({items:[jw],learnerText:async()=>'',isReview:()=>true});
+ assert.equal(t2.isComplete('Jesus wept'),true);assert.equal(t2.isComplete('Jesus'),false);
+});
+
 let passed=0;
 for(const [n,f] of tests){try{await f();passed++;console.log('ok - '+n);}catch(e){console.log('not ok - '+n);console.error(e);process.exitCode=1;}}
 console.log(process.exitCode?`Live practice checks FAILED (${passed}/${tests.length})`:`Live practice checks passed (${passed})`);

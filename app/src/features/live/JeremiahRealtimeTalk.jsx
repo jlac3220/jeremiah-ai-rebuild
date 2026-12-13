@@ -53,7 +53,8 @@ export default function JeremiahRealtimeTalk(){
   talk.current?.close();
   talk.current=createRealtimeTalk({
    mode:'talk',localTools:tools.current,tapToTalk:!always,
-   startedStatus:always?'Live. Just talk; you can interrupt him anytime.':'Connected. Tap the flame, ask, then tap it again.',
+   silenceMs:1800,
+   startedStatus:always?'Live. Just talk; you can interrupt him anytime.':'Connected. Ask away. Tap the flame whenever you want to talk again.',
    onPhase:setPhase,onStatus:setStatus,onLines:setLines,
    onEnded:msg=>{setMuted(false);if(msg==='owner-only'){setNeedOwner(true);setStatus('Only the owner can talk here. Verify it’s you first.');}else if(msg)setStatus(msg);},
   });

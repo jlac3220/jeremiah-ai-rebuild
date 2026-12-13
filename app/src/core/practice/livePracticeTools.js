@@ -244,5 +244,13 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
   try{return JSON.stringify(await tools[name]());}
   catch{return JSON.stringify({error:'unavailable'});}
  }
- return Object.freeze({run,names:LIVE_PRACTICE_TOOL_NAMES,current:item,state:()=>({...s,index}),results:()=>new Map(finished)});
+ // Has the learner just said the last words of what this step asks for?
+ // (Lets the microphone close the moment they finish, owner Dec 13.)
+ function isComplete(said){
+  if(!s||s.stage==='hear')return false;
+  const want=wordList(target().kjvText),got=wordList(said);
+  if(want.length<2||got.length<2)return got.length>=1&&want.length===1&&got.at(-1)===want[0];
+  return got.at(-1)===want.at(-1)&&got.at(-2)===want.at(-2);
+ }
+ return Object.freeze({run,isComplete,names:LIVE_PRACTICE_TOOL_NAMES,current:item,state:()=>({...s,index}),results:()=>new Map(finished)});
 }

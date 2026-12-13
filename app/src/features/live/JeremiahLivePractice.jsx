@@ -168,6 +168,8 @@ export default function JeremiahLivePractice(){
   talk.current?.close();
   talk.current=createRealtimeTalk({
    mode:'practice',localTools:tools.current,checkLines:false,speakFirst:true,tapToTalk:!always,
+   // Pauses to remember mid-verse get longer grace; the last words close it at once.
+   silenceMs:3000,isComplete:said=>Boolean(round.current?.isComplete(said)),
    startedStatus:always?'Listening. Just talk.':'Listen to Jeremiah. Tap the flame when it’s your turn.',
    onPhase:setPhase,onStatus:setStatus,onLines:setLines,
    onEnded:msg=>{setMuted(false);if(msg==='owner-only'){setNeedOwner(true);setStatus('Only the owner can practice here. Verify it’s you first.');}else if(msg)setStatus(msg);},
@@ -262,7 +264,7 @@ export default function JeremiahLivePractice(){
      <p className="jl-eyebrow">How it works</p>
      <ol className="lp-how">
       <li><strong>Tap the flame</strong> (bottom right). Jeremiah begins.</li>
-      <li><strong>Your turn?</strong> Tap the flame, talk, then tap it again when you’re done.</li>
+      <li><strong>Your turn?</strong> Tap the flame and talk. It stops listening when you finish.</li>
       <li><strong>Hear, build, fade, then from memory.</strong> He checks every word.</li>
      </ol>
      <p className="jl-hint">Stuck? Say “help.” Want something else? Say “start my review” or ask a question, and he’ll take you there.</p>
