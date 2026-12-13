@@ -14,7 +14,8 @@ export const NAV_ITEMS = [
 // Practice is a tab only in builds where the Practice route exists (preview
 // builds, practiceRoute.js); production and the pilot never show it.
 export const PRACTICE_NAV_ID = 'practice';
-const PRACTICE_ITEM = { id: PRACTICE_NAV_ID, label: 'Practice', path: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3' };
+// Heart (owner, Dec 13 2026, "for now"): "Thy word have I hid in mine heart" (Ps 119:11).
+const PRACTICE_ITEM = { id: PRACTICE_NAV_ID, label: 'Practice', path: 'M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.56Z' };
 export function navItems(withPractice = practiceEnabled()) {
   if (!withPractice) return NAV_ITEMS;
   const [home, classroom, , , bible, ask] = NAV_ITEMS;
