@@ -31,6 +31,7 @@
  #start{background:linear-gradient(135deg,var(--amber),var(--flame));color:#1a0f00}
  #mute{background:#24356b;color:var(--ink)}
  #end{background:#3a1d2a;color:#ffd7d7}
+ #copy{width:100%;margin-top:10px;background:transparent;color:var(--amber);border:1.5px solid var(--amber);padding:13px}
  button:disabled{opacity:.45}
  .hidden{display:none}
  .note{color:var(--muted);font-size:13px;text-align:center;margin-top:10px}
@@ -50,6 +51,7 @@
   <button id="mute" class="hidden">Mute</button>
   <button id="end" class="hidden">End</button>
  </div>
+ <button id="copy">Copy transcript</button>
  <p class="note">Jeremiah is an AI teaching tool. He teaches only from the approved standards; anything he quotes is checked as he says it.</p>
 </main>
 <script>
@@ -179,6 +181,24 @@
  $('start').onclick=()=>start().catch(()=>cleanup('Could not start. Tap Start to try again.'));
  $('mute').onclick=toggleMute;
  $('end').onclick=end;
+ // Plain-text transcript: "You:" / "Jeremiah:" lines, with any check flags.
+ function transcript(){
+  return [...$('log').querySelectorAll('.msg')].map(m=>{
+   const who=m.classList.contains('you')?'YOU':'JEREMIAH';
+   const text=m.children[1]?.textContent.trim()||'';
+   const flag=m.querySelector('.flag')?.textContent.trim();
+   return who+'\n'+text+(flag?'\n'+flag:'');
+  }).filter(Boolean).join('\n\n');
+ }
+ async function copyTranscript(){
+  const t=transcript();
+  if(!t){status('Nothing to copy yet.');return;}
+  const btn=$('copy');
+  try{await navigator.clipboard.writeText(t);}
+  catch{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.append(a);a.select();a.setSelectionRange(0,t.length);try{document.execCommand('copy');}catch{}a.remove();}
+  btn.textContent='Copied ✓';setTimeout(()=>{btn.textContent='Copy transcript';},1800);
+ }
+ $('copy').onclick=copyTranscript;
  window.addEventListener('pagehide',()=>{if(!ended)send({type:'session.close'});});
 })();
 </script>
