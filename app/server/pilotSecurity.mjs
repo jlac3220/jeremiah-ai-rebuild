@@ -58,7 +58,20 @@ async function reserveLimits(service,req,s,paid=false,cost=0){
  const rejected=await redisEval(LIMIT_SCRIPT,keys,args);if(rejected)throw Object.assign(new Error('Usage limit reached. Please try again later.'),{status:429});
 }
 export function providerReservation(body){
+ // Narration successor transcription check (narrationSuccessor.mjs): a
+ // multipart upload of one authored clip. Needs a verified per-clip bound.
+ if(typeof FormData!=='undefined'&&body instanceof FormData){
+  let prices;try{prices=JSON.parse(process.env.PILOT_MODEL_PRICING_JSON||'{}')[body.get('model')];}catch{}
+  if(!(Number.isFinite(prices?.maxAuthoredClipUsd)&&prices.maxAuthoredClipUsd>0&&prices.maxAuthoredClipUsd<=1))throw Object.assign(new Error('Verified transcription pricing is required.'),{code:'pricing_not_configured',status:503});
+  return Math.ceil(prices.maxAuthoredClipUsd*1e6);
+ }
  let request,prices;try{request=JSON.parse(body);prices=JSON.parse(process.env.PILOT_MODEL_PRICING_JSON||'{}')[request.model];}catch{}
+ // Narration successor generation: Chat Completions with audio output. The
+ // whole max_completion_tokens ceiling is reserved at the audio-output rate.
+ if(Array.isArray(request?.modalities)&&request.modalities.includes('audio')){
+  if(!(Number.isFinite(prices?.inputUsdPerMillion)&&Number.isFinite(prices?.audioOutputUsdPerMillion)&&prices.inputUsdPerMillion>0&&prices.audioOutputUsdPerMillion>0&&request.max_completion_tokens>0))throw Object.assign(new Error('Verified audio pricing is required.'),{code:'pricing_not_configured',status:503});
+  return Math.ceil((Buffer.byteLength(body,'utf8')+2048)*prices.inputUsdPerMillion+request.max_completion_tokens*prices.audioOutputUsdPerMillion);
+ }
  // Explicitly verified prices only: never silently guess the cost of a model
  // alias. Reserve a conservative upper bound; failed calls are not refunded.
  if(request?.response_format==='mp3'){

@@ -2,6 +2,7 @@ import {og1Only} from './pilotCapabilities.mjs';
 import {withPilotService,pilotEnforced} from './pilotSecurity.mjs';
 import {openAIRequest} from './openaiService.mjs';
 import {isModelRetired} from './modelRetirement.mjs';
+import {SUCCESSOR,successorShouldGenerate,generateVerifiedNarration} from './narrationSuccessor.mjs';
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -67,8 +68,9 @@ const AUDITION_TEXT = "Hear, O Israel: The LORD our God is one LORD.";
 const AUDITION_VOICES = new Set(["onyx", "cedar", "echo", "ash", "marin"]);
 
 // After the narrator model retires (Jan 6, 2027) the server never calls it.
-// Clips already saved (memory, disk or private Blob) keep playing; a missing
-// clip returns 503 and the lesson shows the line as a caption instead.
+// Clips already saved (memory, disk or private Blob) keep playing. A missing
+// clip comes from the verified `ash` successor when it is switched on
+// (narrationSuccessor.mjs); otherwise 503 and the lesson shows captions.
 export function narrationGenerationBlocker(now = Date.now()) {
   return isModelRetired(NARRATOR.model, now) ? "narrator_model_retired" : null;
 }
@@ -90,107 +92,128 @@ function replyJson(res, status, error) {
 
 const isMp3=bytes=>bytes.length>1000&&((bytes[0]===73&&bytes[1]===68&&bytes[2]===51)||(bytes[0]===255&&(bytes[1]&224)===224));
 
-async function getAudio(text, voice = NARRATOR.voice) {
-  const key = createHash("sha256").update(
-    JSON.stringify([NARRATOR.version, NARRATOR.model, voice, NARRATOR.speed, NARRATOR.instructions, text])
-  ).digest("hex");
-  if (memory.has(key)) return { bytes: memory.get(key), key };
+const hashKey=parts=>createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+// The Ash clips made by the current narrator keep this key forever.
+export const narrationKey=(text,voice=NARRATOR.voice)=>hashKey([NARRATOR.version, NARRATOR.model, voice, NARRATOR.speed, NARRATOR.instructions, text]);
+// Successor clips (same voice, `ash`) live under their own key, so an old
+// clip is never overwritten and the two can never be confused.
+export const successorKey=text=>hashKey([SUCCESSOR.version, SUCCESSOR.model, SUCCESSOR.voice, NARRATOR.instructions, text]);
 
-  if (!pending.has(key)) {
-    const task = (async () => {
-      const filename = path.join(cacheDir, key + ".mp3");
-      try {
-        const saved = await readFile(filename);
-        if(isMp3(saved)){memory.set(key,saved);return saved;}
-      } catch (error) {
-        if (error.code !== "ENOENT") throw error;
-      }
+const useBlob=()=>process.env.VERCEL==='1'&&(process.env.BLOB_READ_WRITE_TOKEN||process.env.VERCEL_OIDC_TOKEN);
+const remember=(key,bytes)=>{memory.set(key,bytes);if(memory.size>maxMemoryEntries)memory.delete(memory.keys().next().value);return bytes;};
 
-      // Across Vercel Function instances, keep narration stable in private Blob
-      // rather than regenerating every authored MP3 after each cold start.
-      let privateBlob=null;
-      const audioPath='jeremiah-audio/'+key+'.mp3';
-      if(process.env.VERCEL==='1' && (process.env.BLOB_READ_WRITE_TOKEN||process.env.VERCEL_OIDC_TOKEN)){
-        try {
-          privateBlob=await import('@vercel/blob');
-          const saved=await privateBlob.get(audioPath,{access:'private',abortSignal:AbortSignal.timeout(4000)});
-          if(saved?.stream) {
-            const bytes=Buffer.from(await new Response(saved.stream).arrayBuffer());
-            if(isMp3(bytes)) {
-              memory.set(key,bytes);
-              return bytes;
-            }
-          }
-        } catch(error) {
-          console.warn(JSON.stringify({event:'narration_cache_unavailable'}));
-        }
-      }
-
-      const blocked = narrationGenerationBlocker();
-      if (blocked) {
-        const error = new Error("Narration audio is not available for this line.");
-        error.statusCode = 503;
-        error.code = blocked;
-        throw error;
-      }
-
-      const apiKey = process.env.OPENAI_API_KEY;
-      if (!apiKey) {
-        const error = new Error("Server narration is not configured. Set OPENAI_API_KEY.");
-        error.statusCode = 503;
-        throw error;
-      }
-
-      const upstream = await openAIRequest("https://api.openai.com/v1/audio/speech", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + apiKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: NARRATOR.model,
-          voice,
-          input: text,
-          instructions: NARRATOR.instructions,
-          speed: NARRATOR.speed,
-          response_format: "mp3",
-        }),
-        signal: AbortSignal.timeout(45000),
-      },{service:'narration'});
-
-      if (!upstream.ok) {
-        const error = new Error("Voice service unavailable. Check the OpenAI API key and account.");
-        error.statusCode = 502;
-        throw error;
-      }
-      const bytes = Buffer.from(await upstream.arrayBuffer());
-      if (!isMp3(bytes) || bytes.length > 10_000_000 || !upstream.headers.get("content-type")?.includes("audio/mpeg")) {
-        const error = new Error("Voice service returned invalid audio.");
-        error.statusCode = 502;
-        throw error;
-      }
-      try {
-        await mkdir(cacheDir, { recursive: true });
-        await writeFile(filename, bytes);
-      } catch {
-        // Read-only hosts can use the per-process cache instead.
-      }
-      if(privateBlob){
-        try {
-          await privateBlob.put(audioPath,bytes,{
-            access:'private',contentType:'audio/mpeg',addRandomSuffix:false,allowOverwrite:false
-          });
-        } catch {
-          // A parallel instance may have already stored this immutable clip.
-        }
-      }
-      memory.set(key, bytes);
-      if (memory.size > maxMemoryEntries) memory.delete(memory.keys().next().value);
-      return bytes;
-    })().finally(() => pending.delete(key));
-    pending.set(key, task);
+// Memory, then local disk, then private Blob. Returns null on a miss.
+async function readSaved(key){
+  if(memory.has(key))return memory.get(key);
+  try{
+    const saved=await readFile(path.join(cacheDir,key+".mp3"));
+    if(isMp3(saved))return remember(key,saved);
+  }catch(error){
+    if(error.code!=="ENOENT")throw error;
   }
-  return { bytes: await pending.get(key), key };
+  // Across Vercel Function instances, keep narration stable in private Blob
+  // rather than regenerating every authored MP3 after each cold start.
+  if(useBlob()){
+    try{
+      const privateBlob=await import('@vercel/blob');
+      const saved=await privateBlob.get('jeremiah-audio/'+key+'.mp3',{access:'private',abortSignal:AbortSignal.timeout(4000)});
+      if(saved?.stream){
+        const bytes=Buffer.from(await new Response(saved.stream).arrayBuffer());
+        if(isMp3(bytes))return remember(key,bytes);
+      }
+    }catch{
+      console.warn(JSON.stringify({event:'narration_cache_unavailable'}));
+    }
+  }
+  return null;
+}
+
+async function save(key,bytes){
+  try{
+    await mkdir(cacheDir,{recursive:true});
+    await writeFile(path.join(cacheDir,key+".mp3"),bytes);
+  }catch{
+    // Read-only hosts can use the per-process cache instead.
+  }
+  if(useBlob()){
+    try{
+      const privateBlob=await import('@vercel/blob');
+      await privateBlob.put('jeremiah-audio/'+key+'.mp3',bytes,{access:'private',contentType:'audio/mpeg',addRandomSuffix:false,allowOverwrite:false});
+    }catch{
+      // A parallel instance may have already stored this immutable clip.
+    }
+  }
+  return remember(key,bytes);
+}
+
+const unavailable=code=>Object.assign(new Error("Narration audio is not available for this line."),{statusCode:503,code});
+
+async function generateWithRetiringModel(text,voice){
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    const error = new Error("Server narration is not configured. Set OPENAI_API_KEY.");
+    error.statusCode = 503;
+    throw error;
+  }
+  const upstream = await openAIRequest("https://api.openai.com/v1/audio/speech", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + apiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: NARRATOR.model,
+      voice,
+      input: text,
+      instructions: NARRATOR.instructions,
+      speed: NARRATOR.speed,
+      response_format: "mp3",
+    }),
+    signal: AbortSignal.timeout(45000),
+  },{service:'narration'});
+
+  if (!upstream.ok) {
+    const error = new Error("Voice service unavailable. Check the OpenAI API key and account.");
+    error.statusCode = 502;
+    throw error;
+  }
+  const bytes = Buffer.from(await upstream.arrayBuffer());
+  if (!isMp3(bytes) || bytes.length > 10_000_000 || !upstream.headers.get("content-type")?.includes("audio/mpeg")) {
+    const error = new Error("Voice service returned invalid audio.");
+    error.statusCode = 502;
+    throw error;
+  }
+  return bytes;
+}
+
+// Order, every time: a saved clip from the current narrator; while that
+// model is in service, generate with it; after it retires, a saved or
+// verified successor clip in the same voice (only when switched on);
+// otherwise 503 and the lesson shows captions.
+async function produce(text,voice){
+  const key=narrationKey(text,voice);
+  const saved=await readSaved(key);
+  if(saved)return {bytes:saved,key};
+
+  const retired=Boolean(narrationGenerationBlocker());
+  // The successor speaks only the narrator's own voice: auditions of other
+  // voices never reach it.
+  const successor=voice===NARRATOR.voice&&successorShouldGenerate({retired});
+  if(successor){
+    const key2=successorKey(text);
+    const saved2=await readSaved(key2);
+    if(saved2)return {bytes:saved2,key:key2};
+    const bytes=await generateVerifiedNarration(text,{apiKey:process.env.OPENAI_API_KEY,style:NARRATOR.instructions});
+    return {bytes:await save(key2,bytes),key:key2};
+  }
+  if(retired)throw unavailable("narrator_model_retired");
+  return {bytes:await save(key,await generateWithRetiringModel(text,voice)),key};
+}
+
+async function getAudio(text, voice = NARRATOR.voice) {
+  const id=voice+'\n'+text;
+  if(!pending.has(id))pending.set(id,produce(text,voice).finally(()=>pending.delete(id)));
+  return pending.get(id);
 }
 
 async function handleNarrationApiUnchecked(req, res) {

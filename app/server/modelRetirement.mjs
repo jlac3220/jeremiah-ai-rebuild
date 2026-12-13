@@ -12,7 +12,7 @@
 export const MODEL_RETIREMENTS=Object.freeze({
  'gpt-4o-mini-tts':Object.freeze({
   retiresAt:'2027-01-06T00:00:00Z',
-  successor:'gpt-realtime-2.1-mini (generative; needs the verbatim gate, docs/TTS_SUCCESSOR_ASSESSMENT.md)',
+  successor:'gpt-audio-1.5 in ash behind the verbatim gate (server/narrationSuccessor.mjs, docs/NARRATION_SUCCESSOR.md)',
   evidence:'#69 7440010198 (provider deprecations page) and #81 7384854055',
  }),
  // Same shutdown notice (deprecations page, DOC-SNIPPET in
