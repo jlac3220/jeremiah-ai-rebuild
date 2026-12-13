@@ -22,3 +22,8 @@ export function isLiveTalkRoute(hash=typeof window==='undefined'?'':window.locat
 export function isLivePracticeRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
  return enabled===true&&String(hash).replace(/^#\/?/,'')==='talk-practice';
 }
+// The floating flame in the rest of the app opens a Live page by its hash.
+export function openLiveRoute(hash){
+ window.location.hash=hash;
+ window.scrollTo(0,0);
+}

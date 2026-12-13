@@ -219,6 +219,7 @@ export default function JeremiahLivePractice(){
  return <div className="jl lp-page">
   <header className="jl-head lp-head">
    <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">Owner private test</span></div>
+   <a className="jl-back" href="#home">← Back to the app</a>
    <div className="lp-head-row">
     <h1>Practice</h1>
     <span className="lp-streak"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFB54C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-8.5z"/></svg>{streak?streak+'-day streak':'Start a streak'}</span>

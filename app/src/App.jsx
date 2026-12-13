@@ -7,6 +7,7 @@ import AppShell from "./app/AppShell";
 import RouteErrorBoundary from "./app/RouteErrorBoundary";
 import BottomNav from './shared/layout/BottomNav';
 import { PRACTICE_NAV_ID } from './shared/layout/navItems';
+import LiveLauncher from './features/live/LiveLauncher';
 
 const PracticeWithJeremiah=lazy(()=>import('./features/practice/PracticeWithJeremiah.jsx'));
 const JeremiahLiveMock=lazy(()=>import('./features/live/JeremiahLiveMock.jsx'));
@@ -47,6 +48,7 @@ export default function App() {
           window.scrollTo(0, 0);
         }
       }} />
+      <LiveLauncher aboveNav />
     </div>
   );
   return <RouteErrorBoundary key="shell" name="Jeremiah"><AppShell /></RouteErrorBoundary>;

@@ -8,6 +8,7 @@ import { getLearningDashboard } from '../core/classroom/learningDashboard';
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../core/classroom/classroomSessionData';
 import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../core/classroom/classroomEntryIntent';
 import { applyClassroomTestEntry } from './applyClassroomTestEntry';
+import LiveLauncher from '../features/live/LiveLauncher';
 function readRoute() {
   const route = window.location.hash.slice(1);
   return [...MAIN_NAV_ROUTES, ROUTES.CLASSROOM_STUDY, ROUTES.CLASSROOM_LESSON, ROUTES.PILOT, ROUTES.PILOT_FEEDBACK].includes(route) ? route : ROUTES.HOME;
@@ -42,7 +43,7 @@ export default function AppShell() {
     navigate(route);
   }
   const showBottomNav = MAIN_NAV_ROUTES.includes(currentRoute) || currentRoute === ROUTES.CLASSROOM_STUDY;
-  return <div className={showBottomNav ? "app-shell brand-surface" : "app-shell"}><a className="brand-skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a><main id="main-content" tabIndex={-1} className={showBottomNav ? 'app-main has-nav' : 'app-main'}><AppRouter currentRoute={currentRoute} onNavigate={navigate} /></main>{entry.testMode && <ClassroomTestBadge />}{showBottomNav && <BottomNav currentRoute={currentRoute === ROUTES.CLASSROOM_STUDY ? ROUTES.CLASSROOM : currentRoute} onNavigate={navigateFromNav} />}</div>;
+  return <div className={showBottomNav ? "app-shell brand-surface" : "app-shell"}><a className="brand-skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a><main id="main-content" tabIndex={-1} className={showBottomNav ? 'app-main has-nav' : 'app-main'}><AppRouter currentRoute={currentRoute} onNavigate={navigate} /></main>{entry.testMode && <ClassroomTestBadge />}<LiveLauncher aboveNav={showBottomNav} />{showBottomNav && <BottomNav currentRoute={currentRoute === ROUTES.CLASSROOM_STUDY ? ROUTES.CLASSROOM : currentRoute} onNavigate={navigateFromNav} />}</div>;
 }
 
 function ClassroomTestBadge() {
