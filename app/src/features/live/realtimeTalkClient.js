@@ -88,12 +88,12 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
   else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);
   else if(m.type==='response.event'){const ev=m.event||{};if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){phase('thinking');runTool(ev.item);}}
-  else if(m.type==='error'){onStatus('Problem: '+(m.error?.code||m.code||'error'));}
+  else if(m.type==='error'){const er=m.error||m;onStatus('Problem: '+(er.code||er.type||'error')+(er.param?' ('+er.param+')':'')+(er.message?': '+String(er.message).slice(0,140):''));}
   else if(m.type==='session.closed')cleanup('Conversation ended.');
  }
  async function start(){
   if(!ended)return;
-  ended=false;muted=false;lines=[];current=null;emit();
+  ended=false;muted=false;micOn=true;lines=[];current=null;emit();
   phase('connecting');onStatus('Starting… allow the microphone.');
   try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch{cleanup('Microphone permission is needed to talk.','error');return;}
@@ -122,9 +122,13 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
    if(x&&!x.ok&&x.json?.reason==='budget'){onStatus(budgetMessage(x.json.which));end();}
   },(r.json.extendEveryMinutes||3)*60000);
  }
+ // Only send a mute/unmute when it actually changes: a repeated one may be
+ // refused (Dec 13 trial: "invalid_request_error" after tap to talk).
+ let micOn=true;
  function setMic(on){
   mic?.getAudioTracks().forEach(t=>{t.enabled=on;});
-  send({type:on?'session.input_audio.unmute':'session.input_audio.mute'});
+  if(micOn===on)return;
+  micOn=on;send({type:on?'session.input_audio.unmute':'session.input_audio.mute'});
  }
  // Tap the flame: the microphone opens and his voice is silenced, so they can
  // talk (or interrupt him) without being talked over.
@@ -153,8 +157,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  function toggleMute(){
   if(ended)return muted;
-  muted=!muted;mic?.getAudioTracks().forEach(t=>{t.enabled=!muted;});
-  send({type:muted?'session.input_audio.mute':'session.input_audio.unmute'});
+  muted=!muted;setMic(!muted);
   phase(muted?'muted':'listening');onStatus(muted?'Muted. Jeremiah can’t hear you.':'Live. Just talk; you can interrupt him anytime.');
   return muted;
  }

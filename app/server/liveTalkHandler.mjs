@@ -173,14 +173,17 @@ export const PRACTICE_TOOL_NAMES=Object.freeze(PRACTICE_TOOLS.map(t=>t.name));
 // question about the Shema' goes to Ask Jeremiah." A fixed list of places,
 // answered on the device: he can only open what is listed, never submit
 // anything. He confirms every move ("Opening your review.").
-export const GO_TO_TARGETS=Object.freeze(['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses','ask_jeremiah']);
+export const GO_TO_TARGETS=Object.freeze(['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses','passage','ask_jeremiah']);
 export const GO_TO_TOOL=Object.freeze({type:'function',name:'go_to',strict:true,
- description:'Open a place in the Jeremiah app when the learner asks to go somewhere or to do something that lives elsewhere. question: their question when target is ask_jeremiah, else empty.',
- parameters:Object.freeze({type:'object',additionalProperties:false,required:['target','question'],properties:{
+ description:'Open a place in the Jeremiah app when the learner asks to go somewhere or to do something that lives elsewhere. target passage = practice a verse they name: put it in reference, like "Acts 2:38" or "John 3:16-17". question: their question when target is ask_jeremiah. Unused fields are empty strings.',
+ // No maxLength: strict tool schemas reject it (Dec 13 trial:
+ // invalid_request_error). The device trims both strings.
+ parameters:Object.freeze({type:'object',additionalProperties:false,required:['target','reference','question'],properties:{
   target:Object.freeze({type:'string',enum:[...GO_TO_TARGETS]}),
-  question:Object.freeze({type:'string',maxLength:200}),
+  reference:Object.freeze({type:'string'}),
+  question:Object.freeze({type:'string'}),
  }})});
-const GO_TO_RULE='MOVING AROUND: when they ask to go somewhere in the app (practice, review, today\'s verse, lesson verses, my verses, Ask Jeremiah) or ask a Bible question during practice, call go_to with that place. Then confirm in a few words exactly as its result says ("Opening Ask Jeremiah."). Never claim to open anything go_to does not list.';
+const GO_TO_RULE='MOVING AROUND: when they ask to go somewhere in the app (practice, review, today\'s verse, lesson verses, my verses, Ask Jeremiah), name a verse to learn ("Acts 2:38": target passage with that reference), or ask a Bible question during practice, call go_to with that place. Then confirm in a few words exactly as its result says ("Opening Ask Jeremiah."). Never claim to open anything go_to does not list.';
 
 // ---------------- the brain (Responses backend) ----------------
 export function brainInstructions(library){

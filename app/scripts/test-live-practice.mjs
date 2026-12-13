@@ -8,7 +8,7 @@ import {createLivePracticeTools,cleanRecitation,fadeText,looksLikeThePassage,LIV
 import {buildPassageItem} from '../src/core/practice/passageSource.js';
 import {OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
 import {isLivePracticeRoute} from '../src/features/live/liveRoute.js';
-import {parseGoTo,goToResult,savePendingGo,takePendingGo,GO_TO_TARGETS} from '../src/features/live/liveNavigation.js';
+import {parseGoTo,parseSpokenReference,goToResult,savePendingGo,takePendingGo,GO_TO_TARGETS} from '../src/features/live/liveNavigation.js';
 import {flameState,alwaysListeningOn,setAlwaysListening} from '../src/features/live/liveFlameState.js';
 import {GO_TO_TOOL,GO_TO_TARGETS as SERVER_TARGETS} from '../server/liveTalkHandler.mjs';
 
@@ -278,6 +278,18 @@ test('tap to start, stops on its own: the mic can close the moment the last word
  const jw={id:'jw',reference:'John 11:35',spokenReference:'John eleven thirty five',kjvText:'Jesus wept.',phrases:['Jesus wept.']};
  const t2=createLivePracticeTools({items:[jw],learnerText:async()=>'',isReview:()=>true});
  assert.equal(t2.isComplete('Jesus wept'),true);assert.equal(t2.isComplete('Jesus'),false);
+});
+
+test('a verse you name opens it (Dec 13 trial: "Acts 2:38"); the tool schema has no keywords strict mode rejects',()=>{
+ for(const [said,ref] of [['Acts 2:38','Acts 2:38'],['acts 2 38','Acts 2:38'],['Acts chapter 2 verse 38','Acts 2:38'],['John 3:16 through 17','John 3:16-17'],['First Corinthians 8:6','1 Corinthians 8:6']])
+  assert.equal(parseSpokenReference(said)?.reference,ref,said);
+ assert.equal(parseSpokenReference('my favourite verse'),null);
+ const g=parseGoTo('{"target":"passage","reference":"Acts 2:38","question":""}');
+ assert.equal(g.route,'talk-practice');assert.equal(g.say,'Opening Acts 2:38.');assert.equal(g.passage.chapter,2);
+ assert.equal(parseGoTo('{"target":"passage","reference":"","question":""}'),null);
+ const props=GO_TO_TOOL.parameters.properties;
+ assert.deepEqual(GO_TO_TOOL.parameters.required.sort(),Object.keys(props).sort(),'strict: every property required');
+ assert.ok(!JSON.stringify(GO_TO_TOOL).match(/maxLength|minLength|pattern/),'strict schemas reject maxLength (invalid_request_error)');
 });
 
 let passed=0;

@@ -11,6 +11,8 @@ import {OG1_PRACTICE_ITEMS} from '../../core/practice/og1Practice.js';
 import {todaysVerse} from '../../core/practice/standardsPractice.js';
 import {applyOutcome,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {summarize,verseRows,referenceForId,resolveItems,recordPracticeDay,practiceStreak} from '../../core/practice/practiceHome.js';
+import {buildPassageItem,loadKjvChapter} from '../../core/practice/passageSource.js';
+import {verifiedItemFor} from '../../core/practice/standardsPractice.js';
 import './JeremiahLiveMock.css';
 import '../practice/PracticeLanding.css';
 import '../practice/PracticeWithJeremiah.css';
@@ -134,6 +136,19 @@ export default function JeremiahLivePractice(){
    case 'practice_home':setScreen('home');return goToResult(go);
    case 'learn_new':setScreen('new');return goToResult(go,{then:`Say only: "${go.say}" Then ask: today’s verse, lesson verses, or a passage they name?`});
    case 'my_verses':setScreen('verses');return goToResult(go);
+   case 'passage':{
+    // A verse they named ("Acts 2:38"): the lesson's own text when it is a
+    // lesson verse, otherwise read from the KJV source. Never from the model.
+    const p=go.passage,known=verifiedItemFor(p);
+    if(known){choose([known]);return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});}
+    setLoading(true);
+    try{
+     const ch=await loadKjvChapter(p.book,p.chapter);
+     const built=ch.error?ch:buildPassageItem({book:p.book,chapter:p.chapter,from:p.from,to:p.to,verses:ch.verses});
+     if(built.item){choose([built.item]);return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});}
+     return {error:built.error||'not-found',then:built.error==='too-long'||built.error==='too-many'?'Say that passage is too long to memorize in one go, and ask for fewer verses.':'Say you could not open that passage, and ask them to say the reference again.'};
+    }finally{setLoading(false);}
+   }
    case 'todays_verse':if(!today)break;choose([today]);return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
    case 'lesson_verses':lessonRound();return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
    case 'review':
