@@ -3,6 +3,7 @@ import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {parseGoTo,goToResult,savePendingGo,openAppPlace,markAutostart} from './liveNavigation.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
 import {registerVoiceTap,setVoice} from './liveVoiceStore.js';
+import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
 
 // Jeremiah on every screen (owner, Dec 13 2026): tap the flame in the bottom
 // menu and he answers right where you are. "Start lesson one", "open Acts 2",
@@ -51,17 +52,26 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
     onStatus:s=>setVoice({status:s}),
     onEnded:msg=>{
      if(msg==='owner-only'){
-      // Verification lives on the Talk page.
-      setVoice({status:'Verify it’s you on Talk with Jeremiah first.'});
-      window.location.hash='talk';
+      // Verify right here with the next tap (Dec 13: jumping to the Talk
+      // page felt like the flame was a link).
+      needOwner=true;
+      setVoice({phase:'error',live:false,status:passkeySupported()?'Tap the flame to confirm it’s you (passkey).':'This browser can’t use passkeys. Use Safari or a current Chrome.'});
      }else setVoice({status:msg||''});
     },
    });
    talk.current.start().catch(()=>setVoice({phase:'error',live:false,status:'Could not start. Tap the flame to try again.'}));
   }
+  let needOwner=false;
+  async function verifyThenConnect(){
+   setVoice({phase:'connecting',live:false,status:'Confirming it’s you…'});
+   try{await createOwnerPasskeyClient().verify();needOwner=false;connect();}
+   catch{setVoice({phase:'error',live:false,status:'Passkey check didn’t finish. Tap the flame to try again.'});}
+  }
   registerVoiceTap(()=>{
    const t=talk.current;
-   if(t?.isLive())t.end();else connect();
+   if(t?.isLive()){t.end();return;}
+   if(needOwner&&passkeySupported()){verifyThenConnect();return;} // the tap itself starts the passkey
+   connect();
   });
 
   const onHash=()=>{if(OWN_CALL.has(hashNow())&&talk.current?.isLive())handOver();};

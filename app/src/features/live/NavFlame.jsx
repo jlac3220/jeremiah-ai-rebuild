@@ -23,7 +23,7 @@ export default function NavFlame(){
  const state=flameState(v.phase,v.live);
  const view=VIEW[state]||VIEW.idle;
  return <div className="nf-slot">
-  {(v.live||state==='error')&&v.status&&<p className="nf-status" role="status" aria-live="polite">{v.status}</p>}
+  {state!=='idle'&&v.status&&<p className="nf-status" role="status" aria-live="polite">{v.status}</p>}
   <button type="button" className={'nf-button nf-'+state} onClick={tapVoice} disabled={state==='connecting'}
    aria-label={v.live?'End talking with Jeremiah':'Talk with Jeremiah'} aria-pressed={v.live}>
    <VoicePresence mood={view.mood} className="nf-presence"/>
