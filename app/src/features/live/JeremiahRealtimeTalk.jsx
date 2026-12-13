@@ -58,8 +58,10 @@ export default function JeremiahRealtimeTalk(){
   talk.current=createRealtimeTalk({
    // Ask is a conversation (owner, Dec 13): one tap starts it, then it is
    // hands-free until a quiet minute ends it or the flame is tapped again.
-   mode:'talk',localTools:tools.current,tapToTalk:false,idleEndMs:always?0:45000,
-   startedStatus:'Listening. Just talk. Tap the flame to end.',
+   // He greets first, so you hear right away that it is on (Dec 13: tapped
+   // again thinking nothing happened, which ended the call).
+   mode:'talk',localTools:tools.current,tapToTalk:false,speakFirst:true,idleEndMs:always?0:45000,
+   startedStatus:'Connected. Jeremiah will say hello; then just talk. Tap the flame to end.',
    onPhase:setPhase,onStatus:setStatus,onLines:setLines,
    onEnded:msg=>{setMuted(false);if(msg==='owner-only'){setNeedOwner(true);setStatus('Only the owner can talk here. Verify it’s you first.');}else if(msg)setStatus(msg);},
   });

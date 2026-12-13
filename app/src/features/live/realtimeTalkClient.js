@@ -107,13 +107,17 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  async function start(){
   if(!ended)return;
+  // Make the player inside the tap itself: iPhone only lets sound start from
+  // a tap, and the first reply was silent or late when it was made after the
+  // microphone prompt (Dec 13 trial: "tap… waiting… tap again… delayed voice").
+  audio=new Audio();audio.autoplay=true;audio.playsInline=true;
+  audio.play().catch(()=>{});
   ended=false;muted=false;micOn=true;lines=[];current=null;emit();
   phase('connecting');onStatus('Starting… allow the microphone.');
   try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch{cleanup('Microphone permission is needed to talk.','error');return;}
   pc=new RTCPeerConnection();
-  audio=new Audio();audio.autoplay=true;audio.playsInline=true;
-  pc.ontrack=ev=>{audio.srcObject=ev.streams[0];audio.play().catch(()=>{});};
+  pc.ontrack=ev=>{audio.srcObject=ev.streams[0];audio.play().catch(()=>{onStatus('Tap the flame if you can’t hear Jeremiah.');});};
   mic.getTracks().forEach(t=>pc.addTrack(t,mic));
   dc=pc.createDataChannel('oai-events');dc.onmessage=onEvent;
   pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc?.connectionState)&&!ended)cleanup('Connection lost. Start again.','error');};
