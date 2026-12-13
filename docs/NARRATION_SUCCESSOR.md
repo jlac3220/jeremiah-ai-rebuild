@@ -40,7 +40,7 @@ This PR lets **new** lesson lines still be voiced in Ash after `gpt-4o-mini-tts`
 
 ## Not verified here
 
-Claude's sandbox cannot call OpenAI. Each of the following is checked only against a fake provider in `npm run test:narration-successor` (15 checks), and needs one real preview run:
+Claude's sandbox cannot call OpenAI. Each of the following is checked only against a fake provider in `npm run test:narration-successor` (14 checks), and needs one real preview run:
 
 - That `gpt-audio-1.5` accepts voice `ash` with MP3 output.
 - The exact response shape (`choices[0].message.audio.{data,transcript}`).
