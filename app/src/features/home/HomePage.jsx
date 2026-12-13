@@ -1,5 +1,4 @@
 import { BrandFlame } from '../../shared/brand/BrandLogo';
-import BrandLogo from '../../shared/brand/BrandLogo';
 import { ROUTES } from '../../app/routes';
 import { setBibleReaderIntent } from '../../core/bible/bibleReaderIntent';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
@@ -74,7 +73,6 @@ export default function HomePage({onNavigate}) {
   <div className="hm-glow" aria-hidden="true"/>
   <div className="hm-column">
    <header className="hm-top">
-    <BrandLogo/>
     <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
     </button>
