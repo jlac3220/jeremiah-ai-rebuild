@@ -7,12 +7,11 @@ between surfaces.
 ## Decisions
 
 1. **One voice on every surface.** Live Ask, typed Ask (when spoken), lesson
-   narration and Practice with Jeremiah all use the same voice. Target: Live
-   Jeremiah's voice (`meridian` on `gpt-live-1.1`, `server/liveTalkHandler.mjs`).
-   This replaces the older "single narrator: Ash" preference.
+   narration and Practice with Jeremiah all use the same voice: `ash`
+   (owner choice below). Live was switched from `meridian` to `ash`.
    - Folded into the Jan 6, 2027 narration replacement (Claude): `gpt-4o-mini-tts`
      / `ash` retires 2027-01-06 (`server/modelRetirement.mjs`). The successor
-     generates narration with the Live voice, then passes the verbatim gate
+     generates narration in `ash`, then passes the verbatim gate
      (transcribe the clip, compare to the authored line, KJV word-for-word)
      before it is cached. A clip that fails the gate is never served.
    - If the Live voice cannot be used for pre-generated narration, pick the
