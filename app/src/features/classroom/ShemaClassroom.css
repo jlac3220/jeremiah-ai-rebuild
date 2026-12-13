@@ -598,7 +598,7 @@
   margin-right: 2px;
   border-radius: 50%;
   color: #fff;
-  background: #1463e8;
+  background: #0051C1;
   font-size: .72rem;
   font-weight: 900;
 }
@@ -723,7 +723,7 @@
 .sc-passage p.sc-passage-context { color: #64748b; font-size: 1.15rem; }
 .sc-passage sup { font: 600 .7rem/1 system-ui, sans-serif; color: #1D4ED8; margin-right: 9px; }
 .sc-passage .sc-passage-status { font: 1rem/1.6 system-ui, sans-serif; color: #64748b; }
-.sc-context-toggle, .sc-passage-status button { border: 0; border-radius: 10px; padding: 12px 0; background: transparent; color: #1463e8; font: 600 .9rem/1.4 system-ui, sans-serif; cursor: pointer; }
+.sc-context-toggle, .sc-passage-status button { border: 0; border-radius: 10px; padding: 12px 0; background: transparent; color: #0051C1; font: 600 .9rem/1.4 system-ui, sans-serif; cursor: pointer; }
 .sc-passage-source { display: block; margin-top: 22px; color: #64748b; }
-.sc-sheet button:focus-visible { outline: 3px solid #1463e8; outline-offset: 4px; }
+.sc-sheet button:focus-visible { outline: 3px solid #0051C1; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .sc-sheet { animation: none; } }

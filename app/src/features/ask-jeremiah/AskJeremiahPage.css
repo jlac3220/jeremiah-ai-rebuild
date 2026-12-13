@@ -57,7 +57,7 @@
 .aj-composer form:focus-within{border-color:#5294ed;box-shadow:0 0 0 3px #e9f2ff}
 .aj-composer textarea{border:0;resize:none;outline:none!important;flex:1;min-width:0;min-height:44px;max-height:130px;font:400 .87rem/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1f3653;padding:10px 0;background:transparent}
 .aj-composer textarea::placeholder{color:#91a0b4}
-.aj-composer button{width:43px;height:43px;flex:none;border:0;border-radius:12px;background:#1463e8;color:white;display:grid;place-items:center;cursor:pointer}
+.aj-composer button{width:43px;height:43px;flex:none;border:0;border-radius:12px;background:#0051C1;color:white;display:grid;place-items:center;cursor:pointer}
 .aj-composer button:disabled{opacity:.4;cursor:default}
 .aj-composer svg{height:20px;width:20px}
 .aj-composer>p{font-size:.67rem;text-align:center;color:#96a1b2;margin:11px 0 0}

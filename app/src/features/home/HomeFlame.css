@@ -1,0 +1,45 @@
+/* Home (owner, Dec 13 2026): one greeting, one next step, two tiles, today's
+   verse, and the flame's meaning. Colours: the flame (index.css --flame-*). */
+.hm-page{position:relative;overflow:hidden;min-height:100vh;background:#f4f6fb;color:#172033;padding:18px 16px calc(112px + env(safe-area-inset-bottom,0px))}
+.hm-glow{position:absolute;inset:0 0 auto 0;height:340px;pointer-events:none;background:radial-gradient(90% 70% at 95% 0%,#ffe9d6 0%,#fff4ea 30%,#eef3fc 65%,#f4f6fb00 100%)}
+.hm-column{position:relative;max-width:620px;margin:0 auto}
+.hm-top{display:flex;justify-content:space-between;align-items:center;padding:0 4px}
+.hm-top .brand-wordmark{color:#172033}
+.hm-profile{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #dbe3f0;background:#fff;color:#64748B;cursor:pointer}
+.hm-profile svg{width:19px;height:19px}
+.hm-greet{padding:22px 4px 2px}
+.hm-greet h1{margin:0;font:700 clamp(1.8rem,7.6vw,2.3rem)/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.02em;color:#172033}
+.hm-greet p{margin:8px 0 0;color:#64748B;font-size:1rem}
+.hm-streak{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 11px 5px 7px;border-radius:999px;background:#fff;border:1px solid #fdd9b8;color:#b8460f;font:700 .8rem/1 var(--font-body,Inter,sans-serif)}
+.hm-streak .brand-flame{width:18px;height:18px}
+.hm-next{position:relative;overflow:hidden;margin:18px 0 0;border-radius:24px;padding:22px 20px 20px;color:#fff;background:linear-gradient(155deg,#0a2a6b 0%,#0b3f9c 65%,#0051C1 100%);box-shadow:0 14px 30px #0a2a6b33}
+.hm-next-glow{position:absolute;right:-40px;top:-50px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,#FD762566 0%,#FD762500 65%);pointer-events:none}
+.hm-next-flame{position:absolute;right:-16px;top:-6px;opacity:.28;pointer-events:none}
+.hm-next-flame .brand-flame{width:120px;height:120px}
+.hm-kicker{position:relative;margin:0;font:700 .7rem/1.3 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#FCC823;max-width:78%}
+.hm-next h2{position:relative;margin:10px 0 4px;font:700 1.38rem/1.25 var(--font-body,Inter,sans-serif);max-width:85%;color:#fff}
+.hm-sub{position:relative;margin:0;color:#ffffffc8;font-size:.9rem}
+.hm-meter{position:relative;height:6px;border-radius:9px;background:#ffffff2e;margin:16px 0 0}
+.hm-meter span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+.hm-primary{position:relative;display:flex;justify-content:center;align-items:center;gap:8px;width:100%;height:52px;margin-top:18px;border:0;border-radius:14px;background:#fff;color:#0a2a6b;font:800 1.05rem/1 var(--font-body,Inter,sans-serif);cursor:pointer}
+.hm-primary:active{transform:scale(.99)}
+.hm-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.hm-tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:120px;padding:16px;border-radius:20px;background:#fff;border:1px solid #e4e9f2;color:#172033;cursor:pointer}
+.hm-tile-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eff6ff;color:#0051C1}
+.hm-tile-icon svg{width:22px;height:22px}
+.hm-tile-warm .hm-tile-icon{background:#fff1e6;color:#e8601c}
+.hm-tile strong{margin-top:12px;font-size:1rem}
+.hm-tile small{margin-top:3px;color:#64748B;font-size:.82rem;line-height:1.35}
+.hm-count{position:absolute;right:14px;top:16px;padding:6px 9px;border-radius:999px;background:linear-gradient(135deg,#FCC823,#FD7625);color:#4a1d00;font:800 .75rem/1 var(--font-body,Inter,sans-serif)}
+.hm-verse{display:block;width:100%;margin-top:12px;padding:16px 18px;border-radius:20px;background:#fff;border:1px solid #e4e9f2;text-align:left;cursor:pointer;color:#172033}
+.hm-verse q{display:block;font:italic 1.06rem/1.55 Georgia,"Times New Roman",serif}
+.hm-verse span{display:block;margin-top:8px;color:#0051C1;font:700 .82rem/1.3 var(--font-body,Inter,sans-serif)}
+.hm-quiet{margin:14px 0 0;text-align:center}
+.hm-quiet button{border:0;background:transparent;color:#0051C1;font:600 .88rem/1 var(--font-body,Inter,sans-serif);padding:10px;cursor:pointer}
+.hm-sign{display:flex;flex-direction:column;align-items:center;gap:6px;margin:26px auto 0;max-width:300px;text-align:center}
+.hm-sign-flame .brand-flame{width:34px;height:34px}
+.hm-sign p{margin:0;color:#64748B;font:italic .92rem/1.5 Georgia,"Times New Roman",serif}
+.hm-sign q{quotes:"“" "”"}
+.hm-sign span{display:block;margin-top:4px;font:700 .72rem/1 var(--font-body,Inter,sans-serif);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:#b8460f}
+.hm-tile:focus-visible,.hm-verse:focus-visible,.hm-primary:focus-visible,.hm-profile:focus-visible,.hm-quiet button:focus-visible{outline:3px solid #FD7625;outline-offset:2px}
+@media (min-width:700px){.hm-page{padding-top:28px}}

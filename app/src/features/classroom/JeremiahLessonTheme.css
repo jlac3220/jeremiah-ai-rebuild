@@ -7,13 +7,13 @@
  --og-muted:#52657e;
  --og-tint:#eef3fa;
  --og-line:#dbe5f2;
- --og-accent:#003da5;
+ --og-accent:#0051C1;
  --og-brass:#c99551;
  background:#f7f9fc;
  color:var(--og-ink);
  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
 }
-.ogp-page.ogp-stage2[class*=ogp-theme-]{--og-paper:#f7f9fc;--og-tint:#eef3fa;--og-accent:#003da5;--og-brass:#c99551}
+.ogp-page.ogp-stage2[class*=ogp-theme-]{--og-paper:#f7f9fc;--og-tint:#eef3fa;--og-accent:#0051C1;--og-brass:#c99551}
 .ogp-page.ogp-stage2 .ogp-toolbar{
  background:#081f47;
  border-bottom:1px solid #ffffff24;
@@ -22,7 +22,7 @@
 .ogp-stage2 .ogp-toolbar-brand strong{font-weight:850;letter-spacing:.085em}
 .ogp-stage2 .ogp-toolbar-brand small{color:#c6d7f3;letter-spacing:.075em}
 .ogp-page.ogp-stage2 .ogp-progress{background:#d7e5f4}
-.ogp-page.ogp-stage2 .ogp-progress>span{background:linear-gradient(90deg,#003da5,#3975c8)}
+.ogp-page.ogp-stage2 .ogp-progress>span{background:linear-gradient(90deg,#0051C1,#3975c8)}
 .ogp-page.ogp-stage2 .ogp-shell{max-width:1060px}
 .ogp-stage2 .ogp-compact-header{border-bottom:1px solid var(--og-line);padding-bottom:17px}
 .ogp-stage2 .ogp-compact-heading h1{
@@ -32,7 +32,7 @@
 }
 .ogp-stage2 .ogp-mini-caption,.ogp-stage2 .ogp-mini-caption strong{color:#49617d}
 .ogp-stage2 .ogp-mini-node{border-color:#cfdeee;background:#eff3f8;color:#486487}
-.ogp-stage2 .ogp-mini-timeline .is-current .ogp-mini-node{border-color:#003da5;background:#003da5;color:#fff}
+.ogp-stage2 .ogp-mini-timeline .is-current .ogp-mini-node{border-color:#0051C1;background:#0051C1;color:#fff}
 .ogp-stage2 .ogp-mini-timeline .is-complete .ogp-mini-node{background:#6082b8;border-color:#6082b8;color:#fff}
 .ogp-stage2 .og2-map-toggle,.ogp-stage2 .ogp-link{color:#00459e}
 .ogp-stage2 .og2-map-toggle:hover,.ogp-stage2 .ogp-link:hover{color:#002a6b}
@@ -44,8 +44,8 @@
 .ogp-stage2 .ogp-verb-dash{background:#83a4d1;width:23px}
 .ogp-stage2 .ogp-prompt{color:#455b78;font-size:1rem;line-height:1.65}
 .ogp-page.ogp-stage2 .ogp-action{
- border:1px solid #003da5;border-radius:11px;
- background:#003da5;color:#fff;box-shadow:none;
+ border:1px solid #0051C1;border-radius:11px;
+ background:#0051C1;color:#fff;box-shadow:none;
  min-height:48px;padding:12px 20px;
  font:750 .9rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
  letter-spacing:0;
@@ -63,7 +63,7 @@
  font-weight:760;letter-spacing:-.03em;
 }
 .ogp-stage2 .og2-guide-chapters button{border-radius:8px}
-.ogp-stage2 .og2-guide-chapters button[aria-pressed=true]{background:#eaf2ff;border-bottom-color:#003da5}
+.ogp-stage2 .og2-guide-chapters button[aria-pressed=true]{background:#eaf2ff;border-bottom-color:#0051C1}
 .ogp-stage2 .og2-guide-chapters button>span{font:800 1rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;color:#52709b}
 .ogp-stage2 .og2-guide-focus>span{color:#1252a7}
 .ogp-stage2 .og2-workspace-heading h2{letter-spacing:-.04em}
@@ -114,7 +114,7 @@
 .ogp-stage2 .og1-identity-deck button[aria-pressed=true]{border-color:#3168ab;background:#eaf3ff}
 .ogp-stage2 .og1-identity-implication{background:#eff4fb}
 .ogp-stage2 .og1-identity-implication button,.ogp-stage2 .og1-return>button{
- background:#003da5;border-color:#003da5;border-radius:10px;
+ background:#0051C1;border-color:#0051C1;border-radius:10px;
 }
 .ogp-stage2 .og1-synthesis-verdict{background:#eef4fc;border-color:#d9e5f3}
 .ogp-stage2 .ogp-depth-report{background:#fff;border-color:#d7e4f3;box-shadow:none}

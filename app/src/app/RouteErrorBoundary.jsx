@@ -15,7 +15,7 @@ export default class RouteErrorBoundary extends Component {
       <h1 style={{ fontSize: '1.35rem', margin: '0 0 8px' }}>{name} could not open.</h1>
       <p style={{ margin: '0 0 18px', color: '#475569' }}>Reload to try again. Your progress on this device is kept.</p>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <button type="button" onClick={() => window.location.reload()} style={{ padding: '10px 18px', borderRadius: 12, border: 0, background: '#1463e8', color: '#fff', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>Reload</button>
+        <button type="button" onClick={() => window.location.reload()} style={{ padding: '10px 18px', borderRadius: 12, border: 0, background: '#0051C1', color: '#fff', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>Reload</button>
         <a href="#home" onClick={() => this.setState({ error: null })} style={{ padding: '10px 18px', borderRadius: 12, border: '1px solid #cbd5e1', color: '#0f172a', textDecoration: 'none', fontWeight: 700 }}>Go to Home</a>
       </div>
     </main>;

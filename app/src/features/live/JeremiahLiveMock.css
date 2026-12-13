@@ -1,14 +1,14 @@
 /* Jeremiah Live mock owner screen (issue #91). Same brand language as Practice
    and the #90 lesson signature: blue gradient frame, flame for "you are here",
    white rounded surfaces, KJV in serif. Scoped to .jl; touches nothing else. */
-.jl{--jl-bg:var(--brand-page-gradient,#f4f7fc);--jl-card:#fff;--jl-ink:var(--j-ink,#142b50);--jl-muted:#52657e;--jl-blue:var(--j-blue,#003da5);
+.jl{--jl-bg:var(--brand-page-gradient,#f4f7fc);--jl-card:#fff;--jl-ink:var(--j-ink,#142b50);--jl-muted:#52657e;--jl-blue:var(--j-blue,#0051C1);
  --jl-soft:#edf3ff;--jl-line:var(--j-line,#dfe7f2);--jl-stop:#b3261e;--jl-warm:#ff6a00;--jl-shadow:0 12px 34px #142b500f;
  --jl-scripture:Georgia,"Iowan Old Style","Times New Roman",serif;
  --pwj-accent:var(--jl-blue);--pwj-warm:var(--jl-warm);
  min-height:100vh;background:var(--jl-bg);color:var(--jl-ink);font:1.04rem/1.55 var(--font-body,Inter,system-ui,sans-serif);padding-bottom:48px}
 @media (prefers-color-scheme:dark){.jl{--jl-bg:#0b1628;--jl-card:#13223a;--jl-ink:#eef3fb;--jl-muted:#a9b6cc;--jl-blue:#8fb3ff;--jl-soft:#1b2f52;--jl-line:#263a5c;--jl-stop:#ff8a80;--jl-shadow:none}}
 .jl *{box-sizing:border-box}
-.jl-head{background:var(--brand-gradient,linear-gradient(125deg,#002366,#003da5 72%,#2155b5));color:#fff;padding:14px 16px 26px;border-radius:0 0 26px 26px}
+.jl-head{background:var(--brand-gradient,linear-gradient(125deg,#0a2a6b,#0051C1 72%,#2155b5));color:#fff;padding:14px 16px 26px;border-radius:0 0 26px 26px}
 .jl-head-bar{display:flex;align-items:center;justify-content:space-between;max-width:640px;margin:0 auto}
 .jl-head .brand-logo{color:#fff}
 .jl-pill{font:800 .68rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#ffca70;border:1px solid #ffffff40;border-radius:999px;padding:6px 10px}
@@ -82,7 +82,7 @@
 .jl-sheet .jl-sheet-close{min-height:44px;flex:none}
 .jl-sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:14px 16px calc(20px + env(safe-area-inset-bottom))}
 .jl-conversation.is-compact .jl-mock-note{font-size:.84rem}
-.jl-talk-entry{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--j-line,#dfe7f2);border-radius:999px;background:var(--j-card,#fff);color:var(--j-blue,#003da5);font:700 .92rem/1.2 var(--font-body,Inter,sans-serif);cursor:pointer}
+.jl-talk-entry{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--j-line,#dfe7f2);border-radius:999px;background:var(--j-card,#fff);color:var(--j-blue,#0051C1);font:700 .92rem/1.2 var(--font-body,Inter,sans-serif);cursor:pointer}
 .jl-talk-entry svg{width:18px;height:18px;flex:none}
 .jl-talk-entry small{font:800 .62rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#a04a00}
 .jl-talk-entry:focus-visible{outline:3px solid #ff6a00;outline-offset:2px}

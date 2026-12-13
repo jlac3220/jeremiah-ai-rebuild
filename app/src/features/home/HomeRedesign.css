@@ -1,7 +1,7 @@
 /* Home: one calm learning composition, no duplicate scripture rails or overlapping cards. */
 .jx-home.hv-home{
  --hv-bg:#f8fafc;--hv-navy:#0f172a;--hv-ink:#1e293b;--hv-muted:#64748b;--hv-line:#e2e8f0;
- --hv-blue:#003da5;--hv-gold:#b77932;--hv-serif:Georgia,"Times New Roman",serif;
+ --hv-blue:#0051C1;--hv-gold:#b77932;--hv-serif:Georgia,"Times New Roman",serif;
  background:var(--hv-bg);color:var(--hv-ink);
  padding:24px 20px calc(104px + env(safe-area-inset-bottom,0px));min-height:100vh;
 }
@@ -68,7 +68,7 @@
    the only filled action on the page. Scripture reads as a quiet companion and
    the other paths are plain text links, so nothing competes with the next step. */
 .hv-focus-next{background:linear-gradient(180deg,#f4f8fd,#fff 70%)}
-.hv-primary{min-height:54px;box-shadow:0 8px 20px #003da52e}
+.hv-primary{min-height:54px;box-shadow:0 8px 20px #0051C12e}
 .hv-focus-scripture{background:#fff}
 .hv-focus-scripture blockquote{font-size:1.12rem;color:#1e293b}
 .hv-jumps{margin-top:20px}

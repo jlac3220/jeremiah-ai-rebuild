@@ -3,10 +3,15 @@
   --font-display: Georgia, "Times New Roman", serif;
   --color-ink: #172033;
   --color-muted: #64748B;
-  --color-blue: #1463E8;
-  --color-blue-dark: #0C54C8;
-  --color-accent: #1463E8;
-  --color-accent-dark: #0C54C8;
+  --color-blue: #0051C1;
+  --color-blue-dark: #00409A;
+  --flame-blue: #0051C1;
+  --flame-navy: #0a2a6b;
+  --flame-gold: #FCC823;
+  --flame-orange: #FD7625;
+  --flame-red: #FF5D34;
+  --color-accent: #0051C1;
+  --color-accent-dark: #00409A;
   font-family: var(--font-body);
   color: #1E293B;
   background: #ffffff;
@@ -46,7 +51,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .app-nav-rail { padding: 5px 9px calc(7px + env(safe-area-inset-bottom)); gap: 2px; }
   .app-nav button { min-height: 56px; gap: 3px; border-radius: 12px; color: #8a93a8; font-size: .64rem; font-weight: 650; }
   .app-nav svg { width: 23px; height: 23px; stroke-width: 1.75; }
-  .app-nav button[aria-current] { color: #1463e8; background: transparent; font-weight: 800; }
+  .app-nav button[aria-current] { color: #0051C1; background: transparent; font-weight: 800; }
   .app-nav button[aria-current] svg { stroke-width: 2.3; }
   .app-nav button:active { background: #EEF0FF; }
   .app-nav button:focus-visible { outline-offset: -2px; }

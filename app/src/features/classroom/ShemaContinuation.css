@@ -324,7 +324,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #1463e8;
+  background: #0051C1;
   color: #fff;
   font-size: 1.4rem;
   font-weight: 900;
@@ -572,7 +572,7 @@
 }
 
 .scl-retrieval-options button.is-correct {
-  border-color: #1463e8;
+  border-color: #0051C1;
   background: #eff6ff;
 }
 
@@ -599,7 +599,7 @@
 }
 
 .scl-retrieval-options button.is-correct i {
-  background: #1463e8;
+  background: #0051C1;
 }
 
 .scl-retrieval-options button.is-wrong i {
@@ -693,8 +693,8 @@
 }
 
 /* Keep assessment feedback readable without green or parchment cards. */
-.scl-complete>div,.scl-retrieval-options button.is-correct i { background: #1463E8; }
+.scl-complete>div,.scl-retrieval-options button.is-correct i { background: #0051C1; }
 .scl-witness-built,.scl-retrieval-result.is-pass,.scl-retrieval-result.is-retry { background: #F8FAFC; border-color: #BFDBFE; }
-.scl-witness-built { border-left-color: #1463E8; }
+.scl-witness-built { border-left-color: #0051C1; }
 .scl-witness-built small { color: #1D4ED8; }
-.scl-retrieval-options button.is-correct { background: #EFF6FF; border-color: #1463E8; }
+.scl-retrieval-options button.is-correct { background: #EFF6FF; border-color: #0051C1; }

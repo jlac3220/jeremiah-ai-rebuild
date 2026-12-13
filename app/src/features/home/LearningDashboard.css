@@ -38,7 +38,7 @@
 /* Compact iPhone-first home: accessible content without the document-length landing page. */
 .ld-home {
   --ld-ink: #212943;
-  --ld-indigo: #1463E8;
+  --ld-indigo: #0051C1;
   min-height: 100svh;
   background: #ffffff;
   color: var(--ld-ink);
@@ -48,8 +48,8 @@
 .ld-home .ld-content { max-width: 880px; }
 .ld-home .ld-header { padding: 0 0 24px; }
 .ld-logo { display: inline-flex; gap: 10px; align-items: center; font-size: 1.03rem; letter-spacing: -.025em; font-weight: 800; }
-.ld-logo-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 12px; background: #1463e8; color: #fff; font-size: 1.05rem; box-shadow: 0 3px 8px #3659DD29; }
-.ld-profile-shortcut { display: grid; place-items: center; width: 42px; height: 42px; padding: 10px; border-radius: 50%; border: 1px solid #e5e9f2; background: #fff; color: #1463e8; cursor: pointer; }
+.ld-logo-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 12px; background: #0051C1; color: #fff; font-size: 1.05rem; box-shadow: 0 3px 8px #3659DD29; }
+.ld-profile-shortcut { display: grid; place-items: center; width: 42px; height: 42px; padding: 10px; border-radius: 50%; border: 1px solid #e5e9f2; background: #fff; color: #0051C1; cursor: pointer; }
 .ld-profile-shortcut svg { width: 21px; height: 21px; }
 .ld-home-intro { padding: 4px 0 23px; }
 .ld-home-label { color: #63718d; font-size: .7rem; letter-spacing: .12em; font-weight: 750; }
@@ -57,17 +57,17 @@
 .ld-home-intro p { margin: 0; color: #66728a; font-size: .94rem; line-height: 1.45; }
 .ld-continue-card { padding: 27px 28px 19px; background: #fff; border: 1px solid #e9ecf3; border-radius: 24px; box-shadow: 0 8px 30px rgba(37,55,96,.055); }
 .ld-home .ld-feature-heading { gap: 12px; }
-.ld-card-kicker { display: inline-flex; align-items: center; gap: 8px; color: #1463e8; font-weight: 760; font-size: .73rem; letter-spacing: .01em; }
-.ld-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #1463e8; flex-shrink: 0; }
+.ld-card-kicker { display: inline-flex; align-items: center; gap: 8px; color: #0051C1; font-weight: 760; font-size: .73rem; letter-spacing: .01em; }
+.ld-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #0051C1; flex-shrink: 0; }
 .ld-lesson-status { color: #687994; font-size: .73rem; font-weight: 650; white-space: nowrap; }
 .ld-continue-card h2 { margin: 16px 0 12px; font: 760 clamp(1.5rem, 3.2vw, 2.05rem)/1.18 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: -.035em; }
 .ld-move-chip { display: flex; align-items: center; gap: 9px; color: #6d748b; font-size: .82rem; line-height: 1.35; margin: 0 0 20px; }
-.ld-move-chip > span { display: grid; place-items: center; flex-shrink: 0; width: 23px; height: 23px; border-radius: 8px; background: #edf0fa; color: #1463e8; font-size: .86rem; }
+.ld-move-chip > span { display: grid; place-items: center; flex-shrink: 0; width: 23px; height: 23px; border-radius: 8px; background: #edf0fa; color: #0051C1; font-size: .86rem; }
 .ld-home .ld-progress-label { font-size: .75rem; font-weight: 600; color: #68718b; }
-.ld-home .ld-progress-label strong { color: #1463e8; }
+.ld-home .ld-progress-label strong { color: #0051C1; }
 .ld-home .ld-progress { height: 6px; margin: 8px 0 18px; border-radius: 999px; background: #e8ebf4; }
-.ld-home .ld-progress > span { background: #1463e8; }
-.ld-home .ld-primary { width: 100%; justify-content: space-between; border-radius: 15px; background: #1463e8; font-size: .94rem; font-weight: 760; padding: 15px 18px; min-height: 52px; }
+.ld-home .ld-progress > span { background: #0051C1; }
+.ld-home .ld-primary { width: 100%; justify-content: space-between; border-radius: 15px; background: #0051C1; font-size: .94rem; font-weight: 760; padding: 15px 18px; min-height: 52px; }
 .ld-home .ld-primary:hover { background: #2948B4; }
 .ld-home .ld-primary span { font-size: 1.2rem; }
 .ld-overview { margin-top: 12px; color: #6e7590; font-size: .78rem; line-height: 1.6; }
@@ -79,7 +79,7 @@
 .ld-section-heading > span { color: #8992a5; font-size: .75rem; }
 .ld-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ld-quick-tile { display: grid; text-align: left; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; border: 1px solid #e9ecf3; border-radius: 19px; padding: 16px; background: #fff; color: var(--ld-ink); cursor: pointer; box-shadow: 0 3px 12px rgba(37,55,96,.025); }
-.ld-tile-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #EDF1FF; color: #1463e8; }
+.ld-tile-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #EDF1FF; color: #0051C1; }
 .ld-quick-progress .ld-tile-icon { background: #F0ECFF; color: #7254D8; }
 .ld-tile-icon svg { width: 20px; height: 20px; }
 .ld-quick-copy { display: grid; gap: 3px; min-width: 0; }
@@ -114,11 +114,11 @@
 }
 
 /* A little vibrancy, with clean white cards and no tan/green UI. */
-.ld-logo-mark { background: #1463E8; }
-.ld-home .ld-progress > span { background: #1463E8; }
-.ld-quick-progress .ld-tile-icon { background: #F0ECFF; color: #1463e8; }
-.ld-quick-bible .ld-tile-icon { background: #EDF1FF; color: #1463e8; }
-.ld-home .ld-primary { background: #1463e8; }
+.ld-logo-mark { background: #0051C1; }
+.ld-home .ld-progress > span { background: #0051C1; }
+.ld-quick-progress .ld-tile-icon { background: #F0ECFF; color: #0051C1; }
+.ld-quick-bible .ld-tile-icon { background: #EDF1FF; color: #0051C1; }
+.ld-home .ld-primary { background: #0051C1; }
 .ld-home .ld-primary:hover { background: #2847B6; }
 
 /* Inspired by native iOS cards: white canvas, quiet dividers, one blue CTA. */
@@ -126,8 +126,8 @@
 .ld-continue-card { border-color: #E5E7EB; box-shadow: 0 3px 16px rgba(15,23,42,.035); }
 .ld-quick-tile { background: #F8FAFC; border-color: #E5E7EB; box-shadow: none; }
 .ld-snapshot { background: #fff; border-color: #E5E7EB; }
-.ld-logo-mark,.ld-home .ld-primary { background: #1463E8; box-shadow: none; }
-.ld-home .ld-progress>span { background: #1463E8; }
+.ld-logo-mark,.ld-home .ld-primary { background: #0051C1; box-shadow: none; }
+.ld-home .ld-progress>span { background: #0051C1; }
 
 /* Home redesign: one focused next step, a small editorial illustration, quiet utility. */
 .ld-home .ld-header { padding-bottom: 12px; }
@@ -135,17 +135,17 @@
 .ld-intro-copy { min-width:0; max-width:560px; position:relative; z-index:1; }
 .ld-home-intro h1 { max-width:540px; font-size:clamp(1.95rem,4.5vw,2.7rem); line-height:1.08; font-weight:800; margin:11px 0 8px; }
 .ld-home-intro p { color:#64748B; font-size:.95rem; }
-.ld-home-label { color:#1463E8; font-size:.7rem; letter-spacing:.105em; font-weight:850; }
+.ld-home-label { color:#0051C1; font-size:.7rem; letter-spacing:.105em; font-weight:850; }
 .ld-intro-art { position:relative; flex:0 0 148px; width:148px; height:132px; }
 .ld-orbit { position:absolute; display:block; border:2px solid #C7DBFA; border-radius:50%; }
 .ld-orbit-back { width:126px; height:126px; top:3px; left:13px; transform:rotate(-25deg) scaleY(.6); }
 .ld-orbit-front { width:104px; height:104px; top:13px; left:23px; transform:rotate(37deg) scaleX(.72); }
-.ld-art-book { display:grid; place-items:center; position:absolute; width:70px; height:70px; top:33px; left:43px; font-size:2.4rem; color:#fff; background:#1463E8; border:7px solid #E8F1FF; box-shadow:0 9px 20px rgba(20,99,232,.14); border-radius:20px; transform:rotate(-10deg); }
+.ld-art-book { display:grid; place-items:center; position:absolute; width:70px; height:70px; top:33px; left:43px; font-size:2.4rem; color:#fff; background:#0051C1; border:7px solid #E8F1FF; box-shadow:0 9px 20px rgba(20,99,232,.14); border-radius:20px; transform:rotate(-10deg); }
 .ld-art-small { position:absolute; top:22px; right:6px; font-size:1.45rem; color:#8FB9F6; }
 .ld-continue-card { border:1px solid #E5EAF3; border-radius:22px; padding:25px 27px 17px; box-shadow:0 9px 28px rgba(20,38,73,.055); }
 .ld-continue-card h2 { max-width:700px; font-size:clamp(1.45rem,3vw,2rem); line-height:1.2; margin:16px 0 17px; }
 .ld-next-step { display:flex; gap:11px; align-items:center; margin:0 0 20px; }
-.ld-step-icon { display:grid; place-items:center; width:39px; height:39px; background:#EFF6FF; color:#1463E8; border-radius:12px; font-size:1.1rem; flex-shrink:0; }
+.ld-step-icon { display:grid; place-items:center; width:39px; height:39px; background:#EFF6FF; color:#0051C1; border-radius:12px; font-size:1.1rem; flex-shrink:0; }
 .ld-next-step>span:last-child { display:grid; gap:2px; min-width:0; }
 .ld-next-step small { color:#64748B; font:800 .65rem/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.09em; }
 .ld-next-step strong { color:#334155; font-size:.88rem; font-weight:680; }
@@ -155,11 +155,11 @@
 .ld-overview summary { text-align:left; color:#64748B; }
 .ld-under-card { margin:19px 0 0; }
 .ld-bible-row { display:grid; width:100%; grid-template-columns:44px minmax(0,1fr) 22px; align-items:center; gap:12px; background:#F8FAFC; border:1px solid #E5E7EB; border-radius:16px; padding:13px 16px; text-align:left; color:#172033; cursor:pointer; }
-.ld-bible-row>.ld-tile-icon { width:44px; height:44px; background:#E8F1FF; border-radius:13px; color:#1463E8; }
+.ld-bible-row>.ld-tile-icon { width:44px; height:44px; background:#E8F1FF; border-radius:13px; color:#0051C1; }
 .ld-bible-row>span:nth-child(2) { display:grid; gap:3px; }
 .ld-bible-row strong { font-size:.92rem; font-weight:750; }
 .ld-bible-row small { font-size:.76rem; color:#64748B; }
-.ld-bible-arrow { color:#1463E8; font-size:1.3rem; }
+.ld-bible-arrow { color:#0051C1; font-size:1.3rem; }
 .ld-mini-stats { display:flex; flex-wrap:wrap; justify-content:center; gap:14px; padding:17px 0 0; color:#64748B; font-size:.76rem; }
 .ld-mini-stats>span+span { padding-left:14px; border-left:1px solid #E2E8F0; }
 .ld-mini-stats strong { color:#172033; font-weight:850; font-variant-numeric:tabular-nums; }
@@ -197,7 +197,7 @@
 .jh-page { background:#F8FAFD; color:#15243B; padding:20px 24px 100px; min-height:100svh; }
 .jh-page .jh-shell { max-width:1040px; }
 .jh-page .jh-header { padding:4px 0 21px; }
-.jh-page .ld-logo-mark { background:#1463E8; border-radius:11px; }
+.jh-page .ld-logo-mark { background:#0051C1; border-radius:11px; }
 .jh-hero { min-height:305px; position:relative; display:grid; grid-template-columns:minmax(0,1fr) 305px; align-items:center; overflow:hidden; isolation:isolate; color:#fff; background:radial-gradient(ellipse at 85% 0%,#254A81 0%,transparent 48%),linear-gradient(120deg,#101F39 0%,#142F58 100%); border-radius:26px; padding:42px 50px; }
 .jh-hero::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.23; background-image:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.06) 35.2%,transparent 35.6%),radial-gradient(circle at 32% 110%,#2F76CE,transparent 42%); z-index:-1; }
 .jh-hero-copy { position:relative; z-index:2; }
@@ -213,37 +213,37 @@
 .jh-art-svg { position:relative; width:100%; height:100%; filter:drop-shadow(0 8px 12px rgba(2,10,32,.27)); }
 .jh-art-caption { position:absolute; bottom:31px; left:0; right:0; text-align:center; letter-spacing:.15em; font:750 .65rem -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#B8D8FF; }
 .jh-section-top { display:flex; justify-content:space-between; gap:12px; align-items:end; margin:35px 0 15px; }
-.jh-kicker { color:#1463E8; font:850 .72rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.13em; }
+.jh-kicker { color:#0051C1; font:850 .72rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.13em; }
 .jh-section-top h2 { margin:3px 0 0; color:#16253B; font:800 clamp(1.45rem,3vw,1.83rem)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:-.035em; }
 .jh-count { font:650 .76rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#64748B; white-space:nowrap; }
 .jh-feature { border:1px solid #E2E8F1; border-radius:22px; background:#fff; box-shadow:0 10px 28px rgba(26,48,84,.035); overflow:hidden; }
 .jh-feature-upper { display:flex; gap:16px; align-items:start; justify-content:space-between; padding:24px 26px 19px; }
 .jh-study { display:inline-flex; align-items:center; gap:8px; color:#1766D3; font:820 .73rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:.025em; }
-.jh-study::before { content:""; height:8px; width:8px; border-radius:3px; background:#1463E8; }
+.jh-study::before { content:""; height:8px; width:8px; border-radius:3px; background:#0051C1; }
 .jh-feature h3 { margin:9px 0 0; max-width:680px; font:790 clamp(1.35rem,3vw,1.9rem)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:-.035em; }
 .jh-status { white-space:nowrap; background:#EDF4FF; color:#24599E; padding:6px 10px; border-radius:99px; font-size:.72rem; font-weight:760; }
 .jh-feature-foot { display:grid; grid-template-columns:minmax(0,1fr) 185px 190px; align-items:center; gap:22px; background:#F4F7FC; border-top:1px solid #E7ECF4; padding:17px 24px; }
 .jh-next { display:flex; align-items:center; gap:10px; min-width:0; }
-.jh-next-symbol { display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border-radius:12px; background:#E3EEFF; color:#1463E8; font-size:1.2rem; }
+.jh-next-symbol { display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border-radius:12px; background:#E3EEFF; color:#0051C1; font-size:1.2rem; }
 .jh-next>span:last-child { display:grid; gap:4px; min-width:0; }
 .jh-next small { font-size:.62rem; font-weight:850; letter-spacing:.085em; color:#64748B; }
 .jh-next strong { font-size:.87rem; line-height:1.25; color:#253751; overflow-wrap:anywhere; }
 .jh-progress>div:first-child { display:flex; justify-content:space-between; gap:6px; color:#64748B; font:650 .72rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-.jh-progress strong { color:#1463E8; }
+.jh-progress strong { color:#0051C1; }
 .jh-progress-track { height:6px; background:#DDE7F4; border-radius:20px; margin-top:8px; overflow:hidden; }
-.jh-progress-track i { height:100%; display:block; border-radius:20px; background:#1463E8; }
-.jh-continue { min-height:49px; border:0; border-radius:13px; background:#1463E8; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:15px; padding:12px 16px; font:780 .87rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; }
+.jh-progress-track i { height:100%; display:block; border-radius:20px; background:#0051C1; }
+.jh-continue { min-height:49px; border:0; border-radius:13px; background:#0051C1; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:15px; padding:12px 16px; font:780 .87rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; }
 .jh-continue:hover { background:#0B50C4; }
 .jh-continue span { font-size:1.25rem; }
 .jh-explore { display:grid; grid-template-columns:1fr 1fr; gap:13px; margin-top:17px; }
 .jh-tool { display:flex; gap:13px; align-items:center; padding:17px 19px; min-height:84px; background:#fff; border:1px solid #E2E8F1; border-radius:18px; color:#17263F; text-align:left; cursor:pointer; }
-.jh-tool-visual { display:grid; place-items:center; width:48px; height:48px; flex:0 0 48px; border-radius:14px; background:#EAF2FF; color:#1463E8; }
+.jh-tool-visual { display:grid; place-items:center; width:48px; height:48px; flex:0 0 48px; border-radius:14px; background:#EAF2FF; color:#0051C1; }
 .jh-tool-visual svg { width:29px; height:29px; }
 .jh-tool-visual-path { color:#fff; background:#163C70; font:800 1.05rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
 .jh-tool-body { display:grid; gap:3px; min-width:0; }
 .jh-tool-body strong { font-size:.91rem; }
 .jh-tool-body small { color:#697B93; font-size:.76rem; }
-.jh-tool-arrow { color:#1463E8; font-size:1.2rem; margin-left:auto; }
+.jh-tool-arrow { color:#0051C1; font-size:1.2rem; margin-left:auto; }
 .jh-footnote { display:flex; justify-content:center; gap:9px; align-items:center; padding:19px 0 0; color:#7B879A; font-size:.76rem; }
 .jh-footnote strong { color:#22354F; }
 .jh-page button:focus-visible { outline:3px solid #78B5FF; outline-offset:3px; }
@@ -311,7 +311,7 @@
 .jh-ignite-spark-two { right:0; bottom:18%; font-size:1.8rem; }
 .jh-ignite-section { margin-top:33px; }
 .jh-ignite-section-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:0 3px 15px; }
-.jh-ignite-eyebrow { color:#1463E8; font:.85em/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:.7rem; letter-spacing:.115em; font-weight:850; }
+.jh-ignite-eyebrow { color:#0051C1; font:.85em/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:.7rem; letter-spacing:.115em; font-weight:850; }
 .jh-ignite-section-heading h2 { margin:4px 0 0; font:850 clamp(1.55rem,3vw,2rem)/1.16 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:-.035em; }
 .jh-ignite-chapter { font-size:.74rem; font-weight:780; color:#52769E; background:#E2EFFF; border-radius:99px; padding:7px 12px; white-space:nowrap; }
 .jh-ignite-lesson { display:grid; grid-template-columns:minmax(185px,.38fr) minmax(0,.62fr); overflow:hidden; border-radius:25px; background:#fff; border:1px solid #DDE8F8; box-shadow:0 15px 30px rgba(25,76,140,.08); }
@@ -331,10 +331,10 @@
 .jh-ignite-next { margin:0 0 20px; color:#546E8E; font-weight:650; font-size:.83rem; }
 .jh-ignite-next span { color:#1A71EA; font-size:1.07rem; margin-right:5px; }
 .jh-ignite-progress { display:flex; justify-content:space-between; gap:10px; font-size:.75rem; color:#64748B; font-weight:680; margin-top:auto; }
-.jh-ignite-progress strong { color:#1463E8; }
+.jh-ignite-progress strong { color:#0051C1; }
 .jh-ignite-bar { height:7px; background:#E8EFF8; border-radius:10px; margin:8px 0 18px; overflow:hidden; }
-.jh-ignite-bar i { display:block; height:100%; border-radius:10px; background:#1463E8; }
-.jh-ignite-continue { display:flex; align-items:center; justify-content:space-between; width:100%; padding:14px 18px; color:white; background:#1463E8; border:0; border-radius:13px; font-size:.91rem; font-weight:830; cursor:pointer; }
+.jh-ignite-bar i { display:block; height:100%; border-radius:10px; background:#0051C1; }
+.jh-ignite-continue { display:flex; align-items:center; justify-content:space-between; width:100%; padding:14px 18px; color:white; background:#0051C1; border:0; border-radius:13px; font-size:.91rem; font-weight:830; cursor:pointer; }
 .jh-ignite-continue span { font-size:1.25rem; }
 .jh-ignite-explore { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin-top:17px; }
 .jh-ignite-tile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:19px; min-height:155px; border-radius:20px; position:relative; text-align:left; cursor:pointer; border:1px solid transparent; }

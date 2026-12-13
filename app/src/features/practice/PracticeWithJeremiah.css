@@ -1,14 +1,14 @@
 /* Practice with Jeremiah: Jeremiah app brand (navy gradient, flame accent,
    Inter display type) from src/theme/jeremiahAppBrand.css. Presentation only. */
 .pwj{--pwj-bg:var(--brand-page-gradient,#f4f7fc);--pwj-card:#fff;--pwj-ink:var(--j-ink,#142b50);--pwj-muted:#5b6b84;
- --pwj-accent:var(--j-blue,#003da5);--pwj-accent-soft:#edf3ff;--pwj-line:var(--j-line,#dfe7f2);--pwj-stop:#b3261e;--pwj-warm:#ff6a00;
+ --pwj-accent:var(--j-blue,#0051C1);--pwj-accent-soft:#edf3ff;--pwj-line:var(--j-line,#dfe7f2);--pwj-stop:#b3261e;--pwj-warm:#ff6a00;
  --pwj-shadow:0 12px 34px #142b500f;--pwj-scripture:Georgia,"Iowan Old Style","Times New Roman",serif;
  min-height:100vh;background:var(--pwj-bg);color:var(--pwj-ink);font:1.06rem/1.55 var(--font-body,Inter,system-ui,sans-serif);padding-bottom:40px}
 @media (prefers-color-scheme:dark){.pwj{--pwj-bg:#0b1628;--pwj-card:#13223a;--pwj-ink:#eef3fb;--pwj-muted:#a9b6cc;--pwj-accent:#8fb3ff;--pwj-accent-soft:#1b2f52;--pwj-line:#263a5c;--pwj-stop:#ff8a80;--pwj-shadow:none}}
 .pwj *{box-sizing:border-box}
 
 /* Header: the same navy brand gradient as the home hero. */
-.pwj-head{background:var(--brand-gradient,linear-gradient(125deg,#002366,#003da5 72%,#2155b5));color:#fff;padding:14px 16px 26px;border-radius:0 0 26px 26px}
+.pwj-head{background:var(--brand-gradient,linear-gradient(125deg,#0a2a6b,#0051C1 72%,#2155b5));color:#fff;padding:14px 16px 26px;border-radius:0 0 26px 26px}
 .pwj-compact .pwj-head{padding-bottom:14px}
 .pwj-head-bar{display:flex;align-items:center;justify-content:space-between;max-width:640px;margin:0 auto}
 .pwj-head .brand-logo{color:#fff}
@@ -121,7 +121,7 @@
 .pwj-home{display:grid;gap:16px}
 .pwj-home .pwj-today{
  display:grid;gap:10px;padding:clamp(12px,3.5vw,22px);border-radius:26px;
- background:linear-gradient(145deg,#102e64,#071a3c);box-shadow:0 14px 30px #00236626;
+ background:linear-gradient(145deg,#102e64,#071a3c);box-shadow:0 14px 30px #0a2a6b26;
 }
 .pwj-home .pwj-today-card{padding:clamp(16px,4vw,24px);border-radius:18px;background:var(--pwj-card)}
 .pwj-home .pwj-today h2{

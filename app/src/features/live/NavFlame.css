@@ -1,11 +1,11 @@
 /* The flame raised in the middle of the bottom menu (preview builds only). */
 .app-nav .nf-slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
-.app-nav .nf-button{position:relative;width:62px;height:62px;min-height:0;margin-top:-26px;padding:0;border-radius:50%;border:4px solid #fff;background:#003da5;box-shadow:0 6px 18px rgba(0,61,165,.28);display:grid;place-items:center;overflow:visible;-webkit-tap-highlight-color:transparent}
-.app-nav .nf-button:focus-visible{outline:3px solid #FFB54C;outline-offset:2px}
+.app-nav .nf-button{position:relative;width:62px;height:62px;min-height:0;margin-top:-26px;padding:0;border-radius:50%;border:4px solid #fff;background:#0a2a6b;box-shadow:0 6px 18px rgba(10,42,107,.3);display:grid;place-items:center;overflow:visible;-webkit-tap-highlight-color:transparent}
+.app-nav .nf-button:focus-visible{outline:3px solid #FD7625;outline-offset:2px}
 .app-nav .nf-button:disabled{cursor:default}
 .app-nav .nf-presence{position:absolute;left:50%;top:50%;width:132px;height:132px;transform:translate(-50%,-50%) scale(.62);margin:0!important;pointer-events:none}
 .app-nav .nf-presence .jv-orb .brand-flame{width:60px;height:60px}
-.nf-label{position:relative;z-index:2;margin-top:8px;font:700 .64rem/1.2 var(--font-body,Inter,system-ui,sans-serif);color:#003da5;white-space:nowrap}
+.nf-label{position:relative;z-index:2;margin-top:8px;font:700 .64rem/1.2 var(--font-body,Inter,system-ui,sans-serif);color:#0051C1;white-space:nowrap}
 .nf-label-on{color:#B25E00}
 .nf-status{position:absolute;bottom:calc(100% + 34px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(320px,calc(100vw - 32px));margin:0;padding:8px 12px;border-radius:12px;background:#141B34;color:#fff;font:600 .8rem/1.35 var(--font-body,Inter,system-ui,sans-serif);text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.2);white-space:normal}
 .nf-status p{margin:0}
