@@ -13,17 +13,17 @@
 .hm-streak{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 11px 5px 7px;border-radius:999px;background:#fff;border:1px solid #fdd9b8;color:#b8460f;font:700 .8rem/1 var(--font-body,Inter,sans-serif)}
 .hm-streak .brand-flame{width:18px;height:18px}
 .hm-streak-row{margin:14px 4px 0}
-.hm-next{position:relative;overflow:hidden;margin:20px 0 0;border-radius:24px;padding:22px 20px 20px;color:#fff;background:linear-gradient(155deg,#0a2a6b 0%,#0b3f9c 65%,#0051C1 100%);box-shadow:0 14px 30px #0a2a6b33}
+.hm-next{position:relative;overflow:hidden;margin:20px 0 0;border-radius:24px;padding:26px 22px 24px;color:#fff;background:linear-gradient(155deg,#0a2a6b 0%,#0b3f9c 65%,#0051C1 100%);box-shadow:0 14px 30px #0a2a6b33}
 .hm-next-glow{position:absolute;right:-40px;top:-50px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,#FD762566 0%,#FD762500 65%);pointer-events:none}
 .hm-next-flame{position:absolute;right:-16px;top:-6px;opacity:.28;pointer-events:none}
 .hm-next-flame .brand-flame{width:120px;height:120px}
-.hm-fire{position:relative;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid #ffffff26;max-width:82%;font:italic 1rem/1.5 Georgia,"Times New Roman",serif;color:#fff}
+.hm-fire{position:relative;margin:0;max-width:78%;font:italic 1.22rem/1.5 Georgia,"Times New Roman",serif;color:#fff}
 .hm-fire q{quotes:"“" "”"}
-.hm-fire span{display:block;margin-top:6px;font:700 .68rem/1 var(--font-body,Inter,sans-serif);font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:#FD7625}
+.hm-fire span{display:block;margin-top:10px;font:700 .68rem/1 var(--font-body,Inter,sans-serif);font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:#FD7625}
 .hm-kicker{position:relative;margin:0;font:700 .7rem/1.3 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#FCC823;max-width:78%}
 .hm-next h2{position:relative;margin:10px 0 4px;font:700 1.38rem/1.25 var(--font-body,Inter,sans-serif);max-width:85%;color:#fff}
 .hm-sub{position:relative;margin:0;color:#ffffffc8;font-size:.9rem}
-.hm-meter{position:relative;height:6px;border-radius:9px;background:#ffffff2e;margin:16px 0 0}
+.hm-meter{display:block;align-self:stretch;height:6px;border-radius:9px;background:#e8edf6;margin:12px 0 0}
 .hm-meter span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
 .hm-primary{position:relative;display:flex;justify-content:center;align-items:center;gap:8px;width:100%;height:52px;margin-top:18px;border:0;border-radius:14px;background:#fff;color:#0a2a6b;font:800 1.05rem/1 var(--font-body,Inter,sans-serif);cursor:pointer}
 .hm-primary:active{transform:scale(.99)}
@@ -47,3 +47,6 @@
 .hm-sign span{display:block;margin-top:4px;font:700 .72rem/1 var(--font-body,Inter,sans-serif);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:#b8460f}
 .hm-tile:focus-visible,.hm-verse:focus-visible,.hm-primary:focus-visible,.hm-profile:focus-visible,.hm-quiet button:focus-visible{outline:3px solid #FD7625;outline-offset:2px}
 @media (min-width:700px){.hm-page{padding-top:28px}}
+.hm-tile-wide{grid-column:1/-1;min-height:0}
+.hm-tile-wide strong{font-size:1.05rem;line-height:1.3;padding-right:96px}
+.hm-tile-go{position:absolute;right:14px;top:18px;padding:8px 12px;border-radius:999px;background:#0051C1;color:#fff;font:700 .8rem/1 var(--font-body,Inter,sans-serif)}

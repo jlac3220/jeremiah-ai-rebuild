@@ -75,24 +75,21 @@ export default function HomePage({onNavigate}) {
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
 
-   <section className="hm-next" aria-label="Your next step">
+   {/* The banner is the Scripture (owner, Dec 13 2026): why the flame, KJV Jeremiah 20:9. */}
+   <section className="hm-next" aria-label="Jeremiah 20:9">
     <span className="hm-next-glow" aria-hidden="true"/>
     <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
-    {/* Why the flame (owner, Dec 13 2026): KJV, Jeremiah 20:9. */}
     <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
-    {active?<>
-     <p className="hm-kicker">{active.content.studyTitle||'Your lesson'}{lessonCode?` · ${lessonCode}`:''}</p>
-     <h2>{active.content.standardTitle}</h2>
-     <p className="hm-sub">{active.started?(active.move?.title||'Your place is saved'):'Start with the first confession'}</p>
-     <div className="hm-meter" role="img" aria-label={`${active.percent}% covered`}><span style={{width:`${Math.max(3,Math.min(100,active.percent))}%`}}/></div>
-    </>:<>
-     <p className="hm-kicker">Lessons</p>
-     <h2>Choose your first lesson</h2>
-    </>}
-    <button type="button" className="hm-primary" onClick={openLesson}>{active?primary:'See lessons'} <span aria-hidden="true">→</span></button>
    </section>
 
-   <section className="hm-tiles" aria-label="More">
+   <section className="hm-tiles" aria-label="Your next steps">
+    <button type="button" className="hm-tile hm-tile-wide" onClick={openLesson}>
+     <span className="hm-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 8 10-5 10 5-10 5Zm4 3v6c4 3 8 3 12 0v-6M22 8v9"/></svg></span>
+     <span className="hm-tile-go" aria-hidden="true">{active?primary:'See lessons'} →</span>
+     <strong>{active?active.content.standardTitle:'Lessons'}</strong>
+     <small>{active?`${lessonCode?lessonCode+' · ':''}${active.started?(active.move?.title||'Your place is saved'):'Start with the first confession'}`:'Choose your first lesson'}</small>
+     {active&&<span className="hm-meter" role="img" aria-label={`${active.percent}% covered`}><span style={{width:`${Math.max(3,Math.min(100,active.percent))}%`}}/></span>}
+    </button>
     {withPractice
      ?<button type="button" className="hm-tile hm-tile-warm" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
       <span className="hm-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.56Z"/></svg></span>
