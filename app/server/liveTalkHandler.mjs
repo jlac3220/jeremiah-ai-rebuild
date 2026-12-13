@@ -221,7 +221,10 @@ export function sessionConfig(env=process.env,{library,mode='talk'}={}){
   instructions:PRACTICE_VOICE_INSTRUCTIONS,
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:practiceBrainInstructions(),tools:[...PRACTICE_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:300,
+   model:brainModel,instructions:practiceBrainInstructions(),tools:[...PRACTICE_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,
+   // Room for a long verse plus the model's own thinking: 300 ran out on Acts
+   // 2:38 (Dec 13 trial: "Responses handoff incomplete").
+   max_output_tokens:1500,
   }},
  };
  library=library||corpusLibrary(talkCorpus(),'adult');
@@ -230,7 +233,7 @@ export function sessionConfig(env=process.env,{library,mode='talk'}={}){
   instructions:VOICE_INSTRUCTIONS,
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:brainInstructions(library),tools:[READ_TOOL,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:600,
+   model:brainModel,instructions:brainInstructions(library),tools:[READ_TOOL,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
  };
 }
