@@ -1,5 +1,6 @@
-/* Floating flame: the shared Jeremiah presence, shrunk into a corner button. */
-.jf-wrap{position:fixed;right:max(28px,calc(env(safe-area-inset-right) + 20px));bottom:max(30px,calc(env(safe-area-inset-bottom) + 22px));z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+/* Floating flame: the shared Jeremiah presence, centred at the bottom like
+   the flame in the menu (owner, Dec 13: "center that flame on every page"). */
+.jf-wrap{position:fixed;left:50%;transform:translateX(-50%);bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .jf-label{pointer-events:none;font:600 .78rem/1 Inter,system-ui,sans-serif;padding:6px 10px;border-radius:999px;background:#141B34;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18);white-space:nowrap}
 .jf-label-on{background:#B25E00}
 .jf-button{pointer-events:auto;width:84px;height:84px;border:0;padding:0;border-radius:50%;background:transparent;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
@@ -7,3 +8,4 @@
 .jf-button:focus-visible{outline:3px solid #FFB54C;outline-offset:2px}
 .jf-presence{transform:scale(.62);margin:0!important}
 .jf-talking .jf-presence{transform:scale(.7)}
+.jf-presence .jv-orb .brand-flame{width:60px;height:60px} /* same flame size as the menu's */
