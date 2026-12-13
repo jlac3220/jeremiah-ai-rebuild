@@ -82,28 +82,25 @@ export default function HomePage({onNavigate}) {
     <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
    </section>
 
-   <section className="hm-tiles" aria-label="Your next steps">
-    <button type="button" className="hm-tile hm-tile-wide" onClick={openLesson}>
-     <span className="hm-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m2 8 10-5 10 5-10 5Zm4 3v6c4 3 8 3 12 0v-6M22 8v9"/></svg></span>
-     <span className="hm-tile-go" aria-hidden="true">{active?primary:'See lessons'} →</span>
-     <strong>{active?active.content.standardTitle:'Lessons'}</strong>
-     <small>{active?`${lessonCode?lessonCode+' · ':''}${active.started?(active.move?.title||'Your place is saved'):'Start with the first confession'}`:'Choose your first lesson'}</small>
-     {active&&<span className="hm-meter" role="img" aria-label={`${active.percent}% covered`}><span style={{width:`${Math.max(3,Math.min(100,active.percent))}%`}}/></span>}
-    </button>
+   {/* Each place sells itself (owner, Dec 13 2026: "more of an advertisement
+       for each"): a promise, what's waiting for you, one action. */}
+   <section className="hm-ads" aria-label="Your next steps">
+    <AdCard kind="lesson" icon={ICONS.lesson} onClick={openLesson}
+     eyebrow={active?`Lessons${lessonCode?' · '+lessonCode:''}`:'Lessons'}
+     headline="Know what you believe, and why."
+     detail={active?active.content.standardTitle:'Choose your first lesson'}
+     action={active?primary:'See lessons'}
+     meter={active?active.percent:null}/>
     {withPractice
-     ?<button type="button" className="hm-tile hm-tile-warm" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
-      <span className="hm-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.56Z"/></svg></span>
-      {due>0&&<span className="hm-count">{due}</span>}
-      <strong>Practice</strong><small>{practiceNote}</small>
-     </button>
-     :<button type="button" className="hm-tile hm-tile-warm" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}>
-      <span className="hm-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5c0 4.7-4 8.5-9 8.5-1.3 0-2.7-.3-3.8-.8L3 21l1.7-4.7A8.2 8.2 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5Z"/></svg></span>
-      <strong>Ask Jeremiah</strong><small>Ask a question from Scripture</small>
-     </button>}
-    <button type="button" className="hm-tile" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>
-     <span className="hm-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v16M3 4c3-1 6-1 9 1 3-2 6-2 9-1v16c-3-1-6-1-9 1-3-2-6-2-9-1Z"/></svg></span>
-     <strong>Bible</strong><small>{bibleNote}</small>
-    </button>
+     ?<AdCard kind="practice" icon={ICONS.heart} onClick={()=>onNavigate(PRACTICE_NAV_ID)}
+      eyebrow="Practice" headline="Hide his word in your heart."
+      detail={practiceNote} action={due?'Review now':'Practice'} count={due||null}/>
+     :<AdCard kind="practice" icon={ICONS.ask} onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}
+      eyebrow="Ask Jeremiah" headline="Bring him your question."
+      detail="Answers from Scripture and the apostles' doctrine" action="Ask"/>}
+    <AdCard kind="bible" icon={ICONS.bible} onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}
+     eyebrow="Bible" headline="Read it for yourself."
+     detail={bibleNote} action={lastRead?.book?'Keep reading':'Open the Bible'}/>
    </section>
 
    <button type="button" className="hm-verse" onClick={openToday} aria-label={`Today’s verse, ${verse.reference}. Read in context`}>
@@ -113,4 +110,22 @@ export default function HomePage({onNavigate}) {
 
   </div>
  </div>;
+}
+
+const ICONS=Object.freeze({
+ lesson:'m2 8 10-5 10 5-10 5Zm4 3v6c4 3 8 3 12 0v-6M22 8v9',
+ heart:'M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.56Z',
+ bible:'M12 5v16M3 4c3-1 6-1 9 1 3-2 6-2 9-1v16c-3-1-6-1-9 1-3-2-6-2-9-1Z',
+ ask:'M21 11.5c0 4.7-4 8.5-9 8.5-1.3 0-2.7-.3-3.8-.8L3 21l1.7-4.7A8.2 8.2 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5Z',
+});
+// One place, sold in one card: eyebrow, a promise, what's waiting, one action.
+function AdCard({kind,icon,eyebrow,headline,detail,action,onClick,count=null,meter=null}){
+ return <button type="button" className={'hm-ad hm-ad-'+kind} onClick={onClick}>
+  <svg className="hm-ad-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon}/></svg>
+  <span className="hm-ad-eyebrow">{eyebrow}{count?<b className="hm-ad-count">{count}</b>:null}</span>
+  <strong className="hm-ad-headline">{headline}</strong>
+  <span className="hm-ad-detail">{detail}</span>
+  {meter!=null&&<span className="hm-ad-meter" role="img" aria-label={`${meter}% covered`}><span style={{width:`${Math.max(3,Math.min(100,meter))}%`}}/></span>}
+  <span className="hm-ad-action">{action} <span aria-hidden="true">→</span></span>
+ </button>;
 }
