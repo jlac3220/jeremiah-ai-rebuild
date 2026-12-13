@@ -36,3 +36,8 @@
 .lp-captions{list-style:none;margin:0;padding:0;max-height:240px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
 .lp-new{display:block;font-family:Inter,system-ui,sans-serif;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8A4700;margin-bottom:4px}
 .lp-then{display:block;font-family:Inter,system-ui,sans-serif;font-size:.85rem;color:#4A5272;margin-top:6px}
+.lp-page .jl-body{padding-bottom:140px} /* room for the floating flame */
+.lp-status{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#fff;font-weight:600;color:#141B34;box-shadow:0 2px 8px rgba(22,48,138,.07)}
+.lp-switch{display:flex;gap:10px;align-items:center;font-size:.85rem;color:#4A5272;padding:8px 4px;min-height:44px}
+.lp-switch input{width:20px;height:20px}
+.lp-call{margin:12px 0}

@@ -1,7 +1,7 @@
 // Real-time Live Jeremiah (server/liveTalkHandler.mjs): offline checks.
 // No network: the provider is a mock fetcher; nothing paid runs.
 import assert from 'node:assert/strict';
-import {handleLiveTalk,sessionConfig,readStandards,checkSpoken,brainInstructions,VOICE_INSTRUCTIONS,READ_TOOL,TALK_DEFAULTS,talkCorpus} from '../server/liveTalkHandler.mjs';
+import {handleLiveTalk,sessionConfig,readStandards,checkSpoken,brainInstructions,VOICE_INSTRUCTIONS,READ_TOOL,GO_TO_TOOL,TALK_DEFAULTS,talkCorpus} from '../server/liveTalkHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 
 const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,
@@ -21,7 +21,7 @@ test('session config: GPT-Live voice, Ash, Responses brain with the standards li
  const c=sessionConfig(ENV);
  assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'ash');
  assert.equal(c.delegation.type,'responses');assert.equal(c.delegation.responses.model,'gpt-6-luna');
- assert.deepEqual(c.delegation.responses.tools,[READ_TOOL]);
+ assert.deepEqual(c.delegation.responses.tools,[READ_TOOL,GO_TO_TOOL],'read standards, and move around the app by voice');
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);
  assert.match(c.delegation.responses.instructions,/Matt\. 3:16/);
  assert.ok(c.delegation.acknowledgement_delay_ms===800,'within the provider limit');

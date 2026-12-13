@@ -8,6 +8,9 @@ import {createLivePracticeTools,cleanRecitation,fadeText,looksLikeThePassage,LIV
 import {buildPassageItem} from '../src/core/practice/passageSource.js';
 import {OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
 import {isLivePracticeRoute} from '../src/features/live/liveRoute.js';
+import {parseGoTo,goToResult,savePendingGo,takePendingGo,GO_TO_TARGETS} from '../src/features/live/liveNavigation.js';
+import {flameState,alwaysListeningOn,setAlwaysListening} from '../src/features/live/liveFlameState.js';
+import {GO_TO_TOOL,GO_TO_TARGETS as SERVER_TARGETS} from '../server/liveTalkHandler.mjs';
 
 const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,
  JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',
@@ -36,12 +39,12 @@ test('practice session: memorization-only voice, coaching brain, four no-argumen
  const c=sessionConfig(ENV,{mode:'practice'});
  assert.equal(c.instructions,PRACTICE_VOICE_INSTRUCTIONS);
  assert.match(c.instructions,/memorization only/);assert.match(c.instructions,/Never say a verse, a reference, or even one word of Scripture from your own memory/);
- assert.match(c.instructions,/Do not jump in during a pause/);assert.match(c.instructions,/you speak first/);assert.match(c.instructions,/Ask Jeremiah is the place for questions/);
+ assert.match(c.instructions,/Do not jump in during a pause/);assert.match(c.instructions,/you speak first/);assert.match(c.instructions,/your backend will open Ask Jeremiah/);
  const r=c.delegation.responses;
  assert.equal(r.instructions,practiceBrainInstructions());assert.ok(!r.instructions.includes('LIBRARY'));
- assert.deepEqual(r.tools.map(t=>t.name),['get_step','check_recitation','give_hint','next_verse']);
+ assert.deepEqual(r.tools.map(t=>t.name),['get_step','check_recitation','give_hint','next_verse','go_to']);
  assert.match(c.instructions,/not just repeat after you/);assert.match(r.instructions,/Never read the passage to them during fade or test/);
- for(const t of PRACTICE_TOOLS)assert.deepEqual(Object.keys(t.parameters.properties),[]);
+ for(const t of PRACTICE_TOOLS)assert.deepEqual(Object.keys(t.parameters.properties),[],'practice tools take no arguments');
  assert.deepEqual([...PRACTICE_TOOL_NAMES],[...LIVE_PRACTICE_TOOL_NAMES]);
 });
 test('talk-session: mode practice sends the practice config; anything else stays Live talk',async()=>{
@@ -238,6 +241,28 @@ test('background voices are ignored, not graded (Dec 13 trial: TV heard in his p
  const r=await run(tools,'check_recitation');
  assert.equal(r.result,'not-them');assert.equal(tools.state().misses,0,'not counted as a miss');
  said=acts.kjvText;assert.equal((await run(tools,'check_recitation')).result,'memorized');
+});
+
+test('moving around by voice: a fixed list of places, the same on server and device; questions go to Ask',()=>{
+ assert.deepEqual([...GO_TO_TARGETS],[...SERVER_TARGETS]);
+ assert.deepEqual(GO_TO_TOOL.parameters.properties.target.enum,[...GO_TO_TARGETS]);
+ const ask=parseGoTo('{"target":"ask_jeremiah","question":"  What does echad   mean? "}');
+ assert.deepEqual([ask.route,ask.question,ask.say],['talk','What does echad mean?','Opening Ask Jeremiah.']);
+ const review=parseGoTo({target:'review',question:'ignored'});
+ assert.equal(review.route,'talk-practice');assert.equal(review.question,'','only Ask carries a question');
+ assert.equal(parseGoTo('{"target":"delete_everything","question":""}'),null);
+ assert.equal(parseGoTo('not json'),null);
+ assert.match(goToResult(review).then,/Opening your review/);assert.equal(goToResult(null).error,'unknown-place');
+ const m=new Map();const st={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ savePendingGo(st,ask);const back=takePendingGo(st);assert.equal(back.question,'What does echad mean?');assert.equal(takePendingGo(st),null,'used once');
+ savePendingGo(st,ask);assert.equal(takePendingGo(st,Date.now()+120000),null,'stale moves are dropped');
+});
+test('floating flame: states from the call; always listening is an advanced switch, off by default',()=>{
+ assert.equal(flameState('idle',false),'idle');assert.equal(flameState('error',false),'error');
+ assert.equal(flameState('connecting',true),'connecting');assert.equal(flameState('speaking',true),'speaking');
+ assert.equal(flameState('talking',true),'talking');assert.equal(flameState('thinking',true),'thinking');assert.equal(flameState('listening',true),'listening');
+ const m=new Map();const st={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ assert.equal(alwaysListeningOn(st),false);setAlwaysListening(st,true);assert.equal(alwaysListeningOn(st),true);setAlwaysListening(st,false);assert.equal(alwaysListeningOn(st),false);
 });
 
 let passed=0;

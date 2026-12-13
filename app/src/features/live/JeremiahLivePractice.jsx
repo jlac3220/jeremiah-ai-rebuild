@@ -1,10 +1,12 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import BrandLogo from '../../shared/brand/BrandLogo.jsx';
-import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import PassagePicker from '../practice/PassagePicker.jsx';
+import JeremiahFlame from './JeremiahFlame.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
-import {createLivePracticeTools} from '../../core/practice/livePracticeTools.js';
+import {parseGoTo,goToResult,savePendingGo,takePendingGo} from './liveNavigation.js';
+import {flameState,alwaysListeningOn,setAlwaysListening} from './liveFlameState.js';
+import {createLivePracticeTools,LIVE_PRACTICE_TOOL_NAMES} from '../../core/practice/livePracticeTools.js';
 import {OG1_PRACTICE_ITEMS} from '../../core/practice/og1Practice.js';
 import {todaysVerse} from '../../core/practice/standardsPractice.js';
 import {applyOutcome,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
@@ -18,16 +20,19 @@ import './JeremiahLivePractice.css';
 // adults, memorization only. Same real-time Jeremiah as #talk, same voice
 // (ash) and character. He gets the verse and every grade from this device:
 // the KJV passage and the existing word-for-word checker
-// (livePracticeTools.js). Questions are pointed to Ask Jeremiah.
-// Home = six section banners (owner: "more just section banners"; design:
-// claude.ai artifact "Practice home screen").
+// (livePracticeTools.js).
+// - Home = six section banners (owner: "more just section banners").
+// - The floating flame is how you talk to him: tap to talk, tap when done
+//   (owner: "I'd rather have tap to talk"). One call for the whole page, so
+//   he can move you around it by voice ("start my review", "show my verses"),
+//   and a Bible question opens Ask Jeremiah (liveNavigation.js).
 // Reachable at #talk-practice in preview builds only (liveRoute.js); the
 // server route is owner-only and 404 unless the trial preview is switched on.
-const MOOD={connecting:'preparing',listening:'listening','user-speaking':'listening',thinking:'thinking',speaking:'speaking',muted:'paused',ended:'tap',error:'error',idle:'tap'};
 const storage=()=>{try{return window.localStorage;}catch{return null;}};
+const session=()=>{try{return window.sessionStorage;}catch{return null;}};
 const LESSON_POOL=OG1_PRACTICE_ITEMS.filter(i=>!i.excerpt);
 const STEP_NAMES=[['hear','Hear'],['build','Build'],['fade','Fade'],['test','From memory']];
-const READY='Tap Start. Jeremiah will begin.';
+const READY='Tap the flame. Jeremiah will begin.';
 
 const ICONS={
  review:'M3 12a9 9 0 1 0 3-6.7M3 4v5h5',
@@ -67,7 +72,6 @@ export default function JeremiahLivePractice(){
  const [phase,setPhase]=useState('idle');
  const [status,setStatus]=useState(READY);
  const [lines,setLines]=useState([]);
- const [muted,setMuted]=useState(false);
  const [needOwner,setNeedOwner]=useState(false);
  const [ownerBusy,setOwnerBusy]=useState(false);
  const [results,setResults]=useState({});
@@ -78,32 +82,25 @@ export default function JeremiahLivePractice(){
  // screen there while I am trying to work"). When on, they scroll inside
  // their own box and never move the page.
  const [showCaptions,setShowCaptions]=useState(false);
+ const [always,setAlways]=useState(()=>alwaysListeningOn(storage()));
+ const [muted,setMuted]=useState(false);
  const capRef=useRef(null);
  const talk=useRef(null);
+ const round=useRef(null);     // the current round's practice tools
+ const progressRef=useRef(progress);
  const today=useMemo(()=>todaysVerse(),[]);
  const sum=useMemo(()=>summarize(progress),[progress]);
- const streak=practiceStreak(storage()); // recomputed on each render (progress changes re-render)
+ const streak=practiceStreak(storage());
  const keepId=sum.learning[0]||null;
+ progressRef.current=progress;
 
  useEffect(()=>()=>talk.current?.close(),[]);
  useEffect(()=>{const box=capRef.current;if(box)box.scrollTop=box.scrollHeight;},[lines,showCaptions]);
 
- function goHome(){talk.current?.close();talk.current=null;setPhase('idle');setProgress(loadProgress(storage()));setScreen('home');}
- function choose(list){
-  if(!list?.length)return;
-  talk.current?.close();talk.current=null;
-  setItems(list);setResults({});setLadder(null);setLines([]);setPhase('idle');setStatus(READY);setScreen('live');
- }
- async function chooseIds(ids){
-  setLoading(true);
-  try{const list=await resolveItems(ids);if(list.length)choose(list);else setStatus('Those verses could not be loaded. Try again.');}
-  finally{setLoading(false);}
- }
- function lessonRound(){choose(selectRound(LESSON_POOL,loadProgress(storage()),{limit:5}));}
-
- function build(){
-  const tools=createLivePracticeTools({
-   items,
+ // ---------- rounds ----------
+ function newRound(list){
+  round.current=createLivePracticeTools({
+   items:list,
    learnerText:()=>talk.current?.learnerText()||Promise.resolve(''),
    // Learned before (box 1 or higher) = review: straight to the memory test.
    isReview:item=>(loadProgress(storage()).items[item.id]?.box||0)>=1,
@@ -115,36 +112,100 @@ export default function JeremiahLivePractice(){
     setProgress(next);setResults(r=>({...r,[item.id]:o.result}));
    },
   });
-  return createRealtimeTalk({
-   mode:'practice',localTools:tools,checkLines:false,speakFirst:true,
-   startedStatus:'Jeremiah is starting. Listen, then say it back when he asks.',
+  setItems(list);setResults({});setLadder(null);setScreen('live');
+  if(!talk.current?.isLive())setStatus(READY);
+ }
+ function choose(list){if(list?.length)newRound(list);}
+ async function chooseIds(ids){
+  setLoading(true);
+  try{const list=await resolveItems(ids);if(list.length){newRound(list);return true;}setStatus('Those verses could not be loaded. Try again.');return false;}
+  finally{setLoading(false);}
+ }
+ const lessonRound=()=>choose(selectRound(LESSON_POOL,loadProgress(storage()),{limit:5}));
+
+ // ---------- moving around by voice ----------
+ async function goTo(go){
+  const s=summarize(progressRef.current);
+  switch(go.target){
+   case 'ask_jeremiah':
+    savePendingGo(session(),go);
+    setTimeout(()=>{window.location.hash='talk';},2600); // after he confirms
+    return goToResult(go);
+   case 'practice_home':setScreen('home');return goToResult(go);
+   case 'learn_new':setScreen('new');return goToResult(go,{then:`Say only: "${go.say}" Then ask: today’s verse, lesson verses, or a passage they name?`});
+   case 'my_verses':setScreen('verses');return goToResult(go);
+   case 'todays_verse':if(!today)break;choose([today]);return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
+   case 'lesson_verses':lessonRound();return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
+   case 'review':
+    if(!s.due.length)return {opened:'review',then:'Say only: "Nothing is due for review right now." Then offer today’s verse.'};
+    if(await chooseIds(s.due.slice(0,5)))return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
+    break;
+   case 'keep_learning':
+    if(!s.learning.length)return {opened:'keep_learning',then:'Say only: "You have nothing in progress." Then offer today’s verse.'};
+    if(await chooseIds([s.learning[0]]))return goToResult(go,{then:`Say only: "${go.say}" Then call get_step.`});
+    break;
+   default:break;
+  }
+  return goToResult(null);
+ }
+ // A move made from Ask Jeremiah ("start my review") lands here.
+ useEffect(()=>{const go=takePendingGo(session());if(go&&go.route==='talk-practice')goTo(go);},[]);// eslint-disable-line react-hooks/exhaustive-deps
+
+ // One stable tool box for the whole call: practice tools for the current
+ // round, plus go_to. No round yet: he asks what to practice.
+ const tools=useRef({
+  names:[...LIVE_PRACTICE_TOOL_NAMES,'go_to'],
+  run:async(name,args)=>{
+   if(name==='go_to')return JSON.stringify(await goTo(parseGoTo(args)||{target:null}).catch(()=>goToResult(null)));
+   if(!round.current)return JSON.stringify({error:'no-passage',then:'Nothing is picked yet. Ask what they want: their review, today’s verse, or lesson verses. When they answer, call go_to.'});
+   return round.current.run(name);
+  },
+ });
+
+ // ---------- the call ----------
+ function connect(){
+  setNeedOwner(false);
+  talk.current?.close();
+  talk.current=createRealtimeTalk({
+   mode:'practice',localTools:tools.current,checkLines:false,speakFirst:true,tapToTalk:!always,
+   startedStatus:always?'Listening. Just talk.':'Listen to Jeremiah. Tap the flame when it’s your turn.',
    onPhase:setPhase,onStatus:setStatus,onLines:setLines,
    onEnded:msg=>{setMuted(false);if(msg==='owner-only'){setNeedOwner(true);setStatus('Only the owner can practice here. Verify it’s you first.');}else if(msg)setStatus(msg);},
   });
+  talk.current.start().catch(()=>{setPhase('error');setStatus('Could not start. Try again.');});
  }
  const live=!['idle','ended','error'].includes(phase);
- const start=()=>{
-  setNeedOwner(false);
-  talk.current?.close();talk.current=build();
-  talk.current.start().catch(()=>{setPhase('error');setStatus('Could not start. Try again.');});
- };
+ const flame=flameState(phase,live);
+ function tapFlame(){
+  const t=talk.current;
+  if(!live||!t?.isLive()){connect();return;}
+  if(always){setMuted(t.toggleMute());return;}
+  if(t.isTalking())t.talkEnd();else t.talkStart();
+ }
  async function verifyOwner(){
   setOwnerBusy(true);
   try{await createOwnerPasskeyClient().verify();setNeedOwner(false);setStatus('Verified. '+READY);}
   catch{setStatus('Passkey check didn’t finish. Try again.');}
   finally{setOwnerBusy(false);}
  }
- const back=<button type="button" className="lp-back" onClick={goHome}>← Practice home</button>;
+ function toggleAlways(){const next=!always;setAlways(next);setAlwaysListening(storage(),next);setStatus(next?'Always listening is on. It starts with your next call.':'Tap to talk is on. It starts with your next call.');}
+ const back=<button type="button" className="lp-back" onClick={()=>setScreen('home')}>← Practice home</button>;
 
- return <div className="jl">
+ return <div className="jl lp-page">
   <header className="jl-head lp-head">
    <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">Owner private test</span></div>
    <div className="lp-head-row">
     <h1>Practice</h1>
-    <span className="lp-streak"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFB54C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-8.5z"/></svg>{streak?streak+"-day streak":"Start a streak"}</span>
+    <span className="lp-streak"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFB54C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-8.5z"/></svg>{streak?streak+'-day streak':'Start a streak'}</span>
    </div>
   </header>
   <main className="jl-body">
+   {(live||status!==READY)&&<p className="lp-status" role="status" aria-live="polite">{muted?'Muted. Tap the flame to unmute.':status}</p>}
+   {needOwner&&<div className="jl-controls">
+    {passkeySupported()?<button type="button" className="jl-quiet" disabled={ownerBusy} onClick={verifyOwner}>Verify it’s you (passkey)</button>
+     :<p className="jl-hint">This browser can’t use passkeys. Use Safari or a current Chrome.</p>}
+   </div>}
+
    {screen==='home'&&<nav className="lp-banners" aria-label="Practice">
     <Banner icon="review" primary title="Review" disabled={!sum.due.length||loading}
      sub={sum.due.length?'From memory with Jeremiah':sum.memorized.length?'Nothing due. Nice work.':'Memorize a verse first'}
@@ -156,6 +217,7 @@ export default function JeremiahLivePractice(){
     <Banner icon="games" title="Memory games" sub="Fill the gap, ping-pong and more" onClick={()=>setScreen('games')}/>
     <Banner icon="verses" title="My verses" sub={sum.total?`${sum.memorized.length} memorized · ${sum.learning.length} learning`:'Your verses will show here'} onClick={()=>setScreen('verses')}/>
     {loading&&<p className="jl-hint" role="status">Loading verses…</p>}
+    <label className="lp-switch"><input type="checkbox" checked={always} onChange={toggleAlways}/> Always listening (advanced). Off: tap the flame to talk.</label>
    </nav>}
 
    {screen==='new'&&<section className="jl-card" aria-label="Learn a new verse">
@@ -186,8 +248,7 @@ export default function JeremiahLivePractice(){
    </section>}
 
    {screen==='live'&&items&&<div className="jl-conversation" data-surface="practice" data-phase={phase}>
-    {!live&&back}
-    <p className="jl-mock-note" role="note">Jeremiah is an AI Bible teaching tool. Private owner preview.</p>
+    {back}
     <section className="jl-card" aria-label="This round">
      <p className="jl-eyebrow">This round</p>
      <ol>{items.map(i=><li key={i.id}>{i.reference}{results[i.id]==='memorized'?' ✓ memorized':results[i.id]?' · keep practicing':''}</li>)}</ol>
@@ -197,37 +258,28 @@ export default function JeremiahLivePractice(){
      <ol className="lp-steps">{STEP_NAMES.map(([id,label])=><li key={id} aria-current={ladder.stage===id?'step':undefined} className={ladder.stage===id?'lp-on':STEP_NAMES.findIndex(x=>x[0]===id)<STEP_NAMES.findIndex(x=>x[0]===ladder.stage)?'lp-done':''}>{label}</li>)}</ol>
      <p className="lp-screen" aria-live="polite">{ladder.stage==='fade'?ladder.screen:ladder.stage==='test'?'Say it from memory.':ladder.stage==='build'?<><span className="lp-new">New phrase ({ladder.chunk+1} of {ladder.chunks})</span>{'“'+ladder.phrase+'”'}<span className="lp-then">Then say it back.</span></>:'Just listen.'}</p>
     </section>}
-    <section className={'jl-stage jl-phase-'+(phase==='speaking'?'jeremiah-speaking':phase)} aria-label="Practice">
-     <VoicePresence mood={MOOD[phase]||'tap'}/>
-     <p className="jl-status" role="status" aria-live="polite">{status}</p>
-     <div className="jl-controls">
-      {!live&&<button type="button" className="jl-primary" onClick={start}>{phase==='idle'?'Start practice':'Start again'}</button>}
-      {live&&<button type="button" className="jl-primary" aria-pressed={muted} onClick={()=>setMuted(talk.current.toggleMute())}>{muted?'Unmute':'Mute'}</button>}
-      {live&&<button type="button" className="jl-end" onClick={()=>talk.current.end()}>End</button>}
-     </div>
-     {needOwner&&<div className="jl-controls">
-      {passkeySupported()?<button type="button" className="jl-quiet" disabled={ownerBusy} onClick={verifyOwner}>Verify it’s you (passkey)</button>
-       :<p className="jl-hint">This browser can’t use passkeys. Use Safari or a current Chrome.</p>}
-     </div>}
-    </section>
     {!live&&<section className="jl-card" aria-label="How it works">
      <p className="jl-eyebrow">How it works</p>
      <ol className="lp-how">
-      <li><strong>Hear it.</strong> Jeremiah says the verse once.</li>
-      <li><strong>Build it.</strong> He gives one phrase at a time; you say it back.</li>
-      <li><strong>Fade it.</strong> Words disappear from your screen; you say it whole.</li>
-      <li><strong>From memory.</strong> Just the reference. Say it word for word.</li>
+      <li><strong>Tap the flame</strong> (bottom right). Jeremiah begins.</li>
+      <li><strong>Your turn?</strong> Tap the flame, talk, then tap it again when you’re done.</li>
+      <li><strong>Hear, build, fade, then from memory.</strong> He checks every word.</li>
      </ol>
-     <p className="jl-hint">Just talk. Stuck? Say “help.” Know it already? Say the whole verse.</p>
-    </section>}
-    {lines.some(l=>l.text.trim())&&<section className="jl-card" aria-label="Captions">
-     <button type="button" className="lp-back" aria-expanded={showCaptions} onClick={()=>setShowCaptions(v=>!v)}>{showCaptions?'Hide captions':'Show captions'}</button>
-     {showCaptions&&<ol className="lp-captions" ref={capRef}>{lines.filter(l=>l.text.trim()).map((l,i)=><li key={i} className={'jl-line jl-'+l.who}>
-      <span className="jl-who">{l.who==='you'?'You (as heard)':'Jeremiah'}</span>
-      <span className="jl-text">{l.text.trim()}</span>
-     </li>)}</ol>}
+     <p className="jl-hint">Stuck? Say “help.” Want something else? Say “start my review” or ask a question, and he’ll take you there.</p>
     </section>}
    </div>}
+
+   {live&&<div className="jl-controls lp-call">
+    <button type="button" className="jl-end" onClick={()=>talk.current?.end()}>End call</button>
+   </div>}
+   {lines.some(l=>l.text.trim())&&<section className="jl-card" aria-label="Captions">
+    <button type="button" className="lp-back" aria-expanded={showCaptions} onClick={()=>setShowCaptions(v=>!v)}>{showCaptions?'Hide captions':'Show captions'}</button>
+    {showCaptions&&<ol className="lp-captions" ref={capRef}>{lines.filter(l=>l.text.trim()).map((l,i)=><li key={i} className={'jl-line jl-'+l.who}>
+     <span className="jl-who">{l.who==='you'?'You (as heard)':'Jeremiah'}</span>
+     <span className="jl-text">{l.text.trim()}</span>
+    </li>)}</ol>}
+   </section>}
   </main>
+  <JeremiahFlame state={always&&live&&muted?'listening':flame} onTap={tapFlame}/>
  </div>;
 }

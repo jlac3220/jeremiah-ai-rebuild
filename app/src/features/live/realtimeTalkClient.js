@@ -31,8 +31,16 @@ const budgetMessage=which=>which==='month'?'This month’s Live budget is used u
 
 // speakFirst: Jeremiah opens the call himself (Live practice, owner Dec 13:
 //   "Jeremiah should open … kinda don't know what to do when first opened").
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true,speakFirst=false,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+// tapToTalk (default, owner Dec 13: "I'd rather have tap to talk than him
+//   listening to instructions"): the microphone is OFF unless the learner
+//   taps the flame (talkStart) and goes off again when they tap when done
+//   (talkEnd). Background voices and long pauses can't reach him, and his
+//   voice is silenced while they talk. tapToTalk:false = always listening
+//   (an advanced switch).
+// localTools.run(name, argumentsJson) may also answer navigation (go_to).
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
+ let talking=false,talkTail=null;
  let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
  const pending=[];let flushTimer=null;
  const emit=()=>onLines(lines.map(l=>({...l})));
@@ -43,8 +51,8 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   if(who==='you')lastHeardAt=Date.now();
   if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null};lines.push(current);}
   current.text+=delta;emit();
-  if(who==='jeremiah'){phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted)phase('listening');},1800);}
-  else phase('user-speaking');
+  if(who==='jeremiah'){if(talking)return;phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted&&!talking)phase('listening');},1800);}
+  else phase(talking||!tapToTalk?'user-speaking':'listening');
  }
  async function finishJeremiah(){
   clearTimeout(speakTimer);
@@ -58,7 +66,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  async function runTool(item){
   let output;
   if(localTools?.names?.includes(item.name)){
-   output=await localTools.run(item.name);
+   output=await localTools.run(item.name,item.arguments);
   }else{
    try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
    catch{output=JSON.stringify({error:'unavailable'});}
@@ -68,7 +76,10 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  function onEvent(e){
   let m;try{m=JSON.parse(e.data);}catch{return;}
-  if(m.type==='session.started'){phase('listening');onStatus(startedStatus);if(speakFirst)send({type:'response.create'});}
+  if(m.type==='session.started'){
+   if(tapToTalk&&!talking)setMic(false);
+   phase('listening');onStatus(startedStatus);if(speakFirst)send({type:'response.create'});
+  }
   else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
   else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);
   else if(m.type==='response.event'){const ev=m.event||{};if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){phase('thinking');runTool(ev.item);}}
@@ -106,6 +117,26 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
    if(x&&!x.ok&&x.json?.reason==='budget'){onStatus(budgetMessage(x.json.which));end();}
   },(r.json.extendEveryMinutes||3)*60000);
  }
+ function setMic(on){
+  mic?.getAudioTracks().forEach(t=>{t.enabled=on;});
+  send({type:on?'session.input_audio.unmute':'session.input_audio.mute'});
+ }
+ // Tap the flame: the microphone opens and his voice is silenced, so they can
+ // talk (or interrupt him) without being talked over.
+ function talkStart(){
+  if(ended||talking)return;
+  clearTimeout(talkTail);talking=true;muted=false;
+  if(audio)audio.muted=true;
+  setMic(true);phase('talking');
+ }
+ // Tap again when done: keep the mic open a moment for the last word, then close it.
+ function talkEnd(){
+  if(ended||!talking)return;
+  talking=false;
+  if(audio)audio.muted=false;
+  phase('thinking');
+  clearTimeout(talkTail);talkTail=setTimeout(()=>{if(!talking&&tapToTalk)setMic(false);},450);
+ }
  function toggleMute(){
   if(ended)return muted;
   muted=!muted;mic?.getAudioTracks().forEach(t=>{t.enabled=!muted;});
@@ -121,7 +152,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  function cleanup(msg,kind='ended'){
   if(ended&&kind!=='error')return;
-  ended=true;clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
+  ended=true;talking=false;clearTimeout(talkTail);clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
   try{dc?.close();}catch{/* closed */}try{pc?.close();}catch{/* closed */}
   mic?.getTracks().forEach(t=>t.stop());
   pc=dc=mic=null;if(audio)audio.srcObject=null;
@@ -131,7 +162,10 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  // settled (no new words for settleMs, at most maxWaitMs).
  async function learnerText({settleMs=700,maxWaitMs=2500,now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
   const start=now();
-  while(now()-lastHeardAt<settleMs&&now()-start<maxWaitMs)await sleep(100);
+  // Tap to talk: never check while they are still talking; wait for the tap.
+  while(talking&&now()-start<60000)await sleep(100);
+  const begun=now();
+  while(now()-lastHeardAt<settleMs&&now()-begun<maxWaitMs)await sleep(100);
   // Jeremiah may have said a short filler after they finished, so step back
   // over his lines to their latest turn. A turn is used once: asking again
   // without new speech returns ''.
@@ -143,5 +177,5 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   return said.join(' ').trim();
  }
  const transcript=()=>lines.filter(l=>l.text.trim()).map(l=>(l.who==='you'?'YOU':'JEREMIAH')+'\n'+l.text.trim()+(l.flag?'\n⚠ '+l.flag:'')).join('\n\n');
- return Object.freeze({start,end,toggleMute,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
+ return Object.freeze({start,end,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
 }

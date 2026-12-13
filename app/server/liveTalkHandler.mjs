@@ -130,7 +130,7 @@ export const PRACTICE_VOICE_INSTRUCTIONS=[
  'WHILE THEY RECITE: they will pause to remember. Do not jump in during a pause and never finish the verse for them. Wait until they clearly finish, say they are done, or ask for help. If they ask for help or say they are stuck, delegate for a hint.',
  'AFTER THEY RECITE: always delegate so their words can be checked. Never judge their recitation yourself, never say it was right or wrong before the result comes.',
  'WHILE YOU WAIT: usually no filler. If you fill, one to three words like "Okay." or "Alright." A filler never contains Scripture.',
- 'QUESTIONS: this is practice, not Q&A. If they ask what a verse means or any Bible or doctrine question, say kindly in one sentence that Ask Jeremiah is the place for questions, then bring them back to the verse. Small talk: one short sentence, then back to the verse.',
+ 'QUESTIONS: this is practice, not Q&A. If they ask what a verse means or any Bible or doctrine question, delegate: your backend will open Ask Jeremiah for them. If they ask to go anywhere in the app, delegate too. Small talk: one short sentence, then back to the verse.',
  CHARACTER.mishear,
  CHARACTER.boundaries,
  CHARACTER.safety,
@@ -154,7 +154,8 @@ export function practiceBrainInstructions(){
   ' - result "memorized": celebrate it, it is now theirs, then ask about the next passage; call next_verse when they agree.',
   'When they ask for help or are stuck: call give_hint and say its words exactly.',
   'When next_verse says done: congratulate them briefly and tell them the app will bring these back for review in a day, then a few days, then a week.',
-  'If they ask a Bible or doctrine question: do not answer it; one kind sentence that Ask Jeremiah is the place for questions, then back to the verse.',
+  'If they ask a Bible or doctrine question: do not answer it; call go_to with target ask_jeremiah and their question, and confirm.',
+  GO_TO_RULE,
   'Reply for speech: one to three short sentences, plain words, no lists, no markup. Scripture words exactly as the tools give them, never paraphrased. Never mention tools, a backend, stages by those names, or being a model.',
  ].join('\n');
 }
@@ -167,10 +168,25 @@ export const PRACTICE_TOOLS=Object.freeze([
 ]);
 export const PRACTICE_TOOL_NAMES=Object.freeze(PRACTICE_TOOLS.map(t=>t.name));
 
+// ---------------- moving around the app by voice (owner, Dec 13 2026) ----------------
+// "If I'm practicing and I say 'start lesson one' it opens... 'I have a
+// question about the Shema' goes to Ask Jeremiah." A fixed list of places,
+// answered on the device: he can only open what is listed, never submit
+// anything. He confirms every move ("Opening your review.").
+export const GO_TO_TARGETS=Object.freeze(['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses','ask_jeremiah']);
+export const GO_TO_TOOL=Object.freeze({type:'function',name:'go_to',strict:true,
+ description:'Open a place in the Jeremiah app when the learner asks to go somewhere or to do something that lives elsewhere. question: their question when target is ask_jeremiah, else empty.',
+ parameters:Object.freeze({type:'object',additionalProperties:false,required:['target','question'],properties:{
+  target:Object.freeze({type:'string',enum:[...GO_TO_TARGETS]}),
+  question:Object.freeze({type:'string',maxLength:200}),
+ }})});
+const GO_TO_RULE='MOVING AROUND: when they ask to go somewhere in the app (practice, review, today\'s verse, lesson verses, my verses, Ask Jeremiah) or ask a Bible question during practice, call go_to with that place. Then confirm in a few words exactly as its result says ("Opening Ask Jeremiah."). Never claim to open anything go_to does not list.';
+
 // ---------------- the brain (Responses backend) ----------------
 export function brainInstructions(library){
  return [
   'You are the teaching brain behind Jeremiah, a live voice Bible teacher. The voice speaks your reply aloud to an adult learner.',
+  GO_TO_RULE,
   'Doctrinal frame: Apostolic Oneness Pentecostal; the King James Version is the primary text; read the Old Testament forward into the New.',
   'Your ONLY knowledge is the approved standards listed in LIBRARY below. Before you teach anything, call read_standards with the ids (up to 4) that fit what the learner means right now, using the whole conversation for follow-ups. Then answer only from what you read. Never use outside knowledge.',
   'If no library entry covers it, do not call any tool. Write the spoken reply yourself: one or two friendly sentences saying it is not something you teach here (name the subject in their words), then offer to keep going with what you were discussing. Example: "Creation and evolution aren\u2019t something I teach here. Want to keep going on the new birth?"',
@@ -200,7 +216,7 @@ export function sessionConfig(env=process.env,{library,mode='talk'}={}){
   instructions:PRACTICE_VOICE_INSTRUCTIONS,
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:practiceBrainInstructions(),tools:[...PRACTICE_TOOLS],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:300,
+   model:brainModel,instructions:practiceBrainInstructions(),tools:[...PRACTICE_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:300,
   }},
  };
  library=library||corpusLibrary(talkCorpus(),'adult');
@@ -209,7 +225,7 @@ export function sessionConfig(env=process.env,{library,mode='talk'}={}){
   instructions:VOICE_INSTRUCTIONS,
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:brainInstructions(library),tools:[READ_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:600,
+   model:brainModel,instructions:brainInstructions(library),tools:[READ_TOOL,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:600,
   }},
  };
 }
