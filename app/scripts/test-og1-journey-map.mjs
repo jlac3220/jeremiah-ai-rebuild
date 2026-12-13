@@ -47,7 +47,7 @@ assert.ok(encounter>0&&encounter<discovery,'Intro → witness sequence');
 assert.ok(player.includes('ogp-mini-timeline'),'Slim five-stop timeline is rendered');
 assert.ok(player.includes('YOUR JOURNEY'),'The numbers have a visible meaning');
 assert.match(getOG1LessonLocation(content,content.instructionalMoves.find(m=>m.id==='learn')).next,/Chapter 1.*Shema/,'Opening directs to first chapter');
-assert.match(getOG1LessonLocation(content,content.instructionalMoves.find(m=>m.id==='shema-try')).next,/Chapter 2.*Isaiah/,'Next chapter derives from the authored graph');
+assert.match(getOG1LessonLocation(content,content.instructionalMoves.find(m=>m.id==='shema-defend')).next,/Chapter 2.*Isaiah/,'Next chapter derives from the authored graph');
 assert.ok(player.includes('Chapter ${chapterNumber} · ${CHAPTER_NAMES[chapterNumber-1]}'),'Current chapter is named in title');
 assert.ok(player.includes('aria-current={!finish&&chapterNumber===i+1'), 'Current chapter is accessible');
 assert.ok(player.includes("!['identity','return','mission','roadmap','doctrine-summary'].includes(current.kind)&&!current.kind?.startsWith('shema-')"),'Special scenes own their headings; avoid duplicate chapter/scene titles');
