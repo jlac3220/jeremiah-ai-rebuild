@@ -21,15 +21,22 @@ async function post(action,body,fetchImpl=fetch){
 
 // Callbacks: onPhase(phase), onStatus(text), onLines(lines), onEnded(reason).
 // Phases: connecting, listening, user-speaking, thinking, speaking, muted, ended, error.
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{}}={}){
+// mode: 'talk' (Live Ask) or 'practice' (Live practice, memorization only).
+// localTools: {names, run(name)} answered on this device instead of the
+//   server (Live practice: core/practice/livePracticeTools.js).
+// checkLines: false skips the standards check of Jeremiah's lines; practice
+//   verses are not standards excerpts, and his verse words come only from
+//   the device's KJV tool output.
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,ended=true,muted=false;
- let lines=[];let current=null;let speakTimer=null;
+ let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
  const pending=[];let flushTimer=null;
  const emit=()=>onLines(lines.map(l=>({...l})));
  const phase=p=>{if(!ended||p==='ended'||p==='error')onPhase(p);};
  const send=ev=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({event_id:'c_'+Math.random().toString(36).slice(2,12),...ev}));};
 
  function add(who,delta){
+  if(who==='you')lastHeardAt=Date.now();
   if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null};lines.push(current);}
   current.text+=delta;emit();
   if(who==='jeremiah'){phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted)phase('listening');},1800);}
@@ -41,12 +48,17 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   if(line)current=null;
   if(!line||!line.text.trim()||line.checked)return;
   line.checked=true;
+  if(!checkLines)return;
   try{const r=await post('talk-check',{text:line.text});if(r.ok&&r.json?.ok===false){line.flag=flagText(r.json.issues||[]);emit();}}catch{/* check is best-effort */}
  }
  async function runTool(item){
   let output;
-  try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
-  catch{output=JSON.stringify({error:'unavailable'});}
+  if(localTools?.names?.includes(item.name)){
+   output=await localTools.run(item.name);
+  }else{
+   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
+   catch{output=JSON.stringify({error:'unavailable'});}
+  }
   pending.push({type:'function_call_output',call_id:item.call_id,output});
   clearTimeout(flushTimer);flushTimer=setTimeout(()=>{while(pending.length)send({type:'response.item.create',item:pending.shift()});send({type:'response.create'});},250);
  }
@@ -74,7 +86,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   await pc.setLocalDescription(await pc.createOffer());
   await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
   onStatus('Connecting to Jeremiah…');
-  const r=await post('talk-session',{sdp:pc.localDescription.sdp});
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode});
   if(!r.ok){
    const j=r.json||{};
    const msg=r.status===403?'owner-only':j.reason==='budget'?'The test budget is used up.':r.status===404?'Live Jeremiah is not switched on for this link.'
@@ -105,6 +117,21 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   pc=dc=mic=null;if(audio)audio.srcObject=null;
   onPhase(kind);onEnded(msg);
  }
+ // What the learner said since Jeremiah last spoke, once the recognizer has
+ // settled (no new words for settleMs, at most maxWaitMs).
+ async function learnerText({settleMs=700,maxWaitMs=2500,now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+  const start=now();
+  while(now()-lastHeardAt<settleMs&&now()-start<maxWaitMs)await sleep(100);
+  // Jeremiah may have said a short filler after they finished, so step back
+  // over his lines to their latest turn. A turn is used once: asking again
+  // without new speech returns ''.
+  let i=lines.length-1;
+  while(i>=0&&lines[i].who!=='you')i--;
+  if(i<0||lines[i].used)return '';
+  const said=[];
+  for(;i>=0&&lines[i].who==='you'&&!lines[i].used;i--){said.unshift(lines[i].text);lines[i].used=true;}
+  return said.join(' ').trim();
+ }
  const transcript=()=>lines.filter(l=>l.text.trim()).map(l=>(l.who==='you'?'YOU':'JEREMIAH')+'\n'+l.text.trim()+(l.flag?'\n⚠ '+l.flag:'')).join('\n\n');
- return Object.freeze({start,end,toggleMute,transcript,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
+ return Object.freeze({start,end,toggleMute,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
 }

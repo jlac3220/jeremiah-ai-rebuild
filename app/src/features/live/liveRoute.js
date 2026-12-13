@@ -17,3 +17,8 @@ export function isLiveVoiceRoute(hash=typeof window==='undefined'?'':window.loca
 export function isLiveTalkRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
  return enabled===true&&String(hash).replace(/^#\/?/,'')==='talk';
 }
+// Live practice (owner, Dec 12 2026): Practice with Jeremiah in Live mode,
+// adults, memorization only. Same preview-build flag and owner-only server.
+export function isLivePracticeRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
+ return enabled===true&&String(hash).replace(/^#\/?/,'')==='talk-practice';
+}

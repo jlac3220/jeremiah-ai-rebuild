@@ -17,7 +17,7 @@ function call(action,body,{env=ENV,owner=true,fetcher,reserve=async()=>{}}={}){
   .then(()=>({status:res.statusCode,json:JSON.parse(res.body)}));
 }
 
-test('session config: GPT-Live voice, Meridian, Responses brain with the standards library and one read tool',()=>{
+test('session config: GPT-Live voice, Ash, Responses brain with the standards library and one read tool',()=>{
  const c=sessionConfig(ENV);
  assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'ash');
  assert.equal(c.delegation.type,'responses');assert.equal(c.delegation.responses.model,'gpt-6-luna');
