@@ -27,8 +27,10 @@ async function post(action,body,fetchImpl=fetch){
 // checkLines: false skips the standards check of Jeremiah's lines; practice
 //   verses are not standards excerpts, and his verse words come only from
 //   the device's KJV tool output.
+const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':'Today’s Live budget is used up. It resets tomorrow.';
+
 export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true}={}){
- let pc=null,dc=null,mic=null,audio=null,timer=null,ended=true,muted=false;
+ let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
  const pending=[];let flushTimer=null;
  const emit=()=>onLines(lines.map(l=>({...l})));
@@ -89,12 +91,18 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode});
   if(!r.ok){
    const j=r.json||{};
-   const msg=r.status===403?'owner-only':j.reason==='budget'?'The test budget is used up.':r.status===404?'Live Jeremiah is not switched on for this link.'
+   const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):r.status===404?'Live Jeremiah is not switched on for this link.'
     :'Could not start'+(j.code?' ('+j.code+(j.param?': '+j.param:'')+')':j.reason?' ('+j.reason+')':'')+'.';
    cleanup(msg,'error');return;
   }
   await pc.setRemoteDescription({type:'answer',sdp:r.json.sdp});
   timer=setTimeout(()=>{onStatus('Time limit reached.');end();},(r.json.maxMinutes||15)*60000);
+  // Live's own budget is held a few minutes at a time; if it runs out, end politely.
+  extendTimer=setInterval(async()=>{
+   if(ended)return;
+   const x=await post('talk-extend',{}).catch(()=>null);
+   if(x&&!x.ok&&x.json?.reason==='budget'){onStatus(budgetMessage(x.json.which));end();}
+  },(r.json.extendEveryMinutes||3)*60000);
  }
  function toggleMute(){
   if(ended)return muted;
@@ -111,7 +119,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  function cleanup(msg,kind='ended'){
   if(ended&&kind!=='error')return;
-  ended=true;clearTimeout(timer);clearTimeout(flushTimer);finishJeremiah();
+  ended=true;clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
   try{dc?.close();}catch{/* closed */}try{pc?.close();}catch{/* closed */}
   mic?.getTracks().forEach(t=>t.stop());
   pc=dc=mic=null;if(audio)audio.srcObject=null;

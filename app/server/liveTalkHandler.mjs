@@ -14,9 +14,10 @@
 //
 // Actions (shared /api/jeremiah/live-voice function, project function cap):
 //   talk-session  {sdp}            -> {sdp, sessionId, maxMinutes}
+//   talk-extend   {}               -> hold budget for a few more minutes
 //   talk-tool     {name,arguments} -> {output}
 //   talk-check    {text}           -> {ok, issues[]}
-import {withPilotService,reserveProviderCall,redisEval} from './pilotSecurity.mjs';
+import {withPilotService,redisEval,LIMIT_SCRIPT} from './pilotSecurity.mjs';
 import {ownerOnly} from './practiceTranscribeHandler.mjs';
 import {sendJson} from './httpUtils.mjs';
 import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
@@ -31,10 +32,39 @@ export const TALK_DEFAULTS=Object.freeze({
  model:'gpt-live-1.1',
  voice:'ash',                   // One Jeremiah voice everywhere (owner, Dec 12): same voice as narration and Practice. docs/JEREMIAH_ONE_VOICE.md
  maxMinutes:15,                 // the page hangs up at this point
- sessionReserveMicros:600000,   // $0.60 held against the trial budget per session
+ // Live has its own budget, separate from the pilot (owner, Dec 13 2026: a
+ // flat $0.60 hold per session was eating the pilot's $10 month). GPT-Live is
+ // about $0.05 a minute, so hold $0.15 to start and $0.15 more for each
+ // further 3 minutes the page stays connected (talk-extend). 15 minutes = $0.75 at most.
+ startReserveMicros:150000,
+ extendReserveMicros:150000,
+ extendEveryMinutes:3,
  ackDelayMs:800,                // provider max is below 1500 (Dec 12 iPhone error); docs example uses 800
  maxReadIds:4,
 });
+
+// ---------------- Live budget (separate from the pilot's) ----------------
+// Day and month counters of held dollars, in their own Redis keys, so Live
+// testing can never spend the pilot learners' allowance. Limits are Vercel
+// env vars, in cents, with a code ceiling:
+//   JEREMIAH_LIVE_DAILY_BUDGET_CENTS   default 500  ($5/day),   at most 2000
+//   JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS default 3000 ($30/month), at most 10000
+// Also keep the OpenAI project's own monthly limit at or above the monthly figure.
+export const LIVE_BUDGET=Object.freeze({prefix:'{jeremiah-live-v1}:spend:',daily:[500,2000],monthly:[3000,10000]});
+export function liveBudgetCaps(env=process.env){
+ const pick=(name,[fallback,max])=>{const v=env[name];if(v===undefined||v==='')return fallback;const n=Number(v);return Number.isSafeInteger(n)&&n>0?Math.min(n,max):0;};
+ return {dailyCents:pick('JEREMIAH_LIVE_DAILY_BUDGET_CENTS',LIVE_BUDGET.daily),monthlyCents:pick('JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS',LIVE_BUDGET.monthly)};
+}
+export function createLiveBudget({env=process.env,evalFn=redisEval,now=()=>Date.now()}={}){
+ return async function reserve({costMicros}){
+  const caps=liveBudgetCaps(env);
+  if(!caps.dailyCents||!caps.monthlyCents)throw Object.assign(new Error('Live budget not configured'),{code:'budget'});
+  const day=new Date(now()).toISOString().slice(0,10),month=day.slice(0,7);
+  const rejected=await evalFn(LIMIT_SCRIPT,[LIVE_BUDGET.prefix+'day:'+day,LIVE_BUDGET.prefix+'month:'+month],
+   [caps.dailyCents*10000,172800,costMicros,caps.monthlyCents*10000,2_764_800,costMicros]);
+  if(rejected)throw Object.assign(new Error('Live budget used up'),{code:'budget',which:rejected===1?'day':'month'});
+ };
+}
 
 let corpusCache=null;
 export const talkCorpus=()=>corpusCache||(corpusCache=createApprovedCorpus({studies:CURRICULUM_STUDIES,manifest:LIVE_CORPUS_MANIFEST}));
@@ -232,7 +262,7 @@ async function readJson(req,limit=70000){
 }
 const log=(o)=>{try{console.log(JSON.stringify({event:'live_talk',...o}));}catch{}};
 
-export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=reserveProviderCall,isOwnerReq=ownerOnly}={}){
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  if(!voicePreviewGate(env,req).enabled||String(env.JEREMIAH_LIVE_TALK||'on').toLowerCase()==='off'){sendJson(res,404,{error:'Not found.'});return;}
  if(req.method!=='POST'){sendJson(res,405,{error:'POST only.'});return;}
@@ -241,6 +271,12 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let body;
  try{body=await readJson(req);}catch(e){sendJson(res,e.status===413?413:400,{ok:false,reason:'body'});return;}
 
+ // Another few minutes of an open Live call: hold a little more budget.
+ if(action==='talk-extend'){
+  try{await reserve({costMicros:TALK_DEFAULTS.extendReserveMicros});}
+  catch(e){log({action,status:429,which:e.which||null});sendJson(res,429,{ok:false,reason:'budget',which:e.which||null});return;}
+  sendJson(res,200,{ok:true,everyMinutes:TALK_DEFAULTS.extendEveryMinutes});return;
+ }
  if(action==='talk-tool'){
   if(body?.name!=='read_standards'){sendJson(res,400,{ok:false,reason:'unknown-tool'});return;}
   const output=readStandards(body.arguments);
@@ -262,9 +298,9 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  const mode=body?.mode==='practice'?'practice':'talk';
  try{cfg=sessionConfig(env,{mode});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
-  // Hold a fixed amount against the trial budget before any provider call.
-  try{await reserve({costMicros:TALK_DEFAULTS.sessionReserveMicros});}
-  catch{sendJson(res,429,{ok:false,reason:'budget'});return;}
+  // Hold the first few minutes against the Live budget before any provider call.
+  try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}
+  catch(e){sendJson(res,429,{ok:false,reason:'budget',which:e.which||null});return;}
   let r,data;
   try{
    r=await fetcher('https://api.openai.com/v1/live/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
@@ -279,6 +315,6 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
    sendJson(res,502,{ok:false,reason:'provider-refused',providerStatus:r.status,code,param});return;
   }
   log({action,status:200,mode,model:cfg.model,voice:cfg.audio.output.voice});
-  sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:data.session?.id||null,maxMinutes:TALK_DEFAULTS.maxMinutes});
+  sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:data.session?.id||null,maxMinutes:TALK_DEFAULTS.maxMinutes,extendEveryMinutes:TALK_DEFAULTS.extendEveryMinutes});
  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
 }

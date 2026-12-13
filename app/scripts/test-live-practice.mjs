@@ -1,7 +1,7 @@
 // Live practice (Practice with Jeremiah in Live mode, adults): offline checks.
 // No network: the provider is a mock; nothing paid runs.
 import assert from 'node:assert/strict';
-import {handleLiveTalk,sessionConfig,CHARACTER,VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions,PRACTICE_TOOLS,PRACTICE_TOOL_NAMES} from '../server/liveTalkHandler.mjs';
+import {createLiveBudget,liveBudgetCaps,LIVE_BUDGET,TALK_DEFAULTS,handleLiveTalk,sessionConfig,CHARACTER,VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions,PRACTICE_TOOLS,PRACTICE_TOOL_NAMES} from '../server/liveTalkHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {createLivePracticeTools,cleanRecitation,fadeText,LIVE_PRACTICE_TOOL_NAMES} from '../src/core/practice/livePracticeTools.js';
 import {buildPassageItem} from '../src/core/practice/passageSource.js';
@@ -138,6 +138,38 @@ test('a learner error inside the tools never throws to the call',async()=>{
  const tools=createLivePracticeTools({items:[multi],learnerText:async()=>{throw new Error('mic');},isReview:()=>true});
  assert.equal(JSON.parse(await tools.run('check_recitation')).error,'unavailable');
  assert.throws(()=>createLivePracticeTools({items:[],learnerText:async()=>''}));
+});
+
+// A tiny in-memory Redis that runs the same check-then-add rule as LIMIT_SCRIPT.
+function fakeRedis(){
+ const db=new Map(),calls=[];
+ const evalFn=async(_script,keys,args)=>{calls.push(keys);
+  for(let i=0;i<keys.length;i++)if((db.get(keys[i])||0)+Number(args[i*3+2])>Number(args[i*3]))return i+1;
+  for(let i=0;i<keys.length;i++)db.set(keys[i],(db.get(keys[i])||0)+Number(args[i*3+2]));
+  return 0;};
+ return {db,calls,evalFn};
+}
+test('Live budget: its own keys, never the pilot\'s; $5/day and $30/month by default; code ceilings',async()=>{
+ assert.deepEqual(liveBudgetCaps({}),{dailyCents:500,monthlyCents:3000});
+ assert.deepEqual(liveBudgetCaps({JEREMIAH_LIVE_DAILY_BUDGET_CENTS:'99999',JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS:'999999'}),{dailyCents:2000,monthlyCents:10000});
+ assert.equal(liveBudgetCaps({JEREMIAH_LIVE_DAILY_BUDGET_CENTS:'-1'}).dailyCents,0);
+ const r=fakeRedis();const reserve=createLiveBudget({env:{},evalFn:r.evalFn,now:()=>Date.parse('2026-12-13T12:00:00Z')});
+ await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});
+ assert.deepEqual(r.calls[0],[LIVE_BUDGET.prefix+'day:2026-12-13',LIVE_BUDGET.prefix+'month:2026-12']);
+ assert.ok(r.calls[0].every(k=>k.startsWith('{jeremiah-live-v1}:')&&!k.includes('jeremiah-pilot')));
+ // $5 a day at $0.15 a hold = 33 holds, then the day is used up.
+ for(let i=1;i<33;i++)await reserve({costMicros:150000});
+ await assert.rejects(reserve({costMicros:150000}),e=>e.code==='budget'&&e.which==='day');
+ assert.equal(TALK_DEFAULTS.startReserveMicros,150000);assert.equal(TALK_DEFAULTS.extendReserveMicros,150000);
+ assert.ok(TALK_DEFAULTS.extendReserveMicros*(TALK_DEFAULTS.maxMinutes/TALK_DEFAULTS.extendEveryMinutes)<=750000,'a full 15 minutes holds at most $0.75');
+});
+test('talk-extend holds a little more; when the Live budget is used up the page is told which limit',async()=>{
+ let left=1;const reserve=async()=>{if(left--<=0)throw Object.assign(new Error('x'),{code:'budget',which:'month'});};
+ const ok=await call('talk-extend',{},{reserve});assert.equal(ok.status,200);assert.equal(ok.json.everyMinutes,3);
+ const no=await call('talk-extend',{},{reserve});assert.equal(no.status,429);assert.equal(no.json.which,'month');
+ assert.equal((await call('talk-extend',{},{owner:false,reserve})).status,403);
+ const start=await call('talk-session',{sdp:SDP,mode:'practice'},{reserve:async()=>{throw Object.assign(new Error('x'),{code:'budget',which:'day'});}});
+ assert.equal(start.status,429);assert.equal(start.json.reason,'budget');assert.equal(start.json.which,'day');
 });
 
 let passed=0;
