@@ -12,3 +12,8 @@ export function isLiveMockRoute(hash=typeof window==='undefined'?'':window.locat
 export function isLiveVoiceRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
  return enabled===true&&String(hash).replace(/^#\/?/,'')==='live-voice';
 }
+// Real-time Live Jeremiah (owner option A, Dec 12 2026): same preview-build
+// flag; the server actions stay owner-only and 404 unless switched on.
+export function isLiveTalkRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
+ return enabled===true&&String(hash).replace(/^#\/?/,'')==='talk';
+}

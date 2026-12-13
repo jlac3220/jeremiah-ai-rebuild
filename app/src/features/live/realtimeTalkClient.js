@@ -1,0 +1,110 @@
+// Real-time Live Jeremiah, browser side (server: server/liveTalkHandler.mjs).
+// One continuous GPT-Live call over WebRTC: the microphone goes up, Jeremiah's
+// voice comes down, and the data channel carries transcripts and the brain's
+// read_standards calls, which this page relays to our server. Owner-only and
+// preview-only on the server. Words are checked right after he says them
+// (talk-check); the result arrives as a flag on that line.
+const API='/api/jeremiah/live-voice?action=';
+const FLAG_TEXT=Object.freeze({
+ 'quote-not-approved':'a quotation is not exact approved KJV text',
+ 'reference-not-approved':'a verse reference is outside the approved standards',
+ 'quote-unreadable':'a quotation could not be checked',
+ 'reference-unreadable':'a reference could not be read',
+});
+export const flagText=issues=>'Check: '+issues.map(i=>FLAG_TEXT[i]||i).join('; ');
+
+async function post(action,body,fetchImpl=fetch){
+ const r=await fetchImpl(API+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let json=null;try{json=await r.json();}catch{/* non-JSON */}
+ return {ok:r.ok,status:r.status,json};
+}
+
+// Callbacks: onPhase(phase), onStatus(text), onLines(lines), onEnded(reason).
+// Phases: connecting, listening, user-speaking, thinking, speaking, muted, ended, error.
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{}}={}){
+ let pc=null,dc=null,mic=null,audio=null,timer=null,ended=true,muted=false;
+ let lines=[];let current=null;let speakTimer=null;
+ const pending=[];let flushTimer=null;
+ const emit=()=>onLines(lines.map(l=>({...l})));
+ const phase=p=>{if(!ended||p==='ended'||p==='error')onPhase(p);};
+ const send=ev=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({event_id:'c_'+Math.random().toString(36).slice(2,12),...ev}));};
+
+ function add(who,delta){
+  if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null};lines.push(current);}
+  current.text+=delta;emit();
+  if(who==='jeremiah'){phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted)phase('listening');},1800);}
+  else phase('user-speaking');
+ }
+ async function finishJeremiah(){
+  clearTimeout(speakTimer);
+  const line=current?.who==='jeremiah'?current:null;
+  if(line)current=null;
+  if(!line||!line.text.trim()||line.checked)return;
+  line.checked=true;
+  try{const r=await post('talk-check',{text:line.text});if(r.ok&&r.json?.ok===false){line.flag=flagText(r.json.issues||[]);emit();}}catch{/* check is best-effort */}
+ }
+ async function runTool(item){
+  let output;
+  try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
+  catch{output=JSON.stringify({error:'unavailable'});}
+  pending.push({type:'function_call_output',call_id:item.call_id,output});
+  clearTimeout(flushTimer);flushTimer=setTimeout(()=>{while(pending.length)send({type:'response.item.create',item:pending.shift()});send({type:'response.create'});},250);
+ }
+ function onEvent(e){
+  let m;try{m=JSON.parse(e.data);}catch{return;}
+  if(m.type==='session.started'){phase('listening');onStatus('Live. Just talk; you can interrupt him anytime.');}
+  else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
+  else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);
+  else if(m.type==='response.event'){const ev=m.event||{};if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){phase('thinking');runTool(ev.item);}}
+  else if(m.type==='error'){onStatus('Problem: '+(m.error?.code||m.code||'error'));}
+  else if(m.type==='session.closed')cleanup('Conversation ended.');
+ }
+ async function start(){
+  if(!ended)return;
+  ended=false;muted=false;lines=[];current=null;emit();
+  phase('connecting');onStatus('Starting… allow the microphone.');
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch{cleanup('Microphone permission is needed to talk.','error');return;}
+  pc=new RTCPeerConnection();
+  audio=new Audio();audio.autoplay=true;audio.playsInline=true;
+  pc.ontrack=ev=>{audio.srcObject=ev.streams[0];audio.play().catch(()=>{});};
+  mic.getTracks().forEach(t=>pc.addTrack(t,mic));
+  dc=pc.createDataChannel('oai-events');dc.onmessage=onEvent;
+  pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc?.connectionState)&&!ended)cleanup('Connection lost. Start again.','error');};
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
+  onStatus('Connecting to Jeremiah…');
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp});
+  if(!r.ok){
+   const j=r.json||{};
+   const msg=r.status===403?'owner-only':j.reason==='budget'?'The test budget is used up.':r.status===404?'Live Jeremiah is not switched on for this link.'
+    :'Could not start'+(j.code?' ('+j.code+(j.param?': '+j.param:'')+')':j.reason?' ('+j.reason+')':'')+'.';
+   cleanup(msg,'error');return;
+  }
+  await pc.setRemoteDescription({type:'answer',sdp:r.json.sdp});
+  timer=setTimeout(()=>{onStatus('Time limit reached.');end();},(r.json.maxMinutes||15)*60000);
+ }
+ function toggleMute(){
+  if(ended)return muted;
+  muted=!muted;mic?.getAudioTracks().forEach(t=>{t.enabled=!muted;});
+  send({type:muted?'session.input_audio.mute':'session.input_audio.unmute'});
+  phase(muted?'muted':'listening');onStatus(muted?'Muted. Jeremiah can’t hear you.':'Live. Just talk; you can interrupt him anytime.');
+  return muted;
+ }
+ function end(){
+  if(ended)return;
+  mic?.getTracks().forEach(t=>{t.enabled=false;});
+  send({type:'session.close'});onStatus('Ending…');
+  setTimeout(()=>cleanup('Conversation ended.'),5000);
+ }
+ function cleanup(msg,kind='ended'){
+  if(ended&&kind!=='error')return;
+  ended=true;clearTimeout(timer);clearTimeout(flushTimer);finishJeremiah();
+  try{dc?.close();}catch{/* closed */}try{pc?.close();}catch{/* closed */}
+  mic?.getTracks().forEach(t=>t.stop());
+  pc=dc=mic=null;if(audio)audio.srcObject=null;
+  onPhase(kind);onEnded(msg);
+ }
+ const transcript=()=>lines.filter(l=>l.text.trim()).map(l=>(l.who==='you'?'YOU':'JEREMIAH')+'\n'+l.text.trim()+(l.flag?'\n⚠ '+l.flag:'')).join('\n\n');
+ return Object.freeze({start,end,toggleMute,transcript,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
+}
