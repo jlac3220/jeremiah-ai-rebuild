@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {handleLiveTalk,sessionConfig,CHARACTER,VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions,PRACTICE_TOOLS,PRACTICE_TOOL_NAMES} from '../server/liveTalkHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
-import {createLivePracticeTools,cleanRecitation,LIVE_PRACTICE_TOOL_NAMES} from '../src/core/practice/livePracticeTools.js';
+import {createLivePracticeTools,cleanRecitation,fadeText,LIVE_PRACTICE_TOOL_NAMES} from '../src/core/practice/livePracticeTools.js';
 import {buildPassageItem} from '../src/core/practice/passageSource.js';
 import {OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
 import {isLivePracticeRoute} from '../src/features/live/liveRoute.js';
@@ -38,7 +38,8 @@ test('practice session: memorization-only voice, coaching brain, four no-argumen
  assert.match(c.instructions,/Do not jump in during a pause/);assert.match(c.instructions,/Ask Jeremiah is the place for questions/);
  const r=c.delegation.responses;
  assert.equal(r.instructions,practiceBrainInstructions());assert.ok(!r.instructions.includes('LIBRARY'));
- assert.deepEqual(r.tools.map(t=>t.name),['get_verse','check_recitation','give_hint','next_verse']);
+ assert.deepEqual(r.tools.map(t=>t.name),['get_step','check_recitation','give_hint','next_verse']);
+ assert.match(c.instructions,/not just repeat after you/);assert.match(r.instructions,/Never read the passage to them during fade or test/);
  for(const t of PRACTICE_TOOLS)assert.deepEqual(Object.keys(t.parameters.properties),[]);
  assert.deepEqual([...PRACTICE_TOOL_NAMES],[...LIVE_PRACTICE_TOOL_NAMES]);
 });
@@ -56,38 +57,76 @@ test('route: #talk-practice in preview builds only',()=>{
 });
 
 const run=async(tools,name)=>JSON.parse(await tools.run(name));
-test('get_verse gives the exact KJV words from the item, never from a model',async()=>{
- const tools=createLivePracticeTools({items:ITEMS,learnerText:async()=>''});
- const v=await run(tools,'get_verse');
- assert.equal(v.kjv,lesson.kjvText);assert.equal(v.reference,lesson.reference);assert.equal(v.passage,1);assert.equal(v.of,2);
+// A multi-phrase lesson verse and a one-phrase verse.
+const multi=ITEMS.find(i=>i.phrases.length>=2);
+
+test('the ladder: hear once, build phrase by phrase, fade three rounds, then from memory',async()=>{
+ let said='';const states=[],outcomes=[];
+ const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said,onState:x=>states.push(x),onOutcome:(i,o)=>outcomes.push(o.result)});
+ const hear=await run(tools,'get_step');
+ assert.equal(hear.stage,'hear');assert.ok(hear.jeremiah_says.endsWith(multi.kjvText),'hears the exact KJV once');
+ assert.equal(hear.next.stage,'build');assert.equal(hear.next.jeremiah_says,multi.phrases[0],'build gives only the first phrase');
+ for(let k=0;k<multi.phrases.length;k++){
+  said=multi.phrases.slice(0,k+1).join(' ');
+  const r=await run(tools,'check_recitation');
+  assert.equal(r.result,'exact');
+  if(k<multi.phrases.length-1){assert.equal(r.next.stage,'build');assert.equal(r.next.jeremiah_says,multi.phrases[k+1],'only the new phrase is given');}
+  else assert.equal(r.next.stage,'fade');
+ }
+ for(let level=1;level<=3;level++){
+  const st=states.at(-1);assert.equal(st.stage,'fade');assert.equal(st.fade,level);assert.equal(st.screen,fadeText(multi.kjvText,level));
+  said=multi.kjvText;const r=await run(tools,'check_recitation');
+  assert.equal(r.result,'exact');assert.equal(r.next.jeremiah_says,null,'fade and test never read the passage');
+ }
+ assert.equal(states.at(-1).stage,'test');assert.equal(states.at(-1).screen,null);
+ said='Okay, '+multi.kjvText+' I\'m done.';
+ assert.equal((await run(tools,'check_recitation')).result,'memorized');assert.deepEqual(outcomes,['memorized']);
 });
-test('check_recitation: exact, close with exact KJV focus words, unclear, empty',async()=>{
- let said='';const outcomes=[];
- const tools=createLivePracticeTools({items:ITEMS,learnerText:async()=>said,onOutcome:(i,o)=>outcomes.push([i.id,o.result])});
+test('building checks only the phrases so far; a miss names the exact KJV focus phrase',async()=>{
+ let said='';
+ const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said});
+ await run(tools,'get_step');
+ said=multi.phrases[0];await run(tools,'check_recitation');
+ const r=await run(tools,'check_recitation');
+ assert.equal(r.result,'close');assert.equal(r.focus,multi.phrases[1]);assert.equal(r.stage,'build');
+ assert.ok(!JSON.stringify(r).includes('"said"'),'the learner\'s words are never handed back to speak');
  said='';assert.equal((await run(tools,'check_recitation')).result,'empty');
- const words=lesson.kjvText.replace(/[^A-Za-z\s']/g,' ').split(/\s+/).filter(Boolean);
- said=words.slice(0,-1).join(' ');
- const close=await run(tools,'check_recitation');
- assert.equal(close.result,'close');assert.ok(lesson.phrases.includes(close.focus));
- assert.ok(!JSON.stringify(close).includes('"said"'),'the learner\'s words are never handed back to speak');
- said=lesson.kjvText.replace(/\bthy\b/i,'the');
- if(/\bthy\b/i.test(lesson.kjvText))assert.equal((await run(tools,'check_recitation')).result,'unclear');
- said='Okay, '+lesson.kjvText+' I\'m done.';
- assert.equal((await run(tools,'check_recitation')).result,'exact');
- assert.deepEqual(outcomes,[[lesson.id,'exact']]);
 });
-test('hints climb to the whole verse; next_verse moves on and reports done',async()=>{
+test('review passages go straight to the memory test; two misses bring back first letters',async()=>{
+ let said='';const outcomes=[];
+ const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said,isReview:()=>true,onOutcome:(i,o)=>outcomes.push(o.result)});
+ const st=await run(tools,'get_step');
+ assert.equal(st.stage,'test');assert.equal(st.jeremiah_says,null);assert.match(st.then,/review/);
+ said=multi.phrases[0];await run(tools,'check_recitation');
+ const back=await run(tools,'check_recitation');
+ assert.equal(back.next.stage,'fade');assert.equal(back.next.round,3);
+ said=multi.kjvText;await run(tools,'check_recitation');
+ assert.equal((await run(tools,'check_recitation')).result,'exact-with-help','help means it is not a clean memory');
+ assert.deepEqual(outcomes,['exact-with-help']);
+});
+test('hints: a few words, then the stuck phrase, then all of it; hints spoil "memorized"',async()=>{
+ let said='';
+ const tools=createLivePracticeTools({items:[multi],learnerText:async()=>said,isReview:()=>true});
+ const h1=await run(tools,'give_hint'),h2=await run(tools,'give_hint'),h3=await run(tools,'give_hint');
+ assert.equal(h1.say,multi.phrases[0].split(/\s+/).slice(0,3).join(' '));
+ assert.equal(h2.say,multi.phrases[0]);assert.equal(h3.say,multi.kjvText);
+ said=multi.kjvText;assert.equal((await run(tools,'check_recitation')).result,'exact-with-help');
+});
+test('one-phrase verse skips building; next_verse moves on and reports done',async()=>{
  const outcomes=[];
- const tools=createLivePracticeTools({items:ITEMS,learnerText:async()=>'',onOutcome:(i,o)=>outcomes.push([i.id,o.result,o.hints])});
- const h1=await run(tools,'give_hint'),h2=await run(tools,'give_hint'),h3=await run(tools,'give_hint'),h4=await run(tools,'give_hint');
- assert.equal(h1.hint_level,1);assert.match(h1.say,/^It begins: /);assert.equal(h3.hint_level,3);assert.ok(h3.say.endsWith(lesson.kjvText));assert.equal(h4.hint_level,3);
- assert.ok(h2.say.startsWith('Listen: '));
- const n=await run(tools,'next_verse');
- assert.equal(n.done,false);assert.equal(n.kjv,'Jesus wept.');
- const d=await run(tools,'next_verse');
- assert.equal(d.done,true);assert.equal(d.passages,2);
- assert.deepEqual(outcomes,[[lesson.id,'shown',3],[john.id,'moved-on',0]]);
+ const tools=createLivePracticeTools({items:[john,multi],learnerText:async()=>'',onOutcome:(i,o)=>outcomes.push([i.id,o.result])});
+ const h=await run(tools,'get_step');assert.equal(h.next.stage,'fade');
+ const n=await run(tools,'next_verse');assert.equal(n.done,false);assert.equal(n.first_step.stage,'hear');
+ const d=await run(tools,'next_verse');assert.equal(d.done,true);assert.equal(d.memorized,0);
+ assert.deepEqual(outcomes,[[john.id,'learning'],[multi.id,'learning']]);
  assert.equal(JSON.parse(await tools.run('shell')).error,'unknown');
+});
+test('fading keeps punctuation and first letters, hides more each round',()=>{
+ const v='In the beginning was the Word, and the Word was with God.';
+ assert.equal(fadeText(v,1).split(' ').filter(w=>w.includes('_')).length,3);
+ assert.equal(fadeText(v,2).split(' ').filter(w=>w.includes('_')).length,6);
+ assert.equal(fadeText(v,3),'I_ t__ b______ w__ t__ W___, a__ t__ W___ w__ w___ G__.');
+ assert.equal(fadeText('Jesus wept.',3),'J____ w___.');
 });
 test('cleanRecitation trims openers and done-words, never words inside or that the verse itself uses',()=>{
  assert.equal(cleanRecitation('Um okay, Jesus wept. I\'m done.','Jesus wept.'),'Jesus wept');
@@ -96,7 +135,7 @@ test('cleanRecitation trims openers and done-words, never words inside or that t
  assert.equal(cleanRecitation('Jesus okay wept','Jesus wept.'),'Jesus okay wept');
 });
 test('a learner error inside the tools never throws to the call',async()=>{
- const tools=createLivePracticeTools({items:ITEMS,learnerText:async()=>{throw new Error('mic');}});
+ const tools=createLivePracticeTools({items:[multi],learnerText:async()=>{throw new Error('mic');},isReview:()=>true});
  assert.equal(JSON.parse(await tools.run('check_recitation')).error,'unavailable');
  assert.throws(()=>createLivePracticeTools({items:[],learnerText:async()=>''}));
 });

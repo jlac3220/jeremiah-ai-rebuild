@@ -1,0 +1,6 @@
+/* Live practice memory ladder (owner, Dec 13 2026). */
+.lp-steps{display:flex;gap:.4rem;list-style:none;margin:.4rem 0 .8rem;padding:0;flex-wrap:wrap}
+.lp-steps li{flex:1 1 0;min-width:4.5rem;text-align:center;font-size:.8rem;font-weight:600;padding:.4rem .3rem;border-radius:999px;border:1px solid currentColor;opacity:.55}
+.lp-steps li.lp-done{opacity:.85;border-color:#c9801f}
+.lp-steps li.lp-on{opacity:1;background:rgba(214,130,30,.18);border-color:#d6821e}
+.lp-screen{font-family:Georgia,'Times New Roman',serif;font-size:1.15rem;line-height:1.7;margin:0;white-space:pre-wrap;word-spacing:.08em}

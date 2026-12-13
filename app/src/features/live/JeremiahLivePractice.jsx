@@ -11,6 +11,7 @@ import {applyOutcome,loadProgress,saveProgress,selectRound} from '../../core/pra
 import './JeremiahLiveMock.css';
 import '../practice/PracticeLanding.css';
 import '../practice/PracticeWithJeremiah.css';
+import './JeremiahLivePractice.css';
 
 // Live practice (owner, Dec 12 2026): Practice with Jeremiah in Live mode,
 // adults, memorization only. Same real-time Jeremiah as #talk, same voice
@@ -22,6 +23,7 @@ import '../practice/PracticeWithJeremiah.css';
 const MOOD={connecting:'preparing',listening:'listening','user-speaking':'listening',thinking:'thinking',speaking:'speaking',muted:'paused',ended:'tap',error:'error',idle:'tap'};
 const storage=()=>{try{return window.localStorage;}catch{return null;}};
 const LESSON_POOL=OG1_PRACTICE_ITEMS.filter(i=>!i.excerpt);
+const STEP_NAMES=[['hear','Hear'],['build','Build'],['fade','Fade'],['test','From memory']];
 
 export default function JeremiahLivePractice(){
  const [screen,setScreen]=useState('choose'); // choose | pick | live
@@ -33,6 +35,7 @@ export default function JeremiahLivePractice(){
  const [needOwner,setNeedOwner]=useState(false);
  const [ownerBusy,setOwnerBusy]=useState(false);
  const [results,setResults]=useState({});
+ const [ladder,setLadder]=useState(null);
  const talk=useRef(null);
  const endRef=useRef(null);
  const today=useMemo(()=>todaysVerse(),[]);
@@ -42,7 +45,7 @@ export default function JeremiahLivePractice(){
 
  function choose(list){
   talk.current?.close();talk.current=null;
-  setItems(list);setResults({});setLines([]);setPhase('idle');setStatus('Tap Start, then say “I’m ready.”');setScreen('live');
+  setItems(list);setResults({});setLadder(null);setLines([]);setPhase('idle');setStatus('Tap Start, then say “I’m ready.”');setScreen('live');
  }
  function lessonRound(){choose(selectRound(LESSON_POOL,loadProgress(storage()),{limit:5}));}
 
@@ -50,8 +53,12 @@ export default function JeremiahLivePractice(){
   const tools=createLivePracticeTools({
    items,
    learnerText:()=>talk.current?.learnerText()||Promise.resolve(''),
+   // Learned before (box 1 or higher) = review: straight to the memory test.
+   isReview:item=>(loadProgress(storage()).items[item.id]?.box||0)>=1,
+   onState:setLadder,
    onOutcome:(item,o)=>{
-    const outcome=o.result==='exact'?{result:'exact',hints:o.hints}:{result:'learning',hints:o.hints};
+    // Only the clean final test from memory moves a passage up for review.
+    const outcome=o.result==='memorized'?{result:'exact',hints:0}:o.result==='exact-with-help'?{result:'exact',hints:Math.max(1,o.hints)}:{result:'learning',hints:o.hints};
     const store=storage();saveProgress(store,applyOutcome(loadProgress(store),item.id,outcome));
     setResults(r=>({...r,[item.id]:o.result}));
    },
@@ -80,7 +87,7 @@ export default function JeremiahLivePractice(){
    <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">Owner private test</span></div>
    <a className="jl-back" href="#talk">← Talk with Jeremiah</a>
    <h1>Practice with Jeremiah, live</h1>
-   <p>Memorize Scripture out loud with Jeremiah in real time (KJV). He gives you the verse, listens while you say it back, and checks it word for word. Practice only: for questions, use Ask Jeremiah. Adult owner trial; progress stays on this device.</p>
+   <p>Memorize Scripture out loud with Jeremiah in real time (KJV). Hear it once, build it phrase by phrase, watch the words fade, then say it from memory. He checks every word. Practice only: for questions, use Ask Jeremiah. Adult owner trial; progress stays on this device.</p>
   </header>
   <main className="jl-body">
    {screen==='choose'&&<section className="jl-card" aria-label="Choose what to practice">
@@ -98,9 +105,14 @@ export default function JeremiahLivePractice(){
     <p className="jl-mock-note" role="note">Jeremiah is an AI Bible teaching tool. Private owner preview.</p>
     <section className="jl-card" aria-label="This round">
      <p className="jl-eyebrow">This round</p>
-     <ol>{items.map(i=><li key={i.id}>{i.reference}{results[i.id]==='exact'?' ✓ word for word':results[i.id]?' · keep practicing':''}</li>)}</ol>
+     <ol>{items.map(i=><li key={i.id}>{i.reference}{results[i.id]==='memorized'?' ✓ memorized':results[i.id]?' · keep practicing':''}</li>)}</ol>
      {!live&&<button type="button" className="jl-quiet" onClick={()=>setScreen('choose')}>Change verses</button>}
     </section>
+    {ladder&&live&&<section className="jl-card lp-ladder" aria-label="Memory steps">
+     <p className="jl-eyebrow">{ladder.reference}{ladder.review?' · review':''}</p>
+     <ol className="lp-steps">{STEP_NAMES.map(([id,label])=><li key={id} aria-current={ladder.stage===id?'step':undefined} className={ladder.stage===id?'lp-on':STEP_NAMES.findIndex(x=>x[0]===id)<STEP_NAMES.findIndex(x=>x[0]===ladder.stage)?'lp-done':''}>{label}</li>)}</ol>
+     <p className="lp-screen" aria-live="polite">{ladder.stage==='fade'?ladder.screen:ladder.stage==='test'?'Say it from memory.':ladder.stage==='build'?`Phrase ${ladder.chunk+1} of ${ladder.chunks}. Listen, then say it from the start.`:'Just listen.'}</p>
+    </section>}
     <section className={'jl-stage jl-phase-'+(phase==='speaking'?'jeremiah-speaking':phase)} aria-label="Practice">
      <VoicePresence mood={MOOD[phase]||'tap'}/>
      <p className="jl-status" role="status" aria-live="polite">{status}</p>

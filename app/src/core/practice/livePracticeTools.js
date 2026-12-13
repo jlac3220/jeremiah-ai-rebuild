@@ -1,18 +1,47 @@
-// Live practice tools, answered on the learner's device (owner, Dec 12 2026:
-// Practice with Jeremiah in Live mode, adults, memorization only).
+// Live practice tools, answered on the learner's device (owner, Dec 12-13
+// 2026: Practice with Jeremiah in Live mode, adults, memorization only).
 //
-// Live Jeremiah's brain asks for these by name during the GPT-Live call
-// (server/liveTalkHandler.mjs PRACTICE_TOOLS). They take no arguments on
-// purpose: the brain can never pass verse text or a learner's words of its
-// own. The passage comes from the practice item (the app's KJV source), and
-// the recitation is what the recognizer heard on THIS device, checked by the
-// same word-for-word checker as Practice (speechAmbiguity.checkRecall).
-// Outputs are JSON strings for the brain; it speaks them in Jeremiah's voice.
+// Owner, Dec 13: "I want to try to memorize, not just Jeremiah telling, I
+// repeat." So each new passage climbs a memorization ladder, and only the
+// last rung counts as memorized:
+//
+//   hear   Jeremiah says the passage once.
+//   build  Phrase by phrase: he gives the next phrase only; the learner says
+//          everything so far from the start, from memory.
+//   fade   On screen the passage loses words each round: some blanks, half
+//          blank, first letters only. The learner says it whole each time.
+//   test   Reference only, nothing on screen, nothing read first. Word for
+//          word with no hint = memorized (spaced repetition moves it up).
+//
+// A passage already learned and now due for review starts at `test`; two
+// misses send it back to first letters, then the test again.
+//
+// The brain's tools take no arguments on purpose: it can never pass verse
+// text or a learner's words of its own. Every Scripture word comes from the
+// practice item (the app's KJV source) and every grade from the existing
+// word-for-word checker (speechAmbiguity.checkRecall).
 import {checkRecall} from './speechAmbiguity.js';
-import {hintFirstPhraseLine,hintThroughLine,hintFullLine} from './practiceLines.js';
 
-export const LIVE_PRACTICE_TOOL_NAMES=Object.freeze(['get_verse','check_recitation','give_hint','next_verse']);
-const MAX_HINT=3;
+export const LIVE_PRACTICE_TOOL_NAMES=Object.freeze(['get_step','check_recitation','give_hint','next_verse']);
+export const STAGES=Object.freeze(['hear','build','fade','test']);
+export const FADE_LEVELS=3;
+
+// ---------- fading ----------
+const isWord=t=>/[A-Za-z]/.test(t);
+// Deterministic: level 1 hides every 4th word, level 2 every other word,
+// level 3 shows first letters only. Punctuation stays so the shape is kept.
+export function fadeText(kjvText,level){
+ let n=0;
+ return String(kjvText).split(/(\s+)/).map(tok=>{
+  if(!isWord(tok))return tok;
+  const i=n++;
+  const hide=level>=3||(level===2&&i%2===1)||(level===1&&i%4===3);
+  if(!hide)return tok;
+  const m=tok.match(/^([^A-Za-z]*)([A-Za-z])([A-Za-z'’-]*)([^A-Za-z]*)$/);
+  if(!m)return tok;
+  return level>=3?m[1]+m[2]+'_'.repeat(Math.min(6,m[3].length))+m[4]:m[1]+'_'.repeat(Math.min(8,1+m[3].length))+m[4];
+ }).join('');
+}
 
 // Live speech runs on: "um, okay ... <verse> ... I'm done". Only openers and
 // done-markers at the very start or end are removed, and only when the
@@ -33,65 +62,143 @@ export function cleanRecitation(said,kjvText){
 
 // items: practice items ({id, reference, spokenReference, kjvText, phrases}).
 // learnerText(): Promise<string>, what the learner said in their last turn.
-// onOutcome(item, {result, hints}): called once per finished item.
-export function createLivePracticeTools({items,learnerText,onOutcome=()=>{}}){
+// isReview(item): true when the passage was learned before and is due again.
+// onOutcome(item, {result, hints, stage}): once per finished passage.
+// onState(state): screen state for the page (stage, what is on screen).
+export function createLivePracticeTools({items,learnerText,isReview=()=>false,onOutcome=()=>{},onState=()=>{}}){
  if(!Array.isArray(items)||!items.length)throw new Error('Live practice needs at least one passage');
- let index=0,hints=0,missedPhrase=0,closeTries=0;
- const finished=new Map(); // item id -> result
- const current=()=>items[index];
- const verse=()=>{
-  const item=current();
-  return {passage:index+1,of:items.length,reference:item.reference,say_reference_as:item.spokenReference,kjv:item.kjvText};
- };
- const finish=result=>{
-  const item=current();
-  if(finished.has(item.id))return;
-  finished.set(item.id,result);
-  onOutcome(item,{result,hints});
- };
+ let index=0,s;
+ const finished=new Map();
+ const item=()=>items[index];
+ const phrases=()=>{const p=item().phrases;return Array.isArray(p)&&p.length?p:[item().kjvText];};
+
+ function begin(){
+  const review=Boolean(isReview(item()));
+  s={stage:review?'test':'hear',review,chunk:0,fade:1,hints:0,misses:0,missedPhrase:0,usedHelp:false};
+  publish();
+ }
+ // What the learner sees. During hear and build nothing is on screen: they
+ // are listening and recalling. Fade shows the faded passage. Test shows only
+ // the reference.
+ function screen(){
+  if(s.stage==='fade')return fadeText(item().kjvText,s.fade);
+  return null;
+ }
+ function publish(){
+  onState({index,of:items.length,reference:item().reference,stage:s.stage,review:s.review,
+   chunk:s.chunk,chunks:phrases().length,fade:s.fade,screen:screen()});
+ }
+ // The words the learner must say right now.
+ function target(){
+  if(s.stage==='build'){const p=phrases().slice(0,s.chunk+1);return {...item(),kjvText:p.join(' '),phrases:p};}
+  return item();
+ }
+ const ref=()=>({reference:item().reference,say_reference_as:item().spokenReference});
+
+ // Exactly what Jeremiah says (Scripture words verbatim) and what to ask.
+ function step(){
+  const base={passage:index+1,of:items.length,stage:s.stage,...ref()};
+  if(s.stage==='hear')return {...base,
+   jeremiah_says:`${item().spokenReference||item().reference}. ${item().kjvText}`,
+   then:'After saying it, tell them that was just to hear it once. Then say you will build it together one phrase at a time, and give the first phrase from next.',
+  };
+  if(s.stage==='build'){
+   const p=phrases();
+   return {...base,phrase:s.chunk+1,of_phrases:p.length,
+    jeremiah_says:p[s.chunk],
+    then:s.chunk===0?'Ask them to say that phrase back.':'Ask them to say it from the very start, everything so far, from memory. Do not read the earlier phrases to them.',
+   };
+  }
+  if(s.stage==='fade')return {...base,round:s.fade,of_rounds:FADE_LEVELS,
+   jeremiah_says:null,
+   then:s.fade===1?'Tell them to look at their screen: some words are now blank. Ask them to say the whole passage, filling in the blanks.':s.fade===2?'Half the words are gone now. Ask them to say the whole passage again.':'Only first letters are left. Ask them to say the whole passage.',
+  };
+  return {...base,
+   jeremiah_says:null,
+   then:s.review?'This is a review. Say only the reference and ask them to say the passage from memory. Do not read any of it to them.':'The screen is clear now. Say only the reference and ask them to say the whole passage from memory, with no help.',
+  };
+ }
+
+ function advance(){
+  if(s.stage==='hear'){s.stage=phrases().length>1?'build':'fade';s.chunk=0;s.fade=1;}
+  else if(s.stage==='build'){if(s.chunk<phrases().length-1)s.chunk++;else{s.stage='fade';s.fade=1;}}
+  else if(s.stage==='fade'){if(s.fade<FADE_LEVELS)s.fade++;else s.stage='test';}
+  s.hints=0;s.misses=0;s.missedPhrase=0;
+  publish();
+ }
+ function finish(result){
+  if(finished.has(item().id))return;
+  finished.set(item().id,result);
+  // Only the clean test counts; hints, help or moving on stay "learning".
+  onOutcome(item(),{result,hints:s.hints+(s.usedHelp?1:0),stage:s.stage});
+ }
 
  const tools={
-  get_verse:async()=>verse(),
+  get_step:async()=>{
+   const out=step();
+   // Hearing it is not a recitation: once heard, the next call builds.
+   if(s.stage==='hear'){advance();out.next=step();}
+   return out;
+  },
 
   check_recitation:async()=>{
-   const item=current();
-   const said=cleanRecitation(await learnerText(),item.kjvText);
-   const r=checkRecall(item,said,{source:'voice'});
-   if(r.status==='empty')return {result:'empty'};
-   if(r.status==='exact'){finish('exact');return {result:'exact',reference:item.reference,hints_used:hints};}
-   if(r.status==='ambiguous')return {result:'unclear'};
-   missedPhrase=r.missedPhrase;closeTries++;
-   const focus=item.phrases[Math.max(0,Math.min(item.phrases.length-1,missedPhrase))];
-   const right=item.phrases.slice(0,missedPhrase);
-   return {
-    result:'close',
+   if(s.stage==='hear')return {result:'not-yet',then:'They have not been asked to say anything yet. Call get_step.'};
+   const t=target();
+   const said=cleanRecitation(await learnerText(),t.kjvText);
+   const r=checkRecall(t,said,{source:'voice'});
+   if(r.status==='empty')return {result:'empty',stage:s.stage};
+   if(r.status==='ambiguous')return {result:'unclear',stage:s.stage};
+   if(r.status==='exact'){
+    if(s.stage==='test'){
+     const clean=s.hints===0&&!s.usedHelp;
+     finish(clean?'memorized':'exact-with-help');
+     return {result:clean?'memorized':'exact-with-help',stage:'test',...ref(),
+      then:clean?'They said it from memory, word for word. Celebrate briefly and ask if they want the next passage.':'Word for word, with a little help. Encourage them; it will come back for review. Ask if they want the next passage.'};
+    }
+    const was=s.stage;advance();
+    return {result:'exact',stage:was,next:step()};
+   }
+   s.misses++;s.missedPhrase=r.missedPhrase;
+   const p=t.phrases,focus=p[Math.max(0,Math.min(p.length-1,r.missedPhrase))];
+   const out={result:'close',stage:s.stage,
     // Exact KJV words only, taken from the passage, never from the learner.
-    correct_so_far:right.length?right.join(' '):null,
-    focus,
-    tries_on_this_passage:closeTries,
-   };
+    correct_so_far:r.missedPhrase>0?p.slice(0,r.missedPhrase).join(' '):null,
+    focus,tries:s.misses};
+   // A review that misses twice steps back to first letters, then tests again.
+   if(s.stage==='test'&&s.misses>=2){
+    s.usedHelp=true;s.stage='fade';s.fade=FADE_LEVELS;s.misses=0;publish();
+    out.then='Kindly say you will put the first letters back on their screen for one round, then try it clear again.';
+    out.next=step();
+   }
+   return out;
   },
 
   give_hint:async()=>{
-   const item=current();
-   hints=Math.min(MAX_HINT,hints+1);
-   const line=hints===1?hintFirstPhraseLine(item):hints===2?hintThroughLine(item,missedPhrase):hintFullLine(item);
-   return {hint_level:hints,of:MAX_HINT,say:line};
+   s.hints=Math.min(3,s.hints+1);s.usedHelp=true;
+   const t=target(),p=t.phrases;
+   if(s.hints>=3)return {hint_level:3,say:t.kjvText,then:'Ask them to say it all once more.'};
+   // The phrase they are stuck on (the first one, before any attempt).
+   const at=Math.max(0,Math.min(p.length-1,s.missedPhrase));
+   if(s.hints===1){
+    const words=String(p[at]).split(/\s+/).slice(0,3).join(' ');
+    return {hint_level:1,say:words,then:'Say these first few words as a nudge, then let them go on.'};
+   }
+   return {hint_level:2,say:p.slice(0,at+1).join(' '),then:'Say this much, then let them finish it.'};
   },
 
   next_verse:async()=>{
-   // Moving on without an exact recitation counts as practice, not mastery.
-   if(!finished.has(current().id))finish(hints>=MAX_HINT?'shown':'moved-on');
-   if(index>=items.length-1)return {done:true,passages:items.length,word_for_word:[...finished.values()].filter(r=>r==='exact').length};
-   index++;hints=0;missedPhrase=0;closeTries=0;
-   return {done:false,...verse()};
+   if(!finished.has(item().id))finish('learning');
+   if(index>=items.length-1)return {done:true,passages:items.length,memorized:[...finished.values()].filter(r=>r==='memorized').length};
+   index++;begin();
+   return {done:false,first_step:step()};
   },
  };
 
+ begin();
  async function run(name){
   if(!LIVE_PRACTICE_TOOL_NAMES.includes(name))return JSON.stringify({error:'unknown'});
   try{return JSON.stringify(await tools[name]());}
   catch{return JSON.stringify({error:'unavailable'});}
  }
- return Object.freeze({run,names:LIVE_PRACTICE_TOOL_NAMES,current,position:()=>({index,of:items.length}),results:()=>new Map(finished)});
+ return Object.freeze({run,names:LIVE_PRACTICE_TOOL_NAMES,current:item,state:()=>({...s,index}),results:()=>new Map(finished)});
 }
