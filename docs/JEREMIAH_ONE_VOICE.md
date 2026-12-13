@@ -36,6 +36,30 @@ between surfaces.
    - Questions are kindly pointed to Ask; then back to the verse.
    - Longer silence allowance while the learner recites.
 
+## Finding (Dec 12, 2026, Claude): `meridian` cannot be the one voice
+
+`meridian` is one of the 12 voices added for GPT-Live in the API only. The
+Text to Speech API and the Realtime API (the narration path and its Jan 6
+successor `gpt-realtime-2.1`) do not offer it, so lesson narration and
+Practice clips can never be made in `meridian`. A custom voice made from a
+recording would work everywhere, but it needs sales approval and a consent
+recording.
+
+Voices available on **all three** (GPT-Live, TTS, Realtime) that suit Jeremiah
+(American male): **`ash`** and **`cedar`**. Sources (third-party listings, not yet confirmed in
+OpenAI's own voice table): docs.openclaw.ai OpenAI voice page,
+usecarly.com GPT-Live voice list, community.openai.com realtime voice enum.
+
+- `ash`: already used by every narration clip and all 116 Practice clips.
+  Choosing it means changing only Live (`JEREMIAH_LIVE_TALK_VOICE=ash`); no
+  re-rendering and no Jan 6 rush for voice.
+- `cedar`: OpenAI's recommended Realtime voice. Needs every narration and
+  Practice clip re-rendered.
+
+**Owner choice pending:** `ash` or `cedar`. Live then switches from `meridian`
+to it. The sound comes mostly from the GPT-Live model, not the voice name,
+so Live keeps its natural delivery either way.
+
 4. **Adults only for now.** Kids get a restricted Guided mode later (same voice,
    prepared lines only, no open AI chat). Not in scope yet — do not expose Live
    mode to child profiles.
