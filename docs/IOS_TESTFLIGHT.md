@@ -22,7 +22,7 @@
 
 ## Making a build
 
-1. In GitHub, open Actions, then **iOS TestFlight build**, then Run workflow. Paste the preview link from Safari as `site_url`.
+1. Claude starts a build by pushing a tag named `ios-build-N` (GitHub's Run workflow button only appears for workflows on the default branch). The app opens the site in `app/capacitor.config.json` (`server.url`), set to the preview link the owner gives.
 2. When it finishes (about 15 to 25 minutes), Apple processes the build (5 to 30 minutes).
 3. Install the TestFlight app on the iPhone. In App Store Connect, open the app, then TestFlight, add yourself under Internal Testing, and accept the email invite.
 

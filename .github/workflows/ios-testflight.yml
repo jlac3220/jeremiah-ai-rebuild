@@ -1,16 +1,20 @@
 # Jeremiah iPhone app -> TestFlight (owner, Dec 13 2026: "def not ready for
-# full release"). Manual only: run it from the Actions tab. It uploads a build
+# full release"). Manual only: pushing a tag named ios-build-N starts it (the
+# Actions "Run workflow" button only exists for workflows on the default
+# branch, which is not this line of work). It uploads a build
 # to TestFlight for the owner and invited testers; nothing is released on the
 # App Store. The app loads the site given below, so content updates reach the
 # app without a new build. See docs/IOS_TESTFLIGHT.md.
 name: iOS TestFlight build
 
 on:
+  push:
+    tags: ['ios-build-*']
   workflow_dispatch:
     inputs:
       site_url:
-        description: "Site the app opens (paste the preview link from Safari)"
-        required: true
+        description: "Site the app opens (blank: the one in app/capacitor.config.json)"
+        required: false
         type: string
 
 permissions:
@@ -28,7 +32,7 @@ jobs:
       run:
         working-directory: app
     env:
-      SITE_URL: ${{ inputs.site_url }}
+      SITE_URL_INPUT: ${{ inputs.site_url }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -41,7 +45,9 @@ jobs:
           missing=""
           for v in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do [ -n "${!v}" ] || missing="$missing $v"; done
           if [ -n "$missing" ]; then echo "::error::Missing GitHub secrets:$missing (see docs/IOS_TESTFLIGHT.md)"; exit 1; fi
-          case "$SITE_URL" in https://*) ;; *) echo "::error::site_url must start with https://"; exit 1;; esac
+          url="${SITE_URL_INPUT:-$(jq -r '.server.url' capacitor.config.json)}"
+          case "$url" in https://*) ;; *) echo "::error::The site must start with https:// (got: $url)"; exit 1;; esac
+          echo "SITE_URL=$url" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
