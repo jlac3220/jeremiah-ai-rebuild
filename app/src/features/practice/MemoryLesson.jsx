@@ -1,10 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {buildView,coachLine,phrasesFor,reduceLesson,startLesson} from '../../core/practice/memoryLesson.js';
 import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
-import {sceneFor} from './practiceScenes.js';
 
 // One verse, one short lesson (owner, Dec 14 2026). The look follows the
-// lessons: a Scripture scene, gold labels and numbered orange steps.
+// lessons: the lesson header colors, gold labels and numbered orange steps.
 // Voice and typing lead through the same steps and count the same.
 const STEPS=[['see','See and hear'],['build','Build it'],['whole','Say it whole'],['done','Learned']];
 
@@ -17,7 +16,6 @@ export default function MemoryLesson({item,review=false,phrasesKnown=0,clipUrl=n
  const listenRef=useRef(null);
  const audioRef=useRef(null);
  const [playing,setPlaying]=useState(false);
- const scene=sceneFor(item);
  const phrases=phrasesFor(item);
  const stepIndex=STEPS.findIndex(([id])=>id===state.stage);
 
@@ -67,7 +65,7 @@ export default function MemoryLesson({item,review=false,phrasesKnown=0,clipUrl=n
  </div>;
 
  return <section className="ml" aria-label={`Memorize ${item.reference}`}>
-  <div className={'ml-hero'+(scene?' has-scene':'')} style={scene?{'--ml-scene':`url(${scene})`}:undefined}>
+  <div className="ml-hero">
    <div className="ml-hero-top">
     <button type="button" className="ml-close" onClick={()=>onExit?.(state)} aria-label="Back to Practice home">←</button>
     <span className="ml-eyebrow">{review?'Review from memory':'Scripture memory'}</span>

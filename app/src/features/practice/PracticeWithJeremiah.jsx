@@ -12,7 +12,6 @@ import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceL
 import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
 import MemoryLesson from './MemoryLesson.jsx';
-import {sceneFor} from './practiceScenes.js';
 import PassagePicker from './PassagePicker.jsx';
 import StandardTopics from './StandardTopics.jsx';
 import {TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
@@ -504,13 +503,12 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  const copy=focusCopy(focus);
- const fScene=focus&&sceneFor(focus.item);
  const fPhrases=focus?focus.item.phrases?.length||1:0;
  const fKnown=focus?.status==='due'||focus?.status==='waiting'?fPhrases:Math.min(fPhrases,focus?.phrasesKnown||0);
  const fTopic=focus&&topicOfItem(OG1_PRACTICE_ITEMS.find(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText)||focus.item);
  return <Shell landing>
   {results}
-  <article className={'pm-focus'+(fScene?' has-scene':'')} style={fScene?{'--ml-scene':`url(${fScene})`}:undefined} aria-labelledby="pm-focus-ref">
+  <article className="pm-focus" aria-labelledby="pm-focus-ref">
    <p className="pm-eyebrow">Scripture memory{fTopic?` · ${fTopic.topic.id}`:''}</p>
    {focus?<>
     <h2 id="pm-focus-ref">{focus.item.reference}</h2>

@@ -1,18 +1,15 @@
 /* Practice as a Scripture memory lesson (owner, Dec 14 2026: "the blue is
    just too plain … look at lessons for inspiration"). Borrowed from the lesson
-   frame: the navy gradient header, gold labels, numbered orange steps, and the
-   verse in white serif over its Scripture scene. */
-.pwj{--pm-navy:linear-gradient(150deg,#0a2a6b 0%,#0b3f9c 55%,#0051C1 100%);--pm-gold:#f6c35b;--pm-orange:#FD7625;--pm-serif:'Source Serif 4',Georgia,'Times New Roman',serif}
+   frame's colors (owner: "I meant the colors for the lesson"): the lesson
+   header's blue gradient, gold labels, numbered orange steps. No photos. */
+.pwj{--pm-navy:linear-gradient(125deg,#092b6e 0%,#043e99 45%,#0451bf 100%);--pm-gold:#f6c35b;--pm-orange:#FD7625;--pm-serif:'Source Serif 4',Georgia,'Times New Roman',serif}
 
 /* The verse card: the boldest thing on the page. */
 .pm-focus,.ml-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;background:var(--pm-navy);color:#fff;padding:22px 20px 20px;box-shadow:0 18px 40px #0a2a6b38}
-.pm-focus.has-scene,.ml-hero.has-scene{background:#0a1a3a}
-.pm-focus.has-scene::before,.ml-hero.has-scene::before{content:'';position:absolute;inset:0;z-index:-2;background:var(--ml-scene) center 30%/cover no-repeat}
-.pm-focus.has-scene::after,.ml-hero.has-scene::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#06122ccc 0%,#06122c99 40%,#06122cf2 100%)}
 .pm-eyebrow,.ml-eyebrow{margin:0 0 6px;color:var(--pm-gold);font:800 .74rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase}
 .pm-focus h2{margin:0;font:860 2rem/1.05 var(--font-display,Inter,sans-serif);letter-spacing:-.03em}
 .pm-topic{margin:6px 0 0;color:#cfdcf7;font-size:.88rem;font-weight:600}
-.pm-verse,.ml-verse{margin:16px 0 0;font:600 1.4rem/1.45 var(--pm-serif);color:#fff;text-shadow:0 2px 12px #0008}
+.pm-verse,.ml-verse{margin:16px 0 0;font:600 1.4rem/1.45 var(--pm-serif);color:#fff}
 .pm-verse::before{content:'“'}.pm-verse::after{content:'”'}
 .pm-progress{display:flex;align-items:center;gap:6px;margin-top:18px}
 .pm-progress i{width:22px;height:6px;border-radius:99px;background:#ffffff38}
