@@ -63,3 +63,13 @@
 @media (prefers-color-scheme:dark){.ml-coach-who{color:#ffb070}.ml-note{color:#ffb4a0}}
 .pwj-landing .pwj-body{padding-bottom:8px}
 .pwj .pwj-proto{margin:8px auto 0;padding:0 20px 120px}
+
+/* What you believe, step by step (owner, Dec 14 2026). */
+.sp{display:grid;gap:10px}
+.pm-crumb{margin:0;font:800 .72rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#c27a00}
+.sp-h{margin:10px 0 0;font:860 1.35rem/1.2 var(--font-display,Inter,sans-serif);letter-spacing:-.02em;color:var(--pwj-ink)}
+.sp .pm-links{margin-top:4px}
+.sp-note{margin:0;font-size:.88rem;color:var(--pwj-muted)}
+.sp-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pwj .sp-chips button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:linear-gradient(125deg,#092b6e 0%,#043e99 45%,#0451bf 100%);color:#fff;font-weight:750;box-shadow:0 6px 14px #0451bf33}
+.sp-chips small{font-size:.72rem;font-weight:800;color:var(--pm-gold,#f6c35b)}

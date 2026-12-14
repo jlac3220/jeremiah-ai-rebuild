@@ -14,7 +14,7 @@ import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLes
 import MemoryLesson from './MemoryLesson.jsx';
 import OG_1_LESSON from '../../core/classroom/content/OG_1_LESSON.js';
 import PassagePicker from './PassagePicker.jsx';
-import StandardTopics from './StandardTopics.jsx';
+import StandardsPicker from './StandardsPicker.jsx';
 import {TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {practiceStreak,recordPracticeDay} from '../../core/practice/practiceHome.js';
@@ -480,8 +480,7 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  if(screen==='believe')return <Shell landing>
-  {back}
-  <StandardTopics onStart={chosen=>{setScreen('home');openLesson(chosen);}}/>
+  <StandardsPicker onBack={()=>setScreen('home')} onStart={chosen=>{setScreen('home');openLesson(chosen);}}/>
  </Shell>;
 
  if(screen==='quiz')return <Shell landing>

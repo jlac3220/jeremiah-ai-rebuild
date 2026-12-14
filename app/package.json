@@ -77,6 +77,7 @@
     "compose:before-after": "node scripts/compose-before-after.cjs",
     "test:practice-home": "node scripts/test-practice-home.mjs",
     "test:memory-lesson": "node scripts/test-memory-lesson.mjs",
+    "test:standards-themes": "node scripts/test-standards-themes.mjs",
     "test:practice-latency": "node scripts/test-practice-latency.mjs",
     "test:practice-input": "node scripts/test-practice-input.mjs",
     "test:blind-test": "node scripts/test-blind-test.mjs",
