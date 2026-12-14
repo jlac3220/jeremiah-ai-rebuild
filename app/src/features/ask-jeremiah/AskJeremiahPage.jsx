@@ -43,7 +43,10 @@ export default function AskJeremiahPage({onNavigate}){
  useEffect(()=>{try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(messages.slice(-30)));}catch{/* session storage optional */}},[messages]);
  useEffect(()=>{
   const conversation=thread.current;
-  if(conversation)conversation.scrollTop=messages.length?conversation.scrollHeight:0;
+  if(!conversation)return;
+  conversation.scrollTop=messages.length?conversation.scrollHeight:0;
+  // On phones the whole page scrolls (no inner box): bring the newest message into view.
+  try{if(messages.length||busy||error)conversation.lastElementChild?.scrollIntoView({block:'end',behavior:'smooth'});else window.scrollTo(0,0);}catch{/* older browsers */}
  },[messages,busy,error]);
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function send(text){
@@ -90,7 +93,7 @@ export default function AskJeremiahPage({onNavigate}){
     <header className="av-header">
      <div className="av-topline">
       <button type="button" className="av-home" onClick={()=>onNavigate(ROUTES.HOME)} aria-label="Jeremiah home"><BrandFlame/><span>Jeremiah</span></button>
-      {started&&<button type="button" className="aj-reset" onClick={clearConversation}>New conversation</button>}
+      {started&&<button type="button" className="aj-reset" onClick={clearConversation} aria-label="New conversation">New</button>}
      </div>
      <div className="av-identity">
       <VoicePresence mood={busy?'thinking':'preparing'} className="av-presence"/>
