@@ -95,20 +95,23 @@
 
 /* Advertisement cards (owner, Dec 13 2026). Colours of fire. */
 .hm-ads{display:grid;gap:12px;margin-top:14px}
-/* Subtle cards (owner, Dec 14 2026: "how can we make those more subtle";
-   Practice heart in red). A soft tint, coloured eyebrow and action, dark text. */
-.hm-ad{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:18px 20px;border:1px solid var(--ad-line);border-radius:22px;text-align:left;cursor:pointer;color:#172033;background:var(--ad-tint);box-shadow:0 4px 14px #0a2a6b0d}
+.hm-ad{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:18px 20px 18px;border:0;border-radius:22px;text-align:left;cursor:pointer;color:#fff;box-shadow:0 10px 24px #0a2a6b1f}
 .hm-ad:active{transform:scale(.99)}
-.hm-ad:focus-visible{outline:3px solid var(--ad-ink);outline-offset:3px}
-.hm-ad-mark{position:absolute;right:-12px;bottom:-16px;width:118px;height:118px;color:var(--ad-ink);opacity:.1;pointer-events:none}
-.hm-ad-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--ad-ink);font:800 .7rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase}
-.hm-ad-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--ad-ink);color:#fff;font:800 .75rem/1 var(--font-body,Inter,sans-serif);letter-spacing:0}
-.hm-ad-headline{position:relative;max-width:88%;font:700 1.35rem/1.22 Georgia,"Times New Roman",serif;letter-spacing:-.01em;color:#172033}
-.hm-ad-detail{position:relative;max-width:80%;font-size:.88rem;line-height:1.4;color:#475569}
-.hm-ad-action{position:relative;margin-top:6px;color:var(--ad-ink);font:800 .9rem/1 var(--font-body,Inter,sans-serif)}
-.hm-ad-lesson{--ad-tint:#f1f5fd;--ad-line:#dbe5f7;--ad-ink:#0051C1}
-.hm-ad-practice{--ad-tint:#fdf2f2;--ad-line:#f6d6d6;--ad-ink:#c81e2e}
-.hm-ad-bible{--ad-tint:#fdf8ec;--ad-line:#f3e6c2;--ad-ink:#9a5b00}
+.hm-ad:focus-visible{outline:3px solid #FD7625;outline-offset:3px}
+.hm-ad-mark{position:absolute;right:-14px;bottom:-18px;width:132px;height:132px;opacity:.16;pointer-events:none}
+.hm-ad-eyebrow{display:inline-flex;align-items:center;gap:8px;font:800 .7rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;opacity:.92}
+.hm-ad-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#fff;color:#b3122a;font:800 .75rem/1 var(--font-body,Inter,sans-serif);letter-spacing:0}
+.hm-ad-headline{position:relative;max-width:88%;font:700 1.45rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+.hm-ad-detail{position:relative;max-width:80%;font-size:.88rem;line-height:1.4;opacity:.9}
+.hm-ad-action{position:relative;margin-top:8px;padding:9px 14px;border-radius:999px;background:#fff;font:800 .85rem/1 var(--font-body,Inter,sans-serif)}
+.hm-ad-lesson{background:linear-gradient(140deg,#0051C1 0%,#2a6bd6 100%)}
+.hm-ad-lesson .hm-ad-action{color:#0051C1}
+/* Practice heart in red (owner, Dec 14 2026). */
+.hm-ad-practice{background:linear-gradient(140deg,#d62839 0%,#b3122a 100%)}
+.hm-ad-practice .hm-ad-action{color:#b3122a}
+.hm-ad-bible{background:linear-gradient(140deg,#FCC823 0%,#FDA12A 100%);color:#3d2400}
+.hm-ad-bible .hm-ad-action{color:#8a4b00}
+.hm-ad-bible .hm-ad-mark{opacity:.22}
 
 /* Ask Jeremiah in the banner, and the closing tagline (owner, Dec 13 2026). */
 .hm-ask{position:relative;z-index:1;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:12px 20px;border:0;border-radius:999px;background:#fff;color:#0a2a6b;font:800 1rem/1 var(--font-body,Inter,sans-serif);cursor:pointer;box-shadow:0 6px 18px #00000033}
