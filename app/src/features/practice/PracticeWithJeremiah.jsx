@@ -523,26 +523,24 @@ export default function PracticeWithJeremiah(){
    </>:<><h2 id="pm-focus-ref">{copy.title}</h2><p className="pm-line">{copy.line}</p></>}
   </article>
 
-  <div className="pm-paths">
-   <button type="button" className="pm-path" onClick={()=>setScreen('believe')}>
-    <span className="pm-path-mark" aria-hidden="true">✝</span>
-    <span className="pm-path-title">What you believe</span>
-    <span className="pm-path-sub">Verses from the standards, by topic</span>
-   </button>
-   <button type="button" className="pm-path" onClick={()=>setScreen('picker')}>
-    <span className="pm-path-mark" aria-hidden="true">＋</span>
-    <span className="pm-path-title">Any verse</span>
-    <span className="pm-path-sub">Choose any book, chapter and verses</span>
-   </button>
-  </div>
-
-  <div className="pm-more">
-   <button type="button" className="pm-quiz" onClick={()=>setScreen('quiz')}>
-    <span className="pm-path-title">Pop Quiz</span>
-    <span className="pm-path-sub">{learned?`A random verse you’ve learned (${learned})`:'Unlocks once you’ve learned a verse'}</span>
-   </button>
-   <button type="button" className="pwj-link" onClick={()=>setScreen('help')}>How it works</button>
-  </div>
+  <ul className="pm-links" aria-label="More practice">
+   <li><button type="button" className="pm-link" onClick={()=>setScreen('believe')}>
+    <span className="pm-link-title">What you believe</span>
+    <span className="pm-link-sub">Verses from the standards, by topic</span>
+    <span className="pm-link-chev" aria-hidden="true">›</span>
+   </button></li>
+   <li><button type="button" className="pm-link" onClick={()=>setScreen('picker')}>
+    <span className="pm-link-title">Any verse</span>
+    <span className="pm-link-sub">Choose any book, chapter and verses</span>
+    <span className="pm-link-chev" aria-hidden="true">›</span>
+   </button></li>
+   <li><button type="button" className="pm-link" onClick={()=>setScreen('quiz')}>
+    <span className="pm-link-title">Pop Quiz</span>
+    <span className="pm-link-sub">{learned?`A random verse you’ve learned (${learned})`:'Unlocks once you’ve learned a verse'}</span>
+    <span className="pm-link-chev" aria-hidden="true">›</span>
+   </button></li>
+  </ul>
+  <button type="button" className="pwj-link pm-help" onClick={()=>setScreen('help')}>How it works</button>
  </Shell>;
 }
 

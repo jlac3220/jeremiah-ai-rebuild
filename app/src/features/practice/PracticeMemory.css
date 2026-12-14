@@ -19,16 +19,14 @@
 .pwj .pm-go,.pwj .ml-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:linear-gradient(135deg,#ffb347,#FD7625);color:#2a1400;font:800 1.08rem/1 var(--font-body,Inter,sans-serif);box-shadow:0 10px 24px #fd762555;cursor:pointer}
 .pwj .pm-go:focus-visible,.pwj .ml-go:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
-/* The two ways in. */
-.pm-paths{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
-.pwj .pm-path,.pwj .pm-quiz{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:132px;padding:16px;border:1px solid var(--pwj-line);border-radius:20px;background:var(--pwj-card);color:var(--pwj-ink);text-align:left;box-shadow:var(--pwj-shadow)}
-.pm-path-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--pm-navy);color:var(--pm-gold);font-size:1.15rem;font-weight:800}
-.pm-path-title{font:800 1.08rem/1.2 var(--pm-serif)}
-.pm-path-sub{font-size:.84rem;line-height:1.35;color:var(--pwj-muted)}
-.pm-more{display:flex;flex-direction:column;gap:6px;margin-top:12px}
-.pwj .pm-quiz{min-height:0;flex-direction:column;border-left:4px solid var(--pm-gold)}
-.pm-more .pwj-link{align-self:center}
-
+/* Links to the main areas: one list, like the rows on the Lessons screen
+   (title, one line, arrow). No icons (owner, Dec 14 2026). */
+.pm-links{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.pwj .pm-link{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;min-height:76px;padding:14px 18px;border:1px solid var(--pwj-line);border-radius:18px;background:var(--pwj-card);color:var(--pwj-ink);text-align:left;box-shadow:var(--pwj-shadow)}
+.pm-link-title{grid-column:1;font:800 1.05rem/1.25 var(--font-display,Inter,sans-serif);letter-spacing:-.01em}
+.pm-link-sub{grid-column:1;font-size:.84rem;line-height:1.35;color:var(--pwj-muted)}
+.pm-link-chev{grid-column:2;grid-row:1 / span 2;color:#0451bf;font-size:1.3rem;font-weight:700}
+.pm-help{display:block;margin:14px auto 0}
 /* The lesson. */
 .ml-hero-top{display:flex;align-items:center;gap:10px}
 .pwj .ml-close{display:grid;place-items:center;width:38px;height:38px;border:1px solid #ffffff40;border-radius:50%;background:#ffffff18;color:#fff;font-size:1.1rem}
