@@ -42,17 +42,17 @@ export default function HomePage({onNavigate}) {
  return <div className="hm-page">
   <div className="hm-glow" aria-hidden="true"/>
   <div className="hm-column">
-   {/* The banner is the header (owner, Dec 13 2026: "the flame and Jeremiah
-       at the top… incorporate into the main header"): brand and profile ride
-       on the Scripture banner, KJV Jeremiah 20:9, the reason for the flame. */}
-   <header className="hm-next" aria-label="Jeremiah 20:9">
+   {/* Page row above the banner (owner, Dec 14 2026): "Home" top left,
+       profile top right, outside the banner. */}
+   <div className="hm-top">
+    <h1 className="hm-title">Home</h1>
+    <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+    </button>
+   </div>
+   <section className="hm-next" aria-label="Jeremiah 20:9">
     <span className="hm-next-glow" aria-hidden="true"/>
     <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
-    <div className="hm-top">
-     <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
-     </button>
-    </div>
     <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
     {/* A typed chat with Jeremiah, from the banner (owner, Dec 13-14 2026:
         "let it be a chat"). */}
@@ -60,7 +60,7 @@ export default function HomePage({onNavigate}) {
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS.ask}/></svg>
      Ask Jeremiah <span aria-hidden="true">→</span>
     </button>
-   </header>
+   </section>
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
 
