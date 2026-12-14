@@ -516,7 +516,7 @@ export default function PracticeWithJeremiah(){
    <p className="pm-eyebrow">{fListAt>=0?`Lesson verse list · ${fListAt+1} of ${TODAY_POOL.length}`:`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
    {focus?<>
     <h2 id="pm-focus-ref">{focus.item.reference}</h2>
-    {fListAt>=0?<p className="pm-topic">From Lesson 1 · {OG_1_LESSON.standardTitle}</p>:fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
+    {fListAt>=0?<p className="pm-topic">OG.1 · {OG_1_LESSON.standardTitle}</p>:fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
     {!copy.hideText&&<blockquote className="pm-verse">{focus.item.kjvText}</blockquote>}
     <div className="pm-progress" aria-label={`${fKnown} of ${fPhrases} phrases`}>
      {Array.from({length:fPhrases},(_,i)=><i key={i} className={i<fKnown?'is-on':''}/>)}
