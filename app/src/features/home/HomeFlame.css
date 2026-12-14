@@ -135,3 +135,11 @@
 .hm-ad-lesson{background:linear-gradient(135deg,#4f8ef0 0%,#0451bf 100%);box-shadow:0 10px 24px #0451bf45}
 .hm-ad-practice{background:linear-gradient(135deg,#ef5a68 0%,#c41a2f 100%);box-shadow:0 10px 24px #c41a2f45}
 .hm-ad-bible{background:linear-gradient(135deg,#ffdc6e 0%,#fda12a 100%);box-shadow:0 10px 24px #fda12a55}
+
+/* The verse is a header, not a button (owner, Dec 14 2026: "I just want it
+   distinguishable… it kinda looks like it should be clicked"). Same dark,
+   dramatic banner, but edge to edge, square, without a card shadow, and the
+   cards below keep their rounded, lifted look. */
+.hm-next{margin:0 -16px;border-radius:0;box-shadow:none;min-height:clamp(14rem,44vw,17rem);cursor:default}
+.hm-next::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+.hm-next + .hm-ads,.hm-next ~ .hm-ads{margin-top:18px}
