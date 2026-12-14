@@ -1,7 +1,7 @@
 import {useState,useSyncExternalStore} from 'react';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {flameState} from './liveFlameState.js';
-import {getVoice,subscribeVoice,tapVoice,copyVoiceTranscript,setVoice} from './liveVoiceStore.js';
+import {getVoice,subscribeVoice,tapVoice,copyVoiceTranscript,setVoice,setVoiceFlame} from './liveVoiceStore.js';
 import './NavFlame.css';
 
 // The flame in the middle of the bottom menu (owner, Dec 13 2026: "Center of
@@ -20,16 +20,22 @@ const VIEW=Object.freeze({
 export default function NavFlame({onAsk,askCurrent=false}){
  const v=useSyncExternalStore(subscribeVoice,getVoice,getVoice);
  const [copied,setCopied]=useState(false);
- // Voice off (or not available): the same flame, grayed, opens typed Ask.
+ // Grayed means he isn't doing anything (owner, Dec 14 2026: "grayed out
+ // means he isn't doing anything… he is your assistant"; "hitting it turns him
+ // on"). Switched off in Profile: one tap switches him back on and starts the
+ // talk. Typed chat is Chat in the menu. Only where voice doesn't exist in
+ // this build does the grayed flame open typed Ask.
  if(!v.enabled)return <div className="nf-slot">
-  <button type="button" className="nf-button nf-off" onClick={onAsk} aria-label="Ask Jeremiah" aria-current={askCurrent?'page':undefined}>
+  <button type="button" className="nf-button nf-off" onClick={v.ready?()=>{setVoiceFlame(true);tapVoice();}:onAsk}
+   aria-label={v.ready?'Talk with Jeremiah':'Ask Jeremiah'} aria-current={!v.ready&&askCurrent?'page':undefined}>
    <VoicePresence mood="idle" className="nf-presence"/>
   </button>
-  <span className={'nf-label nf-label-off'+(askCurrent?' nf-label-current':'')}>Ask Jeremiah</span>
+  <span className={'nf-label nf-label-off'+(!v.ready&&askCurrent?' nf-label-current':'')}>{v.ready?'Jeremiah':'Ask Jeremiah'}</span>
  </div>;
  async function copy(){if(await copyVoiceTranscript()){setCopied(true);setTimeout(()=>setCopied(false),1800);}}
  const state=flameState(v.phase,v.live);
  const view=VIEW[state]||VIEW.idle;
+ const resting=state==='idle'; // not talking: the grayed flame
  return <div className="nf-slot">
   {(state!=='idle'&&v.status||v.hasTranscript)&&<div className="nf-status" role="status" aria-live="polite">
    {state!=='idle'&&v.status&&<p>{v.status}</p>}
@@ -38,10 +44,10 @@ export default function NavFlame({onAsk,askCurrent=false}){
     {!v.live&&<button type="button" className="nf-copy nf-dismiss" aria-label="Dismiss" onClick={()=>setVoice({hasTranscript:false})}>✕</button>}
    </p>}
   </div>}
-  <button type="button" className={'nf-button nf-'+state} onClick={tapVoice} disabled={state==='connecting'}
+  <button type="button" className={'nf-button nf-'+state+(resting?' nf-off':'')} onClick={tapVoice} disabled={state==='connecting'}
    aria-label={v.live?'End talking with Jeremiah':'Talk with Jeremiah'} aria-pressed={v.live}>
-   <VoicePresence mood={view.mood} className="nf-presence"/>
+   <VoicePresence mood={resting?'idle':view.mood} className="nf-presence"/>
   </button>
-  <span className={'nf-label'+(v.live?' nf-label-on':'')}>{view.label}</span>
+  <span className={'nf-label'+(v.live?' nf-label-on':'')+(resting?' nf-label-off':'')}>{view.label}</span>
  </div>;
 }
