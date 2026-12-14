@@ -16,6 +16,7 @@ import {
   getBibleReaderIntent,
 } from "../../core/bible/bibleReaderIntent";
 import "./BibleSupportPage.css";
+import { noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
 
 const LAST_LOCATION_KEY = "jeremiah-bible-reader-last";
@@ -33,6 +34,7 @@ function readSavedLocation() {
 function saveLocation(location) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(location));
+  noteActivity({ kind: "bible", label: `${location.book} ${location.chapter}` });
 }
 
 export default function BibleSupportPage({ onNavigate }) {

@@ -7,6 +7,7 @@ import { loadProgress } from '../../core/practice/spacedRepetition';
 import { summarize, practiceStreak } from '../../core/practice/practiceHome';
 import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
 import { practiceEnabled } from '../practice/practiceRoute';
+import { readActivity, activityLine, askResume } from '../../core/lastActivity';
 import './HomeFlame.css';
 
 // Home (owner, Dec 13 2026: "not clear what to do… too busy… not color
@@ -27,6 +28,8 @@ export default function HomePage({onNavigate}) {
  const due=practice?.due.length||0;
  const streak=withPractice?practiceStreak(store()):0;
  const lastRead=readJson(BIBLE_LAST_KEY);
+ const last=readActivity();
+ const lastLine=activityLine(last);
 
  function openLesson() {
   if (!active) {onNavigate(ROUTES.CLASSROOM);return;}
@@ -34,6 +37,12 @@ export default function HomePage({onNavigate}) {
   setActiveClassroomStandardId(active.content.standardId);
   setActiveClassroomSessionPreset(active.preset);
   onNavigate(ROUTES.CLASSROOM_LESSON);
+ }
+ function openLast(a){
+  if(a.kind==='lesson')return openLesson();
+  if(a.kind==='bible')return onNavigate(ROUTES.BIBLE_SUPPORT);
+  if(a.kind==='practice'){if(a.key)askResume(a.key);return onNavigate(PRACTICE_NAV_ID);}
+  if(a.kind==='ask')return onNavigate(ROUTES.ASK_JEREMIAH);
  }
  const primary=active?.mastered?'Review lesson':active?.started?'Resume lesson':'Start lesson';
  const bibleNote=lastRead?.book?`Pick up in ${lastRead.book} ${lastRead.chapter||1}`:'Read any chapter in the KJV';
@@ -54,6 +63,13 @@ export default function HomePage({onNavigate}) {
     <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
     <p className="hm-fire"><q>His word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
    </section>
+
+   {/* Back to whatever they were doing last (owner, Dec 14 2026). Not shown on a first visit. */}
+   {lastLine&&<button type="button" className={`hm-back hm-back-${last.kind}`} onClick={()=>openLast(last)}>
+    <span className="hm-back-lead">{lastLine.lead}</span>
+    <span className="hm-back-what">{lastLine.what} <em>{lastLine.place}</em></span>
+    <span className="hm-back-go" aria-hidden="true">→</span>
+   </button>}
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
 

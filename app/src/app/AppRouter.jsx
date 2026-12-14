@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { noteActivity } from "../core/lastActivity";
+import { getLearningDashboard } from "../core/classroom/learningDashboard";
 import { ROUTES } from "./routes";
 import HomePage from "../features/home/HomePage";
 import ClassroomEntrance, { ClassroomStudyRoom } from "../features/classroom/ClassroomEntrance";
@@ -8,6 +11,17 @@ import BibleSupportPage from "../features/bible-support/BibleSupportPage";
 import AskJeremiahPage from "../features/ask-jeremiah/AskJeremiahPage";
 import OG1PilotLanding from "../features/pilot/OG1PilotLanding";
 import OG1PilotSurvey from "../features/pilot/OG1PilotSurvey";
+
+// Home's "back to" line remembers the lesson that was opened (owner, Dec 14 2026).
+function NoteLessonActivity() {
+  useEffect(() => {
+    try {
+      const c = getLearningDashboard().active?.content;
+      if (c?.standardId) noteActivity({ kind: "lesson", label: `${c.standardId} · ${c.standardTitle || "Lesson"}` });
+    } catch { /* optional */ }
+  }, []);
+  return null;
+}
 
 function Placeholder({ title }) {
   return (
@@ -35,7 +49,7 @@ export default function AppRouter({ currentRoute, onNavigate }) {
       return <ClassroomStudyRoom onNavigate={onNavigate} />;
 
     case ROUTES.CLASSROOM_LESSON:
-      return <ClassroomPage onNavigate={onNavigate} />;
+      return <><NoteLessonActivity /><ClassroomPage onNavigate={onNavigate} /></>;
 
     case ROUTES.PROGRESS:
       return <ProgressPage onNavigate={onNavigate} />;

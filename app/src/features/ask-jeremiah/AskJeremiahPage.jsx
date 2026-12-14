@@ -5,6 +5,7 @@ import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import VoicePresence from '../../shared/voice/VoicePresence';
 import './AskJeremiahPage.css';
+import {noteActivity} from '../../core/lastActivity';
 import './AskRedesign.css';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
@@ -37,6 +38,7 @@ export default function AskJeremiahPage({onNavigate}){
  },[messages,busy,error]);
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function send(text){
+  if(String(text||'').trim())noteActivity({kind:'ask',label:String(text).trim().replace(/\s+/g,' ').slice(0,70)});
   const question=String(text||'').trim();
   if(!question||busy)return;
   const history=messages.slice(-6).map(m=>({role:m.role,text:m.text}));

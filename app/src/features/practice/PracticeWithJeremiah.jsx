@@ -23,6 +23,7 @@ import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,pers
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
 import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from './micSetup.js';
 import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
+import {noteActivity,takeResume} from '../../core/lastActivity.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
 
 // Pause between the end of a clip and opening the microphone on its own.
@@ -160,7 +161,11 @@ export default function PracticeWithJeremiah(){
  // Today's Verse: from the verified lesson pool, stable for the day.
  const today=useMemo(()=>todaysVerse(new Date()),[]);
  // The verse lesson (memoryLesson.js): {key,item,review,phrasesKnown} while open.
- const [lesson,setLesson]=useState(null);
+ // Home's "back to John 3:5 in Practice" opens that verse's lesson directly.
+ const [lesson,setLesson]=useState(()=>{
+  const k=takeResume();const e=k&&loadLessonStore(storage()).items[k];
+  return e?.item?{key:k+':'+Date.now(),item:e.item,review:false,phrasesKnown:e.phrasesKnown||0}:null;
+ });
  const [lessonStore,setLessonStore]=useState(()=>loadLessonStore(storage()));
  const [clipMap,setClipMap]=useState(null);
  // The lesson verse list (owner, Dec 14 2026): the card works through the
@@ -179,6 +184,7 @@ export default function PracticeWithJeremiah(){
   const keepSource=source||prev?.item?.source||null;
   const next={...store,current:key,items:{...store.items,[key]:{...(prev||{phrasesKnown:0}),item:{...(prev?.item||item),phrases:[...(item.phrases||[])],source:keepSource},updatedAt:Date.now()}}};
   saveLessonStore(storage(),next);setLessonStore(next);
+  noteActivity({kind:'practice',label:item.reference,key});
   setScreen('home');setLesson({key:key+':'+Date.now(),item:{...item,source:keepSource},review,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
  };
  // Every Practice screen opens at the top.
@@ -546,7 +552,7 @@ export default function PracticeWithJeremiah(){
    </button></li>
    <li><button type="button" className="pm-link" onClick={()=>setScreen('search')}>
     <span className="pm-link-title">Search by word</span>
-    <span className="pm-link-sub">Any standards verse with that word</span>
+    <span className="pm-link-sub">Any verse in the Bible, by standard and topic</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button></li>
    <li><button type="button" className="pm-link" onClick={()=>setScreen('picker')}>
