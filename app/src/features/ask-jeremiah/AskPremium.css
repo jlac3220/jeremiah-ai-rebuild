@@ -69,3 +69,10 @@ html body .av-page .av-composer form button:active:not(:disabled){transform:tran
   html body .av-welcome.ask-open .ask-topics-h{margin-left:0}
   html body .ask-topics{margin-left:0}
 }
+
+/* Header is just the title (owner, Dec 14 2026: "Just say Ask Jeremiah at top"). */
+html body .av-page .av-identity{padding-right:0}
+.av-welcome .ask-topics-box>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.av-welcome .ask-topics-box>summary::-webkit-details-marker{display:none}
+.av-welcome .ask-topics-box>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.av-welcome .ask-topics-box:not([open])>summary::after{transform:rotate(-45deg)}

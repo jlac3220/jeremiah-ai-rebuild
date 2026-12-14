@@ -3,7 +3,6 @@ import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
-import VoicePresence from '../../shared/voice/VoicePresence';
 import './AskJeremiahPage.css';
 import {noteActivity} from '../../core/lastActivity';
 import './AskRedesign.css';
@@ -95,14 +94,12 @@ export default function AskJeremiahPage({onNavigate}){
       <button type="button" className="av-home" onClick={()=>onNavigate(ROUTES.HOME)} aria-label="Jeremiah home"><BrandFlame/><span>Jeremiah</span></button>
       {started&&<button type="button" className="aj-reset" onClick={clearConversation} aria-label="New conversation">New</button>}
      </div>
+     {/* No flame or mic in the header (owner, Dec 14 2026). */}
      <div className="av-identity">
-      <VoicePresence mood={busy?'thinking':'preparing'} className="av-presence"/>
       <div className="av-title">
        <h1>Ask Jeremiah</h1>
-       <p>Your Bible teacher. Scripture first, King James Version.</p>
       </div>
      </div>
-     {LIVE_MOCK_PREVIEW_BUILD&&<TalkEntry/>}
     </header>
     <div ref={thread} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {/* Conversation-first welcome (owner, Dec 14 2026: Ask "kind of generic",
@@ -117,8 +114,10 @@ export default function AskJeremiahPage({onNavigate}){
         <p>Ask anything in your own words below.</p>
        </div>
       </article>
-      <p className="ask-topics-h">Or start with a topic</p>
-      <div className="ask-topics" aria-label="Topics">{TOPICS.map(t=><button type="button" key={t.label} className="ask-topic" onClick={()=>send(t.question)} disabled={busy}>{t.label}</button>)}</div>
+      <details className="ask-topics-box" open>
+       <summary className="ask-topics-h">Or start with a topic</summary>
+       <div className="ask-topics" aria-label="Topics">{TOPICS.map(t=><button type="button" key={t.label} className="ask-topic" onClick={()=>send(t.question)} disabled={busy}>{t.label}</button>)}</div>
+      </details>
      </div>}
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
@@ -143,11 +142,4 @@ export default function AskJeremiahPage({onNavigate}){
    </section>
   </div>
  </div>;
-}
-
-// Spoken conversation entry (#81 7390915920). Preview builds only: the
-// screen it opens is owner-only and its server route stays closed (404/503)
-// until the owner's preview configuration and approvals are in place.
-function TalkEntry(){
- return <a className="aj-talk" href="#live-voice" aria-label="Talk with Jeremiah (spoken conversation, owner preview)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Talk with Jeremiah</span><small>Owner preview</small></a>;
 }
