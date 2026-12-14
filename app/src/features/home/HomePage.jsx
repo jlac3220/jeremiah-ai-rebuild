@@ -1,5 +1,4 @@
 import { BrandFlame } from '../../shared/brand/BrandLogo';
-import BrandLogo from '../../shared/brand/BrandLogo';
 import { ROUTES } from '../../app/routes';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
@@ -50,13 +49,13 @@ export default function HomePage({onNavigate}) {
     <span className="hm-next-glow" aria-hidden="true"/>
     <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
     <div className="hm-top">
-     <BrandLogo/>
      <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
      </button>
     </div>
     <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
-    {/* Ask Jeremiah lives in the banner (owner, Dec 13 2026). */}
+    {/* A typed chat with Jeremiah, from the banner (owner, Dec 13-14 2026:
+        "let it be a chat"). */}
     <button type="button" className="hm-ask" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}>
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS.ask}/></svg>
      Ask Jeremiah <span aria-hidden="true">→</span>
