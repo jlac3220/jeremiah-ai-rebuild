@@ -36,7 +36,6 @@ export default function HomePage({onNavigate}) {
   onNavigate(ROUTES.CLASSROOM_LESSON);
  }
  const primary=active?.mastered?'Review lesson':active?.started?'Resume lesson':'Start lesson';
- const practiceNote=!practice?'':due?`${due} ${due===1?'verse':'verses'} ready to review`:practice.learning.length?'Keep learning your verse':practice.memorized.length?'Nothing due. Nice work.':'Memorize your first verse';
  const bibleNote=lastRead?.book?`Pick up in ${lastRead.book} ${lastRead.chapter||1}`:'Read any chapter in the KJV';
 
  return <div className="hm-page">
@@ -71,7 +70,7 @@ export default function HomePage({onNavigate}) {
      action={active?primary:'See lessons'}/>
     {withPractice&&<AdCard kind="practice" icon={ICONS.heart} onClick={()=>onNavigate(PRACTICE_NAV_ID)}
      eyebrow="Practice" headline="Hide his word in your heart."
-     detail={practiceNote} action={due?'Review now':'Practice'} count={due||null}/>}
+     action={due?'Review now':'Practice'} count={due||null}/>}
     <AdCard kind="bible" icon={ICONS.bible} onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}
      eyebrow="Bible" headline="Read it for yourself."
      detail={bibleNote} action={lastRead?.book?'Keep reading':'Open the Bible'}/>

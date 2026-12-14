@@ -120,9 +120,9 @@
 
 /* Four cards a little smaller and about the same size (owner, Dec 14 2026). */
 .hm-ads{gap:10px}
-.hm-ad{min-height:118px;justify-content:center;gap:4px;padding:14px 18px;border-radius:20px}
+.hm-ad{min-height:134px;justify-content:center;gap:4px;padding:14px 18px;border-radius:20px}
 .hm-ad-eyebrow{font-size:.64rem}
-.hm-ad-headline{font-size:1.16rem;max-width:78%}
+.hm-ad-headline{font-size:1.16rem;max-width:80%}
 .hm-ad-detail{font-size:.8rem;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-ad-action{margin-top:6px;padding:7px 12px;font-size:.78rem}
 .hm-ad-mark{width:96px;height:96px;right:-10px;bottom:-14px}
