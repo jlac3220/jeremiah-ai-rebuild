@@ -2,16 +2,20 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import './PracticeWithJeremiah.css';
 import './PracticeLanding.css';
+import './PracticeMemory.css';
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../../core/practice/og1Practice.js';
 import {createPracticeController} from '../../core/practice/practiceController.js';
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
 import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceLines.js';
-import {inProgressEntries,loadLedger,masteredEntries,MASTERY_RULE,recordEvidence,sampleBlindRound,saveLedger} from '../../core/practice/masteryEvidence.js';
+import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
+import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
+import MemoryLesson from './MemoryLesson.jsx';
+import {sceneFor} from './practiceScenes.js';
 import PassagePicker from './PassagePicker.jsx';
 import StandardTopics from './StandardTopics.jsx';
-import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
+import {TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {practiceStreak,recordPracticeDay} from '../../core/practice/practiceHome.js';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
@@ -174,8 +178,28 @@ export default function PracticeWithJeremiah(){
  const [stage,setStage]=useState(null); // 'thinking' while an answer is turned into words
  // Today's Verse: from the verified lesson pool, stable for the day.
  const today=useMemo(()=>todaysVerse(new Date()),[]);
- const todayTopic=useMemo(()=>today&&topicOfItem(today),[today]);
- const todayLabel=useMemo(()=>new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}),[]);
+ // The verse lesson (memoryLesson.js): {key,item,review,phrasesKnown} while open.
+ const [lesson,setLesson]=useState(null);
+ const [lessonStore,setLessonStore]=useState(()=>loadLessonStore(storage()));
+ const [clipMap,setClipMap]=useState(null);
+ const suggestions=useMemo(()=>today?[today,...TODAY_POOL.filter(i=>i!==today)]:TODAY_POOL,[today]);
+ const focus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions}),[ledger,lessonStore,suggestions]);
+ const openLesson=(item,{review=false}={})=>{
+  const store=loadLessonStore(storage());
+  const key=passageKey(item);
+  const next={...store,current:key,items:{...store.items,[key]:store.items[key]||{item:{...item,phrases:[...(item.phrases||[])]},phrasesKnown:0,updatedAt:Date.now()}}};
+  saveLessonStore(storage(),next);setLessonStore(next);
+  setScreen('home');setLesson({key:key+':'+Date.now(),item,review,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
+ };
+ // A finished lesson counts like any practice: dated evidence for spacing and
+ // mastery, the shared streak, and the OG.1 lesson schedule for lesson verses.
+ const finishLesson=st=>{
+  const outcome=lessonOutcome(st);const item=lesson?.item;
+  if(!outcome||!item)return;
+  const ev=recordEvidence(loadLedger(storage()),item,outcome,{mode:'practice'});saveLedger(storage(),ev);setLedger(ev);
+  recordPracticeDay(storage());
+  if(OG1_PRACTICE_ITEMS.some(i=>i.id===item.id)){const next=applyOutcome(loadProgress(storage()),item.id,outcome);saveProgress(storage(),next);setProgress(next);}
+ };
 
  const stopStudyAudio=()=>{studyAbortRef.current?.abort();studyAbortRef.current=null;};
  const releaseWake=()=>{try{wakeRef.current?.release();}catch{/* ignore */}wakeRef.current=null;};
@@ -279,7 +303,7 @@ export default function PracticeWithJeremiah(){
   clipsRef.current||=loadPracticeClipUrls(OG1_PRACTICE_LINES);
   clipCacheRef.current||=createClipCache();
   const cache=clipCacheRef.current;
-  void clipsRef.current.then(urls=>{const u=urls.get(FIXED_LINES.welcome);if(u)void cache.load(u);});
+  void clipsRef.current.then(urls=>{setClipMap(urls);const u=urls.get(FIXED_LINES.welcome);if(u)void cache.load(u);});
  },[consent]);
 
  // Reads the browser's microphone permission (never prompts) so a blocked
@@ -370,7 +394,7 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  if(screen==='picker'&&!active)return <Shell>
-  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,picked)=>{setPassage(chosen);setPickerState(picked);begin(chosen);}}/>
+  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,picked)=>{setPickerState(picked);openLesson(chosen);}}/>
  </Shell>;
 
  if(active&&item){
@@ -385,11 +409,11 @@ export default function PracticeWithJeremiah(){
   const said=captions[captions.length-1];
   return <Shell compact>
    <section className={'pwj-stage pwj-mood-'+mood} aria-live="polite">
-    <p className="pwj-progress">{blind?`Blind Test · ${s.index+1} of ${s.items.length}`:s.items.length>1?`Verse ${s.index+1} of ${s.items.length}`:item===today?'Today’s verse':s.items.length===1&&passage?'Your passage':'Lesson verse'}<span aria-hidden="true">{s.items.map((_,i)=><i key={i} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</span></p>
+    <p className="pwj-progress">{blind?`Pop Quiz · ${s.index+1} of ${s.items.length}`:s.items.length>1?`Verse ${s.index+1} of ${s.items.length}`:item===today?'Today’s verse':s.items.length===1&&passage?'Your passage':'Lesson verse'}<span aria-hidden="true">{s.items.map((_,i)=><i key={i} className={i<s.index?'is-done':i===s.index?'is-now':''}/>)}</span></p>
     <h2 className="pwj-ref">{item.reference}{item.excerpt&&<small> lesson excerpt</small>}</h2>
     <VoicePresence mood={mood}/>
     <p className="pwj-mood" role="status">{MOOD[mood]}</p>
-    {blind?<p className="pwj-voice-note">{LESSON_LINES.has(promptLine(item))?'Say it from memory. No hints or reading during the test.':'This reference is shown, not spoken. Say it from memory. No hints or reading during the test.'}</p>
+    {blind?<p className="pwj-voice-note">{LESSON_LINES.has(promptLine(item))?'Say it from memory. No hints or reading during the quiz.':'This reference is shown, not spoken. Say it from memory. No hints or reading during the quiz.'}</p>
      :item.passage&&<p className="pwj-voice-note">For this passage the reference and hints are shown, not spoken.</p>}
     {canStudy&&<button type="button" className="pwj-study-open" onClick={openStudy}><Icon name="book"/>Read before you try</button>}
     {/* Live Jeremiah in Practice (#81 7412625248): the chosen passage, under the recall rules. While the learner is
@@ -435,51 +459,41 @@ export default function PracticeWithJeremiah(){
   </Shell>;
  }
 
- // Practice home (owner, Dec 14 2026: "clean up the look for practice", then
- // "make them one"): the same banner layout as Jeremiah's voice Practice.
- // Every earlier feature is still here, one tap down. Nothing is removed.
- const mastered=masteredEntries(ledger).length;
- const building=inProgressEntries(ledger).length;
- const lastPassage=passage&&passage!==today?passage:null;
+ // Practice home (owner, Dec 14 2026): "a Scripture memory lesson you can
+ // start the moment you open it". One verse card with one action on top; the
+ // two ways in below (what you believe, any verse); Pop Quiz last.
+ const learned=learnedEntries(ledger).length;
  const back=<button type="button" className="pwj-back" onClick={()=>setScreen('home')}>← Practice home</button>;
  const results=<>
-  {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);begin(it);}} onAgain={()=>begin(null,sampleBlindRound(ledger))} canAgain={mastered>0}/>}
-  {phase==='done'&&summary&&!s?.blind&&<section className="pwj-result" role="status">
-   <p className="pwj-eyebrow">{passage?passage.reference:'Lesson review complete'}</p>
-   <h2>{summary.exact===summary.practiced&&summary.practiced>0?'Word for word.':'Well done for practicing.'}</h2>
-   <p>You practiced {summary.practiced} {summary.practiced===1?'passage':'passages'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>
-  </section>}
+  {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{openLesson(it);}} onAgain={()=>begin(null,sampleQuizRound(ledger))} canAgain={learned>0}/>}
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
  </>;
 
- if(screen==='new')return <Shell landing>
-  {back}
-  <section className="pwj-card pwj-sub-screen" aria-labelledby="pwj-new-title">
-   <h2 id="pwj-new-title">Learn a new verse</h2>
-   <div className="pwj-today-mini">
-    <p className="pwj-eyebrow">Today’s verse · {todayLabel}</p>
-    <p className="pwj-today-ref">{today.reference}</p>
-    <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
-    {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
-    <button type="button" className="pwj-primary" onClick={()=>{setScreen('home');setPassage(today);begin(today);}}><Icon name="mic"/>Practice today’s verse</button>
-    <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:today.reference,mode:'study'}} context={`Practice · ${today.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>
-   </div>
-   <button type="button" className="pwj-quiet pwj-wide" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
-  </section>
-  <StandardTopics onStart={chosen=>{setScreen('home');setPassage(chosen);begin(chosen);}}/>
+ if(lesson)return <Shell landing>
+  <MemoryLesson key={lesson.key} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
+   clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
+   onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
+   onFinish={finishLesson} onExit={()=>setLesson(null)}
+   extra={<LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:lesson.item.reference,mode:'study'}} context={`Practice · ${lesson.item.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>}/>
  </Shell>;
 
- if(screen==='blind')return <Shell landing>
+ if(screen==='believe')return <Shell landing>
   {back}
-  <BlindTestCard ledger={ledger} onStart={()=>{setScreen('home');setPassage(null);begin(null,sampleBlindRound(ledger));}}/>
+  <StandardTopics onStart={chosen=>{setScreen('home');openLesson(chosen);}}/>
+ </Shell>;
+
+ if(screen==='quiz')return <Shell landing>
+  {back}
+  <PopQuizCard ledger={ledger} onStart={()=>{setScreen('home');setPassage(null);begin(null,sampleQuizRound(ledger));}}/>
  </Shell>;
 
  if(screen==='help')return <Shell landing>
   {back}
   <section className="pwj-card pwj-sub-screen" aria-labelledby="pwj-help-title">
    <h2 id="pwj-help-title">How Practice works</h2>
-   <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
-   <p className="pwj-note"><strong>Blind Test.</strong> {RULE_TEXT}</p>
+   <p className="pwj-note">Each verse is a short lesson: see and hear it, build it from memory one phrase at a time, then say the whole verse with only the reference on screen. Speak or type; both count the same.</p>
+   <p className="pwj-note"><strong>Learned today</strong> means you said it word for word with no help. Jeremiah brings it back the next day, then a few days later. <strong>Mastered:</strong> {RULE_TEXT}</p>
+   <p className="pwj-note"><strong>Pop Quiz</strong> picks verses you’ve learned at random and shows only the reference.</p>
    <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
   </section>
   <footer className="pwj-foot">
@@ -489,61 +503,68 @@ export default function PracticeWithJeremiah(){
   </footer>
  </Shell>;
 
+ const copy=focusCopy(focus);
+ const fScene=focus&&sceneFor(focus.item);
+ const fPhrases=focus?focus.item.phrases?.length||1:0;
+ const fKnown=focus?.status==='due'||focus?.status==='waiting'?fPhrases:Math.min(fPhrases,focus?.phrasesKnown||0);
+ const fTopic=focus&&topicOfItem(OG1_PRACTICE_ITEMS.find(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText)||focus.item);
  return <Shell landing>
   {results}
-  <nav className="pwj-banners" aria-label="Practice">
-   <PracticeBanner icon="review" primary title="Review" disabled={!round.length}
-    sub={round.length?'Lesson verses due · from memory':'Nothing due. Nice work.'}
-    count={round.length||null} onClick={()=>{setPassage(null);begin(null);}}/>
-   <PracticeBanner icon="keep" title="Keep learning" disabled={!lastPassage}
-    sub={lastPassage?lastPassage.reference+' · pick up where you left off':'Nothing in progress'}
-    onClick={()=>begin(lastPassage)}/>
-   <PracticeBanner icon="learn" title="Learn a new verse" sub={'Today: '+today.reference+' · topics or any KJV'} onClick={()=>setScreen('new')}/>
-   <PracticeBanner icon="blind" title="Blind Test" sub={mastered?`${mastered} mastered · reference only, no hints`:building?`${building} on the way · unlocks once one is mastered`:'Unlocks once a verse is mastered'} onClick={()=>setScreen('blind')}/>
-   <PracticeBanner icon="helps" title="How it works" sub="Microphone, typing and the mastery rule" onClick={()=>setScreen('help')}/>
-  </nav>
+  <article className={'pm-focus'+(fScene?' has-scene':'')} style={fScene?{'--ml-scene':`url(${fScene})`}:undefined} aria-labelledby="pm-focus-ref">
+   <p className="pm-eyebrow">Scripture memory{fTopic?` · ${fTopic.topic.id}`:''}</p>
+   {focus?<>
+    <h2 id="pm-focus-ref">{focus.item.reference}</h2>
+    {fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
+    {!copy.hideText&&<blockquote className="pm-verse">{focus.item.kjvText}</blockquote>}
+    <div className="pm-progress" aria-label={`${fKnown} of ${fPhrases} phrases`}>
+     {Array.from({length:fPhrases},(_,i)=><i key={i} className={i<fKnown?'is-on':''}/>)}
+     <span>{focus.status==='due'||focus.status==='waiting'?'Learned':fKnown?`${fKnown} of ${fPhrases} phrases`:'Not started'}</span>
+    </div>
+    <p className="pm-line">{copy.line}</p>
+    <button type="button" className="pm-go" onClick={()=>openLesson(focus.item,{review:Boolean(copy.review)})}>{copy.action}</button>
+   </>:<><h2 id="pm-focus-ref">{copy.title}</h2><p className="pm-line">{copy.line}</p></>}
+  </article>
+
+  <div className="pm-paths">
+   <button type="button" className="pm-path" onClick={()=>setScreen('believe')}>
+    <span className="pm-path-mark" aria-hidden="true">✝</span>
+    <span className="pm-path-title">What you believe</span>
+    <span className="pm-path-sub">Verses from the standards, by topic</span>
+   </button>
+   <button type="button" className="pm-path" onClick={()=>setScreen('picker')}>
+    <span className="pm-path-mark" aria-hidden="true">＋</span>
+    <span className="pm-path-title">Any verse</span>
+    <span className="pm-path-sub">Choose any book, chapter and verses</span>
+   </button>
+  </div>
+
+  <div className="pm-more">
+   <button type="button" className="pm-quiz" onClick={()=>setScreen('quiz')}>
+    <span className="pm-path-title">Pop Quiz</span>
+    <span className="pm-path-sub">{learned?`A random verse you’ve learned (${learned})`:'Unlocks once you’ve learned a verse'}</span>
+   </button>
+   <button type="button" className="pwj-link" onClick={()=>setScreen('help')}>How it works</button>
+  </div>
  </Shell>;
 }
 
-const BANNER_ICONS={
- review:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
- keep:'M6 3h12v18l-6-4-6 4z',
- learn:'M12 5v14M5 12h14',
- blind:'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.3 2 12 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6',
- helps:'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z',
-};
-function PracticeBanner({icon,title,sub,count,primary,disabled,onClick}){
- return <button type="button" className={'pwj-banner'+(primary?' pwj-banner-primary':'')} disabled={disabled} onClick={onClick}>
-  <span className="pwj-banner-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BANNER_ICONS[icon]}/></svg></span>
-  <span className="pwj-banner-text"><span className="pwj-banner-title">{title}</span><span className="pwj-banner-sub">{sub}</span></span>
-  {count?<span className="pwj-banner-count" aria-label={count+' due'}>{count}</span>:null}
-  <svg className="pwj-banner-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
- </button>;
+// Pop Quiz entry. Draws only from verses with a clean, unaided recall on record.
+function PopQuizCard({ledger,onStart}){
+ const learned=learnedEntries(ledger);
+ const n=Math.min(5,learned.length);
+ return <article className="pwj-path pwj-blind" aria-labelledby="pwj-blind-title">
+  <div className="pwj-blind-head">
+   <h2 id="pwj-blind-title">Pop Quiz</h2>
+   <span className="pwj-blind-status" data-unlocked={learned.length>0}>{learned.length?'Ready':'Locked'}</span>
+  </div>
+  {learned.length?<>
+   <p className="pwj-sub">{n} {n===1?'verse':'verses'} at random from the {learned.length} you’ve learned. You see only the reference: no reading, no hints.</p>
+   <div className="pwj-actions"><button type="button" className="pwj-primary" onClick={onStart}>Start Pop Quiz</button></div>
+  </>:<p className="pwj-sub">Nothing learned yet on this device. Learn a verse first, then come back.</p>}
+ </article>;
 }
 
 const RULE_TEXT=`A passage counts as mastered after you say it word for word, with no hints and without reading it first, on ${MASTERY_RULE.successes} separate days: once, again at least a day later, then again at least 3 days after that.`;
-
-// Blind Test entry on the home screen. Draws only from passages with recorded
-// mastery evidence on this device.
-function BlindTestCard({ledger,onStart}){
- const mastered=masteredEntries(ledger);
- const building=inProgressEntries(ledger).length;
- const review=mastered.filter(e=>e.review).length;
- const n=Math.min(5,mastered.length);
- return <article className="pwj-path pwj-blind" aria-labelledby="pwj-blind-title">
-  <div className="pwj-blind-head">
-   <h2 id="pwj-blind-title">Blind Test</h2>
-   <span className="pwj-blind-status" data-unlocked={mastered.length>0}>{mastered.length?'Unlocked':'Locked'}</span>
-  </div>
-  <p className="pwj-sub pwj-blind-count">{mastered.length} mastered · {building} in progress</p>
-  {mastered.length?<>
-   <p className="pwj-sub">{n} {n===1?'passage':'passages'} at random from your {mastered.length} mastered. You see only the reference: no reading, no hints.{review?` ${review} marked for review.`:''}</p>
-   <div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onStart}>Start Blind Test</button></div>
-  </>:<>
-   <p className="pwj-sub">Nothing mastered yet on this device. Unlocks once a passage is mastered (see How Practice works).{building?` ${building} ${building===1?'passage is':'passages are'} on the way.`:''}</p>
-  </>}
- </article>;
-}
 
 // After a Blind Test round: results kept apart from aided practice, and the
 // missed passages shown for review (now the test is over).
@@ -554,20 +575,20 @@ function BlindResults({state,onPractice,onAgain,canAgain}){
  const missed=rows.filter(r=>r.o?.result==='learning');
  const other=rows.length-answered.length;
  return <section className="pwj-result pwj-blind-result" role="status" aria-labelledby="pwj-blind-done">
-  <p className="pwj-eyebrow">Blind Test · from memory, no aids</p>
-  <h2 id="pwj-blind-done">{answered.length&&exact===answered.length?'Word for word, every one.':'Blind Test results'}</h2>
+  <p className="pwj-eyebrow">Pop Quiz · from memory, no aids</p>
+  <h2 id="pwj-blind-done">{answered.length&&exact===answered.length?'Word for word, every one.':'Pop Quiz results'}</h2>
   <p>{exact} of {answered.length} word for word{other?` · ${other} skipped, not heard clearly or not reached`:''}.</p>
   <ul className="pwj-blind-list">{rows.map(({it,o})=><li key={it.id}><strong>{it.reference}</strong> {!o?'not reached':o.result==='exact'?'word for word':o.result==='learning'?'missed':o.result==='skipped'?'skipped':'not heard clearly'}</li>)}</ul>
   {missed.length>0&&<div className="pwj-blind-review">
    <h3>Review what you missed</h3>
-   <p className="pwj-sub">Still mastered. Each is marked for review until you say it word for word again without help.</p>
+   <p className="pwj-sub">Each one comes back for review until you say it word for word again without help.</p>
    {missed.map(({it})=><article key={it.id} className="pwj-path">
     <p className="pwj-eyebrow">{it.reference}</p>
     <blockquote className="pwj-mini">{it.kjvText}</blockquote>
     <div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={()=>onPractice(it)}>Practice this</button></div>
    </article>)}
   </div>}
-  {canAgain&&<div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onAgain}>New Blind Test</button></div>}
+  {canAgain&&<div className="pwj-actions"><button type="button" className="pwj-quiet" onClick={onAgain}>New Pop Quiz</button></div>}
  </section>;
 }
 

@@ -1,0 +1,70 @@
+/* Practice as a Scripture memory lesson (owner, Dec 14 2026: "the blue is
+   just too plain … look at lessons for inspiration"). Borrowed from the lesson
+   frame: the navy gradient header, gold labels, numbered orange steps, and the
+   verse in white serif over its Scripture scene. */
+.pwj{--pm-navy:linear-gradient(150deg,#0a2a6b 0%,#0b3f9c 55%,#0051C1 100%);--pm-gold:#f6c35b;--pm-orange:#FD7625;--pm-serif:'Source Serif 4',Georgia,'Times New Roman',serif}
+
+/* The verse card: the boldest thing on the page. */
+.pm-focus,.ml-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;background:var(--pm-navy);color:#fff;padding:22px 20px 20px;box-shadow:0 18px 40px #0a2a6b38}
+.pm-focus.has-scene,.ml-hero.has-scene{background:#0a1a3a}
+.pm-focus.has-scene::before,.ml-hero.has-scene::before{content:'';position:absolute;inset:0;z-index:-2;background:var(--ml-scene) center 30%/cover no-repeat}
+.pm-focus.has-scene::after,.ml-hero.has-scene::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#06122ccc 0%,#06122c99 40%,#06122cf2 100%)}
+.pm-eyebrow,.ml-eyebrow{margin:0 0 6px;color:var(--pm-gold);font:800 .74rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase}
+.pm-focus h2{margin:0;font:860 2rem/1.05 var(--font-display,Inter,sans-serif);letter-spacing:-.03em}
+.pm-topic{margin:6px 0 0;color:#cfdcf7;font-size:.88rem;font-weight:600}
+.pm-verse,.ml-verse{margin:16px 0 0;font:600 1.4rem/1.45 var(--pm-serif);color:#fff;text-shadow:0 2px 12px #0008}
+.pm-verse::before{content:'“'}.pm-verse::after{content:'”'}
+.pm-progress{display:flex;align-items:center;gap:6px;margin-top:18px}
+.pm-progress i{width:22px;height:6px;border-radius:99px;background:#ffffff38}
+.pm-progress i.is-on{background:var(--pm-orange);box-shadow:0 0 10px #fd762588}
+.pm-progress span{margin-left:6px;font-size:.8rem;font-weight:700;color:#dbe6ff}
+.pm-line{margin:12px 0 0;font-size:1.02rem;line-height:1.45;color:#eef3ff}
+.pwj .pm-go,.pwj .ml-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:linear-gradient(135deg,#ffb347,#FD7625);color:#2a1400;font:800 1.08rem/1 var(--font-body,Inter,sans-serif);box-shadow:0 10px 24px #fd762555;cursor:pointer}
+.pwj .pm-go:focus-visible,.pwj .ml-go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* The two ways in. */
+.pm-paths{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.pwj .pm-path,.pwj .pm-quiz{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:132px;padding:16px;border:1px solid var(--pwj-line);border-radius:20px;background:var(--pwj-card);color:var(--pwj-ink);text-align:left;box-shadow:var(--pwj-shadow)}
+.pm-path-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--pm-navy);color:var(--pm-gold);font-size:1.15rem;font-weight:800}
+.pm-path-title{font:800 1.08rem/1.2 var(--pm-serif)}
+.pm-path-sub{font-size:.84rem;line-height:1.35;color:var(--pwj-muted)}
+.pm-more{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.pwj .pm-quiz{min-height:0;flex-direction:column;border-left:4px solid var(--pm-gold)}
+.pm-more .pwj-link{align-self:center}
+
+/* The lesson. */
+.ml-hero-top{display:flex;align-items:center;gap:10px}
+.pwj .ml-close{display:grid;place-items:center;width:38px;height:38px;border:1px solid #ffffff40;border-radius:50%;background:#ffffff18;color:#fff;font-size:1.1rem}
+.ml-hero-top .ml-eyebrow{margin:0}
+.ml-ref{margin:14px 0 0;font:860 1.75rem/1.1 var(--font-display,Inter,sans-serif);letter-spacing:-.02em}
+.ml-ref small{font:800 .7rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.1em;color:var(--pm-gold);vertical-align:middle}
+.ml-steps{display:flex;gap:6px;list-style:none;margin:14px 0 0;padding:0}
+.ml-steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.ml-steps span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.5px solid #ffffff66;font-size:.8rem;font-weight:800;color:#dbe6ff}
+.ml-steps em{font-style:normal;font-size:.66rem;font-weight:700;color:#cbd8f5;text-align:center;line-height:1.2}
+.ml-steps .is-done span{background:#ffffff30;border-color:transparent;color:#fff}
+.ml-steps .is-now span{background:var(--pm-orange);border-color:var(--pm-orange);color:#fff;box-shadow:0 0 14px #fd7625aa}
+.ml-steps .is-now em{color:#fff}
+.ml-build .ml-gap{color:var(--pm-gold);letter-spacing:.06em}
+.ml-hidden{font-style:italic;color:#cfdcf7;font-size:1.1rem}
+.ml-count{margin:10px 0 0;font-size:.8rem;font-weight:700;color:var(--pm-gold);letter-spacing:.06em;text-transform:uppercase}
+.ml-coach{margin:14px 0 0;padding:14px 16px;border-radius:18px;background:var(--pwj-card);border:1px solid var(--pwj-line);border-left:4px solid var(--pm-orange);box-shadow:var(--pwj-shadow)}
+.ml-coach-who{display:block;font:800 .7rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#c25a12}
+.ml-coach p{margin:4px 0 0;line-height:1.5}
+.ml-coach .ml-diff{font-size:.9rem;color:var(--pwj-muted)}
+.ml-diff span{font-weight:800;color:var(--pwj-ink);margin-right:4px}
+.ml-reveal{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#0a2a6b;color:#fff;font:600 1.1rem/1.45 var(--pm-serif)}
+.ml-actions{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.ml-actions .ml-go{margin-top:0}
+.pwj .ml-quiet{min-height:50px;border:1px solid var(--pwj-line);border-radius:14px;background:var(--pwj-card);font-weight:700;color:var(--pwj-ink)}
+.ml-answer{display:grid;gap:12px;margin-top:14px}
+.pwj .ml-mic{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border:0;border-radius:18px;background:var(--pm-navy);color:#fff;font-weight:800;font-size:1.05rem;box-shadow:0 10px 24px #0a2a6b40}
+.pwj .ml-mic.is-on{background:linear-gradient(135deg,#ffb347,#FD7625);color:#2a1400}
+.ml-type{display:grid;gap:6px}
+.ml-type label{font-size:.85rem;font-weight:700;color:var(--pwj-muted)}
+.ml-type textarea{width:100%;padding:12px;border:1px solid var(--pwj-line);border-radius:14px;background:var(--pwj-card);color:var(--pwj-ink);font:1.05rem/1.5 var(--pm-serif);resize:vertical}
+.pwj .ml-check{justify-self:end;min-height:44px;padding:8px 22px;border:0;border-radius:12px;background:#0a2a6b;color:#fff;font-weight:800}
+.ml-note{margin:0;font-size:.9rem;color:#8a2d0b}
+@media (prefers-color-scheme:dark){.ml-coach-who{color:#ffb070}.ml-note{color:#ffb4a0}}
+.pwj-landing .pwj-body{padding-bottom:8px}
+.pwj .pwj-proto{margin:8px auto 0;padding:0 20px 120px}
