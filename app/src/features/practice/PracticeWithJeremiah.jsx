@@ -193,6 +193,8 @@ export default function PracticeWithJeremiah(){
   saveLessonStore(storage(),next);setLessonStore(next);
   setScreen('home');setLesson({key:key+':'+Date.now(),item,review,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
  };
+ // Every Practice screen opens at the top.
+ useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[screen,lesson]);
  // A finished lesson counts like any practice: dated evidence for spacing and
  // mastery, the shared streak, and the OG.1 lesson schedule for lesson verses.
  const finishLesson=st=>{
@@ -483,6 +485,10 @@ export default function PracticeWithJeremiah(){
   <StandardsPicker onBack={()=>setScreen('home')} onStart={chosen=>{setScreen('home');openLesson(chosen);}}/>
  </Shell>;
 
+ if(screen==='topics')return <Shell landing>
+  <StandardsPicker mode="topic" onBack={()=>setScreen('home')} onStart={chosen=>{setScreen('home');openLesson(chosen);}}/>
+ </Shell>;
+
  if(screen==='quiz')return <Shell landing>
   {back}
   <PopQuizCard ledger={ledger} onStart={()=>{setScreen('home');setPassage(null);begin(null,sampleQuizRound(ledger));}}/>
@@ -529,7 +535,12 @@ export default function PracticeWithJeremiah(){
   <ul className="pm-links" aria-label="More practice">
    <li><button type="button" className="pm-link" onClick={()=>setScreen('believe')}>
     <span className="pm-link-title">What you believe</span>
-    <span className="pm-link-sub">Verses from the standards, by topic</span>
+    <span className="pm-link-sub">Study by study: One True God, New Birth</span>
+    <span className="pm-link-chev" aria-hidden="true">›</span>
+   </button></li>
+   <li><button type="button" className="pm-link" onClick={()=>setScreen('topics')}>
+    <span className="pm-link-title">By topic</span>
+    <span className="pm-link-sub">Shema, Baptism, Tongues and more</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button></li>
    <li><button type="button" className="pm-link" onClick={()=>setScreen('picker')}>

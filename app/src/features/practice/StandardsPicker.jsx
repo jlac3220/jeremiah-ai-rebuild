@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {STANDARD_TOPICS} from '../../core/practice/standardsPractice.js';
 import {THEME_INDEX} from '../../core/practice/standardsThemes.js';
 import {PASSAGE_ERROR,buildPassageItem,loadKjvChapter} from '../../core/practice/passageSource.js';
@@ -8,7 +8,9 @@ import {PASSAGE_ERROR,buildPassageItem,loadKjvChapter} from '../../core/practice
 // "by topic". Plain rows like the Lessons screen; no icons.
 //   study  -> subjects (domains) -> verses -> start
 //   topic  -> verses -> start
-export default function StandardsPicker({onStart,onBack,loadChapter=loadKjvChapter}){
+export default function StandardsPicker({mode='study',onStart,onBack,loadChapter=loadKjvChapter}){
+ // mode 'study': studies -> subjects -> verses. mode 'topic': topics -> verses
+ // (owner, Dec 14 2026: "by topic should have its own progression").
  const [path,setPath]=useState([]); // [] | [{kind:'study',id}] | [{study},{kind:'subject',id}] | [{kind:'theme',id}]
  const [opening,setOpening]=useState(null);
  const [error,setError]=useState(null);
@@ -16,6 +18,7 @@ export default function StandardsPicker({onStart,onBack,loadChapter=loadKjvChapt
  const study=path[0]?.kind==='study'?STANDARD_TOPICS.find(f=>f.id===path[0].id):null;
  const subject=at?.kind==='subject'?study?.topics.find(t=>t.id===at.id):null;
  const theme=at?.kind==='theme'?THEME_INDEX.find(t=>t.id===at.id):null;
+ useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[path]);
  const back=()=>{setError(null);if(path.length)setPath(path.slice(0,-1));else onBack?.();};
 
  async function start(p){
@@ -39,12 +42,14 @@ export default function StandardsPicker({onStart,onBack,loadChapter=loadKjvChapt
 
  return <section className="sp" aria-label="What you believe">
   <button type="button" className="pwj-back" onClick={back}>← {path.length?'Back':'Practice home'}</button>
-  <p className="pm-crumb">{['What you believe',study&&`${study.id} · ${study.title}`,subject&&subject.id,theme&&theme.label].filter(Boolean).join('  ›  ')}</p>
-  {!path.length&&<>
+  <p className="pm-crumb">{[mode==='topic'?'By topic':'What you believe',study&&`${study.id} · ${study.title}`,subject&&subject.id,theme&&theme.label].filter(Boolean).join('  ›  ')}</p>
+  {!path.length&&mode==='study'&&<>
    <h2 className="sp-h">Choose a study</h2>
    <ul className="pm-links">{STANDARD_TOPICS.map(f=>row(f.id,f.title,`${f.topics.length} subjects`,()=>setPath([{kind:'study',id:f.id}])))}</ul>
-   <h2 className="sp-h">Or by topic</h2>
-   <div className="sp-chips" role="group" aria-label="Topics">{THEME_INDEX.map(t=><button key={t.id} type="button" onClick={()=>setPath([{kind:'theme',id:t.id}])}>{t.label}<small>{t.passages.length}</small></button>)}</div>
+  </>}
+  {!path.length&&mode==='topic'&&<>
+   <h2 className="sp-h">Choose a topic</h2>
+   <ul className="pm-links">{THEME_INDEX.map(t=>row(t.id,t.label,`${t.passages.length} ${t.passages.length===1?'verse':'verses'} from the standards`,()=>setPath([{kind:'theme',id:t.id}])))}</ul>
   </>}
   {study&&!subject&&<>
    <h2 className="sp-h">{study.title}</h2>
