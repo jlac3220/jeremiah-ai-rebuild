@@ -65,11 +65,16 @@ export default function HomePage({onNavigate}) {
    </section>
 
    {/* Back to whatever they were doing last (owner, Dec 14 2026). Not shown on a first visit. */}
-   {lastLine&&<button type="button" className={`hm-back hm-back-${last.kind}`} onClick={()=>openLast(last)}>
+   {lastLine?<button type="button" className={`hm-back hm-back-${last.kind}`} onClick={()=>openLast(last)}>
     <span className="hm-back-lead">{lastLine.lead}</span>
     <span className="hm-back-what">{lastLine.what} <em>{lastLine.place}</em></span>
     <span className="hm-back-go" aria-hidden="true">→</span>
-   </button>}
+   </button>:<div className="hm-back hm-back-start" role="note">
+    {/* First visit (owner, Dec 14 2026): the bar is always there. */}
+    <span className="hm-back-lead">Get started</span>
+    <span className="hm-back-what">Pick one below to begin</span>
+    <span className="hm-back-go" aria-hidden="true">↓</span>
+   </div>}
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
 

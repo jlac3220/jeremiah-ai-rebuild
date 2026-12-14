@@ -19,6 +19,8 @@ export function readActivity({now=Date.now(),storage=store()}={}){
 const PLACE={bible:'in the Bible',practice:'in Practice',ask:'with Jeremiah',lesson:'in Lessons'};
 export function activityLine(a){
  if(!a)return null;
+ // Older lesson entries stored the full lesson id (OG.1.LESSON.18): show the standard only.
+ if(a.kind==='lesson'&&a.label)return {lead:'Back to',what:a.label.replace(/^([A-Z]+\.\d+)\.[^ ]+/,'$1'),place:PLACE.lesson};
  if(a.kind==='ask')return {lead:'Back to your question for Jeremiah',what:a.label?`“${a.label}”`:'Pick up where you left off',place:''};
  return {lead:'Back to',what:a.label||'',place:PLACE[a.kind]||''};
 }

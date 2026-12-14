@@ -17,7 +17,7 @@ function NoteLessonActivity() {
   useEffect(() => {
     try {
       const c = getLearningDashboard().active?.content;
-      if (c?.standardId) noteActivity({ kind: "lesson", label: `${c.standardId} · ${c.standardTitle || "Lesson"}` });
+      if (c?.standardId) noteActivity({ kind: "lesson", label: `${String(c.standardId).split(".").slice(0, 2).join(".")} · ${c.standardTitle || "Lesson"}` });
     } catch { /* optional */ }
   }, []);
   return null;

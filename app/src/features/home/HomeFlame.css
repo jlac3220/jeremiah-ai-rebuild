@@ -228,3 +228,6 @@
 .hm-back-practice{--hm-back-c:#ec5a6b}
 .hm-back-ask{--hm-back-c:#ff8a3d}
 .hm-back-lesson{--hm-back-c:#6ea2ff}
+.hm-back-start{cursor:default}
+.hm-back-start .hm-back-lead::before{background:#f6c35b}
+.hm-back-start:active{transform:none}
