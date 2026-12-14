@@ -52,7 +52,7 @@ export default function HomePage({onNavigate}) {
    <section className="hm-next" aria-label="Jeremiah 20:9">
     <span className="hm-next-glow" aria-hidden="true"/>
     <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
-    <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
+    <p className="hm-fire"><q>His word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
    </section>
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
