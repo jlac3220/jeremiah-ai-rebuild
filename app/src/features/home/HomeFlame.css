@@ -162,3 +162,13 @@
 .hm-ad-headline{font-size:1.08rem;max-width:none;line-height:1.2}
 .hm-ad-detail{display:none}
 .hm-ad-action{margin-top:4px;padding:6px 11px;font-size:.76rem}
+
+/* Owner, Dec 14 2026: "go back to main banner full and make those tiles
+   bigger with just a little space in between". */
+.hm-next{margin:0 -16px;border-radius:0;box-shadow:none}
+.hm-next::after{display:block}
+.hm-ads{gap:8px;margin-top:14px}
+.hm-ad{min-height:196px;padding:16px;border-radius:18px}
+.hm-ad-headline{font-size:1.24rem}
+.hm-ad-mark{width:96px;height:96px}
+.hm-ad-action{padding:7px 12px;font-size:.8rem}
