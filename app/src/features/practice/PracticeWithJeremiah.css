@@ -222,3 +222,46 @@
 
 /* Live Jeremiah entry (#81 7412625248), preview builds only */
 .pwj .pwj-live-entry{margin:10px auto 0;justify-self:center;align-self:center;max-width:100%;min-width:0;text-align:left}
+
+/* Clean Practice (owner, Dec 14 2026): the same top as Home, bold red as on
+   the Home Practice card, no soft tints, one banner list. */
+.pwj{--pwj-accent:#c41a2f;--pwj-accent-soft:#fff;--pwj-red:linear-gradient(140deg,#d62839 0%,#b3122a 100%)}
+@media (prefers-color-scheme:dark){.pwj{--pwj-accent:#ff6b7a;--pwj-accent-soft:#13223a}}
+.pwj-top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0 66px;min-height:54px}
+.pwj-top h1{margin:0;font:860 1.75rem/1.1 var(--font-display,Inter,sans-serif);letter-spacing:-.03em;color:var(--pwj-ink)}
+.pwj-streak{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--pwj-card);border:1px solid var(--pwj-line);font-size:.85rem;font-weight:700;color:var(--pwj-ink);white-space:nowrap}
+.pwj-streak::before{content:'';width:9px;height:9px;border-radius:50%;background:#d62839}
+.pwj-landing .pwj-body{padding-bottom:110px} /* clear the menu */
+.pwj-compact .pwj-body{padding-top:10px}
+.pwj-banners{display:flex;flex-direction:column;gap:12px}
+.pwj .pwj-banner{width:100%;min-height:84px;border:1px solid var(--pwj-line);border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:14px;text-align:left;background:var(--pwj-card);color:var(--pwj-ink);box-shadow:var(--pwj-shadow)}
+.pwj .pwj-banner:disabled{opacity:1;cursor:default}
+.pwj .pwj-banner:disabled .pwj-banner-title,.pwj .pwj-banner:disabled .pwj-banner-icon{opacity:.45}
+.pwj .pwj-banner-primary{background:var(--pwj-red);border-color:transparent;color:#fff;min-height:96px}
+.pwj .pwj-banner-primary:disabled .pwj-banner-title,.pwj .pwj-banner-primary:disabled .pwj-banner-icon{opacity:.8}
+.pwj-banner-icon{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;background:#c41a2f;color:#fff}
+.pwj-banner-primary .pwj-banner-icon{background:#ffffff2e}
+.pwj-banner-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.pwj-banner-title{font-family:'Source Serif 4',Georgia,serif;font-size:1.2rem;font-weight:700}
+.pwj-banner-sub{font-size:.86rem;color:var(--pwj-muted)}
+.pwj-banner-primary .pwj-banner-sub{color:#ffe3e6}
+.pwj-banner-count{min-width:28px;height:28px;padding:0 8px;border-radius:999px;display:grid;place-items:center;font-size:.82rem;font-weight:800;background:#fff;color:#b3122a}
+.pwj-banner-chev{flex:none;opacity:.6}
+.pwj .pwj-back{border:0;background:none;color:var(--pwj-accent);font-weight:700;padding:6px 0;min-height:44px;margin-bottom:4px}
+.pwj-sub-screen{display:grid;gap:12px}
+.pwj-sub-screen h2{margin:0;font:800 1.3rem/1.2 var(--font-display,Inter,sans-serif)}
+.pwj-today-mini{display:grid;gap:8px;padding:14px;border-radius:16px;border:1px solid var(--pwj-line)}
+.pwj-today-mini .pwj-eyebrow{margin:0}
+.pwj-today-ref{margin:0;font-weight:800;font-size:1.15rem}
+.pwj-today-mini .pwj-today-text{margin:0;font:1.08rem/1.6 var(--pwj-scripture);color:var(--pwj-ink)}
+.pwj-today-mini .pwj-today-std{margin:0;font-size:.8rem;color:var(--pwj-muted)}
+.pwj-today-mini .pwj-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.pwj-today-mini .pwj-primary svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwj .pwj-wide{width:100%}
+.pwj-landing .pwj-sub-screen+.pwj-topics,.pwj-landing .pwj-sub-screen+section{margin-top:16px}
+.pwj-proto{max-width:640px;margin:-90px auto 0;padding:0 20px 100px;position:relative;font-size:.75rem;color:var(--pwj-muted);text-align:center}
+/* The Today card and the blue topic tags take the red too. */
+.pwj-landing .pwj-topic-id{background:#c41a2f}
+.pwj-landing .pwj-topic.is-open{border-color:#e7a1aa}
+.pwj-landing .pwj-blind:has([data-unlocked=true]){border-inline-start-color:#d62839}
+.pwj .pwj-banner:disabled:not(.pwj-banner-primary) .pwj-banner-icon{background:#c5ccd8;opacity:1}

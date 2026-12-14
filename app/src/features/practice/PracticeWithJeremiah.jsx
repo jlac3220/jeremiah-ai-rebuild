@@ -13,7 +13,7 @@ import PassagePicker from './PassagePicker.jsx';
 import StandardTopics from './StandardTopics.jsx';
 import {todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
-import {BrandFlame} from '../../shared/brand/BrandLogo.jsx';
+import {practiceStreak,recordPracticeDay} from '../../core/practice/practiceHome.js';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
 import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from './micSetup.js';
@@ -261,6 +261,8 @@ export default function PracticeWithJeremiah(){
    onOutcome:(id,outcome)=>{
     const it=byId.get(id)||OG1_PRACTICE_ITEMS.find(i=>i.id===id);
     if(it){evidence=recordEvidence(loadLedger(storage()),it,outcome,{mode:blind?'blind':'practice'});saveLedger(storage(),evidence);setLedger(evidence);}
+    // Any answered verse counts toward the streak, the same as voice Practice.
+    if(['exact','learning'].includes(outcome?.result))recordPracticeDay(storage());
     if(chosen||blind)return;latest=applyOutcome(latest,id,outcome);saveProgress(storage(),latest);setProgress(latest);
    },
   });
@@ -433,80 +435,90 @@ export default function PracticeWithJeremiah(){
   </Shell>;
  }
 
- return <Shell landing>
-  {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);begin(it);}} onAgain={()=>begin(null,sampleBlindRound(ledger))} canAgain={masteredEntries(ledger).length>0}/>}
+ // Practice home (owner, Dec 14 2026: "clean up the look for practice", then
+ // "make them one"): the same banner layout as Jeremiah's voice Practice.
+ // Every earlier feature is still here, one tap down. Nothing is removed.
+ const mastered=masteredEntries(ledger).length;
+ const building=inProgressEntries(ledger).length;
+ const lastPassage=passage&&passage!==today?passage:null;
+ const back=<button type="button" className="pwj-back" onClick={()=>setScreen('home')}>← Practice home</button>;
+ const results=<>
+  {blindRun&&['done','stopped'].includes(phase)&&s?.blind&&<BlindResults state={s} onPractice={it=>{setPassage(it);begin(it);}} onAgain={()=>begin(null,sampleBlindRound(ledger))} canAgain={mastered>0}/>}
   {phase==='done'&&summary&&!s?.blind&&<section className="pwj-result" role="status">
    <p className="pwj-eyebrow">{passage?passage.reference:'Lesson review complete'}</p>
    <h2>{summary.exact===summary.practiced&&summary.practiced>0?'Word for word.':'Well done for practicing.'}</h2>
    <p>You practiced {summary.practiced} {summary.practiced===1?'passage':'passages'}: {summary.exact} word for word{summary.learning?`, ${summary.learning} still learning`:''}{summary.unclear?`, ${summary.unclear} not heard clearly`:''}.</p>
   </section>}
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
+ </>;
 
- <div className="pwj-home">
-   <div className="pwj-col-main">
-   <article className="pwj-today" aria-labelledby="pwj-today-title">
-    <div className="pwj-today-card">
-     <p className="pwj-eyebrow">Today’s verse · {todayLabel}</p>
-     <h2 id="pwj-today-title">{today.reference}</h2>
-     <div className="pwj-today-scripture">
-      <span className="pwj-kjv">KJV</span>
-      <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
-     </div>
-     {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
-    </div>
-    <button type="button" className="pwj-primary pwj-today-start" onClick={()=>{setPassage(today);begin(today);}}>
-     <Icon name="mic"/>{passage===today&&phase==='done'?'Practice again':'Practice with Jeremiah'}
-    </button>
-    <p className="pwj-today-cue">Jeremiah speaks first, then listens.</p>
-    {/* Live Jeremiah in Practice (#81 7412625248): talk about the chosen passage before practicing it. */}
+ if(screen==='new')return <Shell landing>
+  {back}
+  <section className="pwj-card pwj-sub-screen" aria-labelledby="pwj-new-title">
+   <h2 id="pwj-new-title">Learn a new verse</h2>
+   <div className="pwj-today-mini">
+    <p className="pwj-eyebrow">Today’s verse · {todayLabel}</p>
+    <p className="pwj-today-ref">{today.reference}</p>
+    <blockquote className="pwj-today-text">{today.kjvText}</blockquote>
+    {todayTopic&&<p className="pwj-today-std">{todayTopic.topic.id} · {todayTopic.topic.title}</p>}
+    <button type="button" className="pwj-primary" onClick={()=>{setScreen('home');setPassage(today);begin(today);}}><Icon name="mic"/>Practice today’s verse</button>
     <LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:today.reference,mode:'study'}} context={`Practice · ${today.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>
-   </article>
-
-   <BlindTestCard ledger={ledger} onStart={()=>{setPassage(null);begin(null,sampleBlindRound(ledger));}}/>
-
-   <div className="pwj-home-review">
-    {passage&&passage!==today&&<article className="pwj-path is-current">
-     <p className="pwj-eyebrow">Your last passage</p>
-     <h2>{passage.reference}</h2>
-     <blockquote className="pwj-mini">{passage.kjvText}</blockquote>
-     <div className="pwj-actions">
-      <button type="button" className="pwj-quiet" onClick={()=>begin(passage)}>Practice this again</button>
-     </div>
-    </article>}
-
-    {round.length>0&&<article className="pwj-path pwj-path-lesson">
-     <p className="pwj-eyebrow">From your lesson · OG.1 · due for review</p>
-     <p className="pwj-sub">{round.map(i=>i.reference).join(' · ')}</p>
-     <div className="pwj-actions">
-      <button type="button" className="pwj-quiet" onClick={()=>{setPassage(null);begin(null);}}>Review lesson verses</button>
-     </div>
-    </article>}
    </div>
-   </div>
-
-   <div className="pwj-col-side">
-   <details className="pwj-howto pwj-howto-card">
-    <summary><span className="pwj-howto-mark" aria-hidden="true">?</span>How Practice works</summary>
-    <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
-    <p className="pwj-note"><strong>Blind Test.</strong> {RULE_TEXT}</p>
-    <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
-   </details>
-
-   <StandardTopics onStart={chosen=>{setPassage(chosen);begin(chosen);}}/>
-
-   <div className="pwj-own">
-    <button type="button" className="pwj-quiet" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
-    <p className="pwj-sub">Any book, chapter and verses of the KJV.</p>
-   </div>
-
-   <footer className="pwj-foot">
-    {view&&check}
-    <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
-    <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
-   </footer>
-   </div>
-  </div>
+   <button type="button" className="pwj-quiet pwj-wide" onClick={()=>setScreen('picker')}>Choose your own Scripture</button>
+  </section>
+  <StandardTopics onStart={chosen=>{setScreen('home');setPassage(chosen);begin(chosen);}}/>
  </Shell>;
+
+ if(screen==='blind')return <Shell landing>
+  {back}
+  <BlindTestCard ledger={ledger} onStart={()=>{setScreen('home');setPassage(null);begin(null,sampleBlindRound(ledger));}}/>
+ </Shell>;
+
+ if(screen==='help')return <Shell landing>
+  {back}
+  <section className="pwj-card pwj-sub-screen" aria-labelledby="pwj-help-title">
+   <h2 id="pwj-help-title">How Practice works</h2>
+   <p className="pwj-note">Keep this screen on and the page open. With earbuds, wait for Jeremiah to finish before you speak. During practice you can read the verse first, or tap “Type instead” to answer with the keyboard.</p>
+   <p className="pwj-note"><strong>Blind Test.</strong> {RULE_TEXT}</p>
+   <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
+  </section>
+  <footer className="pwj-foot">
+   {view&&check}
+   <button type="button" className="pwj-link" onClick={()=>setSetupFor({help:true})}>Microphone setup and help</button>
+   <button type="button" className="pwj-link" onClick={()=>{clearProgress(storage());setProgress(loadProgress(storage()));}}>Clear lesson practice progress on this device</button>
+  </footer>
+ </Shell>;
+
+ return <Shell landing>
+  {results}
+  <nav className="pwj-banners" aria-label="Practice">
+   <PracticeBanner icon="review" primary title="Review" disabled={!round.length}
+    sub={round.length?'Lesson verses due · from memory':'Nothing due. Nice work.'}
+    count={round.length||null} onClick={()=>{setPassage(null);begin(null);}}/>
+   <PracticeBanner icon="keep" title="Keep learning" disabled={!lastPassage}
+    sub={lastPassage?lastPassage.reference+' · pick up where you left off':'Nothing in progress'}
+    onClick={()=>begin(lastPassage)}/>
+   <PracticeBanner icon="learn" title="Learn a new verse" sub={'Today: '+today.reference+' · topics or any KJV'} onClick={()=>setScreen('new')}/>
+   <PracticeBanner icon="blind" title="Blind Test" sub={mastered?`${mastered} mastered · reference only, no hints`:building?`${building} on the way · unlocks once one is mastered`:'Unlocks once a verse is mastered'} onClick={()=>setScreen('blind')}/>
+   <PracticeBanner icon="helps" title="How it works" sub="Microphone, typing and the mastery rule" onClick={()=>setScreen('help')}/>
+  </nav>
+ </Shell>;
+}
+
+const BANNER_ICONS={
+ review:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+ keep:'M6 3h12v18l-6-4-6 4z',
+ learn:'M12 5v14M5 12h14',
+ blind:'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.3 2 12 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6',
+ helps:'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z',
+};
+function PracticeBanner({icon,title,sub,count,primary,disabled,onClick}){
+ return <button type="button" className={'pwj-banner'+(primary?' pwj-banner-primary':'')} disabled={disabled} onClick={onClick}>
+  <span className="pwj-banner-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BANNER_ICONS[icon]}/></svg></span>
+  <span className="pwj-banner-text"><span className="pwj-banner-title">{title}</span><span className="pwj-banner-sub">{sub}</span></span>
+  {count?<span className="pwj-banner-count" aria-label={count+' due'}>{count}</span>:null}
+  <svg className="pwj-banner-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+ </button>;
 }
 
 const RULE_TEXT=`A passage counts as mastered after you say it word for word, with no hints and without reading it first, on ${MASTERY_RULE.successes} separate days: once, again at least a day later, then again at least 3 days after that.`;
@@ -610,13 +622,15 @@ function Icon({name}){
 }
 
 function Shell({children,compact=false,landing=false}){
+ // Same top as Home (owner, Dec 14 2026): the screen's name top left under the
+ // Home corner, no brand band, no logo. The streak sits on the right.
+ const streak=practiceStreak(storage());
  return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')}>
-  <header className="pwj-head">
-   <div className="pwj-head-bar"><span className="brand-logo"><BrandFlame/><span className="brand-wordmark">Jeremiah</span></span><span className="pwj-pill">Prototype</span></div>
-   {landing?<div className="pwj-land-head">
-    <div><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></div>
-   </div>:!compact&&<><h1>Practice with Jeremiah</h1><p>Scripture memory, word for word. King James Version.</p></>}
+  <header className="pwj-top">
+   <h1>Practice</h1>
+   <span className="pwj-streak">{streak?streak+'-day streak':'Start a streak'}</span>
   </header>
   <div className="pwj-body">{children}</div>
+  {landing&&<p className="pwj-proto">Prototype · KJV · progress stays on this device</p>}
  </main>;
 }
