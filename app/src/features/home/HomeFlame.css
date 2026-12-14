@@ -126,3 +126,12 @@
 .hm-ad-detail{font-size:.8rem;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-ad-action{margin-top:6px;padding:7px 12px;font-size:.78rem}
 .hm-ad-mark{width:96px;height:96px;right:-10px;bottom:-14px}
+
+/* The subtle fade from Practice's "Start memorizing" button (owner, Dec 14
+   2026: "I like the subtle fade here … can we do it to the home options"):
+   each card runs diagonally from a lighter shade to its own color, with a
+   soft glow of that color beneath. Colors are unchanged in hue. */
+.hm-ad-ask{background:linear-gradient(135deg,#ffb347 0%,#FD7625 100%);box-shadow:0 10px 24px #fd762555}
+.hm-ad-lesson{background:linear-gradient(135deg,#4f8ef0 0%,#0451bf 100%);box-shadow:0 10px 24px #0451bf45}
+.hm-ad-practice{background:linear-gradient(135deg,#ef5a68 0%,#c41a2f 100%);box-shadow:0 10px 24px #c41a2f45}
+.hm-ad-bible{background:linear-gradient(135deg,#ffdc6e 0%,#fda12a 100%);box-shadow:0 10px 24px #fda12a55}
