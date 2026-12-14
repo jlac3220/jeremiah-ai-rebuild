@@ -112,29 +112,9 @@ function UploadConsentGate({onAccept}){
  </section>;
 }
 
-function ConsentGate({onAccept}){
- const [role,setRole]=useState('');
- const [agreed,setAgreed]=useState(false);
- return <section className="pwj-card" aria-labelledby="pwj-consent-title">
-  <h2 id="pwj-consent-title">Before you start</h2>
-  <p>Practice with Jeremiah helps you learn KJV Scripture word for word, by listening and speaking.</p>
-  <ul className="pwj-facts">
-   <li>Your voice is turned into words by this device’s browser. Depending on the browser, that can happen on the device or through Apple or Google. Jeremiah never records, keeps or uploads your voice.</li>
-   <li>Practice progress is saved only on this device. You can clear it at any time.</li>
-   <li>Practice never counts toward lesson results or assessments.</li>
-   <li>There is no chat and no links to other sites.</li>
-  </ul>
-  <fieldset className="pwj-roles"><legend>Who is setting this up?</legend>
-   <label><input type="radio" name="pwj-role" value="guardian" checked={role==='guardian'} onChange={()=>setRole('guardian')}/> A parent or guardian, for a child</label>
-   <label><input type="radio" name="pwj-role" value="adult" checked={role==='adult'} onChange={()=>setRole('adult')}/> An adult learner, for myself</label>
-  </fieldset>
-  <label className="pwj-agree"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/> {role==='guardian'?'I am the parent or guardian and I agree to my child using the microphone for practice.':'I agree to use the microphone for practice.'}</label>
-  <button type="button" className="pwj-primary" disabled={!role||!agreed} onClick={()=>onAccept({role,at:new Date().toISOString()})}>Continue</button>
- </section>;
-}
-
 export default function PracticeWithJeremiah(){
- const [consent,setConsent]=useState(readConsent);
+ // Owner: no "Before you start" gate; Practice opens straight to the lesson.
+ const [consent]=useState(()=>readConsent()||{role:'unspecified',at:null});
  const persistent=useMemo(()=>persistentMicWanted(),[]);
  const [uploadConsent,setUploadConsent]=useState(readUploadConsent);
  const micPermRef=useRef('unknown');
@@ -359,7 +339,6 @@ export default function PracticeWithJeremiah(){
  useEffect(()=>{if(inputMode==='typing'){suspendMic();setStage(null);}},[inputMode]);
 
  const saveConsent=(key,set)=>c=>{try{storage()?.setItem(key,JSON.stringify(c));}catch{/* optional */}set(c);};
- if(!consent)return <Shell><ConsentGate onAccept={saveConsent(CONSENT_KEY,setConsent)}/></Shell>;
  if(persistent&&!uploadConsent)return <Shell><UploadConsentGate onAccept={saveConsent(UPLOAD_CONSENT_KEY,setUploadConsent)}/></Shell>;
 
  const c=controllerRef.current;
@@ -509,6 +488,8 @@ export default function PracticeWithJeremiah(){
    <p className="pwj-note">Each verse is a short lesson: see and hear it, build it from memory one phrase at a time, then say the whole verse with only the reference on screen. Speak or type; both count the same.</p>
    <p className="pwj-note"><strong>Learned today</strong> means you said it word for word with no help. Jeremiah brings it back the next day, then a few days later. <strong>Mastered:</strong> {RULE_TEXT}</p>
    <p className="pwj-note"><strong>Pop Quiz</strong> picks verses you’ve learned at random and shows only the reference.</p>
+   <p className="pwj-note"><strong>Your voice:</strong> it is turned into words by this device’s browser. Depending on the browser, that can happen on the device or through Apple or Google. Jeremiah never records, keeps or uploads your voice.</p>
+   <p className="pwj-note">Practice never counts toward lesson results or assessments. There is no chat and no links to other sites.</p>
    <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
   </section>
   <footer className="pwj-foot">
