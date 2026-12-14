@@ -135,13 +135,3 @@
 .hm-ad-lesson{background:linear-gradient(135deg,#4f8ef0 0%,#0451bf 100%);box-shadow:0 10px 24px #0451bf45}
 .hm-ad-practice{background:linear-gradient(135deg,#ef5a68 0%,#c41a2f 100%);box-shadow:0 10px 24px #c41a2f45}
 .hm-ad-bible{background:linear-gradient(135deg,#ffdc6e 0%,#fda12a 100%);box-shadow:0 10px 24px #fda12a55}
-
-/* No banner box (owner, Dec 14 2026: "what if we removed that … something to
-   distinguish it"): the verse sits on the page itself, set apart by a thin
-   gold rule and the reference in gold. */
-.hm-next{background:none;box-shadow:none;border-radius:0;padding:6px 0 6px 18px;margin-top:6px;min-height:0;overflow:visible}
-.hm-next::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:4px;background:linear-gradient(180deg,#FCC823,#FD7625)}
-.hm-next-glow,.hm-next-flame{display:none}
-.hm-fire{color:var(--j-ink,#142b50);font-size:clamp(1.55rem,5.4vw,2.3rem)}
-.hm-fire span{color:#c27a00}
-@media (prefers-color-scheme:dark){.hm-fire{color:#eef3fb}.hm-fire span{color:#FCC823}}
