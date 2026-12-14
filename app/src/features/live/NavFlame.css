@@ -13,3 +13,7 @@
 .nf-copy-row{display:flex;gap:6px;justify-content:center}
 .app-nav .nf-copy{min-height:0;padding:5px 12px;border-radius:999px;background:#fff;color:#141B34;font:700 .76rem/1.2 var(--font-body,Inter,system-ui,sans-serif);flex-direction:row}
 .app-nav .nf-dismiss{padding:5px 9px;background:#ffffff26;color:#fff}
+.app-nav .nf-off{background:#c9ced8;box-shadow:0 4px 12px rgba(23,32,51,.14)}
+.app-nav .nf-off .nf-presence{filter:grayscale(1);opacity:.75}
+.nf-label-off{color:#64748B}
+.nf-label-current{color:#0051C1}

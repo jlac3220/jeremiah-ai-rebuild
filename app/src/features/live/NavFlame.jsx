@@ -17,10 +17,16 @@ const VIEW=Object.freeze({
  error:{mood:'error',label:'Try again'},
 });
 
-export default function NavFlame(){
+export default function NavFlame({onAsk,askCurrent=false}){
  const v=useSyncExternalStore(subscribeVoice,getVoice,getVoice);
  const [copied,setCopied]=useState(false);
- if(!v.enabled)return null;
+ // Voice off (or not available): the same flame, grayed, opens typed Ask.
+ if(!v.enabled)return <div className="nf-slot">
+  <button type="button" className="nf-button nf-off" onClick={onAsk} aria-label="Ask Jeremiah" aria-current={askCurrent?'page':undefined}>
+   <VoicePresence mood="idle" className="nf-presence"/>
+  </button>
+  <span className={'nf-label nf-label-off'+(askCurrent?' nf-label-current':'')}>Ask Jeremiah</span>
+ </div>;
  async function copy(){if(await copyVoiceTranscript()){setCopied(true);setTimeout(()=>setCopied(false),1800);}}
  const state=flameState(v.phase,v.live);
  const view=VIEW[state]||VIEW.idle;
