@@ -181,7 +181,9 @@ export default function PracticeWithJeremiah(){
  const [lesson,setLesson]=useState(null);
  const [lessonStore,setLessonStore]=useState(()=>loadLessonStore(storage()));
  const [clipMap,setClipMap]=useState(null);
- const suggestions=useMemo(()=>today?[today,...TODAY_POOL.filter(i=>i!==today)]:TODAY_POOL,[today]);
+ // The lesson verse list (owner, Dec 14 2026): the card works through the
+ // OG.1 lesson's full KJV verses in lesson order, not a daily rotation.
+ const suggestions=TODAY_POOL;
  const focus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions}),[ledger,lessonStore,suggestions]);
  const openLesson=(item,{review=false}={})=>{
   const store=loadLessonStore(storage());
@@ -505,11 +507,12 @@ export default function PracticeWithJeremiah(){
  const copy=focusCopy(focus);
  const fPhrases=focus?focus.item.phrases?.length||1:0;
  const fKnown=focus?.status==='due'||focus?.status==='waiting'?fPhrases:Math.min(fPhrases,focus?.phrasesKnown||0);
+ const fListAt=focus?TODAY_POOL.findIndex(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText):-1;
  const fTopic=focus&&topicOfItem(OG1_PRACTICE_ITEMS.find(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText)||focus.item);
  return <Shell landing>
   {results}
   <article className="pm-focus" aria-labelledby="pm-focus-ref">
-   <p className="pm-eyebrow">Scripture memory{fTopic?` · ${fTopic.topic.id}`:''}</p>
+   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse list · ${fListAt+1} of ${TODAY_POOL.length}`:`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
    {focus?<>
     <h2 id="pm-focus-ref">{focus.item.reference}</h2>
     {fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
