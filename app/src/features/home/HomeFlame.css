@@ -172,3 +172,7 @@
 .hm-ad-headline{font-size:1.24rem}
 .hm-ad-mark{width:96px;height:96px}
 .hm-ad-action{padding:7px 12px;font-size:.8rem}
+
+/* Flat tiles: no drop shadow (owner: clean, no 3-D) */
+.hm-ad,.hm-ad-ask,.hm-ad-lesson,.hm-ad-practice,.hm-ad-bible{box-shadow:none}
+.hm-ad-action{box-shadow:none}
