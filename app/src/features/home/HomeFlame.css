@@ -110,3 +110,9 @@
 .hm-ad-bible{background:linear-gradient(140deg,#FCC823 0%,#FDA12A 100%);color:#3d2400}
 .hm-ad-bible .hm-ad-action{color:#8a4b00}
 .hm-ad-bible .hm-ad-mark{opacity:.22}
+
+/* Ask Jeremiah in the banner, and the closing tagline (owner, Dec 13 2026). */
+.hm-ask{position:relative;z-index:1;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:12px 20px;border:0;border-radius:999px;background:#fff;color:#0a2a6b;font:800 1rem/1 var(--font-body,Inter,sans-serif);cursor:pointer;box-shadow:0 6px 18px #00000033}
+.hm-ask svg{width:20px;height:20px;color:#e8601c}
+.hm-ask:active{transform:scale(.98)}
+.hm-tagline{margin:22px 4px 6px;text-align:center;color:#64748B;font:600 .82rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.04em}

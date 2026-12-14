@@ -56,6 +56,11 @@ export default function HomePage({onNavigate}) {
      </button>
     </div>
     <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
+    {/* Ask Jeremiah lives in the banner (owner, Dec 13 2026). */}
+    <button type="button" className="hm-ask" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}>
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS.ask}/></svg>
+     Ask Jeremiah <span aria-hidden="true">→</span>
+    </button>
    </header>
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
@@ -67,19 +72,15 @@ export default function HomePage({onNavigate}) {
      eyebrow="Lessons"
      headline="Know what you believe, and why."
      action={active?primary:'See lessons'}/>
-    {withPractice
-     ?<AdCard kind="practice" icon={ICONS.heart} onClick={()=>onNavigate(PRACTICE_NAV_ID)}
-      eyebrow="Practice" headline="Hide his word in your heart."
-      detail={practiceNote} action={due?'Review now':'Practice'} count={due||null}/>
-     :<AdCard kind="practice" icon={ICONS.ask} onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}
-      eyebrow="Ask Jeremiah" headline="Bring him your question."
-      detail="Answers from Scripture and the apostles' doctrine" action="Ask"/>}
+    {withPractice&&<AdCard kind="practice" icon={ICONS.heart} onClick={()=>onNavigate(PRACTICE_NAV_ID)}
+     eyebrow="Practice" headline="Hide his word in your heart."
+     detail={practiceNote} action={due?'Review now':'Practice'} count={due||null}/>}
     <AdCard kind="bible" icon={ICONS.bible} onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}
      eyebrow="Bible" headline="Read it for yourself."
      detail={bibleNote} action={lastRead?.book?'Keep reading':'Open the Bible'}/>
    </section>
 
-
+   <p className="hm-tagline">The Apostles’ Doctrine – A Pentecostal Experience</p>
   </div>
  </div>;
 }
