@@ -669,7 +669,7 @@ function Shell({children,compact=false,landing=false}){
  // Home corner, no brand band, no logo. The streak sits on the right.
  const streak=practiceStreak(storage());
  return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')}>
-  <header className="pwj-top">
+  <header className="pwj-top page-bar">
    <h1>Practice</h1>
    <span className="pwj-streak">{streak?streak+'-day streak':'Start a streak'}</span>
   </header>

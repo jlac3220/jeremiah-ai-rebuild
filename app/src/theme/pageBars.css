@@ -1,0 +1,51 @@
+/*
+ * One page bar for Ask, Practice, Bible, Profile and Progress (owner, Dec 14
+ * 2026: "scan all the pages' banners … not home or lessons … bring some
+ * uniformity"). Navy, edge to edge and up under the status bar, the page
+ * title in the serif, the Home button on the left, the gold-to-orange rule
+ * underneath. Each page keeps its own action on the right.
+ */
+html body .page-bar{
+  position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;
+  min-height:42px;margin-bottom:18px !important;padding-bottom:12px !important;
+  border:0 !important;border-radius:0 !important;color:#fff;
+  background:#0c3a8f !important;
+  box-shadow:0 0 0 100vmax #0c3a8f !important;
+  clip-path:inset(-100vmax -100vmax 0 -100vmax);
+}
+html body .page-bar::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:3px;z-index:1;
+  background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+html body .page-bar :is(h1,.page-bar-title,.br-brand-title){margin:0;color:#fff;font:700 1.42rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+html body .page-bar .brand-flame{display:none}
+
+/* Practice: title left, streak chip right */
+html body .pwj-top.page-bar{justify-content:space-between;padding-left:52px}
+html body .pwj-top.page-bar .pwj-streak{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);color:#fff}
+
+/* Profile / Progress */
+html body .ld-header.page-bar{justify-content:flex-start;padding-left:52px}
+
+/* Bible: title + translation on the left, text size on the right */
+html body .br-topbar.page-bar{justify-content:space-between;padding-left:52px}
+html body .br-topbar.page-bar .br-back{display:none}
+html body .br-topbar.page-bar .br-top-title{display:flex;align-items:baseline;gap:8px;margin:0;padding:0;background:transparent;border:0;color:#f6c35b;text-align:left}
+html body .br-topbar.page-bar .br-top-title *{color:inherit}
+html body .br-topbar.page-bar .br-top-title .br-brand-title{color:#fff}
+html body .page-bar .br-font-controls{background:rgba(255,255,255,.12) !important;border:1px solid rgba(255,255,255,.22) !important;box-shadow:none !important}
+html body .page-bar .br-font-controls button{color:#fff !important;background:transparent !important}
+
+/* Ask: same bar (drop its own gradient and second rule) */
+html body .av-header.page-bar{margin-bottom:0 !important}
+html body .av-header.page-bar::before{display:none}
+
+/* Same left edge and height everywhere: title starts 64px in, clear of Home */
+html body .pwj-top.page-bar,html body .br-topbar.page-bar{padding-left:64px}
+html body .ld-header.page-bar{padding-left:48px}
+html body .page-bar{min-height:46px}
+html body .av-header.page-bar h1{font-size:1.42rem}
+/* Even bar height (bottom edge at ~63px on a phone) */
+html body .av-header.page-bar{padding-bottom:11px !important}
+html body .pwj-top.page-bar{padding-bottom:14px !important}
+html body .br-topbar.page-bar{padding-bottom:15px !important}
+html body .av-header.page-bar{padding-bottom:9px !important}
+html body .br-topbar.page-bar{height:auto !important;min-height:0 !important;padding-top:calc(env(safe-area-inset-top,0px) + 6px) !important}

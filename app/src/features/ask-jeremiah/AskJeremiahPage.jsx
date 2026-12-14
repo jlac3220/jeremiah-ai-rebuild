@@ -89,7 +89,7 @@ export default function AskJeremiahPage({onNavigate}){
     </div>
    </details>
    <section className="aj-chat av-chat" aria-label="Ask Jeremiah conversation">
-    <header className="av-header">
+    <header className="av-header page-bar">
      <div className="av-topline">
       <button type="button" className="av-home" onClick={()=>onNavigate(ROUTES.HOME)} aria-label="Jeremiah home"><BrandFlame/><span>Jeremiah</span></button>
       {started&&<button type="button" className="aj-reset" onClick={clearConversation} aria-label="New conversation">New</button>}

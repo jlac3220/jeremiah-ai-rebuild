@@ -243,7 +243,7 @@ export default function BibleSupportPage({ onNavigate }) {
     <div className="br-page">
       <div className="br-read-progress" style={{ width: `${readingProgress}%` }} />
 
-      <header className="br-topbar">
+      <header className="br-topbar page-bar">
         <button
           type="button"
           className="br-back"
