@@ -1,7 +1,6 @@
 import { BrandFlame } from '../../shared/brand/BrandLogo';
 import BrandLogo from '../../shared/brand/BrandLogo';
 import { ROUTES } from '../../app/routes';
-import { setBibleReaderIntent } from '../../core/bible/bibleReaderIntent';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
@@ -13,34 +12,17 @@ import './HomeFlame.css';
 
 // Home (owner, Dec 13 2026: "not clear what to do… too busy… not color
 // consistent… my flame"). Logo, one clear next step (with Jeremiah 20:9),
-// two quiet tiles, today's verse. Colours come from the Jeremiah flame (index.css --flame-*).
+// three cards (today's verse removed, owner Dec 13). Colours come from the Jeremiah flame (index.css --flame-*).
 // Talking to Jeremiah is the flame in the menu.
 
-// A small, verified KJV reading rotation while the old Rapid Fire service is
-// rebuilt against the new curriculum. This is reading, not a graded quiz.
-const DAILY_SCRIPTURES = Object.freeze([
- {reference:'Deuteronomy 6:4',text:'Hear, O Israel: The LORD our God is one LORD:'},
- {reference:'Deuteronomy 6:5',text:'And thou shalt love the LORD thy God with all thine heart, and with all thy soul, and with all thy might.'},
- {reference:'John 3:16',text:'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.'},
- {reference:'Mark 12:29',text:'And Jesus answered him, The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:'},
- {reference:'Isaiah 44:6',text:'Thus saith the LORD the King of Israel, and his redeemer the LORD of hosts; I am the first, and I am the last; and beside me there is no God.'},
- {reference:'1 Timothy 2:5',text:'For there is one God, and one mediator between God and men, the man Christ Jesus;'},
- {reference:'Acts 2:38',text:'Then Peter said unto them, Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins, and ye shall receive the gift of the Holy Ghost.'}
-]);
 const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
 const store = () => { try { return window.localStorage; } catch { return null; } };
 
-function scriptureForToday() {
- const now=new Date();
- const day=Math.floor(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate())/86400000);
- return DAILY_SCRIPTURES[day%DAILY_SCRIPTURES.length];
-}
 function readJson(key) { try { return JSON.parse(store()?.getItem(key)||'null'); } catch { return null; } }
 
 export default function HomePage({onNavigate}) {
  const data=getLearningDashboard();
  const active=data.active;
- const verse=scriptureForToday();
  const withPractice=practiceEnabled();
  const practice=withPractice?summarize(loadProgress(store())):null;
  const due=practice?.due.length||0;
@@ -54,10 +36,6 @@ export default function HomePage({onNavigate}) {
   setActiveClassroomSessionPreset(active.preset);
   onNavigate(ROUTES.CLASSROOM_LESSON);
  }
- function openToday() {
-  setBibleReaderIntent(verse.reference,{returnRoute:ROUTES.HOME,source:'home-daily-scripture'});
-  onNavigate(ROUTES.BIBLE_SUPPORT);
- }
  const primary=active?.mastered?'Review lesson':active?.started?'Resume lesson':'Start lesson';
  const practiceNote=!practice?'':due?`${due} ${due===1?'verse':'verses'} ready to review`:practice.learning.length?'Keep learning your verse':practice.memorized.length?'Nothing due. Nice work.':'Memorize your first verse';
  const bibleNote=lastRead?.book?`Pick up in ${lastRead.book} ${lastRead.chapter||1}`:'Read any chapter in the KJV';
@@ -65,21 +43,22 @@ export default function HomePage({onNavigate}) {
  return <div className="hm-page">
   <div className="hm-glow" aria-hidden="true"/>
   <div className="hm-column">
-   <header className="hm-top">
-    <BrandLogo/>
-    <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
-     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
-    </button>
+   {/* The banner is the header (owner, Dec 13 2026: "the flame and Jeremiah
+       at the top… incorporate into the main header"): brand and profile ride
+       on the Scripture banner, KJV Jeremiah 20:9, the reason for the flame. */}
+   <header className="hm-next" aria-label="Jeremiah 20:9">
+    <span className="hm-next-glow" aria-hidden="true"/>
+    <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
+    <div className="hm-top">
+     <BrandLogo/>
+     <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+     </button>
+    </div>
+    <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
    </header>
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
-
-   {/* The banner is the Scripture (owner, Dec 13 2026): why the flame, KJV Jeremiah 20:9. */}
-   <section className="hm-next" aria-label="Jeremiah 20:9">
-    <span className="hm-next-glow" aria-hidden="true"/>
-    <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
-    <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
-   </section>
 
    {/* Each place sells itself (owner, Dec 13 2026: "more of an advertisement
        for each"): a promise, what's waiting for you, one action. */}
@@ -100,10 +79,6 @@ export default function HomePage({onNavigate}) {
      detail={bibleNote} action={lastRead?.book?'Keep reading':'Open the Bible'}/>
    </section>
 
-   <button type="button" className="hm-verse" onClick={openToday} aria-label={`Today’s verse, ${verse.reference}. Read in context`}>
-    <q>{verse.text}</q>
-    <span>{verse.reference} · Today’s verse</span>
-   </button>
 
   </div>
  </div>;

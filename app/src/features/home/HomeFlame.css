@@ -3,9 +3,10 @@
 .hm-page{position:relative;overflow:hidden;min-height:100vh;background:#f4f6fb;color:#172033;padding:18px 16px calc(112px + env(safe-area-inset-bottom,0px))}
 .hm-glow{position:absolute;inset:0 0 auto 0;height:340px;pointer-events:none;background:radial-gradient(90% 70% at 95% 0%,#ffe9d6 0%,#fff4ea 30%,#eef3fc 65%,#f4f6fb00 100%)}
 .hm-column{position:relative;max-width:620px;margin:0 auto}
-.hm-top{display:flex;justify-content:space-between;align-items:center;padding:0 4px}
-.hm-top .brand-wordmark{color:#172033}
-.hm-profile{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #dbe3f0;background:#fff;color:#64748B;cursor:pointer}
+/* Brand row inside the dark banner (the banner is the header). */
+.hm-top{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;margin-bottom:clamp(22px,6vw,34px)}
+.hm-top .brand-logo,.hm-top .brand-wordmark{color:#fff}
+.hm-profile{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff40;background:#ffffff1a;color:#fff;cursor:pointer}
 .hm-profile svg{width:19px;height:19px}
 .hm-greet{padding:6px 56px 2px 4px}
 .hm-greet h1{margin:0;font:700 clamp(1.8rem,7.6vw,2.3rem)/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.02em;color:#172033}
@@ -16,12 +17,13 @@
 .hm-next {
   position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: flex-start;
   overflow: hidden;
   min-height: clamp(15rem, 46vw, 18rem);
-  margin: 20px 0 0;
+  margin: 0;
   border-radius: 26px;
-  padding: clamp(24px, 6vw, 42px);
+  padding: clamp(18px, 4.5vw, 26px) clamp(24px, 6vw, 42px) clamp(28px, 7vw, 44px);
   color: #fff;
   background: linear-gradient(145deg, #071735 0%, #0a2a6b 68%, #154da6 100%);
   box-shadow: 0 14px 30px #0a2a6b33;
