@@ -10,12 +10,19 @@ import './AskRedesign.css';
 import './AskPremium.css';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
-// Starter tiles take the Home colours (owner, Dec 14 2026: "Ask … kind of generic").
-const STARTERS=[
- {tag:'OG',kind:'blue',label:'The One True God',reference:'Deuteronomy 6:4',question:'What does Deuteronomy 6:4 teach about the one God?'},
- {tag:'NB',kind:'orange',label:'The New Birth',reference:'John 3:5',question:'Why does Scripture teach that we need to be born again?'},
- {tag:'NB',kind:'red',label:'Baptism in Jesus’ name',reference:'Acts 2:38',question:'What do the New Birth standards teach about baptism in Jesus’ name?'},
- {tag:'NB',kind:'gold',label:'Receiving the Holy Ghost',reference:'Acts 2:4',question:'What do the standards teach about receiving the Holy Spirit?'}
+// General topics to start from (owner, Dec 14 2026: "think about topics that
+// are more general .. one god / born again / tongues / etc"). Each sends a
+// plain question; Jeremiah answers from the standards as always.
+const TOPICS=[
+ {label:'One God',question:'What does the Bible teach about the one God?'},
+ {label:'Born again',question:'What does it mean to be born again?'},
+ {label:'Repentance',question:'What does the Bible teach about repentance?'},
+ {label:'Baptism',question:'What does the Bible teach about baptism in Jesus’ name?'},
+ {label:'The Holy Ghost',question:'What does the Bible teach about receiving the Holy Ghost?'},
+ {label:'Tongues',question:'What does the Bible say about speaking in tongues?'},
+ {label:'The name of Jesus',question:'Why is the name of Jesus important?'},
+ {label:'Pentecost',question:'What happened on the day of Pentecost?'},
+ {label:'The Shema',question:'What is the Shema in Deuteronomy 6:4?'},
 ];
 function restoreConversation(){
  try{
@@ -95,16 +102,20 @@ export default function AskJeremiahPage({onNavigate}){
      {LIVE_MOCK_PREVIEW_BUILD&&<TalkEntry/>}
     </header>
     <div ref={thread} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
-     {!started&&<div className="aj-welcome av-welcome">
-      <p className="ask-eyebrow">Start here</p>
-      <h2>What would you like to understand?</h2>
-      <p>Ask in your own words below, or tap one of these.</p>
-      <div className="ask-tiles" aria-label="Suggested questions">{STARTERS.map(s=><button type="button" key={s.label} className={`ask-tile ask-tile-${s.kind}`} onClick={()=>send(s.question)} disabled={busy}>
-       <span className="ask-tile-tag">{s.tag==='OG'?'One True God':'New Birth'}</span>
-       <strong className="ask-tile-title">{s.label}</strong>
-       <em className="ask-tile-ref">{s.reference}</em>
-       <span className="ask-tile-go">Ask →</span>
-      </button>)}</div>
+     {/* Conversation-first welcome (owner, Dec 14 2026: Ask "kind of generic",
+         "don't copy the home page"): Jeremiah opens the conversation and the
+         starters are questions you can tap to ask. */}
+     {!started&&<div className="aj-welcome av-welcome ask-open">
+      <article className="aj-message aj-message--assistant ask-open-msg">
+       <span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>
+       <div className="aj-message-body">
+        <div className="aj-message-byline">JEREMIAH</div>
+        <h2>What would you like to understand?</h2>
+        <p>Ask anything in your own words below.</p>
+       </div>
+      </article>
+      <p className="ask-topics-h">Or start with a topic</p>
+      <div className="ask-topics" aria-label="Topics">{TOPICS.map(t=><button type="button" key={t.label} className="ask-topic" onClick={()=>send(t.question)} disabled={busy}>{t.label}</button>)}</div>
      </div>}
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
