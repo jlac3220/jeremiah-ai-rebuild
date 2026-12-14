@@ -21,16 +21,18 @@ export default function StandardsPicker({mode='study',onStart,onBack,loadChapter
  useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[path]);
  const back=()=>{setError(null);if(path.length)setPath(path.slice(0,-1));else onBack?.();};
 
+ // Where the verse was picked from, so the Practice card can say so.
+ const sourceOf=p=>({standards:subject?[subject.id]:(p.standards||[]),topic:theme?theme.label:null,study:study?study.id:null});
  async function start(p){
   setError(null);
-  if(p.verified){onStart(p.verified);return;}
+  if(p.verified){onStart(p.verified,sourceOf(p));return;}
   setOpening(p.reference);
   const data=await loadChapter(p.book,p.chapter);
   setOpening(null);
   if(data.error){setError(PASSAGE_ERROR[data.error]||PASSAGE_ERROR.source);return;}
   const built=buildPassageItem({book:p.book,chapter:p.chapter,from:p.from,to:p.to,verses:data.verses});
   if(built.error){setError(PASSAGE_ERROR[built.error]||PASSAGE_ERROR.source);return;}
-  onStart(built.item);
+  onStart(built.item,sourceOf(p));
  }
  const row=(key,title,sub,onClick,tag)=><li key={key}><button type="button" className="pm-link" onClick={onClick}>
   <span className="pm-link-title">{title}</span>

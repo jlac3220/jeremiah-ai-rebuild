@@ -73,3 +73,4 @@
 .sp-chips{display:flex;flex-wrap:wrap;gap:8px}
 .pwj .sp-chips button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:linear-gradient(125deg,#092b6e 0%,#043e99 45%,#0451bf 100%);color:#fff;font-weight:750;box-shadow:0 6px 14px #0451bf33}
 .sp-chips small{font-size:.72rem;font-weight:800;color:var(--pm-gold,#f6c35b)}
+.pwj .pm-other{margin-top:14px;border-left:4px solid #FD7625}

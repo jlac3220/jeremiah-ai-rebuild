@@ -118,28 +118,35 @@ export function loadLessonStore(storage){
  return emptyLessonStore();
 }
 export function saveLessonStore(storage,store){try{storage?.setItem(LESSON_KEY,JSON.stringify(store));}catch{/* optional */}}
-const snap=item=>({id:item.id,reference:item.reference,spokenReference:item.spokenReference,kjvText:item.kjvText,phrases:[...phrasesFor(item)],excerpt:Boolean(item.excerpt),passage:Boolean(item.passage),verseCount:item.verseCount||1,sourceId:item.sourceId||null});
+const snap=item=>({id:item.id,reference:item.reference,spokenReference:item.spokenReference,kjvText:item.kjvText,phrases:[...phrasesFor(item)],excerpt:Boolean(item.excerpt),passage:Boolean(item.passage),verseCount:item.verseCount||1,sourceId:item.sourceId||null,source:item.source||null});
 export function rememberLesson(store,item,state,now=Date.now()){
  const key=passageKey(item);
  const prev=store.items[key];
  const phrasesKnown=Math.max(prev?.phrasesKnown||0,state.stage==='done'||state.stage==='whole'?state.n:state.k);
- return {...store,current:key,items:{...store.items,[key]:{item:snap(item),phrasesKnown,updatedAt:now}}};
+ return {...store,current:key,items:{...store.items,[key]:{item:{...snap(item),source:item.source||prev?.item?.source||null},phrasesKnown,updatedAt:now}}};
 }
 
 // One verse and its state, in this order: a learned verse due for review,
 // then the verse in progress, then the suggestion (today's verse or the next
 // lesson verse not yet started).
-export function pickFocus({ledger,store,suggestions=[],now=Date.now()}){
- const entries=Object.entries(ledger.items||{});
+// only(key): which verses this card may show. The main card is the current
+// lesson's verse list (owner, Dec 14 2026: "should it be from the current
+// lesson … that's the main card"); verses picked elsewhere get their own row.
+export function pickFocus({ledger,store,suggestions=[],now=Date.now(),only=()=>true}){
+ const entries=Object.entries(ledger.items||{}).filter(([k])=>only(k));
  const due=entries.filter(([,e])=>(e.streak.length&&!e.masteredAt&&countsAsDue(e.streak,now))||(e.masteredAt&&e.review))
   .sort((a,b)=>lastOf(a[1])-lastOf(b[1]));
  if(due.length){const [key,e]=due[0];return {key,item:e.item,status:'due',since:lastOf(e)};}
- const cur=store.current&&store.items[store.current];
- const curLedger=store.current&&ledger.items?.[store.current];
- if(cur&&!(curLedger&&(curLedger.streak.length||curLedger.masteredAt)))return {key:store.current,item:cur.item,status:'building',phrasesKnown:cur.phrasesKnown};
+ const started=k=>{const e=ledger.items?.[k];return Boolean(e&&(e.streak.length||e.masteredAt));};
+ const building=Object.entries(store.items||{}).filter(([k])=>only(k)&&!started(k))
+  .sort((a,b)=>(b[0]===store.current)-(a[0]===store.current)||(b[1].updatedAt||0)-(a[1].updatedAt||0));
+ if(building.length&&(building[0][0]===store.current||!suggestions.length||building[0][1].phrasesKnown>0)){
+  const [key,cur]=building[0];return {key,item:cur.item,status:'building',phrasesKnown:cur.phrasesKnown};
+ }
  for(const item of suggestions){
   const key=passageKey(item);
-  if(!ledger.items?.[key]?.streak?.length&&!ledger.items?.[key]?.masteredAt)return {key,item,status:'new',phrasesKnown:store.items[key]?.phrasesKnown||0};
+  if(!only(key))continue;
+  if(!started(key))return {key,item,status:'new',phrasesKnown:store.items[key]?.phrasesKnown||0};
  }
  const waiting=entries.filter(([,e])=>e.streak.length&&!e.masteredAt).sort((a,b)=>nextDue(a[1])-nextDue(b[1]))[0];
  if(waiting)return {key:waiting[0],item:waiting[1].item,status:'waiting',nextAt:nextDue(waiting[1])};

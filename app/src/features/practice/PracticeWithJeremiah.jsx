@@ -15,7 +15,8 @@ import MemoryLesson from './MemoryLesson.jsx';
 import OG_1_LESSON from '../../core/classroom/content/OG_1_LESSON.js';
 import PassagePicker from './PassagePicker.jsx';
 import StandardsPicker from './StandardsPicker.jsx';
-import {TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
+import {STANDARD_TOPICS,TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
+const standardTitleOf=id=>{for(const f of STANDARD_TOPICS){const t=f.topics.find(x=>x.id===id);if(t)return t.title;}return '';};
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {practiceStreak,recordPracticeDay} from '../../core/practice/practiceHome.js';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
@@ -185,13 +186,20 @@ export default function PracticeWithJeremiah(){
  // The lesson verse list (owner, Dec 14 2026): the card works through the
  // OG.1 lesson's full KJV verses in lesson order, not a daily rotation.
  const suggestions=TODAY_POOL;
- const focus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions}),[ledger,lessonStore,suggestions]);
- const openLesson=(item,{review=false}={})=>{
+ const lessonKeys=useMemo(()=>new Set(TODAY_POOL.map(passageKey)),[]);
+ const focus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions,only:k=>lessonKeys.has(k)}),[ledger,lessonStore,suggestions,lessonKeys]);
+ // A verse picked by topic, by standard or any verse: its own row under the card.
+ const otherFocus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions:[],only:k=>!lessonKeys.has(k)}),[ledger,lessonStore,lessonKeys]);
+ const openLesson=(item,{review=false,source=null}={})=>{
   const store=loadLessonStore(storage());
   const key=passageKey(item);
-  const next={...store,current:key,items:{...store.items,[key]:store.items[key]||{item:{...item,phrases:[...(item.phrases||[])]},phrasesKnown:0,updatedAt:Date.now()}}};
+  const prev=store.items[key];
+  // The card names where a verse came from (owner, Dec 14 2026: "not
+  // referencing the current lesson"): kept with the verse on this device.
+  const keepSource=source||prev?.item?.source||null;
+  const next={...store,current:key,items:{...store.items,[key]:{...(prev||{phrasesKnown:0}),item:{...(prev?.item||item),phrases:[...(item.phrases||[])],source:keepSource},updatedAt:Date.now()}}};
   saveLessonStore(storage(),next);setLessonStore(next);
-  setScreen('home');setLesson({key:key+':'+Date.now(),item,review,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
+  setScreen('home');setLesson({key:key+':'+Date.now(),item:{...item,source:keepSource},review,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
  };
  // Every Practice screen opens at the top.
  useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[screen,lesson]);
@@ -398,7 +406,7 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  if(screen==='picker'&&!active)return <Shell>
-  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,picked)=>{setPickerState(picked);openLesson(chosen);}}/>
+  <PassagePicker initial={pickerState} onCancel={()=>setScreen('home')} onStart={(chosen,picked)=>{setPickerState(picked);openLesson(chosen,{source:{any:true}});}}/>
  </Shell>;
 
  if(active&&item){
@@ -482,11 +490,11 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  if(screen==='believe')return <Shell landing>
-  <StandardsPicker onBack={()=>setScreen('home')} onStart={chosen=>{setScreen('home');openLesson(chosen);}}/>
+  <StandardsPicker onBack={()=>setScreen('home')} onStart={(chosen,source)=>{setScreen('home');openLesson(chosen,{source});}}/>
  </Shell>;
 
  if(screen==='topics')return <Shell landing>
-  <StandardsPicker mode="topic" onBack={()=>setScreen('home')} onStart={chosen=>{setScreen('home');openLesson(chosen);}}/>
+  <StandardsPicker mode="topic" onBack={()=>setScreen('home')} onStart={(chosen,source)=>{setScreen('home');openLesson(chosen,{source});}}/>
  </Shell>;
 
  if(screen==='quiz')return <Shell landing>
@@ -514,14 +522,16 @@ export default function PracticeWithJeremiah(){
  const fPhrases=focus?focus.item.phrases?.length||1:0;
  const fKnown=focus?.status==='due'||focus?.status==='waiting'?fPhrases:Math.min(fPhrases,focus?.phrasesKnown||0);
  const fListAt=focus?TODAY_POOL.findIndex(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText):-1;
+ const fSource=focus?.item?.source||null;
+ const fSourceLine=fSource?.standards?.length?fSource.standards.map(id=>`${id} · ${standardTitleOf(id)}`).join('  ·  '):fSource?.any?'Chosen from any book of the KJV':null;
  const fTopic=focus&&topicOfItem(OG1_PRACTICE_ITEMS.find(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText)||focus.item);
  return <Shell landing>
   {results}
   <article className="pm-focus" aria-labelledby="pm-focus-ref">
-   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse list · ${fListAt+1} of ${TODAY_POOL.length}`:`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
+   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse list · ${fListAt+1} of ${TODAY_POOL.length}`:fSource?.topic?`By topic · ${fSource.topic}`:fSource?.standards?.length?`What you believe · ${fSource.standards[0]}`:fSource?.any?'Your verse':`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
    {focus?<>
     <h2 id="pm-focus-ref">{focus.item.reference}</h2>
-    {fListAt>=0?<p className="pm-topic">OG.1 · {OG_1_LESSON.standardTitle}</p>:fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
+    {fListAt>=0?<p className="pm-topic">OG.1 · {OG_1_LESSON.standardTitle}</p>:fSourceLine?<p className="pm-topic">{fSourceLine}</p>:fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
     {!copy.hideText&&<blockquote className="pm-verse">{focus.item.kjvText}</blockquote>}
     <div className="pm-progress" aria-label={`${fKnown} of ${fPhrases} phrases`}>
      {Array.from({length:fPhrases},(_,i)=><i key={i} className={i<fKnown?'is-on':''}/>)}
@@ -532,6 +542,13 @@ export default function PracticeWithJeremiah(){
    </>:<><h2 id="pm-focus-ref">{copy.title}</h2><p className="pm-line">{copy.line}</p></>}
   </article>
 
+  {otherFocus&&(()=>{const c=focusCopy(otherFocus);const src=otherFocus.item.source;
+   const from=src?.topic?`By topic · ${src.topic}`:src?.standards?.length?`${src.standards[0]} · ${standardTitleOf(src.standards[0])}`:src?.any?'Your verse':'Your verse';
+   return <button type="button" className="pm-link pm-other" onClick={()=>openLesson(otherFocus.item,{review:Boolean(c.review)})}>
+    <span className="pm-link-title">{c.action}: {otherFocus.item.reference}</span>
+    <span className="pm-link-sub">{from} · {c.line}</span>
+    <span className="pm-link-chev" aria-hidden="true">›</span>
+   </button>;})()}
   <ul className="pm-links" aria-label="More practice">
    <li><button type="button" className="pm-link" onClick={()=>setScreen('believe')}>
     <span className="pm-link-title">What you believe</span>

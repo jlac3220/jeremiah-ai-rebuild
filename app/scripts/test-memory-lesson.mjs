@@ -115,4 +115,28 @@ test('learned today is not due again today; the card offers the next suggestion'
  assert.equal(focus.item,other);
 });
 
+test('where a verse was picked from stays with it, on the card and once learned',()=>{
+ const src={standards:['NB.7'],topic:'Baptism',study:null};
+ const item={...shema,source:src};
+ let s=reduceLesson(item,startLesson(item),{type:'continue'});
+ s=reduceLesson(item,s,typed(item.phrases[0]));
+ let store=rememberLesson(emptyLessonStore(),item,s,1000);
+ store=rememberLesson(store,shema,s,2000); // a later save without the source keeps it
+ assert.deepEqual(store.items[passageKey(shema)].item.source,src);
+ const ledger=recordEvidence(emptyLedger(),item,{result:'exact',hints:0},{now:1000});
+ assert.deepEqual(ledger.items[passageKey(shema)].item.source,src);
+});
+
+test('the main card stays on the lesson list; a verse picked elsewhere does not take it over',()=>{
+ const other={...OG1_PRACTICE_ITEMS.find(i=>i!==shema&&!i.excerpt),id:'other'};
+ const lessonKeys=new Set([passageKey(shema)]);
+ let s=reduceLesson(other,startLesson(other),{type:'continue'});
+ const store=rememberLesson(emptyLessonStore(),other,s,1000);
+ const main=pickFocus({ledger:emptyLedger(),store,suggestions:[shema],only:k=>lessonKeys.has(k)});
+ assert.equal(main.item,shema);
+ const side=pickFocus({ledger:emptyLedger(),store,suggestions:[],only:k=>!lessonKeys.has(k)});
+ assert.equal(side.item.reference,other.reference);
+ assert.equal(side.status,'building');
+});
+
 console.log(`${passed} memory lesson checks passed`);

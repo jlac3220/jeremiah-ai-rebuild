@@ -36,7 +36,7 @@ export function passageKey(item){
 
 const localDay=t=>{const d=new Date(t);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const snapshot=item=>({reference:item.reference,spokenReference:item.spokenReference,kjvText:item.kjvText,
- phrases:[...(item.phrases||[])],excerpt:Boolean(item.excerpt),passage:Boolean(item.passage),verseCount:item.verseCount||1,sourceId:item.sourceId||null});
+ phrases:[...(item.phrases||[])],excerpt:Boolean(item.excerpt),passage:Boolean(item.passage),verseCount:item.verseCount||1,sourceId:item.sourceId||null,source:item.source||null});
 
 export const isUnaidedExact=o=>o?.result==='exact'&&!(o.hints>0)&&!o.studied;
 
