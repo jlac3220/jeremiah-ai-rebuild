@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.jsx'
 import './theme/jeremiahVisualSystem.css'
 import './theme/jeremiahAppBrand.css'
+import './theme/tactile.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
