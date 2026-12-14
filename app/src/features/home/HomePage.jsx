@@ -64,7 +64,7 @@ export default function HomePage({onNavigate}) {
     {/* Ask has its own card; the banner above is only the Scripture (owner, Dec 14 2026). Typed chat. */}
     <AdCard kind="ask" icon={ICONS.ask} onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}
      eyebrow="Ask Jeremiah" headline="Bring him your question."
-     detail="Answers from Scripture and the apostles' doctrine" action="Ask"/>
+     detail="Answers from Scripture" action="Ask"/>
     <AdCard kind="lesson" icon={ICONS.lesson} onClick={openLesson}
      eyebrow="Lessons"
      headline="Know what you believe, and why."
