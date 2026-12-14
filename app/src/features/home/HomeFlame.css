@@ -143,3 +143,9 @@
 .hm-next{margin:0 -16px;border-radius:0;box-shadow:none;min-height:clamp(14rem,44vw,17rem);cursor:default}
 .hm-next::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
 .hm-next + .hm-ads,.hm-next ~ .hm-ads{margin-top:18px}
+
+/* The closing statement as a matching band (owner, Dec 14 2026: "do something
+   similar with the Apostles' Doctrine statement at the bottom"): edge to edge,
+   the banner's dark blue, a gold-to-orange line along its top. */
+.hm-tagline{position:relative;margin:24px -16px 0;padding:22px 24px 24px;text-align:center;color:#fff;background:linear-gradient(145deg,#071735 0%,#0a2a6b 68%,#154da6 100%);font:italic 700 1.12rem/1.35 Georgia,"Times New Roman",serif;letter-spacing:0}
+.hm-tagline::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
