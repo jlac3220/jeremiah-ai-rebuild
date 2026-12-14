@@ -1,0 +1,52 @@
+/* Ask, premium pass (owner, Dec 14 2026: "Work on ask … it's kind of generic").
+   Same language as Home: navy hero with the gold rule, colour tiles with a
+   sheen and a 3-D pill, a premium composer. */
+
+/* Header: deeper hero with the Home gold-to-orange rule under it */
+html body .av-header{padding-bottom:22px}
+html body .av-header::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;z-index:1;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+.av-title h1{font:700 1.7rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+.av-title p{color:#c9d6f2}
+
+/* Welcome */
+.av-welcome .ask-eyebrow{margin:0 0 4px;font:800 .7rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:#c2410c}
+.av-welcome h2{font-size:1.55rem}
+
+/* Starter tiles: 2 x 2, Home colours */
+html body .ask-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+html body .ask-tiles>.ask-tile{
+  position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:4px;
+  min-height:150px;padding:14px;border:0 !important;border-radius:18px;text-align:left;color:#fff;cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.35),0 12px 24px -12px var(--ask-glow),0 2px 6px #0a2a6b14 !important;
+  transition:transform .08s ease;
+}
+html body .ask-tiles>.ask-tile::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.04) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.10) 100%)}
+html body .ask-tiles>.ask-tile:active{transform:translateY(2px)}
+html body .ask-tiles>.ask-tile:disabled{opacity:.6}
+html body .ask-tiles>.ask-tile-blue{background:linear-gradient(150deg,#3f82ee 0%,#1557c9 48%,#0a3a9a 100%) !important;--ask-glow:#0a3a9a99;--ask-lip:#06307a;--ask-ink:#0451bf}
+html body .ask-tiles>.ask-tile-orange{background:linear-gradient(150deg,#ffa24a 0%,#f2711d 48%,#cf4a0c 100%) !important;--ask-glow:#cf4a0c99;--ask-lip:#a83b06;--ask-ink:#c2410c}
+html body .ask-tiles>.ask-tile-red{background:linear-gradient(150deg,#ec5a6b 0%,#c92740 48%,#981028 100%) !important;--ask-glow:#98102899;--ask-lip:#7d0b1b;--ask-ink:#b3122a}
+html body .ask-tiles>.ask-tile-gold{background:linear-gradient(150deg,#ffd36e 0%,#f4ad35 48%,#d9820f 100%) !important;--ask-glow:#d9820f99;--ask-lip:#a85d00;--ask-ink:#8a4b00;color:#3b2200}
+.ask-tile-tag{font:800 .62rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.14em;text-transform:uppercase;opacity:.88}
+.ask-tile-title{font:700 1.08rem/1.2 Georgia,"Times New Roman",serif;text-shadow:0 1px 2px rgba(0,0,0,.16)}
+.ask-tile-gold .ask-tile-title{text-shadow:none}
+.ask-tile-ref{font:italic 500 .86rem/1.2 Georgia,"Times New Roman",serif;opacity:.9}
+.ask-tile-go{margin-top:auto;padding:6px 11px;border-radius:999px;color:var(--ask-ink);font:800 .76rem/1 var(--font-body,Inter,sans-serif);
+  background:linear-gradient(180deg,#fff 0%,#fff 45%,#e3e9f2 100%);
+  box-shadow:inset 0 2px 0 #fff,0 4px 0 var(--ask-lip),0 7px 12px rgba(0,0,0,.25)}
+
+/* Conversation: Jeremiah's answers as cards with a gold byline, the learner's in navy */
+.av-page .aj-message--assistant .aj-message-body{background:linear-gradient(180deg,#fff 0%,#f8faff 100%) !important;border:0 !important;
+  box-shadow:inset 0 0 0 1px #e3e9f2,0 10px 22px -14px rgba(10,42,107,.25)}
+.av-page .aj-message-byline{color:#c2410c;letter-spacing:.14em}
+.av-page .aj-message--user .aj-message-body{background:linear-gradient(150deg,#1a52b8 0%,#0b3a92 60%,#082a6b 100%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 18px -10px #082a6bcc}
+
+/* Composer: raised white pill, orange 3-D send */
+html body .av-page .av-composer form{background:linear-gradient(180deg,#fff 0%,#f8faff 100%);border:1px solid #dfe6f0;
+  box-shadow:inset 0 1px 0 #fff,0 4px 0 #d2dae7,0 10px 20px -8px rgba(10,42,107,.18)}
+html body .av-page .av-composer form button{background:linear-gradient(180deg,#ffbb66 0%,#f98a2e 55%,#ee6f16 100%) !important;color:#2a1400;
+  box-shadow:inset 0 1px 0 #ffe0b8,0 4px 0 #a8430a,0 8px 14px #fd762555 !important}
+html body .av-page .av-composer form button:disabled{filter:saturate(.35);opacity:.7}
+html body .av-page .av-composer form button:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 #ffe0b8,0 1px 0 #a8430a !important}

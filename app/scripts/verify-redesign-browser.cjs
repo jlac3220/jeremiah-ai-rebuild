@@ -56,7 +56,7 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
    await page.goto(preview+'/#askJeremiah');await page.getByRole('heading',{name:'Ask Jeremiah',level:1}).waitFor();
    assert.equal(await page.locator('.av-header .jv-presence .brand-flame img').count(),1,'flame presence');
    assert.equal(await page.locator('a.aj-talk').isVisible(),true,'Talk entry visible in preview');
-   assert.equal(await page.locator('.av-starters button').count(),4);
+   assert.equal(await page.locator('.ask-tiles button').count(),4);
    const thread=page.getByRole('log',{name:'Conversation'});
    assert.equal(await thread.evaluate(element=>element.scrollTop),0,'starter questions begin at the top');
    if(!desktop){
@@ -72,7 +72,7 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
    if(desktop)assert.equal(await page.locator('.av-drawer').evaluate(d=>d.open),true);
    const box=await page.locator('.av-composer').boundingBox(),nav=await page.locator('nav[aria-label="Main navigation"]').boundingBox();
    assert.ok(box.y+box.height<=nav.y+1,'composer sits above the bottom navigation');
-   await page.locator('.av-starters button').first().click();
+   await page.locator('.ask-tiles button').first().click();
    await page.locator('.aj-message--assistant').waitFor();
    assert.equal(await page.locator('.av-page.is-started').count(),1);
    assert.match(await page.locator('.aj-message--assistant').innerText(),/one LORD/);

@@ -7,13 +7,15 @@ import VoicePresence from '../../shared/voice/VoicePresence';
 import './AskJeremiahPage.css';
 import {noteActivity} from '../../core/lastActivity';
 import './AskRedesign.css';
+import './AskPremium.css';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
+// Starter tiles take the Home colours (owner, Dec 14 2026: "Ask … kind of generic").
 const STARTERS=[
- {tag:'OG',label:'The One True God',reference:'Deuteronomy 6:4',question:'What does Deuteronomy 6:4 teach about the one God?'},
- {tag:'NB',label:'The New Birth',reference:'John 3:5',question:'Why does Scripture teach that we need to be born again?'},
- {tag:'NB',label:'Baptism in Jesus’ name',reference:'Acts 2:38',question:'What do the New Birth standards teach about baptism in Jesus’ name?'},
- {tag:'NB',label:'Receiving the Holy Ghost',reference:'Acts 2:4',question:'What do the standards teach about receiving the Holy Spirit?'}
+ {tag:'OG',kind:'blue',label:'The One True God',reference:'Deuteronomy 6:4',question:'What does Deuteronomy 6:4 teach about the one God?'},
+ {tag:'NB',kind:'orange',label:'The New Birth',reference:'John 3:5',question:'Why does Scripture teach that we need to be born again?'},
+ {tag:'NB',kind:'red',label:'Baptism in Jesus’ name',reference:'Acts 2:38',question:'What do the New Birth standards teach about baptism in Jesus’ name?'},
+ {tag:'NB',kind:'gold',label:'Receiving the Holy Ghost',reference:'Acts 2:4',question:'What do the standards teach about receiving the Holy Spirit?'}
 ];
 function restoreConversation(){
  try{
@@ -94,9 +96,15 @@ export default function AskJeremiahPage({onNavigate}){
     </header>
     <div ref={thread} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {!started&&<div className="aj-welcome av-welcome">
+      <p className="ask-eyebrow">Start here</p>
       <h2>What would you like to understand?</h2>
-      <p>Type your question below in your own words, or begin with one of these.</p>
-      <div className="aj-starters av-starters" aria-label="Suggested questions">{STARTERS.map(s=><button type="button" key={s.label} onClick={()=>send(s.question)} disabled={busy}><span className="av-starter-tag">{s.tag}</span><span className="av-starter-copy"><strong>{s.label}</strong><small>{s.reference}</small></span><span aria-hidden="true">↗</span></button>)}</div>
+      <p>Ask in your own words below, or tap one of these.</p>
+      <div className="ask-tiles" aria-label="Suggested questions">{STARTERS.map(s=><button type="button" key={s.label} className={`ask-tile ask-tile-${s.kind}`} onClick={()=>send(s.question)} disabled={busy}>
+       <span className="ask-tile-tag">{s.tag==='OG'?'One True God':'New Birth'}</span>
+       <strong className="ask-tile-title">{s.label}</strong>
+       <em className="ask-tile-ref">{s.reference}</em>
+       <span className="ask-tile-go">Ask →</span>
+      </button>)}</div>
      </div>}
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
