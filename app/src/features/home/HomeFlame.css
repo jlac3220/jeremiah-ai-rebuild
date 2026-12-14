@@ -13,13 +13,52 @@
 .hm-streak{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 11px 5px 7px;border-radius:999px;background:#fff;border:1px solid #fdd9b8;color:#b8460f;font:700 .8rem/1 var(--font-body,Inter,sans-serif)}
 .hm-streak .brand-flame{width:18px;height:18px}
 .hm-streak-row{margin:14px 4px 0}
-.hm-next{position:relative;overflow:hidden;margin:20px 0 0;border-radius:24px;padding:26px 22px 24px;color:#fff;background:linear-gradient(155deg,#0a2a6b 0%,#0b3f9c 65%,#0051C1 100%);box-shadow:0 14px 30px #0a2a6b33}
-.hm-next-glow{position:absolute;right:-40px;top:-50px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,#FD762566 0%,#FD762500 65%);pointer-events:none}
-.hm-next-flame{position:absolute;right:-16px;top:-6px;opacity:.28;pointer-events:none}
-.hm-next-flame .brand-flame{width:120px;height:120px}
-.hm-fire{position:relative;margin:0;max-width:78%;font:italic 1.22rem/1.5 Georgia,"Times New Roman",serif;color:#fff}
-.hm-fire q{quotes:"“" "”"}
-.hm-fire span{display:block;margin-top:10px;font:700 .68rem/1 var(--font-body,Inter,sans-serif);font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:#FD7625}
+.hm-next {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  min-height: clamp(15rem, 46vw, 18rem);
+  margin: 20px 0 0;
+  border-radius: 26px;
+  padding: clamp(24px, 6vw, 42px);
+  color: #fff;
+  background: linear-gradient(145deg, #071735 0%, #0a2a6b 68%, #154da6 100%);
+  box-shadow: 0 14px 30px #0a2a6b33;
+}
+.hm-next-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 100% 15%, #fd76254d, transparent 58%);
+  pointer-events: none;
+}
+.hm-next-flame {
+  position: absolute;
+  right: -26px;
+  bottom: -24px;
+  opacity: .22;
+  pointer-events: none;
+}
+.hm-next-flame .brand-flame {
+  width: clamp(140px, 38vw, 230px);
+  height: clamp(140px, 38vw, 230px);
+}
+.hm-fire {
+  position: relative;
+  margin: 0;
+  max-width: 24ch;
+  font: italic 700 clamp(1.75rem, 5.6vw, 2.65rem)/1.14 Georgia, "Times New Roman", serif;
+  color: #fff;
+}
+.hm-fire q { quotes: "“" "”"; }
+.hm-fire span {
+  display: block;
+  margin-top: 16px;
+  font: 700 .78rem/1.25 var(--font-body, Inter, sans-serif);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #fcc823;
+}
 .hm-kicker{position:relative;margin:0;font:700 .7rem/1.3 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#FCC823;max-width:78%}
 .hm-next h2{position:relative;margin:10px 0 4px;font:700 1.38rem/1.25 var(--font-body,Inter,sans-serif);max-width:85%;color:#fff}
 .hm-sub{position:relative;margin:0;color:#ffffffc8;font-size:.9rem}
@@ -61,8 +100,6 @@
 .hm-ad-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#fff;color:#c2410c;font:800 .75rem/1 var(--font-body,Inter,sans-serif);letter-spacing:0}
 .hm-ad-headline{position:relative;max-width:88%;font:700 1.45rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
 .hm-ad-detail{position:relative;max-width:80%;font-size:.88rem;line-height:1.4;opacity:.9}
-.hm-ad-meter{position:relative;display:block;align-self:stretch;max-width:70%;height:6px;margin-top:4px;border-radius:9px;background:#ffffff33}
-.hm-ad-meter span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
 .hm-ad-action{position:relative;margin-top:8px;padding:9px 14px;border-radius:999px;background:#fff;font:800 .85rem/1 var(--font-body,Inter,sans-serif)}
 .hm-ad-lesson{background:linear-gradient(140deg,#0051C1 0%,#2a6bd6 100%)}
 .hm-ad-lesson .hm-ad-action{color:#0051C1}

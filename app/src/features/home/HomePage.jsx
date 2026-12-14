@@ -59,7 +59,6 @@ export default function HomePage({onNavigate}) {
   onNavigate(ROUTES.BIBLE_SUPPORT);
  }
  const primary=active?.mastered?'Review lesson':active?.started?'Resume lesson':'Start lesson';
- const lessonCode=active?.content.standardId?.split('.').slice(0,2).join('.')||'';
  const practiceNote=!practice?'':due?`${due} ${due===1?'verse':'verses'} ready to review`:practice.learning.length?'Keep learning your verse':practice.memorized.length?'Nothing due. Nice work.':'Memorize your first verse';
  const bibleNote=lastRead?.book?`Pick up in ${lastRead.book} ${lastRead.chapter||1}`:'Read any chapter in the KJV';
 
@@ -86,11 +85,9 @@ export default function HomePage({onNavigate}) {
        for each"): a promise, what's waiting for you, one action. */}
    <section className="hm-ads" aria-label="Your next steps">
     <AdCard kind="lesson" icon={ICONS.lesson} onClick={openLesson}
-     eyebrow={active?`Lessons${lessonCode?' · '+lessonCode:''}`:'Lessons'}
+     eyebrow="Lessons"
      headline="Know what you believe, and why."
-     detail={active?active.content.standardTitle:'Choose your first lesson'}
-     action={active?primary:'See lessons'}
-     meter={active?active.percent:null}/>
+     action={active?primary:'See lessons'}/>
     {withPractice
      ?<AdCard kind="practice" icon={ICONS.heart} onClick={()=>onNavigate(PRACTICE_NAV_ID)}
       eyebrow="Practice" headline="Hide his word in your heart."
@@ -119,13 +116,12 @@ const ICONS=Object.freeze({
  ask:'M21 11.5c0 4.7-4 8.5-9 8.5-1.3 0-2.7-.3-3.8-.8L3 21l1.7-4.7A8.2 8.2 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5Z',
 });
 // One place, sold in one card: eyebrow, a promise, what's waiting, one action.
-function AdCard({kind,icon,eyebrow,headline,detail,action,onClick,count=null,meter=null}){
+function AdCard({kind,icon,eyebrow,headline,detail,action,onClick,count=null}){
  return <button type="button" className={'hm-ad hm-ad-'+kind} onClick={onClick}>
   <svg className="hm-ad-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon}/></svg>
   <span className="hm-ad-eyebrow">{eyebrow}{count?<b className="hm-ad-count">{count}</b>:null}</span>
   <strong className="hm-ad-headline">{headline}</strong>
-  <span className="hm-ad-detail">{detail}</span>
-  {meter!=null&&<span className="hm-ad-meter" role="img" aria-label={`${meter}% covered`}><span style={{width:`${Math.max(3,Math.min(100,meter))}%`}}/></span>}
+  {detail&&<span className="hm-ad-detail">{detail}</span>}
   <span className="hm-ad-action">{action} <span aria-hidden="true">→</span></span>
  </button>;
 }
