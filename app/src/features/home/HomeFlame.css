@@ -19,7 +19,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: center;
   overflow: hidden;
   min-height: clamp(15rem, 46vw, 18rem);
   margin: 0;
@@ -106,6 +106,8 @@
 .hm-ad-action{position:relative;margin-top:8px;padding:9px 14px;border-radius:999px;background:#fff;font:800 .85rem/1 var(--font-body,Inter,sans-serif)}
 .hm-ad-lesson{background:linear-gradient(140deg,#0051C1 0%,#2a6bd6 100%)}
 .hm-ad-lesson .hm-ad-action{color:#0051C1}
+.hm-ad-ask{background:linear-gradient(140deg,#FD7625 0%,#FF5D34 100%)}
+.hm-ad-ask .hm-ad-action{color:#c2410c}
 /* Practice heart in red (owner, Dec 14 2026). */
 .hm-ad-practice{background:linear-gradient(140deg,#d62839 0%,#b3122a 100%)}
 .hm-ad-practice .hm-ad-action{color:#b3122a}
@@ -113,8 +115,5 @@
 .hm-ad-bible .hm-ad-action{color:#8a4b00}
 .hm-ad-bible .hm-ad-mark{opacity:.22}
 
-/* Ask Jeremiah in the banner, and the closing tagline (owner, Dec 13 2026). */
-.hm-ask{position:relative;z-index:1;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:12px 20px;border:0;border-radius:999px;background:#fff;color:#0a2a6b;font:800 1rem/1 var(--font-body,Inter,sans-serif);cursor:pointer;box-shadow:0 6px 18px #00000033}
-.hm-ask svg{width:20px;height:20px;color:#e8601c}
-.hm-ask:active{transform:scale(.98)}
+/* The closing tagline (owner, Dec 13 2026). */
 .hm-tagline{margin:22px 4px 6px;text-align:center;color:#64748B;font:600 .82rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.04em}

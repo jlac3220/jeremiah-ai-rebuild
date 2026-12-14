@@ -54,12 +54,6 @@ export default function HomePage({onNavigate}) {
     <span className="hm-next-glow" aria-hidden="true"/>
     <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
     <p className="hm-fire"><q>But his word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
-    {/* A typed chat with Jeremiah, from the banner (owner, Dec 13-14 2026:
-        "let it be a chat"). */}
-    <button type="button" className="hm-ask" onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}>
-     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS.ask}/></svg>
-     Ask Jeremiah <span aria-hidden="true">→</span>
-    </button>
    </section>
 
    {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
@@ -67,6 +61,10 @@ export default function HomePage({onNavigate}) {
    {/* Each place sells itself (owner, Dec 13 2026: "more of an advertisement
        for each"): a promise, what's waiting for you, one action. */}
    <section className="hm-ads" aria-label="Your next steps">
+    {/* Ask has its own card; the banner above is only the Scripture (owner, Dec 14 2026). Typed chat. */}
+    <AdCard kind="ask" icon={ICONS.ask} onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}
+     eyebrow="Ask Jeremiah" headline="Bring him your question."
+     detail="Answers from Scripture and the apostles' doctrine" action="Ask"/>
     <AdCard kind="lesson" icon={ICONS.lesson} onClick={openLesson}
      eyebrow="Lessons"
      headline="Know what you believe, and why."
