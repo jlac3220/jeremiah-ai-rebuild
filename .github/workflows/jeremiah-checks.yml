@@ -92,6 +92,8 @@ jobs:
         run: npm run test:memory-lesson
       - name: Validate standards-themes
         run: npm run test:standards-themes
+      - name: Validate practice-search
+        run: npm run test:practice-search
 
       - name: Validate practice-latency
         run: npm run test:practice-latency

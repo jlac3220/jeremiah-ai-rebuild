@@ -97,7 +97,8 @@
     "verify:owner-passkey-browser": "node scripts/verify-owner-passkey-browser.cjs",
     "verify:redesign-browser": "node scripts/verify-redesign-browser.cjs",
     "verify:home-ask-refinement-browser": "node scripts/verify-home-ask-refinement-browser.cjs",
-    "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs"
+    "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs",
+    "test:practice-search": "node scripts/test-practice-search.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",

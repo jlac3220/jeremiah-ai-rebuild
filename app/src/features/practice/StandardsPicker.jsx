@@ -1,6 +1,7 @@
-import {useEffect,useState} from 'react';
+import {useDeferredValue,useEffect,useMemo,useState} from 'react';
 import {STANDARD_TOPICS} from '../../core/practice/standardsPractice.js';
 import {THEME_INDEX} from '../../core/practice/standardsThemes.js';
+import {groupedSearch,loadBibleText,searchBibleText} from '../../core/practice/bibleSearch.js';
 import {PASSAGE_ERROR,buildPassageItem,loadKjvChapter} from '../../core/practice/passageSource.js';
 
 // What you believe, step by step (owner, Dec 14 2026: "make picking practice
@@ -14,6 +15,18 @@ export default function StandardsPicker({mode='study',onStart,onBack,loadChapter
  const [path,setPath]=useState([]); // [] | [{kind:'study',id}] | [{study},{kind:'subject',id}] | [{kind:'theme',id}]
  const [opening,setOpening]=useState(null);
  const [error,setError]=useState(null);
+ const [query,setQuery]=useState('');
+ const [bible,setBible]=useState(null); // null | 'loading' | 'error' | text
+ const [moreNone,setMoreNone]=useState(30);
+ const q=useDeferredValue(query);
+ const searching=mode==='search'&&q.trim().length>=2;
+ const loadBible=()=>{
+  if(bible&&bible!=='error')return;
+  setBible('loading');
+  loadBibleText().then(setBible,()=>setBible('error'));
+ };
+ const bibleReady=bible&&typeof bible==='object';
+ const found=useMemo(()=>searching?groupedSearch(q,bibleReady?searchBibleText(bible,q):null):null,[searching,q,bible,bibleReady]);
  const at=path[path.length-1];
  const study=path[0]?.kind==='study'?STANDARD_TOPICS.find(f=>f.id===path[0].id):null;
  const subject=at?.kind==='subject'?study?.topics.find(t=>t.id===at.id):null;
@@ -22,7 +35,7 @@ export default function StandardsPicker({mode='study',onStart,onBack,loadChapter
  const back=()=>{setError(null);if(path.length)setPath(path.slice(0,-1));else onBack?.();};
 
  // Where the verse was picked from, so the Practice card can say so.
- const sourceOf=p=>({standards:subject?[subject.id]:(p.standards||[]),topic:theme?theme.label:null,study:study?study.id:null});
+ const sourceOf=p=>({standards:subject?[subject.id]:(p.standards||[]),topic:theme?theme.label:(mode==='search'?(p.topics||[])[0]||null:null),study:study?study.id:null,search:mode==='search'?query.trim():null});
  async function start(p){
   setError(null);
   if(p.verified){onStart(p.verified,sourceOf(p));return;}
@@ -44,10 +57,35 @@ export default function StandardsPicker({mode='study',onStart,onBack,loadChapter
 
  return <section className="sp" aria-label="What you believe">
   <button type="button" className="pwj-back" onClick={back}>← {path.length?'Back':'Practice home'}</button>
-  <p className="pm-crumb">{[mode==='topic'?'By topic':'What you believe',study&&`${study.id} · ${study.title}`,subject&&subject.id,theme&&theme.label].filter(Boolean).join('  ›  ')}</p>
+  <p className="pm-crumb">{[mode==='topic'?'By topic':mode==='search'?'Search by word':'What you believe',study&&`${study.id} · ${study.title}`,subject&&subject.id,theme&&theme.label].filter(Boolean).join('  ›  ')}</p>
   {!path.length&&mode==='study'&&<>
    <h2 className="sp-h">Choose a study</h2>
    <ul className="pm-links">{STANDARD_TOPICS.map(f=>row(f.id,f.title,`${f.topics.length} subjects`,()=>setPath([{kind:'study',id:f.id}])))}</ul>
+  </>}
+  {mode==='search'&&<>
+   <h2 className="sp-h">Search by word</h2>
+   <input className="sp-search" type="search" inputMode="search" autoFocus placeholder="Try water, name, born, one Lord…" aria-label="Search the Bible by word" value={query} onChange={e=>{setQuery(e.target.value);setError(null);setMoreNone(30);if(e.target.value.trim().length>=2)loadBible();}}/>
+   {found&&<>
+    {[['standard','Standard','Verses the standards list.'],['topic','Topic','Standards verses in a Practice topic.'],['none','None','Elsewhere in the KJV, not listed by the standards.']].map(([g,label,note])=>{
+     const list=found[g];
+     const count=g==='none'?(bibleReady?found.noneTotal:null):list.length;
+     return <section key={g} className="sp-group" aria-label={label}>
+      <h3 className="sp-group-h">{label} <span>{count==null?'…':count}</span></h3>
+      <p className="sp-note">{note}</p>
+      {g==='none'&&bible==='loading'&&<p className="sp-note" role="status">Searching the whole Bible…</p>}
+      {g==='none'&&bible==='error'&&<p className="sp-note" role="alert">The whole Bible could not load. Standards results are still shown.</p>}
+      {list.length>0&&<ul className="pm-links" aria-label={`${label} verses`}>{(g==='none'?list.slice(0,moreNone):list).map(p=><li key={p.key}><button type="button" className="pm-link" onClick={()=>start(p)}>
+       <span className="pm-link-title">{p.reference}</span>
+       {p.excerpt&&<span className="pm-link-sub sp-excerpt">“{p.excerpt}”</span>}
+       {(p.standards.length>0||p.topics.length>0)&&<span className="pm-link-sub">{[...p.topics,...p.standards].join(' · ')}{p.inVerse?'':' · in the standard’s note'}</span>}
+       <span className="pm-link-chev" aria-hidden="true">›</span>
+      </button></li>)}</ul>}
+      {g==='none'&&list.length>moreNone&&<button type="button" className="pwj-link sp-more" onClick={()=>setMoreNone(n=>n+30)}>Show more</button>}
+      {g==='none'&&bibleReady&&found.noneTotal>list.length&&list.length<=moreNone&&<p className="sp-note">Showing the first {list.length} of {found.noneTotal}. Add another word to narrow it.</p>}
+      {count===0&&<p className="sp-note">No verses here.</p>}
+     </section>;
+    })}
+   </>}
   </>}
   {!path.length&&mode==='topic'&&<>
    <h2 className="sp-h">Choose a topic</h2>

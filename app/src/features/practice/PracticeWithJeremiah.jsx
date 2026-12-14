@@ -472,6 +472,9 @@ export default function PracticeWithJeremiah(){
   <StandardsPicker onBack={()=>setScreen('home')} onStart={(chosen,source)=>{setScreen('home');openLesson(chosen,{source});}}/>
  </Shell>;
 
+ if(screen==='search')return <Shell landing>
+  <StandardsPicker mode="search" onBack={()=>setScreen('home')} onStart={(chosen,source)=>{setScreen('home');openLesson(chosen,{source});}}/>
+ </Shell>;
  if(screen==='topics')return <Shell landing>
   <StandardsPicker mode="topic" onBack={()=>setScreen('home')} onStart={(chosen,source)=>{setScreen('home');openLesson(chosen,{source});}}/>
  </Shell>;
@@ -509,7 +512,7 @@ export default function PracticeWithJeremiah(){
  return <Shell landing>
   {results}
   <article className="pm-focus" aria-labelledby="pm-focus-ref">
-   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse list · ${fListAt+1} of ${TODAY_POOL.length}`:fSource?.topic?`By topic · ${fSource.topic}`:fSource?.standards?.length?`What you believe · ${fSource.standards[0]}`:fSource?.any?'Your verse':`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
+   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse list · ${fListAt+1} of ${TODAY_POOL.length}`:fSource?.search?`Search · ${fSource.search}`:fSource?.topic?`By topic · ${fSource.topic}`:fSource?.standards?.length?`What you believe · ${fSource.standards[0]}`:fSource?.any?'Your verse':`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
    {focus?<>
     <h2 id="pm-focus-ref">{focus.item.reference}</h2>
     {fListAt>=0?<p className="pm-topic">OG.1 · {OG_1_LESSON.standardTitle}</p>:fSourceLine?<p className="pm-topic">{fSourceLine}</p>:fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
@@ -524,7 +527,7 @@ export default function PracticeWithJeremiah(){
   </article>
 
   {otherFocus&&(()=>{const c=focusCopy(otherFocus);const src=otherFocus.item.source;
-   const from=src?.topic?`By topic · ${src.topic}`:src?.standards?.length?`${src.standards[0]} · ${standardTitleOf(src.standards[0])}`:src?.any?'Your verse':'Your verse';
+   const from=src?.search?`Search · ${src.search}`:src?.topic?`By topic · ${src.topic}`:src?.standards?.length?`${src.standards[0]} · ${standardTitleOf(src.standards[0])}`:src?.any?'Your verse':'Your verse';
    return <button type="button" className="pm-link pm-other" onClick={()=>openLesson(otherFocus.item,{review:Boolean(c.review)})}>
     <span className="pm-link-title">{c.action}: {otherFocus.item.reference}</span>
     <span className="pm-link-sub">{from} · {c.line}</span>
@@ -539,6 +542,11 @@ export default function PracticeWithJeremiah(){
    <li><button type="button" className="pm-link" onClick={()=>setScreen('topics')}>
     <span className="pm-link-title">By topic</span>
     <span className="pm-link-sub">Shema, Baptism, Tongues and more</span>
+    <span className="pm-link-chev" aria-hidden="true">›</span>
+   </button></li>
+   <li><button type="button" className="pm-link" onClick={()=>setScreen('search')}>
+    <span className="pm-link-title">Search by word</span>
+    <span className="pm-link-sub">Any standards verse with that word</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button></li>
    <li><button type="button" className="pm-link" onClick={()=>setScreen('picker')}>

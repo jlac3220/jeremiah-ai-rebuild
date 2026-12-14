@@ -39,3 +39,33 @@ export function themePassages(theme){
 }
 
 export const THEME_INDEX=Object.freeze(THEMES.map(t=>Object.freeze({...t,passages:Object.freeze(themePassages(t))})).filter(t=>t.passages.length));
+
+// Keyword search (owner, Dec 14 2026: "a keyword search for practice … any
+// topic / standard verse with that word"). Searches the same standards
+// Scripture entries: the reference, the KJV excerpt and the standard's stated
+// function. Every word typed must appear (as the start of a word). Verses
+// whose KJV words match come before those matched only by the standard's
+// description. Nothing outside the standards is searched or added.
+const escapeRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+export function searchPassages(query,{limit=40}={}){
+ const words=String(query||'').toLowerCase().replace(/[’']/g,'').split(/[^a-z0-9:]+/).filter(w=>w.length>=2);
+ if(!words.length)return [];
+ const res=words.map(w=>new RegExp(`\\b${escapeRe(w)}`,'i'));
+ const clean=s=>String(s||'').replace(/[’']/g,'');
+ const byKey=new Map();
+ for(const fam of STANDARD_FAMILIES)for(const d of fam.domains||[])for(const s of d.scripture||[]){
+  const scripture=clean(`${s.reference} ${s.excerpt||''}`);
+  const all=`${scripture} ${clean(s.function)} ${clean(d.title)}`;
+  if(!res.every(r=>r.test(all)))continue;
+  const p=parseStandardReference(s.reference);
+  if(!p||p.to-p.from+1>MAX_PASSAGE_VERSES)continue;
+  const inVerse=res.every(r=>r.test(scripture));
+  const k=keyOf(p);
+  if(!byKey.has(k))byKey.set(k,{...p,sourceReference:s.reference,excerpt:s.excerpt||'',verified:verifiedItemFor(p),standards:[],inVerse:false});
+  const entry=byKey.get(k);
+  if(!entry.standards.includes(d.id))entry.standards.push(d.id);
+  if(inVerse&&!entry.inVerse){entry.inVerse=true;entry.excerpt=s.excerpt||entry.excerpt;}
+ }
+ const list=[...byKey.values()];
+ return [...list.filter(p=>p.inVerse),...list.filter(p=>!p.inVerse)].slice(0,limit);
+}
