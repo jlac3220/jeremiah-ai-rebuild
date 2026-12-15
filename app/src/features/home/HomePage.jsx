@@ -92,7 +92,7 @@ export default function HomePage({onNavigate}) {
      headline="Know what you believe, and why."
      action={active?primary:'See lessons'}/>
     {withPractice&&<AdCard kind="practice" icon={ICONS.heart} onClick={()=>onNavigate(PRACTICE_NAV_ID)}
-     eyebrow="Practice" headline="Hide his word in your heart."
+     eyebrow="Practice" headline="Hide His Word in your heart."
      action={due?'Review now':'Practice'} count={due||null}/>}
     <AdCard kind="bible" icon={ICONS.bible} onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}
      eyebrow="Bible" headline="Read it for yourself."
