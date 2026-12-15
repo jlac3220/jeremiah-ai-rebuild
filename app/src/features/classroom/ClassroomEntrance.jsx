@@ -8,6 +8,8 @@ import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../../core/cla
 import '../home/LearningDashboard.css';
 import './ClassroomEntrance.css';
 import './JeremiahClassroomTheme.css';
+import '../profile/ProfilePage.css';
+import PageTip from '../../shared/layout/PageTip.jsx';
 
 export function ClassroomStudyRoom({ onNavigate }) {
   const data = getLearningDashboard();
@@ -37,8 +39,39 @@ export function ClassroomStudyRoom({ onNavigate }) {
   </div></div>;
 }
 
+// Lessons home (owner, Dec 15 2026): the same feel as Profile and the other
+// pages (navy bar, navy summary, plain rows), no photos, no Bible link, and
+// one lesson per domain.
 export default function ClassroomEntrance({ onNavigate }) {
   const data=getLearningDashboard();
   function open(studyId){setActiveClassroomStudyId(studyId);onNavigate(ROUTES.CLASSROOM_STUDY);}
-  return <div className="ld-page ce-page"><div className="ld-content"><header className="ld-header"><BrandLogo /><span className="ld-header-note">Classroom</span></header><section className="ld-hero"><p className="ld-eyebrow">A place to learn</p><h1>Different rooms.<br />Deeper understanding.</h1><p>Choose a room. Follow the biblical story, explore its setting, and learn to explain its truth with clarity.</p></section><section className="ce-doors" aria-label="Classroom rooms">{CURRICULUM_STUDIES.map((study,index)=>{const covered=new Set(data.standards.flatMap(s=>s.content.coveredStandards?.map(x=>x.id) || []));const lessons=data.standards.filter((s)=>s.content.studyId===study.id && !covered.has(s.content.standardId));return <button type="button" className={`ce-door ${index===0?'ce-door-active':''}`} key={study.id} onClick={()=>open(study.id)}><span className="ce-door-number">{String(index+1).padStart(2,'0')}</span><span className="ld-eyebrow">Study room</span><h2>{study.title}</h2><p>{study.id==='OG'?'Who is God? Follow his identity and revelation from creation to the apostolic witness.':'Why must we be born again? Follow the gospel and the full apostolic response.'}</p><span className="ce-door-status">{study.domains.length} domains · {lessons.length} lessons · {lessons.filter((s)=>s.mastered).length} mastered</span><span className="ce-door-action">Enter this room <span>→</span></span></button>;})}<button type="button" className="ce-door" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}><span className="ce-door-number">03</span><span className="ld-eyebrow">Reading room</span><h2>The Bible</h2><p>Take time with the text. Read a chapter or follow the passages from your lesson.</p><span className="ce-door-status">KJV · ASV · WEB</span><span className="ce-door-action">Open the Bible →</span></button></section></div></div>;
+  const covered=new Set(data.standards.flatMap(s=>s.content.coveredStandards?.map(x=>x.id) || []));
+  const courses=CURRICULUM_STUDIES.map((study)=>{
+    const inStudy=data.standards.filter((s)=>s.content.studyId===study.id && !covered.has(s.content.standardId));
+    // A domain's lesson is mastered when everything left to learn in it is mastered.
+    const mastered=study.domains.filter((d)=>{const list=inStudy.filter((s)=>s.content.domainId===d.id);return list.length>0&&list.every((s)=>s.mastered);}).length;
+    const started=inStudy.some((s)=>s.started);
+    return {study,lessons:study.domains.length,mastered,started};
+  });
+  const total=courses.reduce((n,c)=>n+c.lessons,0);
+  const done=courses.reduce((n,c)=>n+c.mastered,0);
+  return <div className="ld-page ld-nav-page pf-page ln-page"><div className="ld-content">
+    <header className="ld-header page-bar"><h1 className="page-bar-title">Lessons<PageTip page="lessons"/></h1></header>
+    <section className="pf-hero" aria-labelledby="ln-hero-title">
+      <p className="pf-eyebrow">Your lessons</p>
+      <h2 id="ln-hero-title">Know what you believe, and why.</h2>
+      <dl className="pf-stats">
+        <div><dt>{total===1?'Lesson':'Lessons'}</dt><dd>{total}</dd></div>
+        <div><dt>Mastered</dt><dd>{done}</dd></div>
+      </dl>
+    </section>
+    <section className="pf-section" aria-labelledby="ln-courses-title">
+      <h2 id="ln-courses-title" className="pf-h">Choose a course</h2>
+      {courses.map(({study,lessons,mastered,started})=><button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
+        <span className="pf-row-text"><strong>{study.title}</strong>
+          <small>{lessons} {lessons===1?'lesson':'lessons'}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small></span>
+        <span className="pf-go" aria-hidden="true">›</span>
+      </button>)}
+    </section>
+  </div></div>;
 }

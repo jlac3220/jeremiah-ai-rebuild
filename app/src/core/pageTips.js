@@ -4,6 +4,8 @@
 export const PAGE_TIPS = [
   { id: 'home', title: 'Home',
     text: 'Pick up where you left off, or choose something below to begin. The bar under the verse always takes you back to what you were doing last.' },
+  { id: 'lessons', title: 'Lessons',
+    text: 'Pick a course to see its lessons. There is one lesson for each part of the course, and your place is saved as you go.' },
   { id: 'practice', title: 'Practice',
     text: 'Hide the Word in your heart. Choose verses by lesson or topic, or search any word in the Bible, then practice until you can say them from memory.' },
   { id: 'ask', title: 'Ask Jeremiah',
