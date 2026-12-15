@@ -99,7 +99,7 @@ export default function HomePage({onNavigate}) {
      detail={bibleNote} action={lastRead?.book?'Keep reading':'Open the Bible'}/>
    </section>
 
-   <p className="hm-close"><span className="hm-close-flame" aria-hidden="true"><BrandFlame/></span><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></p>
+   <p className="hm-close"><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></p>
   </div>
  </div>;
 }
