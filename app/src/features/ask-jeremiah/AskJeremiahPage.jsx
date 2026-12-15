@@ -114,7 +114,7 @@ export default function AskJeremiahPage({onNavigate}){
         <p>Ask anything in your own words below.</p>
        </div>
       </article>
-      <details className="ask-topics-box" open>
+      <details className="ask-topics-box">
        <summary className="ask-topics-h">Or start with a topic</summary>
        <div className="ask-topics" aria-label="Topics">{TOPICS.map(t=><button type="button" key={t.label} className="ask-topic" onClick={()=>send(t.question)} disabled={busy}>{t.label}</button>)}</div>
       </details>

@@ -267,7 +267,10 @@ export default function BibleSupportPage({ onNavigate }) {
           </small>
         </button>
 
-        <div className="br-font-controls" aria-label="Text size">
+      </header>
+
+      {/* Text size floats by the reading so it can be changed while scrolling (owner, Dec 15 2026). */}
+        <div className="br-font-controls br-font-float" aria-label="Text size">
           <button
             type="button"
             onClick={() =>
@@ -289,7 +292,7 @@ export default function BibleSupportPage({ onNavigate }) {
             A+
           </button>
         </div>
-      </header>
+
 
       <div className="bv-layout">
       <nav className="bv-side" aria-label={`Chapters of ${currentBook.name}`}>

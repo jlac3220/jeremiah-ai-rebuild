@@ -18,7 +18,7 @@ import StandardsPicker from './StandardsPicker.jsx';
 import {STANDARD_TOPICS,TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
 const standardTitleOf=id=>{for(const f of STANDARD_TOPICS){const t=f.topics.find(x=>x.id===id);if(t)return t.title;}return '';};
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
-import {practiceStreak,recordPracticeDay} from '../../core/practice/practiceHome.js';
+import {recordPracticeDay} from '../../core/practice/practiceHome.js';
 import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,persistentMicWanted} from './persistentVoice.js';
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
 import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from './micSetup.js';
@@ -667,11 +667,9 @@ function Icon({name}){
 function Shell({children,compact=false,landing=false}){
  // Same top as Home (owner, Dec 14 2026): the screen's name top left under the
  // Home corner, no brand band, no logo. The streak sits on the right.
- const streak=practiceStreak(storage());
  return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')}>
   <header className="pwj-top page-bar">
    <h1>Practice</h1>
-   <span className="pwj-streak">{streak?streak+'-day streak':'Start a streak'}</span>
   </header>
   <div className="pwj-body">{children}</div>
   {landing&&<p className="pwj-proto">Prototype · KJV · progress stays on this device</p>}
