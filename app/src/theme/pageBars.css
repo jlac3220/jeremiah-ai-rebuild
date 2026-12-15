@@ -93,7 +93,12 @@ html body .app-nav .app-nav-rail{max-width:640px !important;margin-left:auto;mar
   html body .hm-top.page-bar{padding-right:12px !important}
   html body .app-home-corner{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:16px}
   @supports (anchor-name:--a){
-    html body .app-home-corner{position-anchor:--page-bar;left:calc(anchor(left) + 12px);top:calc(anchor(bottom) - 54px)}
+    html body:has(.page-bar) .app-home-corner{position-anchor:--page-bar;left:calc(anchor(left) + 12px);top:calc(anchor(bottom) - 54px)}
   }
 }
 
+
+/* The Home button never floats (owner, Dec 15 2026: "I really don't think
+   home should float"): it sits in the top bar and scrolls away with it. */
+html body .app-home-corner{position:absolute}
+html body .av-header.page-bar{position:relative !important;top:auto}
