@@ -108,3 +108,12 @@
  .ce-page .ce-domain-lessons button{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){.ce-page button.ce-door{transition:none}}
+
+/* Lessons home: no photos in the room tiles (owner, Dec 15 2026). Only the
+   entrance tiles (.ce-door); nothing inside a lesson changes. */
+html body .ce-page .ce-door::before,html body .ce-page .ce-door::after{content:none !important;background:none !important;display:none !important}
+html body .ce-page .ce-door .ce-door-number{background:#eef3fc !important;color:#315f9e !important}
+/* With the photo gone, the wide-screen tile text is dark and the photo's empty space closes up. */
+html body .ce-page .ce-door{min-height:0 !important}
+html body .ce-page .ce-door .ld-eyebrow{margin-top:18px;color:#315f9e}
+html body .ce-page .ce-door h2{color:var(--ce-ink,#14284a)}
