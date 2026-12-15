@@ -21,7 +21,7 @@ import "./BibleRedesign.css";
 import ReadingTracker from "./ReadingTracker.jsx";
 import {
   loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
-  totals, planToday, takeOpenTracker,
+  totals, planToday, streak, takeOpenTracker,
 } from "../../core/bible/bibleReading";
 import PageTip from "../../shared/layout/PageTip.jsx";
 
@@ -636,16 +636,29 @@ export default function BibleSupportPage({ onNavigate }) {
 
 // Way into the tracker from the reader: progress so far, or today's plan.
 function ReadingEntry({ reading, onOpen }) {
+  // Navy card so it stands out above the text (owner, Dec 15 2026: "not very noticeable").
   const t = totals(reading, BIBLE_BOOKS);
   const plan = planToday(reading, BIBLE_BOOKS);
-  const left = plan && !plan.finished ? plan.today.filter((c) => !c.read).length : 0;
-  const line = plan && !plan.finished
-    ? (left ? `Today: ${plan.today.filter((c) => !c.read).map((c) => `${c.book} ${c.chapter}`).join(", ")}` : `Today's reading done · Day ${plan.day} of ${plan.plan.days}`)
-    : t.read ? `${t.read.toLocaleString("en-US")} of ${t.total.toLocaleString("en-US")} chapters read` : "Track your reading and pick a plan";
+  const days = streak(reading);
+  const active = plan && !plan.finished;
+  const left = active ? plan.today.filter((c) => !c.read) : [];
+  const fmt = (n) => n.toLocaleString("en-US");
+  const title = active
+    ? (left.length ? `Today: ${left.map((c) => `${c.book} ${c.chapter}`).join(", ")}` : "Today's reading is done ✓")
+    : t.read ? `${fmt(t.read)} of ${fmt(t.total)} chapters read` : "Track your Bible reading";
+  const sub = active
+    ? `${plan.plan.title} · Day ${plan.day} of ${plan.plan.days}${days ? ` · ${days}-day streak` : ""}`
+    : t.read ? `${days ? `${days}-day streak · ` : ""}Pick a reading plan` : "Mark chapters as you read, keep a streak, follow a plan";
+  const share = active ? plan.done / plan.total : t.read / t.total;
   return (
     <button type="button" className="rd-entry" onClick={onOpen}>
-      <span><strong>Reading tracker</strong><small>{line}</small></span>
-      <span aria-hidden="true">›</span>
+      <span className="rd-entry-text">
+        <em>Reading tracker</em>
+        <strong>{title}</strong>
+        <small>{sub}</small>
+        <span className="rd-entry-bar"><i style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} /></span>
+      </span>
+      <span className="rd-entry-go" aria-hidden="true">›</span>
     </button>
   );
 }

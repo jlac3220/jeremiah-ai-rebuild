@@ -36,3 +36,5 @@ html body .br-topbar.page-bar > .page-tip-q{left:calc(50% + 62px);top:auto;botto
 .ld-howto details[open] summary::after{content:"−"}
 .ld-howto details p{margin:0;padding:0 14px 12px;color:#334155;line-height:1.5}
 .ld-howto-reset{margin-top:6px}
+/* Wider screens show the full translation name beside "Bible": move the "?" past it. */
+@media (min-width:681px){html body .br-topbar.page-bar > .page-tip-q{left:calc(50% + 120px)}}
