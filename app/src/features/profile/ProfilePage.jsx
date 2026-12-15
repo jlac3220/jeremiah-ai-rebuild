@@ -1,33 +1,95 @@
+import { useState } from 'react';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../../core/classroom/classroomEntryIntent';
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
-import '../home/LearningDashboard.css';
-import VoiceFlameSwitch from '../live/VoiceFlameSwitch.jsx';
-import { useState } from 'react';
-import PageTip from '../../shared/layout/PageTip.jsx';
+import { loadLedger, learnedEntries, masteredEntries } from '../../core/practice/masteryEvidence';
+import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
+import { practiceEnabled } from '../practice/practiceRoute';
 import { PAGE_TIPS, resetTips } from '../../core/pageTips';
+import PageTip from '../../shared/layout/PageTip.jsx';
+import VoiceFlameSwitch from '../live/VoiceFlameSwitch.jsx';
+import '../home/LearningDashboard.css';
+import './ProfilePage.css';
+
+// Profile (owner, Dec 15 2026: "work on profile"). Everything the person has
+// done across the app, not only lessons: some people may never do lessons.
+const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
+const store = () => { try { return window.localStorage; } catch { return null; } };
+const readJson = (key) => { try { return JSON.parse(store()?.getItem(key) || 'null'); } catch { return null; } };
+
+const Chevron = () => <span className="pf-go" aria-hidden="true">›</span>;
 
 export default function ProfilePage({ onNavigate }) {
   const data = getLearningDashboard();
   const active = data.active;
+  const withPractice = practiceEnabled();
+  const ledger = withPractice ? loadLedger(store()) : null;
+  const learned = ledger ? learnedEntries(ledger).length : 0;
+  const mastered = ledger ? masteredEntries(ledger).length : 0;
+  const bible = readJson(BIBLE_LAST_KEY);
+  const lastRead = bible?.book && bible?.chapter ? `${bible.book} ${bible.chapter}` : null;
   const [tipsReset, setTipsReset] = useState(false);
-  function resume() {
+
+  function openLesson() {
     setClassroomEntryIntent(active.started ? CLASSROOM_ENTRY_INTENTS.RESUME : CLASSROOM_ENTRY_INTENTS.DIRECT);
     setActiveClassroomStandardId(active.content.standardId);
     setActiveClassroomSessionPreset(active.preset);
     onNavigate(active.started ? ROUTES.CLASSROOM_STUDY : ROUTES.CLASSROOM);
   }
-  return <div className="ld-page ld-nav-page"><div className="ld-content">
+
+  const stats = [
+    withPractice && { n: learned, label: learned === 1 ? 'Verse learned' : 'Verses learned' },
+    { n: data.mastered, label: data.mastered === 1 ? 'Lesson mastered' : 'Lessons mastered' },
+    { n: lastRead || '—', label: 'Last read', text: true },
+  ].filter(Boolean);
+
+  return <div className="ld-page ld-nav-page pf-page"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">Profile<PageTip page="profile"/></h1></header>
-    <section className="ld-hero"><p className="ld-eyebrow">Your space</p><h1>Keep growing.</h1><p>Your learning stays with you in this browser. Return to your lesson whenever you are ready.</p></section>
-    <section className="ld-feature"><p className="ld-eyebrow">{active.content.studyTitle}</p><h2>{active.content.standardTitle}</h2><p className="ld-muted">{active.started ? active.move?.title : 'Your first lesson is ready.'}</p><button type="button" className="ld-primary" onClick={resume}>{active.started ? 'Continue learning' : 'Begin learning'} <span>→</span></button></section>
-    <section className="ld-bottom"><div><p className="ld-eyebrow">Your learning</p><div className="ld-stats"><div><strong>{data.mastered}</strong><span>Mastered</span></div><div><strong>{data.inProgress}</strong><span>In progress</span></div><div><strong>{data.reviewNeeded}</strong><span>To revisit</span></div></div><button type="button" className="ld-link" onClick={() => onNavigate(ROUTES.PROGRESS)}>View progress →</button></div><div className="ld-bible"><p className="ld-eyebrow">Reading</p><h3>Make room for Scripture.</h3><p>Your Bible reader remembers your last chapter.</p><button type="button" className="ld-link" onClick={() => onNavigate(ROUTES.BIBLE_SUPPORT)}>Open the Bible →</button></div></section>
+
+    <section className="pf-hero" aria-labelledby="pf-hero-title">
+      <p className="pf-eyebrow">Your space</p>
+      <h2 id="pf-hero-title">Keep growing.</h2>
+      <dl className="pf-stats">
+        {stats.map((s) => <div key={s.label} className={s.text ? 'is-text' : ''}><dt>{s.label}</dt><dd>{s.n}</dd></div>)}
+      </dl>
+    </section>
+
+    <section className="pf-section" aria-labelledby="pf-learning-title">
+      <h2 id="pf-learning-title" className="pf-h">Your learning</h2>
+      {withPractice && <button type="button" className="pf-row" onClick={() => onNavigate(PRACTICE_NAV_ID)}>
+        <span className="pf-row-text"><strong>Practice</strong>
+          <small>{learned ? `${learned} ${learned === 1 ? 'verse' : 'verses'} learned${mastered ? ` · ${mastered} mastered` : ''}` : 'Hide the Word in your heart'}</small></span>
+        <Chevron/>
+      </button>}
+      {active && <button type="button" className="pf-row" onClick={openLesson}>
+        <span className="pf-row-text"><strong>Lessons</strong>
+          <small>{active.started ? `Continue: ${active.content.standardTitle}` : `Start with ${active.content.standardTitle}`}</small></span>
+        <Chevron/>
+      </button>}
+      <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.PROGRESS)}>
+        <span className="pf-row-text"><strong>Lesson progress</strong>
+          <small>{data.mastered} mastered · {data.inProgress} in progress · {data.reviewNeeded} to revisit</small></span>
+        <Chevron/>
+      </button>
+      <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.BIBLE_SUPPORT)}>
+        <span className="pf-row-text"><strong>Bible</strong>
+          <small>{lastRead ? `Pick up at ${lastRead}` : 'Start reading the King James Bible'}</small></span>
+        <Chevron/>
+      </button>
+    </section>
+
     {/* Always-available guide (owner, Dec 15 2026). */}
-    <section className="ld-howto" aria-labelledby="ld-howto-title"><p className="ld-eyebrow">Guide</p><h2 id="ld-howto-title">How it works</h2>
+    <section className="pf-section ld-howto" aria-labelledby="ld-howto-title">
+      <h2 id="ld-howto-title" className="pf-h">How it works</h2>
       {PAGE_TIPS.map((t) => <details key={t.id}><summary>{t.title}</summary><p>{t.text}</p></details>)}
       <button type="button" className="ld-link ld-howto-reset" onClick={() => { resetTips(); setTipsReset(true); }}>{tipsReset ? 'Tips will show again on each page ✓' : 'Show tips again on each page →'}</button>
     </section>
-    <VoiceFlameSwitch />
+
+    <section className="pf-section pf-settings" aria-label="Settings">
+      <VoiceFlameSwitch />
+    </section>
+
+    <p className="pf-privacy">Your progress is kept in this browser on this device. Clearing your browser data removes it.</p>
   </div></div>;
 }
