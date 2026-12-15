@@ -1,5 +1,6 @@
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ROUTES } from "../../app/routes";
 import {
   BIBLE_BOOKS,
@@ -67,6 +68,14 @@ export default function BibleSupportPage({ onNavigate }) {
     initialIntent?.verse ? Number(initialIntent.verse) : null
   );
   const [fontSize, setFontSize] = useState(1.08);
+  const [showSize, setShowSize] = useState(false);
+  const [sizeAt, setSizeAt] = useState({ top: 90, right: 16 });
+  useEffect(() => {
+    if (!showSize) return undefined;
+    const close = () => setShowSize(false);
+    window.addEventListener("resize", close);
+    return () => window.removeEventListener("resize", close);
+  }, [showSize]);
   const [bookData, setBookData] = useState(null);
   const [showTranslationPicker, setShowTranslationPicker] = useState(false);
   const [showBookPicker, setShowBookPicker] = useState(false);
@@ -212,6 +221,7 @@ export default function BibleSupportPage({ onNavigate }) {
     setHighlightVerse(null);
     setShowBookPicker(false);
     setBookQuery("");
+    if (book.chapters > 1) setShowChapterPicker(true);
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -314,32 +324,49 @@ export default function BibleSupportPage({ onNavigate }) {
           </small>
         </button>
         <PageTip page="bible" />
+          {/* Text size lives in the bar, not over the verses (owner, Dec 15 2026: "pretty busy"). */}
+          {view !== "tracker" && (
+            <div className="br-size">
+              <button
+                type="button"
+                className={`br-size-toggle${showSize ? " is-open" : ""}`}
+                onClick={(e) => {
+                  // Pinned just under the bar so the page can't cover it.
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const bar = e.currentTarget.closest(".page-bar")?.getBoundingClientRect();
+                  setSizeAt({ top: (bar?.bottom ?? r.bottom) + 10, right: Math.max(window.innerWidth - r.right, 8) });
+                  setShowSize((v) => !v);
+                }}
+                aria-expanded={showSize}
+                aria-label="Text size"
+              >
+                <span aria-hidden="true">A<small>a</small></span>
+              </button>
+              {showSize && createPortal(
+                <div className="br-size-pop" role="group" aria-label="Text size"
+                  style={{ "--size-top": `${sizeAt.top}px`, "--size-right": `${sizeAt.right}px` }}>
+                  <button
+                    type="button"
+                    onClick={() => setFontSize((value) => Math.max(0.9, +(value - 0.1).toFixed(2)))}
+                    disabled={fontSize <= 0.9}
+                    aria-label="Decrease text size"
+                  >
+                    A−
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFontSize((value) => Math.min(1.5, +(value + 0.1).toFixed(2)))}
+                    disabled={fontSize >= 1.5}
+                    aria-label="Increase text size"
+                  >
+                    A+
+                  </button>
+                </div>,
+                document.body
+              )}
+            </div>
+          )}
       </header>
-
-      {/* Text size floats by the reading so it can be changed while scrolling (owner, Dec 15 2026). */}
-        <div className="br-font-controls br-font-float" aria-label="Text size" hidden={view === "tracker"}>
-          <button
-            type="button"
-            onClick={() =>
-              setFontSize((value) => Math.max(0.9, +(value - 0.1).toFixed(2)))
-            }
-            disabled={fontSize <= 0.9}
-            aria-label="Decrease text size"
-          >
-            A−
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              setFontSize((value) => Math.min(1.5, +(value + 0.1).toFixed(2)))
-            }
-            disabled={fontSize >= 1.5}
-            aria-label="Increase text size"
-          >
-            A+
-          </button>
-        </div>
-
 
       <div className="bv-layout">
       <nav className="bv-side" aria-label={`Chapters of ${currentBook.name}`}>
@@ -375,40 +402,21 @@ export default function BibleSupportPage({ onNavigate }) {
             backLabel={`Back to ${currentBook.name} ${chapter}`}
           />
         ) : (<>
-        <section className="br-controls bv-controls" aria-label="Bible location">
-          <button
-            type="button"
-            className="bv-version"
-            onClick={() => setShowTranslationPicker(true)}
-            aria-label={`Translation: ${activeTranslation.name}. Change translation`}
-          >
-            <span>{activeTranslation.shortName}</span>
-            <small>{activeTranslation.year}</small>
-          </button>
-          <button type="button" onClick={() => setShowBookPicker(true)}>
-            <small>Book</small>
-            <strong>{currentBook.name}</strong>
-            <span>⌄</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowChapterPicker(true)}
-          >
-            <small>Chapter</small>
-            <strong>{chapter}</strong>
-            <span>⌄</span>
-          </button>
-        </section>
-
+        {/* One place to change where you are (owner, Dec 15 2026: "pretty busy"):
+            the title is the picker, and KJV is named once, in the top bar. */}
         <section className="br-heading bv-heading">
-          <span>
-            {currentBook.testament === "OT" ? "Old Testament" : "New Testament"}
-            <i aria-hidden="true"> · </i>
-            {activeTranslation.name}
-          </span>
-          <h1>{currentBook.name} <em>{chapter}</em></h1>
-          <small>{activeTranslation.shortName}</small>
+          <span>{currentBook.testament === "OT" ? "Old Testament" : "New Testament"}</span>
+          <h1>
+            <button
+              type="button"
+              className="bv-title"
+              onClick={() => setShowBookPicker(true)}
+              aria-label={`${currentBook.name} ${chapter}. Change book or chapter`}
+            >
+              {currentBook.name} <em>{chapter}</em>
+              <i aria-hidden="true">⌄</i>
+            </button>
+          </h1>
         </section>
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}
@@ -650,15 +658,15 @@ function ReadingEntry({ reading, onOpen }) {
     ? `${plan.plan.title} · Day ${plan.day} of ${plan.plan.days}${days ? ` · ${days}-day streak` : ""}`
     : t.read ? `${days ? `${days}-day streak · ` : ""}Pick a reading plan` : "Mark chapters as you read, keep a streak, follow a plan";
   const share = active ? plan.done / plan.total : t.read / t.total;
+  // One slim navy line (owner, Dec 15 2026: "pretty busy"), still easy to spot.
   return (
-    <button type="button" className="rd-entry" onClick={onOpen}>
+    <button type="button" className="rd-entry is-slim" onClick={onOpen} aria-label={`Reading tracker. ${title}. ${sub}`}>
       <span className="rd-entry-text">
-        <em>Reading tracker</em>
         <strong>{title}</strong>
-        <small>{sub}</small>
-        <span className="rd-entry-bar"><i style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} /></span>
+        {days ? <b className="rd-entry-streak">{days}-day streak</b> : null}
       </span>
       <span className="rd-entry-go" aria-hidden="true">›</span>
+      <span className="rd-entry-bar"><i style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} /></span>
     </button>
   );
 }

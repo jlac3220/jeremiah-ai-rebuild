@@ -95,8 +95,9 @@ const CONSENT=JSON.stringify({role:'adult',at:'2026-12-01T00:00:00.000Z'});
    else{await page.getByRole('button',{name:/Next/}).click();}
    await page.waitForFunction(()=>/Genesis\s+2/.test(document.querySelector('.bv-heading h1')?.innerText||''));
    await page.locator('.br-scripture').getByText(/Thus the heavens and the earth were finished/).waitFor();
-   await page.locator('.bv-controls').getByRole('button',{name:/Book/}).click();
+   await page.locator('.bv-title').click();
    await page.locator('.br-book-search').fill('John');await page.locator('.br-book-list button',{hasText:/^John/}).first().click();
+   await page.locator('.br-sheet.is-open .br-chapter-grid button',{hasText:/^1$/}).click();
    await page.waitForFunction(()=>/John\s+1/.test(document.querySelector('.bv-heading h1')?.innerText||''));
    assert.ok(await overflow(page)<=1);assert.deepEqual(log.errors,[]);
    ok(`${vp}: Bible KJV surface (gold verse markers, 1.7 line-height), chapter navigation, book picker${viewport.width>=1024?', sidebar chapters':''}`);

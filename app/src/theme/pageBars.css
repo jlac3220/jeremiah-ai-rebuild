@@ -143,14 +143,6 @@ html body:has(.app-profile-corner) .page-bar{padding-right:62px !important}
   }
 }
 
-/* Bible text size floats by the reading, above the menu, so it can be changed
-   while scrolling. The desktop chapter list beside the text is gone. */
-html body .br-font-float{position:fixed;right:14px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:55;display:flex;gap:2px;padding:4px;border-radius:999px;
-  background:rgba(12,58,143,.82) !important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.18) !important;
-  box-shadow:0 4px 0 #061a45,0 10px 20px rgba(10,42,107,.3) !important}
-html body .br-font-float button{min-width:44px;height:38px;border:0;border-radius:999px;background:transparent !important;color:#fff !important;font:800 .95rem/1 var(--font-body,Inter,sans-serif)}
-html body .br-font-float button:disabled{opacity:.4}
-@media (min-width:900px){html body .br-font-float{right:calc(50% - 320px + 14px)}}
 html body .bv-side{display:none !important}
 html body .bv-layout{grid-template-columns:minmax(0,1fr) !important}
 /* Bible bar: same height and top padding as the others (an older rule had
@@ -166,7 +158,6 @@ html body .br-topbar.page-bar{min-height:calc(env(safe-area-inset-top,0px) + 64p
   html body .av-header.page-bar{width:100% !important}
   html body :is(.hm-column,.pwj-body,.br-shell,.ld-content,.av-frame){max-width:var(--app-w) !important;width:100%;margin-left:auto !important;margin-right:auto !important}
   html body .app-nav .app-nav-rail{max-width:var(--app-w) !important}
-  html body .br-font-float{right:calc(50% - 480px + 14px)}
 }
 @media (min-width:900px){
   html body .pwj-top.page-bar{max-width:none !important;margin-left:auto !important;margin-right:auto !important}
