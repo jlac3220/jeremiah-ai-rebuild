@@ -81,3 +81,10 @@ body{overflow-x:clip;max-width:100%}
 /* On a computer the menu is as wide as the app, not the whole window
    (owner, Dec 15 2026: "bottom stretch all the way out … app does not"). */
 html body .app-nav .app-nav-rail{max-width:640px !important;margin-left:auto;margin-right:auto}
+
+/* On a computer the Home button belongs to the page bar (owner, Dec 15 2026,
+   desktop screenshot: it was floating halfway down the left edge). Pin it to
+   the top of the page, inside the bar, instead of floating over the screen. */
+@media (min-width:900px){
+  html body .app-home-corner{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:16px}
+}
