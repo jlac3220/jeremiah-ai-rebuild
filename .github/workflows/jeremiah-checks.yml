@@ -88,6 +88,14 @@ jobs:
 
       - name: Validate practice-home
         run: npm run test:practice-home
+      - name: Validate memory-lesson
+        run: npm run test:memory-lesson
+      - name: Validate standards-themes
+        run: npm run test:standards-themes
+      - name: Validate practice-search
+        run: npm run test:practice-search
+      - name: Validate bible-reading
+        run: npm run test:bible-reading
 
       - name: Validate practice-latency
         run: npm run test:practice-latency

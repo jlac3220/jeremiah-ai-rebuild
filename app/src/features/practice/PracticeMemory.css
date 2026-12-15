@@ -1,0 +1,93 @@
+/* Practice as a Scripture memory lesson (owner, Dec 14 2026: "the blue is
+   just too plain … look at lessons for inspiration"). Borrowed from the lesson
+   frame's colors (owner: "I meant the colors for the lesson"): the lesson
+   header's blue gradient, gold labels, numbered orange steps. No photos. */
+.pwj{--pm-navy:linear-gradient(125deg,#092b6e 0%,#043e99 45%,#0451bf 100%);--pm-gold:#f6c35b;--pm-orange:#FD7625;--pm-serif:'Source Serif 4',Georgia,'Times New Roman',serif}
+
+/* The verse card: the boldest thing on the page. */
+.pm-focus,.ml-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;background:var(--pm-navy);color:#fff;padding:22px 20px 20px;box-shadow:0 18px 40px #0a2a6b38}
+.pm-eyebrow,.ml-eyebrow{margin:0 0 6px;color:var(--pm-gold);font:800 .74rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase}
+.pm-focus h2{margin:0;font:860 2rem/1.05 var(--font-display,Inter,sans-serif);letter-spacing:-.03em}
+.pm-topic{margin:6px 0 0;color:#cfdcf7;font-size:.88rem;font-weight:600}
+.pm-verse,.ml-verse{margin:16px 0 0;font:600 1.4rem/1.45 var(--pm-serif);color:#fff}
+.pm-verse::before{content:'“'}.pm-verse::after{content:'”'}
+.pm-progress{display:flex;align-items:center;gap:6px;margin-top:18px}
+.pm-progress i{width:22px;height:6px;border-radius:99px;background:#ffffff38}
+.pm-progress i.is-on{background:var(--pm-orange);box-shadow:0 0 10px #fd762588}
+.pm-progress span{margin-left:6px;font-size:.8rem;font-weight:700;color:#dbe6ff}
+.pm-line{margin:12px 0 0;font-size:1.02rem;line-height:1.45;color:#eef3ff}
+.pwj .pm-go,.pwj .ml-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:linear-gradient(135deg,#ffb347,#FD7625);color:#2a1400;font:800 1.08rem/1 var(--font-body,Inter,sans-serif);box-shadow:0 10px 24px #fd762555;cursor:pointer}
+.pwj .pm-go:focus-visible,.pwj .ml-go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* Links to the main areas: one list, like the rows on the Lessons screen
+   (title, one line, arrow). No icons (owner, Dec 14 2026). */
+.pm-links{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.pwj .pm-link{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;min-height:76px;padding:14px 18px;border:1px solid var(--pwj-line);border-radius:18px;background:var(--pwj-card);color:var(--pwj-ink);text-align:left;box-shadow:var(--pwj-shadow)}
+.pm-link-title{grid-column:1;font:800 1.05rem/1.25 var(--font-display,Inter,sans-serif);letter-spacing:-.01em}
+.pm-link-sub{grid-column:1;font-size:.84rem;line-height:1.35;color:var(--pwj-muted)}
+.pm-link-chev{grid-column:2;grid-row:1 / span 2;color:#0451bf;font-size:1.3rem;font-weight:700}
+.pm-help{display:block;margin:14px auto 0}
+/* The lesson. */
+.ml-hero-top{display:flex;align-items:center;gap:10px}
+.pwj .ml-close{display:grid;place-items:center;width:38px;height:38px;border:1px solid #ffffff40;border-radius:50%;background:#ffffff18;color:#fff;font-size:1.1rem}
+.ml-hero-top .ml-eyebrow{margin:0}
+.ml-ref{margin:14px 0 0;font:860 1.75rem/1.1 var(--font-display,Inter,sans-serif);letter-spacing:-.02em}
+.ml-ref small{font:800 .7rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.1em;color:var(--pm-gold);vertical-align:middle}
+.ml-steps{display:flex;gap:6px;list-style:none;margin:14px 0 0;padding:0}
+.ml-steps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.ml-steps span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.5px solid #ffffff66;font-size:.8rem;font-weight:800;color:#dbe6ff}
+.ml-steps em{font-style:normal;font-size:.66rem;font-weight:700;color:#cbd8f5;text-align:center;line-height:1.2}
+.ml-steps .is-done span{background:#ffffff30;border-color:transparent;color:#fff}
+.ml-steps .is-now span{background:var(--pm-orange);border-color:var(--pm-orange);color:#fff;box-shadow:0 0 14px #fd7625aa}
+.ml-steps .is-now em{color:#fff}
+.ml-build .ml-gap{color:var(--pm-gold);letter-spacing:.06em}
+.ml-hidden{font-style:italic;color:#cfdcf7;font-size:1.1rem}
+.ml-count{margin:10px 0 0;font-size:.8rem;font-weight:700;color:var(--pm-gold);letter-spacing:.06em;text-transform:uppercase}
+.ml-coach{margin:14px 0 0;padding:14px 16px;border-radius:18px;background:var(--pwj-card);border:1px solid var(--pwj-line);border-left:4px solid var(--pm-orange);box-shadow:var(--pwj-shadow)}
+.ml-coach-who{display:block;font:800 .7rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#c25a12}
+.ml-coach p{margin:4px 0 0;line-height:1.5}
+.ml-coach .ml-diff{font-size:.9rem;color:var(--pwj-muted)}
+.ml-diff span{font-weight:800;color:var(--pwj-ink);margin-right:4px}
+.ml-reveal{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#0a2a6b;color:#fff;font:600 1.1rem/1.45 var(--pm-serif)}
+.ml-actions{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.ml-actions .ml-go{margin-top:0}
+.pwj .ml-quiet{min-height:50px;border:1px solid var(--pwj-line);border-radius:14px;background:var(--pwj-card);font-weight:700;color:var(--pwj-ink)}
+.ml-answer{display:grid;gap:12px;margin-top:14px}
+.pwj .ml-mic{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border:0;border-radius:18px;background:var(--pm-navy);color:#fff;font-weight:800;font-size:1.05rem;box-shadow:0 10px 24px #0a2a6b40}
+.pwj .ml-mic.is-on{background:linear-gradient(135deg,#ffb347,#FD7625);color:#2a1400}
+.ml-type{display:grid;gap:6px}
+.ml-type label{font-size:.85rem;font-weight:700;color:var(--pwj-muted)}
+.ml-type textarea{width:100%;padding:12px;border:1px solid var(--pwj-line);border-radius:14px;background:var(--pwj-card);color:var(--pwj-ink);font:1.05rem/1.5 var(--pm-serif);resize:vertical}
+.pwj .ml-check{justify-self:end;min-height:44px;padding:8px 22px;border:0;border-radius:12px;background:#0a2a6b;color:#fff;font-weight:800}
+.ml-note{margin:0;font-size:.9rem;color:#8a2d0b}
+@media (prefers-color-scheme:dark){.ml-coach-who{color:#ffb070}.ml-note{color:#ffb4a0}}
+.pwj-landing .pwj-body{padding-bottom:8px}
+.pwj .pwj-proto{margin:8px auto 0;padding:0 20px 120px}
+
+/* What you believe, step by step (owner, Dec 14 2026). */
+.sp{display:grid;gap:10px}
+.pm-crumb{margin:0;font:800 .72rem/1.4 var(--font-body,Inter,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#c27a00}
+.sp-h{margin:10px 0 0;font:860 1.35rem/1.2 var(--font-display,Inter,sans-serif);letter-spacing:-.02em;color:var(--pwj-ink)}
+.sp .pm-links{margin-top:4px}
+.sp-note{margin:0;font-size:.88rem;color:var(--pwj-muted)}
+.sp-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pwj .sp-chips button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:linear-gradient(125deg,#092b6e 0%,#043e99 45%,#0451bf 100%);color:#fff;font-weight:750;box-shadow:0 6px 14px #0451bf33}
+.sp-chips small{font-size:.72rem;font-weight:800;color:var(--pm-gold,#f6c35b)}
+.pwj .pm-other{margin-top:14px;border-left:4px solid #FD7625}
+
+/* 3-D buttons, matching Home */
+.pwj .pm-go,.pwj .ml-go{box-shadow:inset 0 1px 0 #ffd9a8,0 4px 0 #c2530f,0 10px 20px #fd762555;transition:transform .08s,box-shadow .08s}
+.pwj .pm-go:active,.pwj .ml-go:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #ffd9a8,0 1px 0 #c2530f,0 4px 10px #fd762544}
+
+.pwj .pm-go,.pwj .ml-go{background:linear-gradient(180deg,#ffc06a 0%,#FD7625 100%);box-shadow:inset 0 2px 0 #ffe0b8,0 6px 0 #a8430a,0 12px 20px #fd762566;margin-bottom:6px}
+.pwj .pm-go:active,.pwj .ml-go:active{transform:translateY(5px);box-shadow:inset 0 2px 0 #ffe0b8,0 1px 0 #a8430a,0 3px 8px #fd762544}
+
+/* Search by word */
+.sp-search{width:100%;min-height:52px;margin:4px 0 6px;padding:12px 16px;border:1px solid #d6deea;border-radius:14px;background:#fff;font:600 1.02rem/1.3 var(--font-body,Inter,sans-serif);color:#0b1f44;box-shadow:inset 0 2px 4px rgba(10,42,107,.06)}
+.sp-search:focus{outline:3px solid #0451bf33;border-color:#0451bf}
+.pm-link .sp-excerpt{font-family:var(--pm-serif);font-style:italic;color:#7a3b06}
+.sp-group{margin-top:18px}
+.sp-group-h{display:flex;align-items:center;gap:8px;margin:0;font:800 1.05rem/1.2 var(--font-body,Inter,sans-serif);color:#0b1f44}
+.sp-group-h span{padding:2px 9px;border-radius:999px;background:#e8eefb;color:#0451bf;font-size:.8rem}
+.sp-group .sp-note{margin:2px 0 8px}
+.sp-more{display:block;margin:10px auto 0}

@@ -1,5 +1,4 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import BrandLogo from '../../shared/brand/BrandLogo.jsx';
 import PassagePicker from '../practice/PassagePicker.jsx';
 import JeremiahFlame from './JeremiahFlame.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
@@ -226,13 +225,11 @@ export default function JeremiahLivePractice(){
  const back=<button type="button" className="lp-back" onClick={()=>setScreen('home')}>← Practice home</button>;
 
  return <div className="jl lp-page">
-  <header className="jl-head lp-head">
-   <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">Owner private test</span></div>
-   <a className="jl-back" href="#home">← Back to the app</a>
-   <div className="lp-head-row">
-    <h1>Practice</h1>
-    <span className="lp-streak"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FD7625" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-8.5z"/></svg>{streak?streak+'-day streak':'Start a streak'}</span>
-   </div>
+  {/* Same top as Home and the menu Practice (owner, Dec 14 2026). */}
+  <header className="lp-top">
+   <a className="lp-home" href="#home" aria-label="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
+   <h1>Practice</h1>
+   <span className="lp-streak">{streak?streak+'-day streak':'Start a streak'}</span>
   </header>
   <main className="jl-body">
    {(live||status!==READY)&&<p className="lp-status" role="status" aria-live="polite">{muted?'Muted. Tap the flame to unmute.':status}</p>}
@@ -252,6 +249,7 @@ export default function JeremiahLivePractice(){
     <Banner icon="games" title="Memory games" sub="Fill the gap, ping-pong and more" onClick={()=>setScreen('games')}/>
     <Banner icon="verses" title="My verses" sub={sum.total?`${sum.memorized.length} memorized · ${sum.learning.length} learning`:'Your verses will show here'} onClick={()=>setScreen('verses')}/>
     {loading&&<p className="jl-hint" role="status">Loading verses…</p>}
+    <p className="lp-proto">Owner private test · live voice</p>
     <label className="lp-switch"><input type="checkbox" checked={always} onChange={toggleAlways}/> Always listening (advanced). Off: tap the flame to talk.</label>
    </nav>}
 

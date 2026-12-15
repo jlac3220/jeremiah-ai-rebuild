@@ -76,6 +76,8 @@
     "capture:lesson-scenes": "node scripts/capture-lesson-scenes.cjs",
     "compose:before-after": "node scripts/compose-before-after.cjs",
     "test:practice-home": "node scripts/test-practice-home.mjs",
+    "test:memory-lesson": "node scripts/test-memory-lesson.mjs",
+    "test:standards-themes": "node scripts/test-standards-themes.mjs",
     "test:practice-latency": "node scripts/test-practice-latency.mjs",
     "test:practice-input": "node scripts/test-practice-input.mjs",
     "test:blind-test": "node scripts/test-blind-test.mjs",
@@ -95,7 +97,9 @@
     "verify:owner-passkey-browser": "node scripts/verify-owner-passkey-browser.cjs",
     "verify:redesign-browser": "node scripts/verify-redesign-browser.cjs",
     "verify:home-ask-refinement-browser": "node scripts/verify-home-ask-refinement-browser.cjs",
-    "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs"
+    "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs",
+    "test:practice-search": "node scripts/test-practice-search.mjs",
+    "test:bible-reading": "node scripts/test-bible-reading.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",

@@ -36,7 +36,7 @@ export function passageKey(item){
 
 const localDay=t=>{const d=new Date(t);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const snapshot=item=>({reference:item.reference,spokenReference:item.spokenReference,kjvText:item.kjvText,
- phrases:[...(item.phrases||[])],excerpt:Boolean(item.excerpt),passage:Boolean(item.passage),verseCount:item.verseCount||1,sourceId:item.sourceId||null});
+ phrases:[...(item.phrases||[])],excerpt:Boolean(item.excerpt),passage:Boolean(item.passage),verseCount:item.verseCount||1,sourceId:item.sourceId||null,source:item.source||null});
 
 export const isUnaidedExact=o=>o?.result==='exact'&&!(o.hints>0)&&!o.studied;
 
@@ -98,4 +98,14 @@ const validEntry=e=>Boolean(e&&typeof e==='object'&&Array.isArray(e.streak)&&e.s
  &&Array.isArray(e.item.phrases)&&e.item.phrases.every(x=>typeof x==='string'));
 export function saveLedger(storage,ledger){
  try{storage?.setItem(MASTERY_KEY,JSON.stringify(ledger));return true;}catch{return false;}
+}
+
+// Pop Quiz (owner, Dec 14 2026: "just a pop quiz to help them randomly have a
+// learned verse"). Learned = at least one clean, unaided recall on record, or
+// mastered. Same item shape and scoring as the Blind Test round above.
+export const learnedEntries=ledger=>Object.entries(ledger.items).filter(([,e])=>e.masteredAt||e.streak.length>0).map(([key,e])=>({key,...e}));
+export function sampleQuizRound(ledger,{limit=5,random=Math.random}={}){
+ const pool=learnedEntries(ledger);
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+ return pool.slice(0,Math.min(limit,pool.length)).map(e=>Object.freeze({...e.item,id:`blind:${e.key}`,masteryKey:e.key,phrases:Object.freeze([...e.item.phrases])}));
 }

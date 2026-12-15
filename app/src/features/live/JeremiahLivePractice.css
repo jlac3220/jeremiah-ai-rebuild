@@ -41,3 +41,26 @@
 .lp-switch{display:flex;gap:10px;align-items:center;font-size:.85rem;color:#4A5272;padding:8px 4px;min-height:44px}
 .lp-switch input{width:20px;height:20px}
 .lp-call{margin:12px 0}
+
+/* Clean Practice (owner, Dec 14 2026): same top as Home, app blue (no red theme), no soft tints. */
+.lp-top{display:flex;align-items:center;gap:12px;max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0}
+.lp-top h1{flex:1;margin:0;font:860 1.75rem/1.1 var(--font-display,Inter,sans-serif);letter-spacing:-.03em;color:var(--jl-ink)}
+.lp-home{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;border:1px solid #dbe3f0;background:#fff;color:#0051C1;box-shadow:0 4px 12px #0a2a6b1f}
+.lp-top .lp-streak{background:#fff;border:1px solid #dbe3f0;color:#141B34}
+.lp-top .lp-streak svg{stroke:#0051C1}
+.lp-banner{border:1px solid #e3e7f2}
+.lp-banner-primary,.lp-banner-primary:disabled{background:linear-gradient(140deg,#0b5bd3 0%,#0a3f9e 100%);color:#fff;border-color:transparent}
+.lp-banner-primary .lp-banner-sub{color:#dbe7ff}
+.lp-banner-icon{background:#0051C1;color:#fff}
+.lp-banner:disabled{opacity:1}
+.lp-banner:disabled .lp-banner-title,.lp-banner:disabled .lp-banner-sub{opacity:.6}
+.lp-banner:disabled:not(.lp-banner-primary) .lp-banner-icon{background:#c5ccd8}
+.lp-banner-primary .lp-banner-icon{background:#ffffff2e}
+.lp-banner-count{background:#fff;color:#0a3f9e}
+.lp-back{color:#0051C1}
+.lp-proto{margin:4px 0 0;text-align:center;font-size:.75rem;color:#5b6b84}
+.lp-page .jl-eyebrow{color:#0051C1}
+.lp-page .jl-primary{background:#0051C1}
+.lp-page .lp-banner:disabled{opacity:1}
+.lp-page .lp-banner-primary:disabled .lp-banner-title,.lp-page .lp-banner-primary:disabled .lp-banner-sub{opacity:.85}
+.lp-top .lp-streak::before{content:'';width:9px;height:9px;border-radius:50%;background:#FD7625}

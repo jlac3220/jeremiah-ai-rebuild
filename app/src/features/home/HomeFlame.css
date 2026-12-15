@@ -126,3 +126,138 @@
 .hm-ad-detail{font-size:.8rem;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-ad-action{margin-top:6px;padding:7px 12px;font-size:.78rem}
 .hm-ad-mark{width:96px;height:96px;right:-10px;bottom:-14px}
+
+/* The subtle fade from Practice's "Start memorizing" button (owner, Dec 14
+   2026: "I like the subtle fade here … can we do it to the home options"):
+   each card runs diagonally from a lighter shade to its own color, with a
+   soft glow of that color beneath. Colors are unchanged in hue. */
+.hm-ad-ask{background:linear-gradient(135deg,#ffb347 0%,#FD7625 100%);box-shadow:0 10px 24px #fd762555}
+.hm-ad-lesson{background:linear-gradient(135deg,#4f8ef0 0%,#0451bf 100%);box-shadow:0 10px 24px #0451bf45}
+.hm-ad-practice{background:linear-gradient(135deg,#ef5a68 0%,#c41a2f 100%);box-shadow:0 10px 24px #c41a2f45}
+.hm-ad-bible{background:linear-gradient(135deg,#ffdc6e 0%,#fda12a 100%);box-shadow:0 10px 24px #fda12a55}
+
+/* The verse is a header, not a button (owner, Dec 14 2026: "I just want it
+   distinguishable… it kinda looks like it should be clicked"). Same dark,
+   dramatic banner, but edge to edge, square, without a card shadow, and the
+   cards below keep their rounded, lifted look. */
+.hm-next{margin:0 -16px;border-radius:0;box-shadow:none;min-height:clamp(14rem,44vw,17rem);cursor:default}
+.hm-next::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+.hm-next + .hm-ads,.hm-next ~ .hm-ads{margin-top:18px}
+
+/* The closing statement as a matching band (owner, Dec 14 2026: "do something
+   similar with the Apostles' Doctrine statement at the bottom"): edge to edge,
+   the banner's dark blue, a gold-to-orange line along its top. */
+.hm-tagline{position:relative;margin:24px -16px 0;padding:22px 24px 24px;text-align:center;color:#fff;background:linear-gradient(145deg,#071735 0%,#0a2a6b 68%,#154da6 100%);font:italic 700 1.12rem/1.35 Georgia,"Times New Roman",serif;letter-spacing:0}
+.hm-tagline::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+
+/* Home like Practice (owner, Dec 14 2026: "easy to distinguish the main
+   banner … but love the colors", then "not white"). The Jeremiah 20:9 banner
+   is the one large rounded block; the four places keep their colored fade
+   but become a 2 x 2 grid of smaller tiles below it. */
+.hm-next{margin:0;border-radius:26px;box-shadow:0 18px 40px #0a2a6b38}
+.hm-next::after{display:none}
+.hm-ads{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.hm-ad{min-height:150px;padding:14px 14px 14px;border-radius:20px;justify-content:space-between;gap:6px}
+.hm-ad-mark{width:78px;height:78px;right:-12px;bottom:-14px}
+.hm-ad-headline{font-size:1.08rem;max-width:none;line-height:1.2}
+.hm-ad-detail{display:none}
+.hm-ad-action{margin-top:4px;padding:6px 11px;font-size:.76rem}
+
+/* Owner, Dec 14 2026: "go back to main banner full and make those tiles
+   bigger with just a little space in between". */
+.hm-next{margin:0 -16px;border-radius:0;box-shadow:none}
+.hm-next::after{display:block}
+.hm-ads{gap:8px;margin-top:14px}
+.hm-ad{min-height:196px;padding:16px;border-radius:18px}
+.hm-ad-headline{font-size:1.24rem}
+.hm-ad-mark{width:96px;height:96px}
+.hm-ad-action{padding:7px 12px;font-size:.8rem}
+
+/* 3-D buttons (owner): raised pill with a darker lip, presses down on tap */
+.hm-ad-action{background:linear-gradient(180deg,#fff 0%,#eef2f8 100%);box-shadow:inset 0 1px 0 #fff,0 3px 0 rgba(0,0,0,.22),0 6px 12px rgba(0,0,0,.18);transition:transform .08s,box-shadow .08s}
+.hm-ad:active .hm-ad-action{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.16)}
+
+/* Stronger 3-D: thick tinted lip under each pill, glossy top */
+.hm-ad-action{background:linear-gradient(180deg,#fff 0%,#fff 45%,#e3e9f2 100%);border:1px solid rgba(0,0,0,.08);box-shadow:inset 0 2px 0 #fff,inset 0 -2px 0 rgba(0,0,0,.06),0 5px 0 var(--hm-lip,#9aa6b8),0 9px 14px rgba(0,0,0,.28);margin-bottom:5px}
+.hm-ad-ask{--hm-lip:#b4480a}
+.hm-ad-lesson{--hm-lip:#06307a}
+.hm-ad-practice{--hm-lip:#7d0b1b}
+.hm-ad-bible{--hm-lip:#a85d00}
+.hm-ad:active .hm-ad-action{transform:translateY(4px);box-shadow:inset 0 2px 0 #fff,0 1px 0 var(--hm-lip,#9aa6b8),0 2px 4px rgba(0,0,0,.2)}
+
+/* Back to what you were doing last (owner, Dec 14 2026) */
+.hm-back{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;width:100%;margin:14px 0 0;padding:12px 16px;border:1px solid #e3e8f0;border-left:4px solid var(--hm-back-c,#FD7625);border-radius:14px;background:#fff;text-align:left;cursor:pointer;color:#0b1f44;box-shadow:inset 0 1px 0 #fff,0 4px 0 #d2dae7,0 8px 16px rgba(10,42,107,.10);transition:transform .08s,box-shadow .08s}
+.hm-back:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff,0 1px 0 #d2dae7}
+.hm-back-lead{grid-column:1;font:800 .7rem/1.3 var(--font-body,Inter,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:var(--hm-back-c,#c2410c)}
+.hm-back-what{grid-column:1;margin-top:2px;font:700 1rem/1.3 var(--font-body,Inter,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-back-what em{font-style:normal;font-weight:600;color:#5b6b86}
+.hm-back-go{grid-column:2;grid-row:1/3;font-size:1.2rem;font-weight:800;color:var(--hm-back-c,#c2410c)}
+.hm-back-bible{--hm-back-c:#a85d00}
+.hm-back-practice{--hm-back-c:#c41a2f}
+.hm-back-ask{--hm-back-c:#c2410c}
+.hm-back-lesson{--hm-back-c:#0451bf}
+.hm-back + .hm-ads{margin-top:12px}
+
+/* Premium pass (owner, Dec 14 2026: "blend the look … more premium").
+   Deeper jewel tones, a fine inner edge, a soft top sheen, quieter marks. */
+.hm-ad{isolation:isolate;border-radius:20px}
+.hm-ad::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+ background:linear-gradient(180deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.04) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.10) 100%)}
+.hm-ad::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.35)}
+.hm-ad-ask{background:linear-gradient(150deg,#ffa24a 0%,#f2711d 48%,#cf4a0c 100%);box-shadow:0 14px 28px -10px #cf4a0c88,0 2px 6px #0a2a6b14}
+.hm-ad-lesson{background:linear-gradient(150deg,#3f82ee 0%,#1557c9 48%,#0a3a9a 100%);box-shadow:0 14px 28px -10px #0a3a9a88,0 2px 6px #0a2a6b14}
+.hm-ad-practice{background:linear-gradient(150deg,#ec5a6b 0%,#c92740 48%,#981028 100%);box-shadow:0 14px 28px -10px #98102888,0 2px 6px #0a2a6b14}
+.hm-ad-bible{background:linear-gradient(150deg,#ffd36e 0%,#f4ad35 48%,#d9820f 100%);box-shadow:0 14px 28px -10px #d9820f88,0 2px 6px #0a2a6b14}
+.hm-ad-eyebrow{letter-spacing:.16em;opacity:.85}
+.hm-ad-headline{text-shadow:0 1px 2px rgba(0,0,0,.18)}
+.hm-ad-bible .hm-ad-headline{text-shadow:none}
+.hm-ad-mark{opacity:.11}
+.hm-ad-bible .hm-ad-mark{opacity:.16}
+
+/* The "back to" bar joins the banner: same navy, gold lead, thin colour dot. */
+.hm-back{margin:12px 0 0;border:1px solid rgba(255,255,255,.08);border-left:0;border-radius:16px;
+ background:linear-gradient(125deg,#0b2a68 0%,#0f3c8f 100%);color:#fff;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 0 #061a45,0 10px 20px rgba(10,42,107,.22)}
+.hm-back:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 0 #061a45}
+.hm-back-lead{display:flex;align-items:center;gap:8px;color:#f6c35b}
+.hm-back-lead::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--hm-back-c);box-shadow:0 0 0 3px rgba(255,255,255,.10)}
+.hm-back-what{color:#fff}
+.hm-back-what em{color:#a9bde6}
+.hm-back-go{color:#f6c35b}
+.hm-back-bible{--hm-back-c:#f4ad35}
+.hm-back-practice{--hm-back-c:#ec5a6b}
+.hm-back-ask{--hm-back-c:#ff8a3d}
+.hm-back-lesson{--hm-back-c:#6ea2ff}
+.hm-back-start{cursor:default}
+.hm-back-start .hm-back-lead::before{background:#f6c35b}
+.hm-back-start:active{transform:none}
+
+/* Owner, Dec 15 2026: the title and the bottom should look like the Bible
+   chapter header ("Genesis 1"): no box and no borders, an eyebrow in small
+   caps, a large serif line, a short flame rule, all on a warm glow that fades
+   into the page. The flame and colors stay. */
+.hm-head{position:relative;display:flex;flex-direction:column;align-items:center;margin:4px -16px 0;padding:26px 24px 30px;text-align:center;background:radial-gradient(70% 90% at 50% 38%,#fff1e2 0%,#fdf4ec 38%,#f4f6fb00 78%)}
+.hm-head-flame .brand-flame{width:40px;height:40px;filter:drop-shadow(0 6px 14px #fd762544)}
+.hm-head-eyebrow{display:block;margin-top:10px;color:#92400e;font:800 .68rem/1.3 var(--font-body,Inter,sans-serif);letter-spacing:.16em;text-transform:uppercase}
+.hm-head-eyebrow i{font-style:normal;color:#d97706}
+.hm-head-verse{margin:12px auto 0;max-width:20ch;font:500 clamp(1.7rem,7vw,2.5rem)/1.14 Georgia,"Times New Roman",serif;letter-spacing:-.02em;color:#0f172a}
+.hm-head-verse q{quotes:"“" "”"}
+.hm-head-verse em{font-style:normal;background:linear-gradient(90deg,#FD7625,#FF5D34);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hm-head::after{content:'';display:block;width:64px;height:3px;margin:18px auto 0;border-radius:99px;background:linear-gradient(90deg,transparent,#FCC823,#FD7625,transparent)}
+.hm-head ~ .hm-back{margin-top:6px}
+.hm-head ~ .hm-ads{margin-top:14px}
+
+.hm-close{position:relative;display:flex;flex-direction:column;align-items:center;margin:30px -16px 0;padding:30px 24px 26px;text-align:center;background:radial-gradient(70% 90% at 50% 60%,#fff1e2 0%,#fdf4ec 38%,#f4f6fb00 78%)}
+.hm-close::before{content:'';display:block;width:64px;height:3px;margin:0 auto 16px;border-radius:99px;background:linear-gradient(90deg,transparent,#FCC823,#FD7625,transparent)}
+.hm-close-flame .brand-flame{width:28px;height:28px}
+.hm-close strong{margin-top:8px;font:500 clamp(1.4rem,5.6vw,1.8rem)/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.01em;color:#0f172a}
+.hm-close-sep{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hm-close-sub{margin-top:8px;color:#92400e;font:800 .68rem/1.3 var(--font-body,Inter,sans-serif);letter-spacing:.16em;text-transform:uppercase}
+
+/* Owner, Dec 15 2026: "no flame at the bottom.. no orange glow.. burning
+   fire in fire colors". Plain page behind the header and closing line; the
+   two words run gold to orange to red. */
+.hm-glow{display:none}
+.hm-head,.hm-close{background:none}
+.hm-head-flame .brand-flame{filter:none}
+.hm-head-verse em{background:linear-gradient(90deg,#F5A300 0%,#FD7625 45%,#E8311A 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
