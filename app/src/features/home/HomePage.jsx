@@ -58,10 +58,12 @@ export default function HomePage({onNavigate}) {
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
     </button>
    </div>
-   <section className="hm-next" aria-label="Jeremiah 20:9">
-    <span className="hm-next-glow" aria-hidden="true"/>
-    <span className="hm-next-flame" aria-hidden="true"><BrandFlame/></span>
-    <p className="hm-fire"><q>His word was in mine heart as a burning fire shut up in my bones</q><span>Jeremiah 20:9</span></p>
+   {/* Open header like the Bible chapter title (owner, Dec 15 2026: "no
+       borders and a fade into the existing background"). */}
+   <section className="hm-head" aria-label="Jeremiah 20:9">
+    <span className="hm-head-flame" aria-hidden="true"><BrandFlame/></span>
+    <span className="hm-head-eyebrow">Jeremiah 20:9<i aria-hidden="true"> · </i>King James Version</span>
+    <p className="hm-head-verse"><q>His word was in mine heart as a <em>burning fire</em> shut up in my bones</q></p>
    </section>
 
    {/* Back to whatever they were doing last (owner, Dec 14 2026). Not shown on a first visit. */}
@@ -97,7 +99,7 @@ export default function HomePage({onNavigate}) {
      detail={bibleNote} action={lastRead?.book?'Keep reading':'Open the Bible'}/>
    </section>
 
-   <p className="hm-tagline">The Apostles’ Doctrine – A Pentecostal Experience</p>
+   <p className="hm-close"><span className="hm-close-flame" aria-hidden="true"><BrandFlame/></span><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></p>
   </div>
  </div>;
 }
