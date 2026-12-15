@@ -13,7 +13,7 @@ html body .page-bar{
   box-shadow:0 0 0 100vmax #0c3a8f !important;
   clip-path:inset(-100vmax -100vmax 0 -100vmax);
 }
-html body .page-bar::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:3px;z-index:1;
+html body .page-bar::after{content:"";position:absolute;left:calc(50% - 50vw);width:100vw;bottom:0;height:3px;z-index:1;
   background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
 html body .page-bar :is(h1,.page-bar-title,.br-brand-title){margin:0;color:#fff;font:700 1.42rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
 html body .page-bar .brand-flame{display:none}
@@ -71,3 +71,9 @@ html body .hm-top.page-bar{margin-top:-18px !important}
 html body .pwj-top.page-bar{--pb:9px}
 html body .br-topbar.page-bar{--pb:10px}
 html body .br-topbar.page-bar{--pb:2px}
+
+/* The page must never slide sideways (owner, Dec 15 2026: "the screen is
+   losing its lock … it floats and I can slide to the left"). Nothing may
+   widen the page past the screen. */
+html{overflow-x:hidden}
+body{overflow-x:clip;max-width:100%}
