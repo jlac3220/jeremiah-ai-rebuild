@@ -9,7 +9,7 @@ export const PAGE_TIPS = [
   { id: 'ask', title: 'Ask Jeremiah',
     text: 'Ask a question about the faith. Jeremiah answers from the app’s teaching standards, and says so when a subject is not covered yet. Tap New to start over.' },
   { id: 'bible', title: 'Bible',
-    text: 'Read the King James Bible. Use A− and A+ to change the text size while you read. Your place is saved for next time.' },
+    text: 'Read the King James Bible. Tap “Mark as read” at the end of a chapter to count it in your reading tracker, where you can also pick a reading plan. A− and A+ change the text size.' },
   { id: 'profile', title: 'Profile',
     text: 'Your learning at a glance: your current lesson, what you have mastered and what to revisit. It all stays in this browser.' },
 ];

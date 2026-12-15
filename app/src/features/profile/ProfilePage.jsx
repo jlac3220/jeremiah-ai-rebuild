@@ -5,6 +5,8 @@ import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../../core/cla
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
 import { loadLedger, learnedEntries, masteredEntries } from '../../core/practice/masteryEvidence';
 import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
+import { BIBLE_BOOKS } from '../../core/bible/bibleCatalog';
+import { loadReading, totals, streak, askOpenTracker } from '../../core/bible/bibleReading';
 import { practiceEnabled } from '../practice/practiceRoute';
 import { PAGE_TIPS, resetTips } from '../../core/pageTips';
 import PageTip from '../../shared/layout/PageTip.jsx';
@@ -29,6 +31,9 @@ export default function ProfilePage({ onNavigate }) {
   const mastered = ledger ? masteredEntries(ledger).length : 0;
   const bible = readJson(BIBLE_LAST_KEY);
   const lastRead = bible?.book && bible?.chapter ? `${bible.book} ${bible.chapter}` : null;
+  const reading = loadReading();
+  const readTotals = totals(reading, BIBLE_BOOKS);
+  const readStreak = streak(reading);
   const [tipsReset, setTipsReset] = useState(false);
 
   function openLesson() {
@@ -75,6 +80,11 @@ export default function ProfilePage({ onNavigate }) {
       <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.BIBLE_SUPPORT)}>
         <span className="pf-row-text"><strong>Bible</strong>
           <small>{lastRead ? `Pick up at ${lastRead}` : 'Start reading the King James Bible'}</small></span>
+        <Chevron/>
+      </button>
+      <button type="button" className="pf-row" onClick={() => { askOpenTracker(); onNavigate(ROUTES.BIBLE_SUPPORT); }}>
+        <span className="pf-row-text"><strong>Reading tracker</strong>
+          <small>{readTotals.read ? `${readTotals.read} of ${readTotals.total.toLocaleString('en-US')} chapters read${readStreak ? ` · ${readStreak}-day streak` : ''}` : 'Mark chapters as you read and pick a plan'}</small></span>
         <Chevron/>
       </button>
     </section>

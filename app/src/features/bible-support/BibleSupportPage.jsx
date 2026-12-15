@@ -18,6 +18,11 @@ import {
 import "./BibleSupportPage.css";
 import { noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
+import ReadingTracker from "./ReadingTracker.jsx";
+import {
+  loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
+  totals, planToday, takeOpenTracker,
+} from "../../core/bible/bibleReading";
 import PageTip from "../../shared/layout/PageTip.jsx";
 
 const LAST_LOCATION_KEY = "jeremiah-bible-reader-last";
@@ -71,8 +76,15 @@ export default function BibleSupportPage({ onNavigate }) {
   const [loadingBook, setLoadingBook] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState("");
+  // Reading tracker (owner, Dec 15 2026): marked by the reader, with reminders.
+  const [reading, setReadingState] = useState(loadReading);
+  const [view, setView] = useState(() => (takeOpenTracker() ? "tracker" : "read"));
+  const [askNext, setAskNext] = useState(false);
+  const setReading = (next) => setReadingState(saveReading(next));
 
   const currentBook = BIBLE_BOOKS[bookIndex] || BIBLE_BOOKS[0];
+  const chapterRead = isRead(reading, currentBook.name, chapter);
+  const nearEnd = readingProgress >= 90;
 
   // Jeremiah's voice can open a chapter while this page is already showing
   // (features/live/liveNavigation.js openAppPlace).
@@ -151,6 +163,14 @@ export default function BibleSupportPage({ onNavigate }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (view !== "read" || !bookData || chapterRead || !nearEnd) return;
+    if (reading.pending?.book === currentBook.name && reading.pending?.chapter === chapter) return;
+    setReading(setPending(reading, currentBook.name, chapter));
+  }, [nearEnd, bookData, chapterRead, view]);
+
+  useEffect(() => { setAskNext(false); }, [currentBook.name, chapter]);
+
   const chapterVerses = useMemo(
     () => getChapterVerses(bookData),
     [bookData, chapter]
@@ -217,7 +237,33 @@ export default function BibleSupportPage({ onNavigate }) {
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
+  function markChapter(book = currentBook.name, ch = chapter) {
+    setReading(markRead(reading, book, ch));
+  }
+
+  function openFromTracker(bookName, ch) {
+    const index = BIBLE_BOOKS.findIndex((b) => b.name === bookName);
+    if (index < 0) return;
+    setBookIndex(index);
+    setChapter(ch);
+    setHighlightVerse(null);
+    setView("read");
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  function openTracker() {
+    setView("tracker");
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  // Moving on after reading most of a chapter: ask once whether to mark it.
+  function tryNext() {
+    if (!chapterRead && readingProgress >= 50 && !error && bookData) { setAskNext(true); return; }
+    goNext();
+  }
+
   function goNext() {
+    setAskNext(false);
     if (!canGoNext) return;
     setHighlightVerse(null);
 
@@ -271,7 +317,7 @@ export default function BibleSupportPage({ onNavigate }) {
       </header>
 
       {/* Text size floats by the reading so it can be changed while scrolling (owner, Dec 15 2026). */}
-        <div className="br-font-controls br-font-float" aria-label="Text size">
+        <div className="br-font-controls br-font-float" aria-label="Text size" hidden={view === "tracker"}>
           <button
             type="button"
             onClick={() =>
@@ -320,6 +366,15 @@ export default function BibleSupportPage({ onNavigate }) {
         </div>
       </nav>
       <main className="br-shell">
+        {view === "tracker" ? (
+          <ReadingTracker
+            reading={reading}
+            setReading={setReading}
+            onOpen={openFromTracker}
+            onBack={() => setView("read")}
+            backLabel={`Back to ${currentBook.name} ${chapter}`}
+          />
+        ) : (<>
         <section className="br-controls bv-controls" aria-label="Bible location">
           <button
             type="button"
@@ -355,6 +410,19 @@ export default function BibleSupportPage({ onNavigate }) {
           <h1>{currentBook.name} <em>{chapter}</em></h1>
           <small>{activeTranslation.shortName}</small>
         </section>
+
+        {/* Reminder: they reached the end of a chapter last time but did not mark it. */}
+        {reading.pending && !(reading.pending.book === currentBook.name && reading.pending.chapter === chapter) && (
+          <div className="rd-ask" role="note">
+            <p>Did you finish {reading.pending.book} {reading.pending.chapter}?</p>
+            <div>
+              <button type="button" className="rd-btn" onClick={() => markChapter(reading.pending.book, reading.pending.chapter)}>Yes, mark as read</button>
+              <button type="button" className="rd-btn is-quiet" onClick={() => setReading(clearPending(reading))}>Not yet</button>
+            </div>
+          </div>
+        )}
+
+        <ReadingEntry reading={reading} onOpen={openTracker} />
 
         {error && (
           <div className="br-error bv-error" role="alert">
@@ -402,6 +470,27 @@ export default function BibleSupportPage({ onNavigate }) {
           </article>
         ) : null}
 
+        {!error && bookData && (
+          <div className={`rd-mark${chapterRead ? " is-read" : nearEnd ? " is-near" : ""}`}>
+            {chapterRead ? <>
+              <p>✓ {currentBook.name} {chapter} read<small>It counts toward your reading tracker.</small></p>
+              <button type="button" className="rd-btn is-quiet" onClick={() => setReading(unmarkRead(reading, currentBook.name, chapter))}>Undo</button>
+            </> : <>
+              <p>Finished {currentBook.name} {chapter}?<small>Mark it so it counts toward your reading.</small></p>
+              <button type="button" className="rd-btn" onClick={() => markChapter()}>Mark as read</button>
+            </>}
+          </div>
+        )}
+
+        {askNext ? (
+          <div className="rd-ask" role="alertdialog" aria-label="Mark this chapter as read?">
+            <p>Mark {currentBook.name} {chapter} as read before moving on?</p>
+            <div>
+              <button type="button" className="rd-btn" onClick={() => { markChapter(); goNext(); }}>Mark and go to next</button>
+              <button type="button" className="rd-btn is-quiet" onClick={() => { setReading(clearPending(reading)); goNext(); }}>Next without marking</button>
+            </div>
+          </div>
+        ) : (
         <nav className="br-chapter-nav" aria-label="Chapter navigation">
           <button type="button" onClick={goPrevious} disabled={!canGoPrev}>
             <span>←</span>
@@ -413,7 +502,7 @@ export default function BibleSupportPage({ onNavigate }) {
 
           <span>{currentBook.name} {chapter}</span>
 
-          <button type="button" onClick={goNext} disabled={!canGoNext}>
+          <button type="button" onClick={tryNext} disabled={!canGoNext}>
             <div>
               <small>Next</small>
               <strong>Chapter</strong>
@@ -421,6 +510,8 @@ export default function BibleSupportPage({ onNavigate }) {
             <span>→</span>
           </button>
         </nav>
+        )}
+        </>)}
       </main>
       </div>
 
@@ -540,5 +631,21 @@ export default function BibleSupportPage({ onNavigate }) {
         </div>
       </aside>
     </div>
+  );
+}
+
+// Way into the tracker from the reader: progress so far, or today's plan.
+function ReadingEntry({ reading, onOpen }) {
+  const t = totals(reading, BIBLE_BOOKS);
+  const plan = planToday(reading, BIBLE_BOOKS);
+  const left = plan && !plan.finished ? plan.today.filter((c) => !c.read).length : 0;
+  const line = plan && !plan.finished
+    ? (left ? `Today: ${plan.today.filter((c) => !c.read).map((c) => `${c.book} ${c.chapter}`).join(", ")}` : `Today's reading done · Day ${plan.day} of ${plan.plan.days}`)
+    : t.read ? `${t.read.toLocaleString("en-US")} of ${t.total.toLocaleString("en-US")} chapters read` : "Track your reading and pick a plan";
+  return (
+    <button type="button" className="rd-entry" onClick={onOpen}>
+      <span><strong>Reading tracker</strong><small>{line}</small></span>
+      <span aria-hidden="true">›</span>
+    </button>
   );
 }
