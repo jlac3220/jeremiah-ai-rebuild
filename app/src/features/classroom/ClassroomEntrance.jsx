@@ -1,5 +1,3 @@
-import BrandLogo from '../../shared/brand/BrandLogo';
-import { useState } from 'react';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { CURRICULUM_STUDIES } from '../../core/classroom/content/curriculumContent';
@@ -19,25 +17,51 @@ export function ClassroomStudyRoom({ onNavigate }) {
   const lessons = data.standards.filter((s)=>s.content.studyId===study.id && !covered.has(s.content.standardId));
   const selected = lessons.find((s)=>s.content.standardId===getActiveClassroomStandardId());
   const active = selected || lessons.filter((s)=>s.started).sort((a,b)=>b.state.lastUpdatedAt-a.state.lastUpdatedAt)[0] || lessons[0];
-  const [query,setQuery] = useState('');
-  const needle = query.toLowerCase().trim();
   function enter(lesson) {
     setActiveClassroomStandardId(lesson.content.standardId);
     setActiveClassroomSessionPreset(lesson.preset);
     setClassroomEntryIntent(lesson.started ? CLASSROOM_ENTRY_INTENTS.RESUME : CLASSROOM_ENTRY_INTENTS.DIRECT);
     onNavigate(ROUTES.CLASSROOM_LESSON);
   }
-  const visible = lessons.filter((s)=>!needle || `${s.content.standardTitle} ${s.content.standardId} ${s.content.coveredStandards?.map(x=>x.id).join(" ") || ""} ${s.content.truthStatement}`.toLowerCase().includes(needle));
-  return <div className="ld-page ce-page"><div className="ld-content">
-    <header className="ld-header"><BrandLogo /><button type="button" className="ld-link" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>← All rooms</button></header>
-    <section className="ld-hero"><p className="ld-eyebrow">Study room · {study.domains.length} domains · {lessons.length} lessons</p><h1>{study.title}</h1><p>{study.id==='OG'?'Follow the identity and revelation of the one God through Scripture, from Israel’s confession to the apostolic witness to Jesus Christ.':'Follow the apostolic doctrine of salvation, from the human need for rescue to repentance, baptism, Spirit reception, and transformed life.'}</p></section>
-    <section className="ld-feature ce-feature"><div><span className="ld-eyebrow">{active.started?'Your place is saved':'Begin here'}</span><h2>{active.content.standardTitle}</h2><p className="ld-muted">{active.started?active.move?.title:'Read the Scripture. Build understanding. Learn to explain the truth.'}</p></div><button type="button" className="ld-primary" onClick={()=>enter(active)}>{active.mastered?'Revisit lesson':active.started?'Continue your lesson':'Begin your lesson'} →</button></section>
-    <section className="ce-catalog"><div className="ce-catalog-heading"><div><p className="ld-eyebrow">The learning path</p><h2>Explore this room</h2></div><label>Find a lesson<input type="search" value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search lessons or Scripture themes" /></label></div>
-      {visible.length===0 && <p className="ld-muted" role="status">No lessons match that search.</p>}
-      {study.domains.map((domain)=>{const list=visible.filter((s)=>s.content.domainId===domain.id);if(!list.length)return null;return <details className="ce-domain" key={domain.id} open={needle?true:undefined}><summary><span>{String(domain.number).padStart(2,'0')}</span><div><strong>{domain.title}</strong><small>{list.length} lessons · {list.filter((s)=>s.mastered).length} mastered</small></div><i aria-hidden="true">+</i></summary><div className="ce-domain-lessons">{list.map((lesson)=><button type="button" key={lesson.content.standardId} onClick={()=>enter(lesson)}><span><small>{lesson.content.coveredStandards?`${lesson.content.coveredStandards.length} connected standards · Show me / Guide me / Let me try`:lesson.content.standardId}</small><strong>{lesson.content.standardTitle}</strong></span><em>{lesson.mastered?'Mastered':lesson.started?`${lesson.percent}% · Continue`:'Begin'} →</em></button>)}</div></details>;})}
+  // One lesson per domain (owner, Dec 15 2026). A domain opens the lesson to
+  // work on next: the one in progress, else the first not yet mastered.
+  const domains=study.domains.map((domain)=>{
+    const list=lessons.filter((s)=>s.content.domainId===domain.id);
+    const mastered=list.length>0&&list.every((s)=>s.mastered);
+    const started=list.some((s)=>s.started);
+    const next=list.filter((s)=>s.started&&!s.mastered).sort((x,y)=>y.state.lastUpdatedAt-x.state.lastUpdatedAt)[0]||list.find((s)=>!s.mastered)||list[0];
+    return {domain,next,mastered,started};
+  }).filter((d)=>d.next);
+  const done=domains.filter((d)=>d.mastered).length;
+  // The card names the lesson (its domain), unless it is a written grouped lesson with its own title.
+  const activeDomain=study.domains.find((d)=>d.id===active.content.domainId);
+  const activeTitle=active.content.coveredStandards?active.content.standardTitle:tidyTitle(activeDomain?.title||active.content.standardTitle);
+  const status=(d)=>d.mastered?'Mastered':d.started?'In progress':'Not started';
+  // Same feel as Lessons home and Profile: navy bar, navy card, plain rows.
+  return <div className="ld-page ld-nav-page pf-page ln-page ln-course"><div className="ld-content">
+    <header className="ld-header page-bar"><h1 className="page-bar-title">{study.title}</h1></header>
+    <button type="button" className="ln-back" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>‹ All lessons</button>
+    <section className="pf-hero" aria-labelledby="ln-next-title">
+      <p className="pf-eyebrow">{active.mastered?'Revisit':active.started?'Your place is saved':'Begin here'}{activeDomain?` · Lesson ${activeDomain.number}`:''}</p>
+      <h2 id="ln-next-title">{activeTitle}</h2>
+      <p className="ln-hero-sub">{domains.length} lessons · {done} mastered</p>
+      <button type="button" className="ln-go" onClick={()=>enter(active)}>{active.mastered?'Revisit lesson':active.started?'Continue your lesson':'Begin your lesson'} <span aria-hidden="true">→</span></button>
+    </section>
+    <section className="pf-section" aria-labelledby="ln-list-title">
+      <h2 id="ln-list-title" className="pf-h">{domains.length} lessons</h2>
+      {domains.map((d)=><button type="button" className={`pf-row ln-row${d.mastered?' is-done':''}`} key={d.domain.id} onClick={()=>enter(d.next)}>
+        <span className="ln-num" aria-hidden="true">{d.mastered?'✓':String(d.domain.number).padStart(2,'0')}</span>
+        <span className="pf-row-text"><strong>{tidyTitle(d.domain.title)}</strong><small>{status(d)}</small></span>
+        <span className="pf-go" aria-hidden="true">›</span>
+      </button>)}
     </section>
   </div></div>;
 }
+
+// "Sin, Human Fall, And The Need For New Birth" -> "Sin, human fall, and the need for new birth"
+// would lose proper nouns, so only the small joining words are lowered.
+const SMALL=new Set(['and','the','of','in','to','a','an','for','with','as','on','by','or','at','from']);
+function tidyTitle(t){return String(t).split(' ').map((w,i)=>i>0&&SMALL.has(w.toLowerCase())?w.toLowerCase():w).join(' ');}
 
 // Lessons home (owner, Dec 15 2026): the same feel as Profile and the other
 // pages (navy bar, navy summary, plain rows), no photos, no Bible link, and
