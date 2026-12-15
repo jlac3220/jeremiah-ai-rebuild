@@ -18,6 +18,7 @@ import {
 import "./BibleSupportPage.css";
 import { noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
+import PageTip from "../../shared/layout/PageTip.jsx";
 
 const LAST_LOCATION_KEY = "jeremiah-bible-reader-last";
 
@@ -266,7 +267,7 @@ export default function BibleSupportPage({ onNavigate }) {
             <i>⌄</i>
           </small>
         </button>
-
+        <PageTip page="bible" />
       </header>
 
       {/* Text size floats by the reading so it can be changed while scrolling (owner, Dec 15 2026). */}

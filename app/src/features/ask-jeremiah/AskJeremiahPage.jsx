@@ -7,6 +7,7 @@ import './AskJeremiahPage.css';
 import {noteActivity} from '../../core/lastActivity';
 import './AskRedesign.css';
 import './AskPremium.css';
+import PageTip from '../../shared/layout/PageTip.jsx';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
 // General topics to start from (owner, Dec 14 2026: "think about topics that
@@ -97,7 +98,7 @@ export default function AskJeremiahPage({onNavigate}){
      {/* No flame or mic in the header (owner, Dec 14 2026). */}
      <div className="av-identity">
       <div className="av-title">
-       <h1>Ask Jeremiah</h1>
+       <h1>Ask Jeremiah</h1><PageTip page="ask"/>
       </div>
      </div>
     </header>

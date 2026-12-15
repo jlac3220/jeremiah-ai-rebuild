@@ -1,0 +1,38 @@
+/* First-visit tips (owner, Dec 15 2026). The "?" hangs to the right of the
+   centred page title so the title itself stays centred. */
+html body .page-bar .page-tip-q{
+  position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);
+  width:22px;height:22px;padding:0;border-radius:50%;display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;
+  font:700 .78rem/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;box-shadow:none}
+html body .page-bar .page-tip-q:hover,
+html body .page-bar .page-tip-q.is-open{background:#fff;color:#0c3a8f;border-color:#fff}
+html body .page-bar .page-tip-q:focus-visible{outline:2px solid #f2c14e;outline-offset:2px}
+/* Bible: the title is itself a button, so the "?" sits beside it in the bar. */
+html body .br-topbar.page-bar > .page-tip-q{left:calc(50% + 62px);top:auto;bottom:calc(var(--pb) + 16px);transform:none;z-index:2}
+
+.page-tip{
+  position:fixed;z-index:58;left:50%;transform:translateX(-50%);
+  top:calc(env(safe-area-inset-top,0px) + 76px);
+  width:min(420px,calc(100vw - 32px));box-sizing:border-box;
+  padding:14px 16px 12px;border-radius:16px;background:#fff;color:#0f1f3d;
+  border:1px solid #dbe3f0;border-top:3px solid #d4a72c;
+  box-shadow:0 4px 0 #d2dae7,0 18px 40px rgba(12,58,143,.22);
+  animation:page-tip-in .22s ease-out both}
+.page-tip-eyebrow{margin:0 0 4px;font:700 .7rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#0c3a8f}
+.page-tip-text{margin:0;font:400 .98rem/1.45 Georgia,"Times New Roman",serif;color:#1e293b}
+.page-tip-ok{display:block;margin:10px 0 0 auto;padding:7px 16px;border:0;border-radius:999px;
+  background:#0c3a8f;color:#fff;font:600 .86rem/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;box-shadow:0 3px 0 #062a6e}
+.page-tip-ok:active{transform:translateY(2px);box-shadow:0 1px 0 #062a6e}
+@keyframes page-tip-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.page-tip{animation:none}}
+
+/* Profile: "How it works" list of every page's tip. */
+.ld-howto{margin-top:18px}
+.ld-howto details{border:1px solid #dbe3f0;border-radius:14px;background:#fff;margin:8px 0;box-shadow:0 3px 0 #d2dae7}
+.ld-howto summary{cursor:pointer;padding:12px 14px;font-weight:700;color:#0f1f3d;list-style:none;display:flex;justify-content:space-between}
+.ld-howto summary::-webkit-details-marker{display:none}
+.ld-howto summary::after{content:"+";color:#0c3a8f;font-weight:700}
+.ld-howto details[open] summary::after{content:"−"}
+.ld-howto details p{margin:0;padding:0 14px 12px;color:#334155;line-height:1.5}
+.ld-howto-reset{margin-top:6px}

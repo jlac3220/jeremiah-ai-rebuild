@@ -9,6 +9,7 @@ import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
 import { practiceEnabled } from '../practice/practiceRoute';
 import { readActivity, activityLine, askResume } from '../../core/lastActivity';
 import './HomeFlame.css';
+import PageTip from '../../shared/layout/PageTip.jsx';
 
 // Home (owner, Dec 13 2026: "not clear what to do… too busy… not color
 // consistent… my flame"). Logo, one clear next step (with Jeremiah 20:9),
@@ -53,7 +54,7 @@ export default function HomePage({onNavigate}) {
    {/* Page row above the banner (owner, Dec 14 2026): "Home" top left,
        profile top right, outside the banner. */}
    <div className="hm-top page-bar">
-    <h1 className="hm-title">Home</h1>
+    <h1 className="hm-title">Home<PageTip page="home"/></h1>
     <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
     </button>

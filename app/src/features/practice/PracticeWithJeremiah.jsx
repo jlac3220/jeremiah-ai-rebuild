@@ -25,6 +25,7 @@ import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from '
 import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
 import {noteActivity,takeResume} from '../../core/lastActivity.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
+import PageTip from '../../shared/layout/PageTip.jsx';
 
 // Pause between the end of a clip and opening the microphone on its own.
 const LISTEN_GAP_MS=300;
@@ -669,7 +670,7 @@ function Shell({children,compact=false,landing=false}){
  // Home corner, no brand band, no logo. The streak sits on the right.
  return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')}>
   <header className="pwj-top page-bar">
-   <h1>Practice</h1>
+   <h1>Practice<PageTip page="practice"/></h1>
   </header>
   <div className="pwj-body">{children}</div>
   {landing&&<p className="pwj-proto">Prototype · KJV · progress stays on this device</p>}
