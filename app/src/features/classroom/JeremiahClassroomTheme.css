@@ -131,3 +131,9 @@ html body .ln-course .ln-back{display:inline-block;margin:0 0 12px;padding:6px 2
 .ln-row .pf-row-text strong{line-height:1.3}
 .ln-course .pf-hero h2{font-size:1.6rem;line-height:1.15}
 @media (min-width:900px){.ln-course .pf-hero h2{font-size:2rem}}
+/* The Practice verse card, used for the lesson to begin or continue. */
+.ln-card{margin:4px 0 10px}
+.ln-card .pm-focus h2{font-size:1.75rem;line-height:1.1}
+.ln-card .ln-ref{margin:6px 0 0;color:#cfdcf7;font:700 .86rem/1.3 var(--font-body,Inter,sans-serif)}
+.ln-summary{margin:4px 2px 18px;color:#5b6b84;font:600 .9rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (min-width:900px){.ln-card .pm-focus{padding:30px 32px 28px}.ln-card .pm-focus h2{font-size:2.2rem}.ln-card .pm-go{max-width:420px}}

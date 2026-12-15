@@ -7,7 +7,62 @@ import '../home/LearningDashboard.css';
 import './ClassroomEntrance.css';
 import './JeremiahClassroomTheme.css';
 import '../profile/ProfilePage.css';
+import '../practice/PracticeMemory.css';
 import PageTip from '../../shared/layout/PageTip.jsx';
+
+// The Practice verse card (owner, Dec 15 2026: "Love this card … use where
+// appropriate"), for a lesson: Lesson N, its title, the domain's anchor verse
+// from the standards, progress and one orange button.
+function splitAnchor(anchor){const m=String(anchor||'').match(/^(.*?)\s+—\s+"?(.*?)"?$/);return m?{ref:m[1],text:m[2]}:null;}
+export function LessonCard({ study, lesson, eyebrow, onGo }) {
+  const domain=study.domains.find((d)=>d.id===lesson.content.domainId);
+  const title=lesson.content.coveredStandards?lesson.content.standardTitle:tidyTitle(domain?.title||lesson.content.standardTitle);
+  const verse=splitAnchor(domain?.anchor);
+  const pct=lesson.mastered?100:Math.max(0,Math.min(100,Math.round(lesson.percent||0)));
+  const lit=Math.round(pct/20);
+  const status=lesson.mastered?'Mastered':lesson.started?`${pct}% done`:'Not started';
+  const line=lesson.mastered?'Come back to it any time to keep it fresh.':lesson.started?'Your place is saved. Pick up where you left off.':'Read the Scripture. Build understanding. Learn to explain the truth.';
+  const action=lesson.mastered?'Revisit lesson':lesson.started?'Continue your lesson':'Begin your lesson';
+  return <div className="pwj ln-card"><article className="pm-focus" aria-labelledby="ln-card-title">
+    <p className="pm-eyebrow">{eyebrow}{domain?` · Lesson ${domain.number} of ${study.domains.length}`:''}</p>
+    <h2 id="ln-card-title">{title}</h2>
+    <p className="pm-topic">{domain?.id} · {study.title}</p>
+    {verse&&<><blockquote className="pm-verse">{verse.text}</blockquote><p className="ln-ref">{verse.ref}</p></>}
+    <div className="pm-progress" aria-label={status}>{[0,1,2,3,4].map((i)=><i key={i} className={i<lit?'is-on':''}/>)}<span>{status}</span></div>
+    <p className="pm-line">{line}</p>
+    <button type="button" className="pm-go" onClick={onGo}>{action}</button>
+  </article></div>;
+}
+
+// Shared with Progress: lessons left after grouped lessons absorb their standards,
+// one lesson per domain, and opening a lesson.
+export function lessonPool(data){const covered=new Set(data.standards.flatMap((s)=>s.content.coveredStandards?.map((x)=>x.id)||[]));return data.standards.filter((s)=>!covered.has(s.content.standardId));}
+export function courseDomains(study,pool){
+  const lessons=pool.filter((s)=>s.content.studyId===study.id);
+  return study.domains.map((domain)=>{
+    const list=lessons.filter((s)=>s.content.domainId===domain.id);
+    const mastered=list.length>0&&list.every((s)=>s.mastered);
+    const started=list.some((s)=>s.started);
+    const next=list.filter((s)=>s.started&&!s.mastered).sort((x,y)=>y.state.lastUpdatedAt-x.state.lastUpdatedAt)[0]||list.find((s)=>!s.mastered)||list[0];
+    return {domain,next,mastered,started};
+  }).filter((d)=>d.next);
+}
+export function currentLesson(pool){return pool.filter((s)=>s.started).sort((a,b)=>b.state.lastUpdatedAt-a.state.lastUpdatedAt)[0]||pool.find((s)=>s.content.studyId===CURRICULUM_STUDIES[0].id);}
+export function enterLesson(lesson,onNavigate){
+  setActiveClassroomStudyId(lesson.content.studyId);
+  setActiveClassroomStandardId(lesson.content.standardId);
+  setActiveClassroomSessionPreset(lesson.preset);
+  setClassroomEntryIntent(lesson.started?CLASSROOM_ENTRY_INTENTS.RESUME:CLASSROOM_ENTRY_INTENTS.DIRECT);
+  onNavigate(ROUTES.CLASSROOM_LESSON);
+}
+export function LessonRows({ domains, onPick }){
+  const status=(d)=>d.mastered?'Mastered':d.started?'In progress':'Not started';
+  return domains.map((d)=><button type="button" className={`pf-row ln-row${d.mastered?' is-done':''}`} key={d.domain.id} onClick={()=>onPick(d.next)}>
+    <span className="ln-num" aria-hidden="true">{d.mastered?'✓':String(d.domain.number).padStart(2,'0')}</span>
+    <span className="pf-row-text"><strong>{tidyTitle(d.domain.title)}</strong><small>{status(d)}</small></span>
+    <span className="pf-go" aria-hidden="true">›</span>
+  </button>);
+}
 
 export function ClassroomStudyRoom({ onNavigate }) {
   const data = getLearningDashboard();
@@ -33,27 +88,15 @@ export function ClassroomStudyRoom({ onNavigate }) {
     return {domain,next,mastered,started};
   }).filter((d)=>d.next);
   const done=domains.filter((d)=>d.mastered).length;
-  // The card names the lesson (its domain), unless it is a written grouped lesson with its own title.
-  const activeDomain=study.domains.find((d)=>d.id===active.content.domainId);
-  const activeTitle=active.content.coveredStandards?active.content.standardTitle:tidyTitle(activeDomain?.title||active.content.standardTitle);
-  const status=(d)=>d.mastered?'Mastered':d.started?'In progress':'Not started';
   // Same feel as Lessons home and Profile: navy bar, navy card, plain rows.
   return <div className="ld-page ld-nav-page pf-page ln-page ln-course"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">{study.title}</h1></header>
     <button type="button" className="ln-back" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>‹ All lessons</button>
-    <section className="pf-hero" aria-labelledby="ln-next-title">
-      <p className="pf-eyebrow">{active.mastered?'Revisit':active.started?'Your place is saved':'Begin here'}{activeDomain?` · Lesson ${activeDomain.number}`:''}</p>
-      <h2 id="ln-next-title">{activeTitle}</h2>
-      <p className="ln-hero-sub">{domains.length} lessons · {done} mastered</p>
-      <button type="button" className="ln-go" onClick={()=>enter(active)}>{active.mastered?'Revisit lesson':active.started?'Continue your lesson':'Begin your lesson'} <span aria-hidden="true">→</span></button>
-    </section>
+    <LessonCard study={study} lesson={active} eyebrow={active.mastered?'Revisit':active.started?'Continue':'Begin here'} onGo={()=>enter(active)}/>
+    <p className="ln-summary">{domains.length} lessons · {done} mastered</p>
     <section className="pf-section" aria-labelledby="ln-list-title">
       <h2 id="ln-list-title" className="pf-h">{domains.length} lessons</h2>
-      {domains.map((d)=><button type="button" className={`pf-row ln-row${d.mastered?' is-done':''}`} key={d.domain.id} onClick={()=>enter(d.next)}>
-        <span className="ln-num" aria-hidden="true">{d.mastered?'✓':String(d.domain.number).padStart(2,'0')}</span>
-        <span className="pf-row-text"><strong>{tidyTitle(d.domain.title)}</strong><small>{status(d)}</small></span>
-        <span className="pf-go" aria-hidden="true">›</span>
-      </button>)}
+      <LessonRows domains={domains} onPick={enter}/>
     </section>
   </div></div>;
 }
@@ -61,7 +104,7 @@ export function ClassroomStudyRoom({ onNavigate }) {
 // "Sin, Human Fall, And The Need For New Birth" -> "Sin, human fall, and the need for new birth"
 // would lose proper nouns, so only the small joining words are lowered.
 const SMALL=new Set(['and','the','of','in','to','a','an','for','with','as','on','by','or','at','from']);
-function tidyTitle(t){return String(t).split(' ').map((w,i)=>i>0&&SMALL.has(w.toLowerCase())?w.toLowerCase():w).join(' ');}
+export function tidyTitle(t){return String(t).split(' ').map((w,i)=>i>0&&SMALL.has(w.toLowerCase())?w.toLowerCase():w).join(' ');}
 
 // Lessons home (owner, Dec 15 2026): the same feel as Profile and the other
 // pages (navy bar, navy summary, plain rows), no photos, no Bible link, and
@@ -77,18 +120,22 @@ export default function ClassroomEntrance({ onNavigate }) {
     const started=inStudy.some((s)=>s.started);
     return {study,lessons:study.domains.length,mastered,started};
   });
+  const pool=data.standards.filter((s)=>!covered.has(s.content.standardId));
+  const current=pool.filter((s)=>s.started).sort((a,b)=>b.state.lastUpdatedAt-a.state.lastUpdatedAt)[0]||pool.find((s)=>s.content.studyId===CURRICULUM_STUDIES[0].id);
+  const currentStudy=CURRICULUM_STUDIES.find((st)=>st.id===current?.content.studyId);
+  function enterCurrent(){
+    setActiveClassroomStudyId(currentStudy.id);
+    setActiveClassroomStandardId(current.content.standardId);
+    setActiveClassroomSessionPreset(current.preset);
+    setClassroomEntryIntent(current.started?CLASSROOM_ENTRY_INTENTS.RESUME:CLASSROOM_ENTRY_INTENTS.DIRECT);
+    onNavigate(ROUTES.CLASSROOM_LESSON);
+  }
   const total=courses.reduce((n,c)=>n+c.lessons,0);
   const done=courses.reduce((n,c)=>n+c.mastered,0);
   return <div className="ld-page ld-nav-page pf-page ln-page"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">Lessons<PageTip page="lessons"/></h1></header>
-    <section className="pf-hero" aria-labelledby="ln-hero-title">
-      <p className="pf-eyebrow">Your lessons</p>
-      <h2 id="ln-hero-title">Know what you believe, and why.</h2>
-      <dl className="pf-stats">
-        <div><dt>{total===1?'Lesson':'Lessons'}</dt><dd>{total}</dd></div>
-        <div><dt>Mastered</dt><dd>{done}</dd></div>
-      </dl>
-    </section>
+    {current&&currentStudy&&<LessonCard study={currentStudy} lesson={current} eyebrow={current.started?'Continue':'Begin here'} onGo={enterCurrent}/>}
+    <p className="ln-summary">{total} lessons · {done} mastered</p>
     <section className="pf-section" aria-labelledby="ln-courses-title">
       <h2 id="ln-courses-title" className="pf-h">Choose a course</h2>
       {courses.map(({study,lessons,mastered,started})=><button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
