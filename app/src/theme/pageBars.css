@@ -156,3 +156,19 @@ html body .bv-layout{grid-template-columns:minmax(0,1fr) !important}
 /* Bible bar: same height and top padding as the others (an older rule had
    squashed it), so it locks to the top like every other page. */
 html body .br-topbar.page-bar{min-height:calc(env(safe-area-inset-top,0px) + 64px) !important;padding-top:calc(env(safe-area-inset-top,0px) + 10px) !important;--pb:2px}
+
+/* One width on a PC (owner, Dec 15 2026: "you can widen for PC .. just need
+   to be uniform"): the top bar, each page's content and the bottom menu all
+   share the same 960px column. The bar's height is fixed so it can never grow. */
+@media (min-width:900px){
+  html body{--app-w:min(960px,calc(100vw - 32px))}
+  html body .page-bar{width:var(--app-w) !important;height:calc(env(safe-area-inset-top,0px) + 64px) !important}
+  html body .av-header.page-bar{width:100% !important}
+  html body :is(.hm-column,.pwj-body,.br-shell,.ld-content,.av-frame){max-width:var(--app-w) !important;width:100%;margin-left:auto !important;margin-right:auto !important}
+  html body .app-nav .app-nav-rail{max-width:var(--app-w) !important}
+  html body .br-font-float{right:calc(50% - 480px + 14px)}
+}
+@media (min-width:900px){
+  html body .pwj-top.page-bar{max-width:none !important;margin-left:auto !important;margin-right:auto !important}
+  html body .pwj-body{padding-left:0 !important;padding-right:0 !important}
+}
