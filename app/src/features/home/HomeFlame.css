@@ -261,12 +261,3 @@
 .hm-head,.hm-close{background:none}
 .hm-head-flame .brand-flame{filter:none}
 .hm-head-verse em{background:linear-gradient(90deg,#F5A300 0%,#FD7625 45%,#E8311A 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
-
-/* Top bar matches the bottom menu (owner, Dec 15 2026: "make the title area
-   where the home and profile distinguishable like the bottom nav bar"):
-   frosted white, edge to edge, a fine line underneath. */
-.hm-top{position:relative;z-index:2;margin:0 0 14px;padding:calc(env(safe-area-inset-top,0px) + 10px) 4px 10px;
-  background:rgba(252,253,255,.94);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);
-  box-shadow:0 0 0 100vmax rgba(252,253,255,.94);clip-path:inset(-100vmax -100vmax 0 -100vmax)}
-.hm-top::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:1px;background:#e4e9f2}
-.hm-top .hm-profile{box-shadow:inset 0 1px 0 #fff,0 3px 0 #d2dae7,0 6px 12px rgba(10,42,107,.10)}

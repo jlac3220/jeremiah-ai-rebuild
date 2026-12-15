@@ -49,3 +49,25 @@ html body .pwj-top.page-bar{padding-bottom:14px !important}
 html body .br-topbar.page-bar{padding-bottom:15px !important}
 html body .av-header.page-bar{padding-bottom:9px !important}
 html body .br-topbar.page-bar{height:auto !important;min-height:0 !important;padding-top:calc(env(safe-area-inset-top,0px) + 6px) !important}
+
+/* Home gets the same bar (owner, Dec 15 2026), and every page name is
+   centred in its bar. The Home button stays left, page actions stay right. */
+html body .hm-top.page-bar{justify-content:flex-end;margin:0 0 18px !important;padding:calc(env(safe-area-inset-top,0px) + 10px) 0 12px !important}
+html body .hm-top.page-bar .hm-profile{position:relative;z-index:2}
+html body .page-bar{--pb:12px}
+html body .av-header.page-bar{--pb:9px}
+html body .pwj-top.page-bar{--pb:14px}
+html body .br-topbar.page-bar{--pb:15px}
+html body .page-bar :is(.hm-title,.pwj-top h1,.page-bar-title,.br-top-title),
+html body .av-header.page-bar .av-title{
+  position:absolute;left:50%;bottom:var(--pb);height:42px;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;white-space:nowrap;margin:0;z-index:1}
+html body .page-bar .hm-title{color:#fff;font:700 1.42rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+html body .av-header.page-bar .av-title{flex:none;min-width:0}
+html body .av-header.page-bar .av-identity{min-height:42px}
+html body .av-header.page-bar .av-title p{display:none}
+html body .pwj-top.page-bar,html body .br-topbar.page-bar{justify-content:flex-end}
+html body .hm-top.page-bar{margin-top:-18px !important}
+html body .pwj-top.page-bar{--pb:9px}
+html body .br-topbar.page-bar{--pb:10px}
+html body .br-topbar.page-bar{--pb:2px}
