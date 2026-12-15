@@ -2,7 +2,6 @@
    rows as Practice and Profile. */
 .rt{padding:4px 16px 24px}
 @media (min-width:900px){.rt{padding:8px 0 24px}}
-html body .br-font-float[hidden]{display:none !important}
 .rt-back{border:0;background:none;padding:6px 0;margin:0 0 10px;color:#0c3a8f;font:600 .92rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
 .rt-hero{padding:20px 20px 18px;border-radius:22px;color:#fff;margin-bottom:22px;
   background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 34%),linear-gradient(150deg,#1a52b8 0%,#0b3a92 45%,#082a6b 100%);
