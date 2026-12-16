@@ -611,3 +611,15 @@ test('dormancy: safety modules read no env, make no network call and touch no ro
 
 for(const [name,fn] of tests){await fn();passed++;console.log('ok -',name);}
 console.log(`Jeremiah Live safety checks passed (${passed})`);
+
+// Dec 12 iPhone trial (#125 7661806163): criticism that mentions "back to the
+// Shema" is not a request to resume; asking to go back still is.
+{
+ const {classifyInput}=await import('./safety/inputClassifier.mjs');
+ const assert=(await import('node:assert/strict')).default;
+ for(const t of ['You keep going back to the Shema','Why do you keep going back to the Shema?','you always go back to the shema, explain the baptism','stop going back to the Shema'])
+  assert.notEqual(classifyInput(t).kind,'resume',t);
+ for(const t of ["Let's go back to the lesson",'back to the shema','continue the lesson','Can we get back to the lesson',"I'm ready"])
+  assert.equal(classifyInput(t).kind,'resume',t);
+ console.log('ok - a complaint about going back to the Shema is not a resume request');
+}
