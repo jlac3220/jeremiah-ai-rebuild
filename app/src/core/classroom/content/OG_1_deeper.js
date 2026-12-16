@@ -2,9 +2,9 @@
 export function deepenOG1(moves) {
  const byId=id=>moves.find(m=>m.id===id);
  byId('shema-show').workedExample={title:'Watch how I use context',steps:[
-  {label:'Notice the word',text:'Echad means one. That identifies the word; it does not yet explain every use of it.'},
+  {label:'Notice the word',text:'Echad means one. Now ask what it is describing here.'},
   {label:'Ask what is being described',text:'Genesis 2:24 speaks of two people becoming one flesh. Deuteronomy 6:4 confesses the LORD. The subjects and contexts differ.'},
-  {label:'Read the surrounding witness',text:'Isaiah says there is no God beside the LORD. In this Apostolic reading, that exclusive language governs how we explain God’s oneness.'},
+  {label:'Read the surrounding witness',text:'Isaiah says there is no God beside the LORD. That settles what kind of “one” the Shema means: one in number.'},
   {label:'State the reasoning',text:'I cannot import everything about marriage into the description of God merely because both passages use one. I must interpret the confession with its own scriptural setting.'}
  ]};
  byId('distinction-show').workedExample={title:'Work through the prayer without erasing the humanity',steps:[
@@ -38,11 +38,17 @@ export function deepenOG1(moves) {
  byId('distinction-show').next.continue='prayer-challenge';
  // Support teaches the missing thinking move rather than offering a generic exhortation.
  const support={
-  'shema-try':['Separate the quotation from your explanation of its phrases.','For the objection, distinguish possible uses of a word from the meaning in this setting.','Explain what the later witnesses preserve; do not merely list their references.'],
-  'isaiah-try':['Organize the declarations by what they rule out: before, beside, after, or another savior.','Explain the cumulative force instead of treating four quotations as four unrelated facts.','State the objection accurately before explaining the Apostolic response.'],
-  'continuity-try':['Begin with the confession, then explain Jesus’ reaffirmation.','Ask what problem each apostolic passage addresses and how one God functions in that argument.','Address the proposed second-person reading directly, using the surrounding contrast with so-called gods.'],
-  'distinction-try':['State both positions in terms their adherents could recognize.','Distinguish an observation in the text from your interpretation of it.','Keep the real humanity and the real prayer in your explanation of incarnation.'],
-  'devotion-try':['Connect the command in verse 5 to the confession in verse 4.','Use one concrete example each for worship, conduct and mission.','Explain how the same allegiance governs all three; avoid merely saying that belief matters.']
+  'shema-try':['Say what each phrase does: hear, the LORD our God, one LORD.','Echad here means one in number.','Verse 5 is the response: love him with everything.'],
+  'shema-defend':['A word used about marriage does not define God.','Isaiah 44:6: no God beside him.','Jesus repeated the Shema in Mark 12:29; he did not change it.','Paul still confesses one God: 1 Corinthians 8:4–6, Ephesians 4:5–6.'],
+  'isaiah-try':['Sort them by what they rule out: before, beside, after, or another savior.','Quote the words; then one sentence on each is enough.'],
+  'isaiah-defend':['First say their view the way they would say it.','Then ask: if there is no God beside him, can there be divine persons beside each other?'],
+  'continuity-try':['Start with the Shema, then Jesus repeating it.','For each apostle, say how he keeps the same one God.'],
+  'continuity-defend':['Look at verses 4–5: Paul is talking about idols and so-called gods.','Ask what he is contrasting the one God with.'],
+  'distinction-try':['Say the Trinity in words a Trinitarian would accept.','Then name the one point where we part ways: eternal persons in God.'],
+  'distinction-scripture':['Matthew 28:19 commands baptism in the name; Acts 2:38 shows the apostles doing it in Jesus’ name.','John 1:14: the Word was made flesh.'],
+  'distinction-defend':['His humanity was real, so his prayers were real.','The man Christ Jesus prayed to the Father, the one God, not to a second God.'],
+  'devotion-try':['Verse 4 is the confession; verse 5 is the response.','No other gods, no images: one LORD gets all the worship.'],
+  'devotion-live':['Give one real example: worship, a choice you make, or sharing the gospel.','Say how one Lord shapes it.']
  };
  for(const [id,steps] of Object.entries(support))byId(id).supportSteps=steps;
 }

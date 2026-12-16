@@ -378,13 +378,13 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
       {evidenceIndex===2&&<p className="ogp-compare-conclusion">The difference is not whether God is one. The difference concerns eternal personal distinctions and the understanding of Jesus Christ.</p>}
      </div>}
      {current.kind==='doctrine-summary'&&<section className="ogp-doctrine-summary">
-      <header><span>SCRIPTURE AND THE CLAIMS WE MAKE</span><h2>What is shared. <em>Where we differ.</em></h2><p>We asked whether “one” could settle God’s identity. The word begins the inquiry; the wider Scripture provides the reasoning.</p></header>
+      <header><span>SCRIPTURE AND THE CLAIMS WE MAKE</span><h2>What is shared. <em>Where we differ.</em></h2><p>We asked whether “one” could settle who God is. The whole witness of Scripture answers.</p></header>
       <div className="ogp-doctrine-summary-grid">
-       <article><span>SHARED</span><h3>One God</h3><p>Neither view teaches three separate gods. Both begin by affirming monotheism.</p></article>
+       <article><span>SHARED</span><h3>One God</h3><p>Neither view teaches three separate gods. The difference is whether there are eternal persons in God.</p></article>
        <article><span>TRINITARIAN</span><h3>Three eternal persons</h3><p>One divine essence, with Father, Son, and Holy Spirit understood as eternally distinct persons.</p></article>
        <article><span>APOSTOLIC ONENESS</span><h3>One undivided God</h3><p>The Father, the Holy Spirit, and the Son as God's genuine incarnation are understood without three eternal divine persons. Jesus is truly human as well as fully divine.</p></article>
       </div>
-      <div className="og1-inquiry-payoff"><strong>THE QUESTION ANSWERED · THE APOSTOLIC REASONS</strong><p>The Shema and Isaiah frame the one God; John 1:1, 14 supplies genuine incarnation. The Apostolic reading connects Matthew 28:19 with baptism in Jesus’ name in Acts 2:38, and Jesus’ real prayer in Luke 22:42 with his human mediation in 1 Timothy 2:5. Together these support its conclusion: one God genuinely incarnate, without three eternal divine persons.</p><p>This is a cumulative interpretation, not a dictionary proof. We can now explain the disagreement fairly—and return to the wholehearted love Deuteronomy 6:5 commands.</p></div>
+      <div className="og1-inquiry-payoff"><strong>THE QUESTION ANSWERED · THE APOSTOLIC REASONS</strong><p>The Shema and Isaiah frame the one God; John 1:1, 14 supplies genuine incarnation. The Apostolic reading connects Matthew 28:19 with baptism in Jesus’ name in Acts 2:38, and Jesus’ real prayer in Luke 22:42 with his human mediation in 1 Timothy 2:5. Together these support its conclusion: one God genuinely incarnate, without three eternal divine persons.</p><p>That is why the Trinity is not just a fuller way of saying the Shema; it departs from it. Now you can explain the difference fairly, and come back to the wholehearted love Deuteronomy 6:5 commands.</p></div>
       <div className="ogp-doctrine-sources"><span>READ THE TEXTS BEHIND THE QUESTION</span><div>
        {['Deuteronomy 6:4-5','Isaiah 44:6','John 1:1','John 1:14','Matthew 28:19','Acts 2:38','Luke 22:42','1 Timothy 2:5'].map(ref=><button type="button" key={ref} onClick={()=>readVerse(ref)}>{ref} <LessonIcon name="context"/></button>)}
       </div></div>
