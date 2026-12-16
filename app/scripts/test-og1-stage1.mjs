@@ -4,10 +4,10 @@ import {getOG1ChapterNumber,getOG1LessonLocation} from '../src/core/classroom/og
 
 const before=JSON.stringify(content);
 const expectedChapters={learn:0,'shema-show':1,'shema-guide':1,'context-challenge':1,
- 'shema-recite':1,'shema-try':1,'isaiah-show':2,'isaiah-guide':2,'isaiah-try':2,
- 'continuity-show':3,'continuity-guide':3,'continuity-try':3,'distinction-show':4,
- 'prayer-challenge':4,'distinction-guide':4,'distinction-try':4,'devotion-show':5,
- 'devotion-guide':5,'devotion-try':5,complete:0};
+ 'shema-recite':1,'shema-try':1,'shema-defend':1,'isaiah-show':2,'isaiah-guide':2,'isaiah-recite':2,'isaiah-try':2,'isaiah-defend':2,
+ 'continuity-show':3,'continuity-guide':3,'continuity-try':3,'continuity-defend':3,'distinction-show':4,
+ 'prayer-challenge':4,'distinction-guide':4,'distinction-try':4,'distinction-scripture':4,'distinction-defend':4,'devotion-show':5,
+ 'devotion-guide':5,'devotion-try':5,'devotion-live':5,complete:0};
 assert.deepEqual(content.instructionalMoves.map(move=>move.id).sort(),Object.keys(expectedChapters).sort());
 for(const move of content.instructionalMoves){
  assert.equal(getOG1ChapterNumber(content,move),expectedChapters[move.id],move.id+' chapter');

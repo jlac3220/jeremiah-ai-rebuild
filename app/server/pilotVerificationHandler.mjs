@@ -7,6 +7,7 @@ import {answerAskJeremiah} from './askJeremiahCore.mjs';
 import {teachWithJeremiah} from './teacherCore.mjs';
 import {openAIRequest} from './openaiService.mjs';
 import {NARRATOR} from './narrationHandler.mjs';
+import {isModelRetired,retirementOf} from './modelRetirement.mjs';
 
 export async function verifyPrivateFeedback(){
  const blob=await import('@vercel/blob'),id='issue63_test_'+randomUUID().replaceAll('-','');
@@ -22,6 +23,9 @@ export async function verifyPrivateFeedback(){
 async function verifyAsk(){const result=await answerAskJeremiah({question:'What does Deuteronomy 6:4 teach about God?'});return {passed:result.status==='answered'&&result.source==='openai'&&Boolean(result.answer)&&result.sources.length>0,status:result.status,source:result.source,sources:result.sources.map(s=>s.id)};}
 async function verifyTeacher(){const r=await teachWithJeremiah({standardId:'OG.1.LESSON.18',moveId:'shema-try',learnerResponse:{text:'The Shema calls Israel to listen and respond to its covenant God. Echad means one, but Genesis 2:24 illustrates word usage, not multiple divine persons. Isaiah 44:6 excludes another God; Jesus reaffirms the confession in Mark 12:29. Deuteronomy 6:5 calls for love with the whole heart, soul and might.'}});return {passed:r.source==='openai'&&['strong','partial','weak'].includes(r.verdict),source:r.source,verdict:r.verdict,model:r.model||null,responseId:r.responseId||null,category:r.diagnostic||null};}
 async function verifyNarration(){
+ // After retirement the narrator model must not be called; saved clips still
+ // play and missing ones fall back to captions, so this is the expected state.
+ if(isModelRetired(NARRATOR.model))return {passed:true,mode:'cached_only',category:'narrator_model_retired',model:NARRATOR.model,retiredAt:retirementOf(NARRATOR.model).retiresAt,voice:NARRATOR.voice};
  // Deliberately one fresh, bounded provider request. Cached MP3 delivery alone
  // cannot prove current credentials or speech-model access work.
  const r=await openAIRequest('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:NARRATOR.model,voice:NARRATOR.voice,speed:NARRATOR.speed,instructions:NARRATOR.instructions,input:'Hear, O Israel: The LORD our God is one LORD.',response_format:'mp3'})},{service:'narration'});
@@ -34,7 +38,8 @@ async function verifyAccount(){
   const r=await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY},signal:AbortSignal.timeout(6000)});
   if(!r.ok)return {passed:false,category:r.status===401?'authentication':r.status===403?'permission':'provider_unavailable',upstreamStatus:r.status};
   const data=await r.json(),ids=new Set((data.data||[]).map(m=>m.id));
-  const models={fast:ids.has(process.env.JEREMIAH_OPENAI_MODEL_FAST),deep:ids.has(process.env.JEREMIAH_OPENAI_MODEL_DEEP),ash:ids.has(NARRATOR.model)};
+  // A retired narrator model disappears from the list; that must not block the Ask and teaching checks.
+  const models={fast:ids.has(process.env.JEREMIAH_OPENAI_MODEL_FAST),deep:ids.has(process.env.JEREMIAH_OPENAI_MODEL_DEEP),...(isModelRetired(NARRATOR.model)?{}:{ash:ids.has(NARRATOR.model)})};
   return {passed:Object.values(models).every(Boolean),authenticationPassed:true,modelsAvailable:models};
  }catch{return {passed:false,category:'network_or_timeout'};}
 }

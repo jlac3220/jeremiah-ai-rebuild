@@ -1,10 +1,9 @@
 // Provider model retirement dates (assignment #81 7385780623, item 3).
 //
-// EVIDENCE STATUS: the gpt-4o-mini-tts date comes from ChatGPT's citation of
-// the provider's text-to-speech guide in #81 7384854055. Claude's build
-// sandbox could not open the provider documentation, so the date is
-// documentation-cited, NOT independently verified and NOT live-validated.
-// Correct it here, through a reviewed commit, if the official page differs.
+// Ported unchanged in behaviour from codex/jeremiah-iphone-trial for the live
+// pilot (#160 follow-up). EVIDENCE: the Jan 6, 2027 Speech API shutdown was
+// verified against the provider deprecations page in #69 7440010198.
+// Correct it here, through a reviewed commit, if the official page changes.
 //
 // Used to fail closed and gracefully, never to call a retired model:
 //  - narration: after retirement, a cache miss serves no new audio (the
@@ -14,7 +13,7 @@ export const MODEL_RETIREMENTS=Object.freeze({
  'gpt-4o-mini-tts':Object.freeze({
   retiresAt:'2027-01-06T00:00:00Z',
   successor:'gpt-realtime-2.1-mini (generative; needs the verbatim gate, docs/TTS_SUCCESSOR_ASSESSMENT.md)',
-  evidence:'#81 7384854055 (ChatGPT, provider TTS guide); unverified by Claude',
+  evidence:'#69 7440010198 (provider deprecations page) and #81 7384854055',
  }),
  // Same shutdown notice (deprecations page, DOC-SNIPPET in
  // prototypes/jeremiah-live/STREAMING_TTS_PROVIDERS.md). Used only by the
@@ -22,7 +21,7 @@ export const MODEL_RETIREMENTS=Object.freeze({
  'tts-1':Object.freeze({
   retiresAt:'2027-01-06T00:00:00Z',
   successor:'none on /v1/audio/speech (STREAMING_TTS_PROVIDERS.md)',
-  evidence:'provider deprecations page via search summary; unverified by Claude',
+  evidence:'#69 7440010198 (provider deprecations page)',
  }),
 });
 

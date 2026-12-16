@@ -145,9 +145,8 @@ export function ShemaTeachBack(props) {
     <span className="shema-kicker">YOUR EVIDENCE TRAIL</span>
     <ol>
      <li><strong>Remember</strong><span>You completed a separate Deuteronomy 6:4 memory check. Now explain its meaning.</span></li>
-     <li><strong>Explain</strong><span>Describe <em>shema</em>, <em>echad</em>, and wholehearted love in verse 5.</span></li>
-     <li><strong>Reason</strong><span>Address “one flesh” in Genesis 2:24 using context.</span></li>
-     <li><strong>Connect</strong><span>Bring in Isaiah 44:6 and Mark 12:29.</span></li>
+     <li><strong>Explain</strong><span>Say what <em>shema</em> and <em>echad</em> mean, and why verse 5 follows.</span></li>
+     <li><strong>Next</strong><span>Then you will answer a friend about “one flesh” in Genesis 2:24.</span></li>
     </ol>
    </aside>
  }/>;
