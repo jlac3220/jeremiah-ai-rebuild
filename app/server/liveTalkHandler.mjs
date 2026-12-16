@@ -195,7 +195,11 @@ const log=(o)=>{try{console.log(JSON.stringify({event:'live_talk',...o}));}catch
 
 export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
- if(!voicePreviewGate(env,req).enabled||String(env.JEREMIAH_LIVE_TALK||'on').toLowerCase()==='off'){sendJson(res,404,{error:'Not found.'});return;}
+ // Off for this deployment: say which check failed and on which branch, so the
+ // owner can tell a wrong link from a setting (owner, Dec 15 2026). Reason codes
+ // and the branch name only; never a secret, an env value or a budget figure.
+ {const gate=voicePreviewGate(env,req);const talkOff=String(env.JEREMIAH_LIVE_TALK||'on').toLowerCase()==='off';
+  if(!gate.enabled||talkOff){sendJson(res,404,{error:'Not found.',reasons:[...gate.reasons,...(talkOff?['talk-off']:[])],branch:String(env.VERCEL_GIT_COMMIT_REF||'')});return;}}
  if(req.method!=='POST'){sendJson(res,405,{error:'POST only.'});return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){sendJson(res,403,{ok:false,reason:'owner-only'});return;}

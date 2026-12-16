@@ -108,3 +108,32 @@
  .ce-page .ce-domain-lessons button{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){.ce-page button.ce-door{transition:none}}
+
+/* Lessons home: no photos in the room tiles (owner, Dec 15 2026). Only the
+   entrance tiles (.ce-door); nothing inside a lesson changes. */
+html body .ce-page .ce-door::before,html body .ce-page .ce-door::after{content:none !important;background:none !important;display:none !important}
+html body .ce-page .ce-door .ce-door-number{background:#eef3fc !important;color:#315f9e !important}
+/* With the photo gone, the wide-screen tile text is dark and the photo's empty space closes up. */
+html body .ce-page .ce-door{min-height:0 !important}
+html body .ce-page .ce-door .ld-eyebrow{margin-top:18px;color:#315f9e}
+html body .ce-page .ce-door h2{color:var(--ce-ink,#14284a)}
+
+/* Course page (owner, Dec 15 2026): same feel as Lessons home and Profile. */
+html body .ln-course .ln-back{display:inline-block;margin:0 0 12px;padding:6px 2px;border:0;background:none;color:#1a4fb4;font:700 .92rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+.ln-course .pf-hero h2{margin-bottom:8px}
+.ln-hero-sub{margin:0 0 16px;color:#c9d6f2;font:.9rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.ln-go{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border:0;border-radius:999px;cursor:pointer;background:#fff;color:#0c3a8f;
+ font:800 1rem/1 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 0 #9fb4de}
+.ln-go:active{transform:translateY(3px);box-shadow:0 1px 0 #9fb4de}
+.ln-go:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}
+.ln-num{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#eef3fc;color:#315f9e;font:800 .82rem/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+.ln-row.is-done .ln-num{background:#1a4fb4;color:#fff;font-size:1rem}
+.ln-row .pf-row-text strong{line-height:1.3}
+.ln-course .pf-hero h2{font-size:1.6rem;line-height:1.15}
+@media (min-width:900px){.ln-course .pf-hero h2{font-size:2rem}}
+/* The Practice verse card, used for the lesson to begin or continue. */
+.ln-card{margin:4px 0 10px}
+.ln-card .pm-focus h2{font-size:1.75rem;line-height:1.1}
+.ln-card .ln-ref{margin:6px 0 0;color:#cfdcf7;font:700 .86rem/1.3 var(--font-body,Inter,sans-serif)}
+.ln-summary{margin:4px 2px 18px;color:#5b6b84;font:600 .9rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (min-width:900px){.ln-card .pm-focus{padding:30px 32px 28px}.ln-card .pm-focus h2{font-size:2.2rem}.ln-card .pm-go{max-width:420px}}
