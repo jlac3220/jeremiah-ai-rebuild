@@ -27,6 +27,11 @@ async function post(action,body,fetchImpl=fetch){
 // checkLines: false skips the standards check of Jeremiah's lines; practice
 //   verses are not standards excerpts, and his verse words come only from
 //   the device's KJV tool output.
+// Why Live is off here, in plain words (owner, Dec 15 2026).
+const OFF_WHY={'gate-off':'Live is switched off in this preview’s settings','not-preview':'this is not a preview link','pilot-released':'this is the released pilot',
+ branch:'Live is only on for the iPhone trial branch','pilot-host':'this is the pilot address','no-budget':'no Live budget is set','talk-off':'Live talk is switched off'};
+const offMessage=j=>{const why=(j.reasons||[]).map(r=>OFF_WHY[r]||r);const where=j.branch?` (branch: ${j.branch})`:'';
+ return 'Live Jeremiah is not switched on for this link'+where+(why.length?': '+why.join('; ')+'.':'.');};
 const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':'Today’s Live budget is used up. It resets tomorrow.';
 
 // speakFirst: Jeremiah opens the call himself (Live practice, owner Dec 13:
@@ -127,7 +132,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode});
   if(!r.ok){
    const j=r.json||{};
-   const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):r.status===404?'Live Jeremiah is not switched on for this link.'
+   const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):r.status===404?offMessage(j)
     :'Could not start'+(j.code?' ('+j.code+(j.param?': '+j.param:'')+')':j.reason?' ('+j.reason+')':'')+'.';
    cleanup(msg,'error');return;
   }
