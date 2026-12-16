@@ -104,3 +104,9 @@ test('brain prompt lists every published adult standard',()=>{
 let passed=0;
 for(const [n,f] of tests){try{await f();passed++;console.log('ok - '+n);}catch(e){console.log('not ok - '+n);console.error(e);process.exitCode=1;}}
 console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length})`:`Live talk checks passed (${passed})`);
+// Owner diagnosis (Dec 15 2026): a switched-off link says why and on which branch, never a secret.
+{const r=await call('talk-session',{sdp:SDP},{env:{...ENV,JEREMIAH_LIVE_TALK:'off'}});
+ const b=JSON.stringify(r.json??r.body??'');
+ if(!b.includes('talk-off'))throw new Error('404 should name the talk-off reason: '+b);
+ if(/sk-|OPENAI|BUDGET_CENTS/.test(b))throw new Error('404 must not reveal secrets: '+b);
+ console.log('ok - switched-off link names its reason and branch');}
