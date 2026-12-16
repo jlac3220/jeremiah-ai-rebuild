@@ -1,0 +1,152 @@
+name: Jeremiah checks
+
+on:
+  push:
+    branches:
+      - jeremiah-alive-classroom
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/jeremiah-checks.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Jeremiah brain
+        run: npm run test:brain
+
+      - name: Validate Bible parser
+        run: npm run test:bible
+
+      - name: Validate saved learning dashboard
+        run: npm run test:dashboard
+
+      - name: Validate full curriculum
+        run: npm run test:curriculum
+
+      - name: Validate teacher-led lesson
+        run: npm run test:teacher-led
+
+      - name: Validate OG.1 voice responses, KJV recall tolerance and pending assessment
+        run: npm run test:og1-voice
+      - name: OG.1 spoken transcript normalization
+        run: npm run test:og1-transcript
+      - name: OG.1 discussion answer guidance
+        run: npm run test:og1-answer-guidance
+      - name: OG.1 assessment integrity (misconceptions, evidence IDs, paired fixtures)
+        run: npm run test:og1-assessment-integrity
+      - name: Practice with Jeremiah engine (offline)
+        run: npm run test:practice
+
+      - name: Validate grouped lesson coverage and assessment
+        run: npm run test:grouped
+
+      - name: Validate media research proposals
+        run: npm run test:media
+
+      - name: Validate public website crawler
+        run: npm run test:crawler
+
+      - name: Validate standards content scan
+        run: npm run test:content-scan
+
+      - name: Validate pilot feedback and lesson access
+        run: npm run test:pilot
+
+      - name: Verify Vercel serverless pilot contract
+        run: npm run test:vercel
+
+      - name: Verify private pilot service gates
+        run: npm run test:pilot-services
+      - name: Owner passkey (password-free owner identity for the voice preview)
+        run: npm run test:owner-passkey
+      - name: Live everywhere (owner only, every link, #181)
+        run: npm run test:live-everywhere
+      - name: Owner passkey Lua scripts on a real Redis (atomic activate / counter / revoke)
+        run: |
+          command -v redis-server >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq redis-server)
+          npm run test:owner-passkey-redis
+
+      - name: Verify standalone OG.1 scope
+        run: npm run test:standalone-pilot
+
+      - name: Validate practice-home
+        run: npm run test:practice-home
+      - name: Validate memory-lesson
+        run: npm run test:memory-lesson
+      - name: Validate standards-themes
+        run: npm run test:standards-themes
+      - name: Validate practice-search
+        run: npm run test:practice-search
+      - name: Validate bible-reading
+        run: npm run test:bible-reading
+
+      - name: Validate practice-latency
+        run: npm run test:practice-latency
+
+      - name: Validate practice-input
+        run: npm run test:practice-input
+
+      - name: Validate blind-test
+        run: npm run test:blind-test
+
+      - name: Validate practice-passage
+        run: npm run test:practice-passage
+
+      - name: Validate mic-spike
+        run: npm run test:mic-spike
+
+      - name: Validate practice-transcribe
+        run: npm run test:practice-transcribe
+
+      - name: Validate practice-mic
+        run: npm run test:practice-mic
+
+      - name: Validate practice-mic-setup
+        run: npm run test:practice-mic-setup
+      - name: Live talk and Live practice checks
+        run: npm run test:live-talk && npm run test:live-practice && npm run test:practice-banners && npm run test:voice-flame
+
+      - name: Validate communication-engine
+        run: npm run test:communication-engine
+      - name: Validate voice-lifecycle
+        run: npm run test:voice-lifecycle
+      - name: Validate classroom-test-entry
+        run: npm run test:classroom-test-entry
+      - name: Validate lesson-signature
+        run: npm run test:lesson-signature
+      - name: Validate Jeremiah Live broker, transport and isolated store
+        run: npm run test:live-broker
+      - name: Validate Jeremiah Live owner screen
+        run: npm run test:live-mock
+      - name: Validate Jeremiah Live offline end-to-end
+        run: npm run test:live-e2e
+      - name: Validate Jeremiah Live learner safety and standards-only gate
+        run: npm run test:live-safety
+      - name: Validate Jeremiah Live redirect diagnosis fixtures (offline, no paid calls)
+        run: npm run test:live-redirects
+      - name: Validate Jeremiah Live latency instrumentation (offline, no paid calls)
+        run: npm run test:live-latency
+      - name: Validate Jeremiah Live owner voice preview (offline, mocked providers)
+        run: npm run test:live-voice
+
+      - name: Build app
+        run: npm run build

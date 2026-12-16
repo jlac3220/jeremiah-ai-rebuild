@@ -1,0 +1,1617 @@
+{
+ "schema": "jeremiah-narration-freeze-v1",
+ "narrator": {
+  "model": "gpt-4o-mini-tts",
+  "voice": "ash",
+  "speed": 0.93,
+  "version": "jeremiah-ash-v1",
+  "instructionsSha256": "1269b44494ce38f9a38565ebc4076c524d3e429626063f781280af6d01efbee9"
+ },
+ "retirement": {
+  "retiresAt": "2027-01-06T00:00:00Z",
+  "successor": "gpt-realtime-2.1-mini (generative; needs the verbatim gate, docs/TTS_SUCCESSOR_ASSESSMENT.md)",
+  "evidence": "#81 7384854055 (ChatGPT, provider TTS guide); unverified by Claude"
+ },
+ "policy": "Freeze, do not re-voice. A cache miss after retirement or freeze serves captions only (narrationGenerationBlocker). Re-voicing in another voice or model is a separate owner decision with its own budget.",
+ "totals": {
+  "entries": 159,
+  "lesson": 43,
+  "practice": 116,
+  "chars": 10339,
+  "committedClips": 116,
+  "localCache": 0
+ },
+ "entries": [
+  {
+   "kind": "lesson",
+   "key": "01e26b93eaff5709533c5af2c0ac88f46288cad0fbd6f29384bde62a8d54ae58",
+   "blobPath": "jeremiah-audio/01e26b93eaff5709533c5af2c0ac88f46288cad0fbd6f29384bde62a8d54ae58.mp3",
+   "chars": 152,
+   "textSha256": "01254bcbfd64c82205ae641c8b806707f08df3af2511c469bb64b576ec1e343b",
+   "text": "There is none other God but one. First Corinthians chapter eight, verse four. Paul carries the confession into his teaching about idols and the one God.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "04620fe84481be894b0e1477e410a43820497a2f0e7c9cd7de9c38c01d61ce0b",
+   "blobPath": "jeremiah-audio/04620fe84481be894b0e1477e410a43820497a2f0e7c9cd7de9c38c01d61ce0b.mp3",
+   "chars": 78,
+   "textSha256": "25d8cff069c3668d1a9401389d9571313d075659b57dd9d3c382b5353c819a28",
+   "text": "We return to the words of Moses. Hear, O Israel: the LORD our God is one LORD.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "05bff22e122c9bebf3c69b7803ec1734389ae729c985c522a47530ef00d73942",
+   "blobPath": "jeremiah-audio/05bff22e122c9bebf3c69b7803ec1734389ae729c985c522a47530ef00d73942.mp3",
+   "chars": 95,
+   "textSha256": "4ce05657e9f0a2735f5b3f6377e14164bff252f7c7721fd1f031d9d6b2ae110d",
+   "text": "Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "18740ec9e08ae12c76a1b3608b9daaa591eba9e89e1fdc2e2172d2a27a6d358c",
+   "blobPath": "jeremiah-audio/18740ec9e08ae12c76a1b3608b9daaa591eba9e89e1fdc2e2172d2a27a6d358c.mp3",
+   "chars": 151,
+   "textSha256": "8f3adc6a9ded38a0209f2b88498ebe9faf1cff203cae422d092bc9fe80d37ef1",
+   "text": "Hear, O Israel. The LORD our God is one LORD. And thou shalt love the LORD thy God with all thine heart, and with all thy soul, and with all thy might.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "1a270b16193b06800d94ef965364022fb4ea19fa3e6b9f9b2c590cc7186669b6",
+   "blobPath": "jeremiah-audio/1a270b16193b06800d94ef965364022fb4ea19fa3e6b9f9b2c590cc7186669b6.mp3",
+   "chars": 63,
+   "textSha256": "13a8dc5b9428a36f51c90ae7acda49c7913a63dbb5f67c8a9bb131a0c98a99ee",
+   "text": "Is there a God beside me? yea, there is no God; I know not any.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "1d7ba1db88c6977151aa63996138c27e911230899963e93baf548e1e724950ea",
+   "blobPath": "jeremiah-audio/1d7ba1db88c6977151aa63996138c27e911230899963e93baf548e1e724950ea.mp3",
+   "chars": 131,
+   "textSha256": "20d586785607bbf9a83c48de354a4dab234cddd7d8a86e348f0e0d97fa5e53aa",
+   "text": "Jesus Christ stands at the center of this question. We will examine how the Scriptures speak about the one God and the incarnation.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "1dc4c81f2286fc4f55eabe86e45e0fdf9bd1928d117ec9e772f9bc4cca243a6e",
+   "blobPath": "jeremiah-audio/1dc4c81f2286fc4f55eabe86e45e0fdf9bd1928d117ec9e772f9bc4cca243a6e.mp3",
+   "chars": 83,
+   "textSha256": "68a0f2b9cd3c4ef6462c800f94577d2213fea79b594d1050c60b0418eb4e1ee0",
+   "text": "The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "2b4cfb4918694d0587a852cfbe0951d8c53e4ae91fd6d8b9725c2fa83a55939a",
+   "blobPath": "jeremiah-audio/2b4cfb4918694d0587a852cfbe0951d8c53e4ae91fd6d8b9725c2fa83a55939a.mp3",
+   "chars": 80,
+   "textSha256": "59eea0012669c2b89df1256f64115fb8fabee9257405111b89957b81689014aa",
+   "text": "baptizing them in the name of the Father, and of the Son, and of the Holy Ghost:",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "3d4c0a6fe9065971a351708daf7f88a5a2d45060e880bda0c873801246be8f82",
+   "blobPath": "jeremiah-audio/3d4c0a6fe9065971a351708daf7f88a5a2d45060e880bda0c873801246be8f82.mp3",
+   "chars": 79,
+   "textSha256": "09c9620e89cbbf56f96c3edb0ddb8b0824a656bf92e940a83cdb527bd3426765",
+   "text": "In the beginning was the Word, and the Word was with God, and the Word was God.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "3ed53ec5e1d1ef85dace39070fedc1561b86f2d6e4e72f9a6b48c384dad771dd",
+   "blobPath": "jeremiah-audio/3ed53ec5e1d1ef85dace39070fedc1561b86f2d6e4e72f9a6b48c384dad771dd.mp3",
+   "chars": 12,
+   "textSha256": "3426f2560afa16b315733552a745f6a9944fa4a0b69832a1b7c11785d035aa15",
+   "text": "Is one Lord.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "5448d520852f06798397d1188231108b51d6265a0c21b3109688ce70467c60e7",
+   "blobPath": "jeremiah-audio/5448d520852f06798397d1188231108b51d6265a0c21b3109688ce70467c60e7.mp3",
+   "chars": 78,
+   "textSha256": "db139d222ee1dae9055cf89c099efd0d2abaae9b3b221c0d16bab84ad8a10295",
+   "text": "There is none other God but one. First Corinthians, chapter eight, verse four.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "58e348f0cf63c8210e6c7634546154c46713eeb70254634c0354aef6e1981605",
+   "blobPath": "jeremiah-audio/58e348f0cf63c8210e6c7634546154c46713eeb70254634c0354aef6e1981605.mp3",
+   "chars": 138,
+   "textSha256": "6330166555ea180c5277cdc5bfd85df7cfbc528950badf11b6f0f654dd63f3a8",
+   "text": "Hear, O Israel: The LORD our God is one LORD. Deuteronomy chapter six, verse four. Moses calls Israel to hear and respond to the one LORD.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "5ee394ea0b7ed1084d9b35efe503f44d93c96deb5c4155c524264e2d0a287df3",
+   "blobPath": "jeremiah-audio/5ee394ea0b7ed1084d9b35efe503f44d93c96deb5c4155c524264e2d0a287df3.mp3",
+   "chars": 29,
+   "textSha256": "679d26894f32b7af6addc8a965e6476fb59668d4cd84cd0d3dbe156cfe727931",
+   "text": "The Lord our God is one Lord.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "68df4949ad37e34ee201ae7aae64cf2c19028d9048f3cc99a631350ad19ca8b3",
+   "blobPath": "jeremiah-audio/68df4949ad37e34ee201ae7aae64cf2c19028d9048f3cc99a631350ad19ca8b3.mp3",
+   "chars": 45,
+   "textSha256": "cf5a4523044915220e01ecdeca1b5ccb02e0f0c350d6fe6392f749519cbb5f7e",
+   "text": "Hear, O Israel: The LORD our God is one LORD.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "744fc8beaf2d93d7befc246564a714fd9c9fa99238fecb24b83b365c114d6a38",
+   "blobPath": "jeremiah-audio/744fc8beaf2d93d7befc246564a714fd9c9fa99238fecb24b83b365c114d6a38.mp3",
+   "chars": 65,
+   "textSha256": "f5f4f30f8230e592cd957097dfa3ead431a15c3cb817bb93ee54118016d5c0ed",
+   "text": "I am the first, and I am the last; and beside me there is no God.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "76757439915f7c2b3dc6c16d1eed859ddc84ecde1fe6972923ca4b7216844a1f",
+   "blobPath": "jeremiah-audio/76757439915f7c2b3dc6c16d1eed859ddc84ecde1fe6972923ca4b7216844a1f.mp3",
+   "chars": 79,
+   "textSha256": "e8199c41481c8b87b30983033fbde455991163e7107afb080866b68b34024e09",
+   "text": "Jesus repeats the Shema. The apostles declare, there is none other God but one.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "80611632e0e9ef7f43ea31b5f6e6e69e557fbf1919228cf35b11d1f4985d3e57",
+   "blobPath": "jeremiah-audio/80611632e0e9ef7f43ea31b5f6e6e69e557fbf1919228cf35b11d1f4985d3e57.mp3",
+   "chars": 32,
+   "textSha256": "cde3ded5324fc0b9919fc86e7dc4eec8b70a8ce6c18987c319104a69d382e5bc",
+   "text": "there is none other God but one.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "81b76c9bc8db0366175feba28e6cfa45cf9ac060f9c8065e4f2800c387bafa4a",
+   "blobPath": "jeremiah-audio/81b76c9bc8db0366175feba28e6cfa45cf9ac060f9c8065e4f2800c387bafa4a.mp3",
+   "chars": 26,
+   "textSha256": "afbf4da7c3371a523b7628103df94dfba8eff37bde06299c6fde5b11f59300c9",
+   "text": "Beside me there is no God.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "8413873450c130c67f20b333faf3842a557693a188868251d7c8fb82c3c4c7d2",
+   "blobPath": "jeremiah-audio/8413873450c130c67f20b333faf3842a557693a188868251d7c8fb82c3c4c7d2.mp3",
+   "chars": 85,
+   "textSha256": "2bc877b3c423a4c7bd2d096dfb96a9bd139134eaf9ab082482089ccc5c53658e",
+   "text": "Hear, O Israel; The Lord our God is one Lord. Mark chapter twelve, verse twenty-nine.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "851338aac7050253e3125bf5b8f98b440a4c0dec34c083eaeffffe23b7afcd87",
+   "blobPath": "jeremiah-audio/851338aac7050253e3125bf5b8f98b440a4c0dec34c083eaeffffe23b7afcd87.mp3",
+   "chars": 103,
+   "textSha256": "d512e7426ba7858c690a1bdfa91a73f573871902605f1773dda697562f823fcb",
+   "text": "I am the first, and I am the last; and beside me there is no God. Isaiah chapter forty four, verse six.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "85eff8373c8c8a2f9f6abf2e73834243a258cecf385671f5bd7f5a50bdc97079",
+   "blobPath": "jeremiah-audio/85eff8373c8c8a2f9f6abf2e73834243a258cecf385671f5bd7f5a50bdc97079.mp3",
+   "chars": 32,
+   "textSha256": "063d07e5ebd8feb01a4c4295d2a380ccdae7e89fa028c1c6d281958deec68f93",
+   "text": "Neither shall there be after me.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "887850aa3546bbf71e0880719a04820604bceb70c3ee6ebf2f93fa77342e46a8",
+   "blobPath": "jeremiah-audio/887850aa3546bbf71e0880719a04820604bceb70c3ee6ebf2f93fa77342e46a8.mp3",
+   "chars": 83,
+   "textSha256": "45841945b0b99a64c394ed73e07493dafe5b133b13033f7aeaf68b8869c6e69b",
+   "text": "Hear, O Israel: The LORD our God is one LORD. Moses gives the confession to Israel.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "88d08cb0c67a1b50ff5be202e25ebb1bbe9e844130585f1099ed6c3016f77207",
+   "blobPath": "jeremiah-audio/88d08cb0c67a1b50ff5be202e25ebb1bbe9e844130585f1099ed6c3016f77207.mp3",
+   "chars": 101,
+   "textSha256": "66d027642c91609bdb32a1cac5468199ceecb817ab60f194873e986e6aaf9238",
+   "text": "Hear, O Israel: The LORD our God is one LORD. In the wilderness Moses gives the confession to Israel.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "8e9a5d398dd6adedf2c8298948da0138e6bca1bde7ba451b67067bc468c03623",
+   "blobPath": "jeremiah-audio/8e9a5d398dd6adedf2c8298948da0138e6bca1bde7ba451b67067bc468c03623.mp3",
+   "chars": 92,
+   "textSha256": "ded1de1b7e81fbdcbdfed644b41e4db2bf0bda88e04c39ada16c0523798c8a78",
+   "text": "Thou believest that there is one God; thou doest well: the devils also believe, and tremble.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "95b9dc486e46acd194ecd917b01069f8cb59c373440b278dbb4a149338cfc2b7",
+   "blobPath": "jeremiah-audio/95b9dc486e46acd194ecd917b01069f8cb59c373440b278dbb4a149338cfc2b7.mp3",
+   "chars": 156,
+   "textSha256": "ea63c19ac7ed55819f25d87270894eeb4cbe7144df3c9e08333066143ec023a5",
+   "text": "Hear, O Israel; The Lord our God is one Lord. Mark chapter twelve, verse twenty-nine. Jesus reaffirms the confession when asked about the first commandment.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "99d874e4501b0a5b0cb80fa3f4a5969f613264d567cd3c5599ed60fb59ffabc3",
+   "blobPath": "jeremiah-audio/99d874e4501b0a5b0cb80fa3f4a5969f613264d567cd3c5599ed60fb59ffabc3.mp3",
+   "chars": 15,
+   "textSha256": "61f549294b14e323d9b99163d4dc8e06aea35b391c9b604e4825ff5057e9e47a",
+   "text": "Hear, O Israel.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "99fe7accf98f6ea7edb32752749714544d87fb8ba90589bb7c35192025f32890",
+   "blobPath": "jeremiah-audio/99fe7accf98f6ea7edb32752749714544d87fb8ba90589bb7c35192025f32890.mp3",
+   "chars": 158,
+   "textSha256": "567dede7834f1e2a5ec7e5185100e48a9de7cda09df28b6568e7e91e12d77af8",
+   "text": "I am the first, and I am the last; and beside me there is no God. Isaiah chapter forty four, verse six. The LORD declares that no other God exists beside him.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "9e7f287cd3d5d6b9b10a9fd297c888900589f64d9690cc2300f28bbc946fecdd",
+   "blobPath": "jeremiah-audio/9e7f287cd3d5d6b9b10a9fd297c888900589f64d9690cc2300f28bbc946fecdd.mp3",
+   "chars": 17,
+   "textSha256": "710a3b99a80ae5955bd49dc011fa1e07234cde01c4213a8908a50e841fd3b9c8",
+   "text": "The Lord our God.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "a0cb52d1a92de5fa0900d90998c2cd33166f6faff31c199b16d8617f3c7314d0",
+   "blobPath": "jeremiah-audio/a0cb52d1a92de5fa0900d90998c2cd33166f6faff31c199b16d8617f3c7314d0.mp3",
+   "chars": 111,
+   "textSha256": "db25179ad6e10075aa2276002daa3910d6062f206558851b586023c55cdee7c4",
+   "text": "One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all, and in you all.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "a76001306923ec0bd094b5ec794da2f2db4ebec6961f9cddc8949db69de4de37",
+   "blobPath": "jeremiah-audio/a76001306923ec0bd094b5ec794da2f2db4ebec6961f9cddc8949db69de4de37.mp3",
+   "chars": 32,
+   "textSha256": "bac108abe63e26e93c3b9000f3b153d9a317b351ed67542e8d6c2226175c78fa",
+   "text": "There is none other God but one.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "ad9235b811ad37ec449ef0ca357fc2f410f7e5d09d7258ac29c6abf595f0b7cc",
+   "blobPath": "jeremiah-audio/ad9235b811ad37ec449ef0ca357fc2f410f7e5d09d7258ac29c6abf595f0b7cc.mp3",
+   "chars": 105,
+   "textSha256": "0d11100235cb35f8da3d09f793b49464b6936bd12536c1dd62962af22f327d45",
+   "text": "And thou shalt love the LORD thy God with all thine heart, and with all thy soul, and with all thy might.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "b07ae3555749660f560c5adb9d26449892b0a730538a5619a7ba5e3e1050e844",
+   "blobPath": "jeremiah-audio/b07ae3555749660f560c5adb9d26449892b0a730538a5619a7ba5e3e1050e844.mp3",
+   "chars": 40,
+   "textSha256": "ec581e455175618c38736a46848973c8e9c537820db3a6875a3b82479edc64f8",
+   "text": "Thou shalt have no other gods before me.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "bf7b43d0a9b45f99bc868e75c5df2fb8b6536777a0f89867817341286ba50b43",
+   "blobPath": "jeremiah-audio/bf7b43d0a9b45f99bc868e75c5df2fb8b6536777a0f89867817341286ba50b43.mp3",
+   "chars": 95,
+   "textSha256": "4e3e31f56fecee331fcfc450b2a5be85ca990fc96b50b44b2a2687bcb1a031f0",
+   "text": "Look unto me, and be ye saved, all the ends of the earth: for I am God, and there is none else.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "cabea9850062d0bfd11ce953764d654c1e5d0991c28027daa40e6cc38efd4e5c",
+   "blobPath": "jeremiah-audio/cabea9850062d0bfd11ce953764d654c1e5d0991c28027daa40e6cc38efd4e5c.mp3",
+   "chars": 119,
+   "textSha256": "5c26f1c99077251827712e885703e29c2910f5d36e3450a71bd42233b3fab90f",
+   "text": "Two explanations now come into view. Listen closely to what each actually teaches before considering their differences.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "ccd0a26fb2c20d3bbbbf2a62ef671fcc778392255325e5b013a82cb1268985b2",
+   "blobPath": "jeremiah-audio/ccd0a26fb2c20d3bbbbf2a62ef671fcc778392255325e5b013a82cb1268985b2.mp3",
+   "chars": 101,
+   "textSha256": "d6465e7625ece54d40df548db48d059a358d02b43e69bfe97bc58022042e35f4",
+   "text": "The confession of one God is more than a statement to remember. It calls us to wholehearted devotion.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "d0d2a5c8f42954c916a9e49b75dad9ddc6c452af2f2edcaa8bd922fb70a91053",
+   "blobPath": "jeremiah-audio/d0d2a5c8f42954c916a9e49b75dad9ddc6c452af2f2edcaa8bd922fb70a91053.mp3",
+   "chars": 74,
+   "textSha256": "4a45f2a8434cbf75cf655cb1b0d5bb6f39f34a2550db51fc684fd9e9d00a8394",
+   "text": "for I am God, and there is none else; I am God, and there is none like me,",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "d4bc54a921ea5730e080b3b7101cb5f61a28e91e4398b7b3f8094b54e1798f9a",
+   "blobPath": "jeremiah-audio/d4bc54a921ea5730e080b3b7101cb5f61a28e91e4398b7b3f8094b54e1798f9a.mp3",
+   "chars": 67,
+   "textSha256": "dc745d00e22cb098807e280197597e0de38fbad88acc4c9fd6c7edd56948f135",
+   "text": "before me there was no God formed, neither shall there be after me.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "dcc146a32e5dae9875862f34d04150cb7038e3deb239370e3f30c992ba29961d",
+   "blobPath": "jeremiah-audio/dcc146a32e5dae9875862f34d04150cb7038e3deb239370e3f30c992ba29961d.mp3",
+   "chars": 67,
+   "textSha256": "f325bb3db5e59c829b6168acf502d5ab7f76dc824fa9fdd4b3ddb0fffc22b205",
+   "text": "Before me there was no God formed, neither shall there be after me.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "e517a63f61443d71c7c409d437cfff71c6d9cb59c68659fc9ce4ab95e707c488",
+   "blobPath": "jeremiah-audio/e517a63f61443d71c7c409d437cfff71c6d9cb59c68659fc9ce4ab95e707c488.mp3",
+   "chars": 81,
+   "textSha256": "e62b530ef333c02701e1501f23ceaccee80e817092de8f8bacaa37966ac6a124",
+   "text": "For there is one God, and one mediator between God and men, the man Christ Jesus;",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "e91fe095ce6bd5678ce16c078441cde39354327c14322707cde3c357b39e388a",
+   "blobPath": "jeremiah-audio/e91fe095ce6bd5678ce16c078441cde39354327c14322707cde3c357b39e388a.mp3",
+   "chars": 104,
+   "textSha256": "2b0b9a103b56ee92cf21b4bdad5a15c30c7528e0aaa623e6603ffaaa264a4856",
+   "text": "I am the first, and I am the last; and beside me there is no God. Isaiah, chapter forty four, verse six.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "ed13d33a98a7b995bd8365e876bfc60f71b13375cf57ccd3e63274fc1dfaa239",
+   "blobPath": "jeremiah-audio/ed13d33a98a7b995bd8365e876bfc60f71b13375cf57ccd3e63274fc1dfaa239.mp3",
+   "chars": 98,
+   "textSha256": "601e1d47f34bf1845001653f5af1c79cfffecc9e905cde47f10f9af99b3c67ad",
+   "text": "Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "eecd4aea5554e8701c4754c1ae433e8ab773be8ee395ddc151026b139bb0dd55",
+   "blobPath": "jeremiah-audio/eecd4aea5554e8701c4754c1ae433e8ab773be8ee395ddc151026b139bb0dd55.mp3",
+   "chars": 29,
+   "textSha256": "d252fa890b714472203d61035c29acbe12f1324beca6934329df0e34ece201c6",
+   "text": "The LORD our God is one LORD.",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "lesson",
+   "key": "fe1929b41f050378aed28c816366796d70f82c3cc107746b5348b8fc10e96f7c",
+   "blobPath": "jeremiah-audio/fe1929b41f050378aed28c816366796d70f82c3cc107746b5348b8fc10e96f7c.mp3",
+   "chars": 65,
+   "textSha256": "174fef2e31de0ce11ec291975957733ff94b6ddeafc3d09f66645c4a7368b50b",
+   "text": "I am the LORD, and there is none else, there is no God beside me:",
+   "committedClip": false,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "0794ab5a94e6dd363101ee147b780b655b57ccd57a08e229aaae474370ecfb6d",
+   "blobPath": "jeremiah-audio/0794ab5a94e6dd363101ee147b780b655b57ccd57a08e229aaae474370ecfb6d.mp3",
+   "chars": 43,
+   "textSha256": "e71392467253d34d0ab2935254de6391452e3706f28e9e54cb49ee9ec2734545",
+   "text": "It begins: there is none other God but one.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "0f913137ffdc9578760a3ddcd3e65fb5a35c17fb59157e020cea5171c88a30ac",
+   "blobPath": "jeremiah-audio/0f913137ffdc9578760a3ddcd3e65fb5a35c17fb59157e020cea5171c88a30ac.mp3",
+   "chars": 100,
+   "textSha256": "d3d7284b91e4e0ef5e112f3fbb7cc8b284394d10265f91c90b793b15abeda262",
+   "text": "Here are the words. baptizing them in the name of the Father, and of the Son, and of the Holy Ghost:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "0ff6dfbce7a9d2ec13af325951bc5ab93891ddda740c7945970756f88b2a7cfb",
+   "blobPath": "jeremiah-audio/0ff6dfbce7a9d2ec13af325951bc5ab93891ddda740c7945970756f88b2a7cfb.mp3",
+   "chars": 43,
+   "textSha256": "aa731ea4148f771b61f624d6ecc5714f57bc2a8304300164609a84f2396ceb63",
+   "text": "Say Mark chapter twelve, verse twenty nine.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "126cdd34fb1cb9f4f125cfc6e6e87b8a09ec61365f459286dbb1a1c4a1faeefc",
+   "blobPath": "jeremiah-audio/126cdd34fb1cb9f4f125cfc6e6e87b8a09ec61365f459286dbb1a1c4a1faeefc.mp3",
+   "chars": 82,
+   "textSha256": "407c5aa1f64bad15d63d6a0d2c069454fcfa5124571cc228ec0defc40f40fffa",
+   "text": "I could not hear that clearly enough to check it. We will come back to this verse.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "13ad5221df1a2b864d62871d2986a2b3144884667d1ffc0bc4fa50b0ec6830bf",
+   "blobPath": "jeremiah-audio/13ad5221df1a2b864d62871d2986a2b3144884667d1ffc0bc4fa50b0ec6830bf.mp3",
+   "chars": 119,
+   "textSha256": "69a4a4046e06769ee4cfc419dc542299d2fe9cc2978c5f87d5261f5d74624a53",
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all, and in you all.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "13bae1dc6a592ea930b62083359a43e50fd8e151cbd222e77092dbdfe04e80af",
+   "blobPath": "jeremiah-audio/13bae1dc6a592ea930b62083359a43e50fd8e151cbd222e77092dbdfe04e80af.mp3",
+   "chars": 32,
+   "textSha256": "7c9829c5f96a69440fc2e10d7ab74a40d3f4a3e8926051d0d07476fe77232117",
+   "text": "It begins: For there is one God,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "148f04c93fb16765f4f456770ab72552ee843d1143d83e419b83fe2e045372d0",
+   "blobPath": "jeremiah-audio/148f04c93fb16765f4f456770ab72552ee843d1143d83e419b83fe2e045372d0.mp3",
+   "chars": 28,
+   "textSha256": "145d2ecb19483dcaa6fa28edc1569efb04791a735ac2048c47bfdb443578bfad",
+   "text": "Listen: One Lord, one faith,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "161a27021ca65c19c210936f9f3fcad16361fadd87d65db9ad203f2abf34451f",
+   "blobPath": "jeremiah-audio/161a27021ca65c19c210936f9f3fcad16361fadd87d65db9ad203f2abf34451f.mp3",
+   "chars": 83,
+   "textSha256": "6b25c8680c27a7223bf69bc74d5a9190d593ea6e459dcc6c5e69cf8c0472c5d5",
+   "text": "Here are the words. Is there a God beside me? yea, there is no God; I know not any.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "16c46b800ef00c93e428165f3b4168093625e90a32661aa6b7cfdd11c40f4a2d",
+   "blobPath": "jeremiah-audio/16c46b800ef00c93e428165f3b4168093625e90a32661aa6b7cfdd11c40f4a2d.mp3",
+   "chars": 21,
+   "textSha256": "8f8a40f4e55eb8ddaec8aee285166aa3c2b217293508b6566c95c51f69857b96",
+   "text": "Listen: for I am God,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "18f699f672e8a2c4577dbb594ee6edac4e35de20968cb455a1245a51e559bd57",
+   "blobPath": "jeremiah-audio/18f699f672e8a2c4577dbb594ee6edac4e35de20968cb455a1245a51e559bd57.mp3",
+   "chars": 103,
+   "textSha256": "c36d45b9bed9a693cbc2620bde7599e72576079311bdb25f479ed956034b1964",
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "1e648fe13c687e74eece5f28cc6a6ef1f8cb8f014e62b5e7c98ebdaa92fe2fb0",
+   "blobPath": "jeremiah-audio/1e648fe13c687e74eece5f28cc6a6ef1f8cb8f014e62b5e7c98ebdaa92fe2fb0.mp3",
+   "chars": 68,
+   "textSha256": "2413ab44ac41ab976e6dbc7d7b5e828f6450a5e06ce4fcdf8e15121c4d9aca12",
+   "text": "From Isaiah chapter forty four, verse six, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "1ea230b36f1c0d1d2c244a36231a9c3c7e89d4dece32658c6ab1f4f738c2acad",
+   "blobPath": "jeremiah-audio/1ea230b36f1c0d1d2c244a36231a9c3c7e89d4dece32658c6ab1f4f738c2acad.mp3",
+   "chars": 100,
+   "textSha256": "8515575b717a2cd6aeea613fc6fe101af2e37ab56cd97d4debf75411b36483d4",
+   "text": "Listen: Thou believest that there is one God; thou doest well: the devils also believe, and tremble.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "2275715825ca4b7f8b6178b794ba5f6417146096c75627a05bbce1a7f33b7782",
+   "blobPath": "jeremiah-audio/2275715825ca4b7f8b6178b794ba5f6417146096c75627a05bbce1a7f33b7782.mp3",
+   "chars": 38,
+   "textSha256": "a3e98d66613aebfb4ad97b01934de55facdd01974b9474e46b9c49a7c2bef315",
+   "text": "Listen: In the beginning was the Word,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "2423de52c3d81e685956fdfacd1c2c40f5fcebc19c3b42e65cd1f69993400970",
+   "blobPath": "jeremiah-audio/2423de52c3d81e685956fdfacd1c2c40f5fcebc19c3b42e65cd1f69993400970.mp3",
+   "chars": 60,
+   "textSha256": "7959c90c4f2218e5b0f4457f8a9799c2af0524332e2665578ed3d9d985824412",
+   "text": "Listen: Father, if thou be willing, remove this cup from me:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "25aa2f5a3a5cdbdec2f6027c859af26573ea55509069f6181d38a09a25695888",
+   "blobPath": "jeremiah-audio/25aa2f5a3a5cdbdec2f6027c859af26573ea55509069f6181d38a09a25695888.mp3",
+   "chars": 61,
+   "textSha256": "941afa97c7e66a664cd64ce6babedc2e492cd5921433d56959a2adc2bbaf4ece",
+   "text": "Listen: The first of all the commandments is, Hear, O Israel;",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "2b843b3725638113e4ce10cee908c2054deac4ffa63ecb21da0f86d168b93620",
+   "blobPath": "jeremiah-audio/2b843b3725638113e4ce10cee908c2054deac4ffa63ecb21da0f86d168b93620.mp3",
+   "chars": 40,
+   "textSha256": "3f9e240a32b7d194a5499bcffbf01769a53b4336902ca703e15c4e9fac7b8748",
+   "text": "Say Deuteronomy chapter six, verse four.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "2ebe383f704bb7c10ac1b4a700616b69a5cf60aae1f4b791ed27d9159205de8d",
+   "blobPath": "jeremiah-audio/2ebe383f704bb7c10ac1b4a700616b69a5cf60aae1f4b791ed27d9159205de8d.mp3",
+   "chars": 15,
+   "textSha256": "7369da18e0f13d0c59af47b0140353a6636a4ce5a85adf56804ca53628f23c4a",
+   "text": "Now you say it.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "3400ef6d01820a86521014c1810c2ee73d76bdd6275411264a11a5be48213ee9",
+   "blobPath": "jeremiah-audio/3400ef6d01820a86521014c1810c2ee73d76bdd6275411264a11a5be48213ee9.mp3",
+   "chars": 45,
+   "textSha256": "22bd5677463b2359858661240232577c2636b723b9b7eef960b01708c2200092",
+   "text": "Listen: for I am God, and there is none else;",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "35eefe0f9c23340c54a08b4f755dd2f453d66b144e6b61121238dde4eab6fc73",
+   "blobPath": "jeremiah-audio/35eefe0f9c23340c54a08b4f755dd2f453d66b144e6b61121238dde4eab6fc73.mp3",
+   "chars": 117,
+   "textSha256": "5c421882d16572bfb5222e7ad6611691593fb9b10c05654e4150f9fc01ae82b1",
+   "text": "Here is the whole verse. Thou believest that there is one God; thou doest well: the devils also believe, and tremble.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "360a8b9869ae75875f1807292d5f345131ff5a5421d86d6d743e7aae52b0cbcf",
+   "blobPath": "jeremiah-audio/360a8b9869ae75875f1807292d5f345131ff5a5421d86d6d743e7aae52b0cbcf.mp3",
+   "chars": 65,
+   "textSha256": "e103ec3569c3a181d85c5e8847252d0ef1c68c8fc32ffb57552dc267c8cc905a",
+   "text": "Listen: Look unto me, and be ye saved, all the ends of the earth:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "37d14f422fa6ecf9cb21d147fad351c46c1aa72c9e56def570850dfab47b4e49",
+   "blobPath": "jeremiah-audio/37d14f422fa6ecf9cb21d147fad351c46c1aa72c9e56def570850dfab47b4e49.mp3",
+   "chars": 86,
+   "textSha256": "8fa73cf0175690bd0193afee39263b4a404056c5bcf2f172961d8d36e6cd4a94",
+   "text": "Listen: Father, if thou be willing, remove this cup from me: nevertheless not my will,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "39f398f9b91f6f6a33b08a3f805040d4cd175eb576829868c0292fe454755f9f",
+   "blobPath": "jeremiah-audio/39f398f9b91f6f6a33b08a3f805040d4cd175eb576829868c0292fe454755f9f.mp3",
+   "chars": 94,
+   "textSha256": "5299edea05a6162fa83b3faccf0e845652f6568814ebdaba576a55f67ffc973e",
+   "text": "Here are the words. for I am God, and there is none else; I am God, and there is none like me,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "3d43ee4613f1c9638cdc84b815b80297c1fb4cc33fb46952665bfdce7adc20f2",
+   "blobPath": "jeremiah-audio/3d43ee4613f1c9638cdc84b815b80297c1fb4cc33fb46952665bfdce7adc20f2.mp3",
+   "chars": 35,
+   "textSha256": "bc7aeda3417b287f3b32224afe87461a13e6dd3be184becf1049b78a53409f1f",
+   "text": "Listen: Father, if thou be willing,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "407aa01ee31963a5ea4ed63e1da928eb27e3ea558dcedb12141d447c67e9d4c9",
+   "blobPath": "jeremiah-audio/407aa01ee31963a5ea4ed63e1da928eb27e3ea558dcedb12141d447c67e9d4c9.mp3",
+   "chars": 108,
+   "textSha256": "ac672ff7f138a1a28fe8e6757b35a8273ef523fd43c99e66785044b532cc7985",
+   "text": "Here is the whole verse. The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "4aa34f359adf11c1be39095faf82718bcf5121069713ac2190c8a19c9884a863",
+   "blobPath": "jeremiah-audio/4aa34f359adf11c1be39095faf82718bcf5121069713ac2190c8a19c9884a863.mp3",
+   "chars": 103,
+   "textSha256": "9154a85732ff910bde03f94b7ba9637ca86863d8d3ef1e641d7d59bd26bffade",
+   "text": "Listen: Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "4b7193651a19e1c29b32f62310bb90ba3e283589ace82654bb5b3e4e34ecbd46",
+   "blobPath": "jeremiah-audio/4b7193651a19e1c29b32f62310bb90ba3e283589ace82654bb5b3e4e34ecbd46.mp3",
+   "chars": 38,
+   "textSha256": "80ec7d98ca3b1caf9824712f8b195c9834a2cada4bd3ea3b78a5d338f35bd678",
+   "text": "Say James chapter two, verse nineteen.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "5062c8f6125036ac257e03678644d1e901e9cb18e4913d3ff9dcc4f6985e9128",
+   "blobPath": "jeremiah-audio/5062c8f6125036ac257e03678644d1e901e9cb18e4913d3ff9dcc4f6985e9128.mp3",
+   "chars": 136,
+   "textSha256": "1d89d72ea6d1038566476f5d30aec2182c7168923cd4c785c00c4e41c766aa4d",
+   "text": "Here is the whole verse. One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all, and in you all.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "5138c4c0d5828a6521f7795886c7a9a973046364e4389c441c8d04b75f28b70c",
+   "blobPath": "jeremiah-audio/5138c4c0d5828a6521f7795886c7a9a973046364e4389c441c8d04b75f28b70c.mp3",
+   "chars": 106,
+   "textSha256": "4891891199419720c1cd2445f67634ba3d718c45fa34a69dc7bd83a67a373593",
+   "text": "Listen: Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "5272ad7cf53eb99a3f6cf8bf0e7d9dfa404f8b0f957cf99a205eaab376aa5a43",
+   "blobPath": "jeremiah-audio/5272ad7cf53eb99a3f6cf8bf0e7d9dfa404f8b0f957cf99a205eaab376aa5a43.mp3",
+   "chars": 15,
+   "textSha256": "d1bd0433d67dc1a779d5c36f38bc891475e7096c3f634ca5ee03b2fa9f643688",
+   "text": "Listen: Father,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "531738e6e3b5e85846efec049529d156afeb1bc4f2231405f2b365ae4ae97988",
+   "blobPath": "jeremiah-audio/531738e6e3b5e85846efec049529d156afeb1bc4f2231405f2b365ae4ae97988.mp3",
+   "chars": 48,
+   "textSha256": "86903f5bbb5b4a174a7301a7d102fa28967f317ed7b6a25b3b953fc0e4ae315e",
+   "text": "It begins: The first of all the commandments is,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "54327658fe88578c1d4373ecde5d042524771f864e58765e3604768be74f0ee9",
+   "blobPath": "jeremiah-audio/54327658fe88578c1d4373ecde5d042524771f864e58765e3604768be74f0ee9.mp3",
+   "chars": 35,
+   "textSha256": "8f6ee5a015eb498abab286fdc338f0161ebd28889e44c07c75f095259bd72b69",
+   "text": "Very close. Listen, then try again.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "54fd315faf55bf039617b85cd648cbf8e3397eb01308985706fefadbcfc76b6a",
+   "blobPath": "jeremiah-audio/54fd315faf55bf039617b85cd648cbf8e3397eb01308985706fefadbcfc76b6a.mp3",
+   "chars": 26,
+   "textSha256": "894b317c9611584c946465bdfec9ad8e93474f093c1cc29c11646084ba4aa624",
+   "text": "It begins: I am the first,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "5ac0f0007c55c5e678f48eb8dcc44046a1b691b1fbade5c29c30a77efe1d835c",
+   "blobPath": "jeremiah-audio/5ac0f0007c55c5e678f48eb8dcc44046a1b691b1fbade5c29c30a77efe1d835c.mp3",
+   "chars": 23,
+   "textSha256": "965443258eb809b3fbc09d4d57c9dec66c89dbc818605b46abfce118db730bcf",
+   "text": "Listen: Hear, O Israel:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "5ad975e9d61bc14b5cf3a97c1f0046a4c0726483a49fce47a90d929f558c78f4",
+   "blobPath": "jeremiah-audio/5ad975e9d61bc14b5cf3a97c1f0046a4c0726483a49fce47a90d929f558c78f4.mp3",
+   "chars": 87,
+   "textSha256": "9e1ce172b6149725c671762884971e25cf08a911836256bffedb185d14b8139c",
+   "text": "Let us practice Scripture together. I will say a reference. When I stop, say the verse.",
+   "sameSoundClip": "601895d8dba9efee7138b39bf27edeada132e5eaf2ea814a362b5142ceb163ca",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "5eb3d47b59fcce4db844f3716bdeb62797c8515628a5366584bbc874d473e5a7",
+   "blobPath": "jeremiah-audio/5eb3d47b59fcce4db844f3716bdeb62797c8515628a5366584bbc874d473e5a7.mp3",
+   "chars": 51,
+   "textSha256": "13ed875542d651e0e2ad42e4b327293ed90229c88c7e32e548f608fdd6bf2212",
+   "text": "Listen: The first of all the commandments is, Hear,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "645a7a7a5dd99e0dfc9a097519c809b691d47ebac355ae6c9fc709c702cdea38",
+   "blobPath": "jeremiah-audio/645a7a7a5dd99e0dfc9a097519c809b691d47ebac355ae6c9fc709c702cdea38.mp3",
+   "chars": 48,
+   "textSha256": "b5a5d0f66c33ad1af2eeaa79f2dba1564f5320002bf51fb9838638894231345a",
+   "text": "It begins: Thou believest that there is one God;",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "657202ac915e59d19d85471177d3e7d5db7b62b4ead360d725d6fb9f05d06afd",
+   "blobPath": "jeremiah-audio/657202ac915e59d19d85471177d3e7d5db7b62b4ead360d725d6fb9f05d06afd.mp3",
+   "chars": 41,
+   "textSha256": "49597f83652f151305ae2c1ff21172e2b676bde37241e79de1445a92594343ba",
+   "text": "That is the end of this round. Well done.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "67c4aadd6200ae01b794faabefe4fe199807fcdf59d417b895a3ec115a1ed237",
+   "blobPath": "jeremiah-audio/67c4aadd6200ae01b794faabefe4fe199807fcdf59d417b895a3ec115a1ed237.mp3",
+   "chars": 52,
+   "textSha256": "9681664dea3656a437a7366f1a1ee6a8821363d6d70c881a6749b52dbb9738a9",
+   "text": "It begins: baptizing them in the name of the Father,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "6c8dba98e32748901f1ff728a18d042d14a1fbae394d41031cc7f1ef5a8dad84",
+   "blobPath": "jeremiah-audio/6c8dba98e32748901f1ff728a18d042d14a1fbae394d41031cc7f1ef5a8dad84.mp3",
+   "chars": 21,
+   "textSha256": "51355b7b72c1e0ea76330b6189476cb8ecb255415d01e81e2c4b9b9d8a4b9b91",
+   "text": "Listen: Look unto me,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "6ca816ba6e8b54b9bcbf660f1de9640e58e6c77daa8272b84a7942344cb6afba",
+   "blobPath": "jeremiah-audio/6ca816ba6e8b54b9bcbf660f1de9640e58e6c77daa8272b84a7942344cb6afba.mp3",
+   "chars": 75,
+   "textSha256": "279f85ad4192c0b9a638b5a5bdaa2bd58ed31985576af206fcbe0e9ba093fea3",
+   "text": "I was not sure I heard every word clearly. Please say it once more, slowly.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "6ecf71ac6362b448d95a6467b82d0987f25e13cfb019a3af88529868f71c7735",
+   "blobPath": "jeremiah-audio/6ecf71ac6362b448d95a6467b82d0987f25e13cfb019a3af88529868f71c7735.mp3",
+   "chars": 75,
+   "textSha256": "6aab56e9393cc8a045ab0dee7a7a8b9d8b937219fe6c73d4cca0a591c130455b",
+   "text": "Listen: before me there was no God formed, neither shall there be after me.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "6f0f94b898e619089e997e6534751bfa038223e07dfe800bc91e73b1ea0134ad",
+   "blobPath": "jeremiah-audio/6f0f94b898e619089e997e6534751bfa038223e07dfe800bc91e73b1ea0134ad.mp3",
+   "chars": 45,
+   "textSha256": "d5dfefe9e0ad9135b834ccf41eead0f466bc14239eec8ed9c2e0ba1be7388c66",
+   "text": "It begins: before me there was no God formed,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "712d7199d27c1efa53040f49aeec755fd3f70a48e7d4951cfac09e6bc04b303d",
+   "blobPath": "jeremiah-audio/712d7199d27c1efa53040f49aeec755fd3f70a48e7d4951cfac09e6bc04b303d.mp3",
+   "chars": 18,
+   "textSha256": "b71b36e754da45e0a3f815dc1de6f52a9152829950cbbd6af9cefbb84170c047",
+   "text": "It begins: Repent,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "72a137f3e48e83ad3e27712b8826774dc63b65b777b30af4cee96ad06ecd20ea",
+   "blobPath": "jeremiah-audio/72a137f3e48e83ad3e27712b8826774dc63b65b777b30af4cee96ad06ecd20ea.mp3",
+   "chars": 85,
+   "textSha256": "f751b498a14e2b53205e27643af685bc699f72685bb895f855e01810f0889828",
+   "text": "Here are the words. I am the first, and I am the last; and beside me there is no God.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "72f73d870a895eef3f170f5cec2c8a8163c61f0a9565f10dc69f9c5c7ed23285",
+   "blobPath": "jeremiah-audio/72f73d870a895eef3f170f5cec2c8a8163c61f0a9565f10dc69f9c5c7ed23285.mp3",
+   "chars": 25,
+   "textSha256": "fe874952f4bf2411ee48549e7e385c6f72ef34b9903000f6fbd4e2975a29b97f",
+   "text": "It begins: I am the LORD,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "74f085847e9835642bcda9bd378ba8ff739298b0313c4c2f5ee9be25be80ed11",
+   "blobPath": "jeremiah-audio/74f085847e9835642bcda9bd378ba8ff739298b0313c4c2f5ee9be25be80ed11.mp3",
+   "chars": 13,
+   "textSha256": "0fcb913c95df277f2575746215050dcbfbfa217303cc7c2b20a716595465ef42",
+   "text": "Listen: Hear,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "75bc6f1178611fc1605afd0b8456fbe7da450179dd4ba221ba84c94737e3c42d",
+   "blobPath": "jeremiah-audio/75bc6f1178611fc1605afd0b8456fbe7da450179dd4ba221ba84c94737e3c42d.mp3",
+   "chars": 68,
+   "textSha256": "18e68b1336493668680cb2fe088bf88bb2aafb5ef8ab977c67d281bfceb82ee8",
+   "text": "From Isaiah chapter forty six, verse nine, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "76ab95715eae022a1faa8a0272152c16808896f3467a2dfd1e3dde12d22b30c2",
+   "blobPath": "jeremiah-audio/76ab95715eae022a1faa8a0272152c16808896f3467a2dfd1e3dde12d22b30c2.mp3",
+   "chars": 55,
+   "textSha256": "ff56f8caf3179794b77f4be4d803584a927d9c33aa1ecc2aedbdaad2634713ed",
+   "text": "Listen: Is there a God beside me? yea, there is no God;",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "772e657cd0d98495291e5a23effba46eeb2454b78c301de179977866ce6ef7ef",
+   "blobPath": "jeremiah-audio/772e657cd0d98495291e5a23effba46eeb2454b78c301de179977866ce6ef7ef.mp3",
+   "chars": 48,
+   "textSha256": "e2e0fac54a5914fd2f30085e3f0b88225f5e24b1244a0eb05ab7726b8783786a",
+   "text": "Say Isaiah chapter forty five, verse twenty two.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "789c64b347dce7578c51b52fa7927fa9b5a05cd92702797fb2ca86c3e8ff3025",
+   "blobPath": "jeremiah-audio/789c64b347dce7578c51b52fa7927fa9b5a05cd92702797fb2ca86c3e8ff3025.mp3",
+   "chars": 86,
+   "textSha256": "608e943057676d9ec54a5e480101e40bb247f7df52cb38e3d63d94c4eb8f0143",
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all, who is above all,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "7ad2dbd864b18525ca5f0b2a683afba17059042c37f11dcf1850bda1146446a7",
+   "blobPath": "jeremiah-audio/7ad2dbd864b18525ca5f0b2a683afba17059042c37f11dcf1850bda1146446a7.mp3",
+   "chars": 36,
+   "textSha256": "52874c246a06c08dbfdff743ac29f27eb00ff43030d5e3e9de241c12054781d1",
+   "text": "It begins: Is there a God beside me?",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "7e00b37fdc31f5b41e73b275e9a8b3e8a6cbe599c87db09eb507d10ab5f14393",
+   "blobPath": "jeremiah-audio/7e00b37fdc31f5b41e73b275e9a8b3e8a6cbe599c87db09eb507d10ab5f14393.mp3",
+   "chars": 120,
+   "textSha256": "8119b90bab17d02534d2226e70a3344cc31a3c4bda53bd9c08a737980ba4f310",
+   "text": "Here is the whole verse. Look unto me, and be ye saved, all the ends of the earth: for I am God, and there is none else.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "7e11156552c0db40e5776d02d5cf53c0f1082e5f1bae1de714594ae680267b3f",
+   "blobPath": "jeremiah-audio/7e11156552c0db40e5776d02d5cf53c0f1082e5f1bae1de714594ae680267b3f.mp3",
+   "chars": 17,
+   "textSha256": "c76e088857b15b443ab314781aca2da10ab15ce0f01f4542b6f33442d2efc322",
+   "text": "Listen: One Lord,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "7ebc87e4f7795f7fe7b75b90456a74895adad2e9ef8bfa808f24511e3679e285",
+   "blobPath": "jeremiah-audio/7ebc87e4f7795f7fe7b75b90456a74895adad2e9ef8bfa808f24511e3679e285.mp3",
+   "chars": 38,
+   "textSha256": "41c418e17f7f5347a8dc31ea976221c53639a73eaa0c4387df18f656caa14239",
+   "text": "Listen: Is there a God beside me? yea,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "81009b102811745196b14d9b817fc36d209728d450b3e92a8dbdc578dd3f1458",
+   "blobPath": "jeremiah-audio/81009b102811745196b14d9b817fc36d209728d450b3e92a8dbdc578dd3f1458.mp3",
+   "chars": 45,
+   "textSha256": "273d1ed8f191849f3cb577962f0cc6b295142c1526487fff8e24e1dc37591914",
+   "text": "Listen: Thou believest that there is one God;",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "8484efbf3f4c581c932ac7f40f3f97ab913e9294f1c966d6be7d43aa7671565d",
+   "blobPath": "jeremiah-audio/8484efbf3f4c581c932ac7f40f3f97ab913e9294f1c966d6be7d43aa7671565d.mp3",
+   "chars": 104,
+   "textSha256": "1ba6a465d4263a5ddd351b7c9f8e087b9f46e5cfcf47519908a0082062d3baad",
+   "text": "Here is the whole verse. In the beginning was the Word, and the Word was with God, and the Word was God.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "88afd3e36cb39f12dd38d3fe16f0b16e36d95ff34be4685d05e4f955d6738dcb",
+   "blobPath": "jeremiah-audio/88afd3e36cb39f12dd38d3fe16f0b16e36d95ff34be4685d05e4f955d6738dcb.mp3",
+   "chars": 33,
+   "textSha256": "0bff4667ce098a16ca523688b973f316c291bb314c2267a30bf645709e898c86",
+   "text": "Listen: Is there a God beside me?",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "896eced7d67674b67e3e3e40849bbf7e91102f654fa47c40f2088565ab828789",
+   "blobPath": "jeremiah-audio/896eced7d67674b67e3e3e40849bbf7e91102f654fa47c40f2088565ab828789.mp3",
+   "chars": 52,
+   "textSha256": "f2747d47ac37a8048b008b8ce408cd5a42c61f946cb0a12ea0c36941a55be1c5",
+   "text": "I did not hear anything. When I stop, say the verse.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "89dcb305e69a1938fa0dbcc62c4989e6f7239791f535b00213db99baf32562ab",
+   "blobPath": "jeremiah-audio/89dcb305e69a1938fa0dbcc62c4989e6f7239791f535b00213db99baf32562ab.mp3",
+   "chars": 42,
+   "textSha256": "1cbe044ed1653e5a3e443e9d0fca1ec64de04b7e3c8bd777f8664d80ddec29a9",
+   "text": "Say First Timothy chapter two, verse five.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "8ad6f46eaa806790ad9385cadc4316067853ccdc4cd857af73916f157a0beec3",
+   "blobPath": "jeremiah-audio/8ad6f46eaa806790ad9385cadc4316067853ccdc4cd857af73916f157a0beec3.mp3",
+   "chars": 23,
+   "textSha256": "106339f58474e7ae341981a825364b4577e714f697b8c5caaf0806481f698e9c",
+   "text": "Listen: I am the first,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "8bacf9ddc572193bd909e189b5cbf26d964a7f62b5d7cbfa4a8294c031b5e455",
+   "blobPath": "jeremiah-audio/8bacf9ddc572193bd909e189b5cbf26d964a7f62b5d7cbfa4a8294c031b5e455.mp3",
+   "chars": 97,
+   "textSha256": "06e3a0cc7f09263cf05c3477065995a58373785222c77b73c32363a4bb1d5df7",
+   "text": "Listen: Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "92e0b0b82454e2cc039e8b7e9b97b2640e4aabb6125c862ea33f8ae1c7560fc9",
+   "blobPath": "jeremiah-audio/92e0b0b82454e2cc039e8b7e9b97b2640e4aabb6125c862ea33f8ae1c7560fc9.mp3",
+   "chars": 38,
+   "textSha256": "579aefa87910cb162aa5c3624ec0aac43fe29f7e54eabbc1fa4f191cb2bc5394",
+   "text": "Not quite yet. Listen, then try again.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "94d9b0b9da91655134a7cff6dc1e0cf8b7d7269a1d4bace8849bdf4a09c54ce0",
+   "blobPath": "jeremiah-audio/94d9b0b9da91655134a7cff6dc1e0cf8b7d7269a1d4bace8849bdf4a09c54ce0.mp3",
+   "chars": 40,
+   "textSha256": "d344c19e6cd3d6dff09e47005d65e0a316c95e284ee0df15a84b2843be370da3",
+   "text": "Listen: there is none other God but one.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "9855f57a6e3b84b1e21a49af519cee54d743a08613ad5d43c060a6daffb97925",
+   "blobPath": "jeremiah-audio/9855f57a6e3b84b1e21a49af519cee54d743a08613ad5d43c060a6daffb97925.mp3",
+   "chars": 42,
+   "textSha256": "0d645c30fc930239e11309c3f702bc18c7e46139dbf16c75c561e78b9e253dff",
+   "text": "Listen: before me there was no God formed,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "98b3b76e6bf3e868bab4556c3855805d9121b280efd7348a86b2c6824df74a39",
+   "blobPath": "jeremiah-audio/98b3b76e6bf3e868bab4556c3855805d9121b280efd7348a86b2c6824df74a39.mp3",
+   "chars": 41,
+   "textSha256": "8990d49390c685a72bdbfd42657f4f1fe061dda62cbadecb3fdf446640078e94",
+   "text": "Listen: One Lord, one faith, one baptism,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "993050b4548460c7c8728b4e828a3cd274b2faa1791006c79ef5d5a3bbed8455",
+   "blobPath": "jeremiah-audio/993050b4548460c7c8728b4e828a3cd274b2faa1791006c79ef5d5a3bbed8455.mp3",
+   "chars": 68,
+   "textSha256": "0365ff8c1272ab34dd4abb8bd831f1b832dc76ade2466a7a5e2aa671866f43d2",
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "9a0301c2ee1bbf299bdda3d5ec27e998bd00af683fe8f1afe8d5842cc729d3d0",
+   "blobPath": "jeremiah-audio/9a0301c2ee1bbf299bdda3d5ec27e998bd00af683fe8f1afe8d5842cc729d3d0.mp3",
+   "chars": 88,
+   "textSha256": "7c782bf362ab8cf02e736ea1b824cd139615ea8c396e3321d002c5137603fc79",
+   "text": "Listen: baptizing them in the name of the Father, and of the Son, and of the Holy Ghost:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "9bf3dbc8310b45665de0485e6120100b809318aa19651e68905f3cd899015438",
+   "blobPath": "jeremiah-audio/9bf3dbc8310b45665de0485e6120100b809318aa19651e68905f3cd899015438.mp3",
+   "chars": 67,
+   "textSha256": "fa060bcba23d26065b075de3d75172b80a9f6a0891692165605e0d66584a98e8",
+   "text": "Listen: For there is one God, and one mediator between God and men,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "9c31157d11ea4e91298e92a59a2697b79946a1c907ccb5e028c072741b85767a",
+   "blobPath": "jeremiah-audio/9c31157d11ea4e91298e92a59a2697b79946a1c907ccb5e028c072741b85767a.mp3",
+   "chars": 69,
+   "textSha256": "9cf74ca635cf6d491d497c56a9656cea7e7dcdb012c4672f790bcee95814b5f2",
+   "text": "From Isaiah chapter forty three, verse ten, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "9d80d7b8f8a16b6da537664e5d7158030db9175809963baaf83c90bbb7833b0e",
+   "blobPath": "jeremiah-audio/9d80d7b8f8a16b6da537664e5d7158030db9175809963baaf83c90bbb7833b0e.mp3",
+   "chars": 85,
+   "textSha256": "50290b507d7541c47b25d3a699dd9b453bd7e84684d94b3297c636fa24170771",
+   "text": "Here are the words. I am the LORD, and there is none else, there is no God beside me:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "a05aa98502aa94addb085b8da40b0ed34e5bcd4e1823e86346a1e3082d1818fa",
+   "blobPath": "jeremiah-audio/a05aa98502aa94addb085b8da40b0ed34e5bcd4e1823e86346a1e3082d1818fa.mp3",
+   "chars": 48,
+   "textSha256": "6d597da935b5d1ff2568f51b26c7c212e03cf2ed3eb8569233412e09f807eeb8",
+   "text": "I will wait here. Tap Resume when you are ready.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "a3da57c50f379a39b216cf6f4cc74a4c3e31a834143f38d21881d6156e4304ec",
+   "blobPath": "jeremiah-audio/a3da57c50f379a39b216cf6f4cc74a4c3e31a834143f38d21881d6156e4304ec.mp3",
+   "chars": 38,
+   "textSha256": "0b38a025b4bb196b4c13cf4ec27457fceb1daf3c2de9688049e9d672a58a844e",
+   "text": "Listen: Look unto me, and be ye saved,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "a6158ffff709b09ad3ddcfd47db9f586db0ff7ed1d2ae9fff91ad1e09eef82dd",
+   "blobPath": "jeremiah-audio/a6158ffff709b09ad3ddcfd47db9f586db0ff7ed1d2ae9fff91ad1e09eef82dd.mp3",
+   "chars": 69,
+   "textSha256": "e329523e4046104e587d0f21ed9fd071c5e6d695ea000f5d5ffea3038a0fc8ef",
+   "text": "From Isaiah chapter forty five, verse five, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "a61ec1d1e905461c79739ef5a154da53a6440e6467fbf40106d8cc927e5f1a71",
+   "blobPath": "jeremiah-audio/a61ec1d1e905461c79739ef5a154da53a6440e6467fbf40106d8cc927e5f1a71.mp3",
+   "chars": 41,
+   "textSha256": "f55af81ebeb3c095b0d584bde8d5108c8e3accc14dec4535422149baea43832e",
+   "text": "It begins: In the beginning was the Word,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "a73d9abc3cb5cef69b92f4c7ba9bcb67fb9b4c1182176ef54482aba9a916f2a7",
+   "blobPath": "jeremiah-audio/a73d9abc3cb5cef69b92f4c7ba9bcb67fb9b4c1182176ef54482aba9a916f2a7.mp3",
+   "chars": 45,
+   "textSha256": "91032f45654721b2416bc34dfa8619e0082e49c4981c50b59847d75a507b4242",
+   "text": "Listen: The first of all the commandments is,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "aa460f1d967f7442d024863b8fd3b887134c0edf872f18e116977ddf593fa384",
+   "blobPath": "jeremiah-audio/aa460f1d967f7442d024863b8fd3b887134c0edf872f18e116977ddf593fa384.mp3",
+   "chars": 87,
+   "textSha256": "40a28ce1bd093545ccfc72135088ee887e144cab7c0f1027c4359bab3d0b65cb",
+   "text": "Listen: Thou believest that there is one God; thou doest well: the devils also believe,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "abf1a61cf13603946cbe5eeb848954ce679bb4b89662218b03de20485ab7cc36",
+   "blobPath": "jeremiah-audio/abf1a61cf13603946cbe5eeb848954ce679bb4b89662218b03de20485ab7cc36.mp3",
+   "chars": 46,
+   "textSha256": "9e90ee4f6604a99535c036c77227a396c2a1493b0d77dd8485d6999fbd2b7b26",
+   "text": "Listen: I am the LORD, and there is none else,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "aef0ae8db69f0435a28b8bfae063323968fa160931daea740932b5ef3ebaa539",
+   "blobPath": "jeremiah-audio/aef0ae8db69f0435a28b8bfae063323968fa160931daea740932b5ef3ebaa539.mp3",
+   "chars": 76,
+   "textSha256": "89fdacddf0f5f452ae7b7fe7c8b65e2e8c130c2d188145cb90d4edb8daadbfb0",
+   "text": "From Matthew chapter twenty eight, verse nineteen, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b0773dfa806f24aca3af8c149bcbe391a6c7f280a9d369936fc2bc22df5e06f4",
+   "blobPath": "jeremiah-audio/b0773dfa806f24aca3af8c149bcbe391a6c7f280a9d369936fc2bc22df5e06f4.mp3",
+   "chars": 32,
+   "textSha256": "8ed8e94d0bc3eec2acb1f209d3848c4ffd51dfb3dde6e11097b0532bf65cf779",
+   "text": "Say John chapter one, verse one.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b1ccc7246782fd963ee41a124437b20eed66a53355f7c238fa73988b476dd6ef",
+   "blobPath": "jeremiah-audio/b1ccc7246782fd963ee41a124437b20eed66a53355f7c238fa73988b476dd6ef.mp3",
+   "chars": 15,
+   "textSha256": "cd8db40446af017e03b0864481ba25e70530dcfa93bbf657d4866097c6948a71",
+   "text": "Listen: Repent,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b4c43f7587a1ed30dc370f06bb22ada0e0b38e7066aeeaa9acb83ba622732a28",
+   "blobPath": "jeremiah-audio/b4c43f7587a1ed30dc370f06bb22ada0e0b38e7066aeeaa9acb83ba622732a28.mp3",
+   "chars": 70,
+   "textSha256": "7bf736f657745d9d446d08ab0fa06450a77d933d6b1f81cc10edd18dd302d816",
+   "text": "From Isaiah chapter forty four, verse eight, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b4dd4a0c944df4f057a0b050e9f8c8ecd4393b2e65296f3e584048ec19c48a28",
+   "blobPath": "jeremiah-audio/b4dd4a0c944df4f057a0b050e9f8c8ecd4393b2e65296f3e584048ec19c48a28.mp3",
+   "chars": 59,
+   "textSha256": "62867a85eff1f3df459c71e0d61660caaee24f0d1d93438668ac7e98fdb3ef27",
+   "text": "That one needs more practice. We will come back to it soon.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b50a2e3b7e9ad30bfd95ef927a2464a2bd28684289f3c05212ff19e6a5e438f1",
+   "blobPath": "jeremiah-audio/b50a2e3b7e9ad30bfd95ef927a2464a2bd28684289f3c05212ff19e6a5e438f1.mp3",
+   "chars": 115,
+   "textSha256": "13bfa500ffc9e03735082454155abdeb439c6ceb927fbbd64e13da09aaa1c34f",
+   "text": "Here are the words. Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b5cd9243e8f9c26c9f028c3dd2c8a63b0d34e4ea9164ae7cb6810b3e7c4a7da5",
+   "blobPath": "jeremiah-audio/b5cd9243e8f9c26c9f028c3dd2c8a63b0d34e4ea9164ae7cb6810b3e7c4a7da5.mp3",
+   "chars": 65,
+   "textSha256": "9b621d2cf2c3aebb2968cbf132e187df7c919e2aed59b2f6eba2e3e7deb18489",
+   "text": "Listen: baptizing them in the name of the Father, and of the Son,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b5f909d47222013a1bf74958663c172a79d8038e5b8be09c2b0c2a4d79b90a98",
+   "blobPath": "jeremiah-audio/b5f909d47222013a1bf74958663c172a79d8038e5b8be09c2b0c2a4d79b90a98.mp3",
+   "chars": 20,
+   "textSha256": "9b750f75d3ad8e34f8549147eb033eb3cb5ea0ca99092701fbf0fa709d842e32",
+   "text": "It begins: One Lord,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b883ffb7cc3b7edc45a0ca00071ee7d0d0e2eda6b300d1040c483cef35898b15",
+   "blobPath": "jeremiah-audio/b883ffb7cc3b7edc45a0ca00071ee7d0d0e2eda6b300d1040c483cef35898b15.mp3",
+   "chars": 25,
+   "textSha256": "d94ef0589c15320444c5b43391b66632ea82c5fe43c6aa40cb3b96065dba7ea3",
+   "text": "Word for word. Well done.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b9332e519a44106f54be756660172b4190d59c9b6b127cfdf4ea5520acdf706d",
+   "blobPath": "jeremiah-audio/b9332e519a44106f54be756660172b4190d59c9b6b127cfdf4ea5520acdf706d.mp3",
+   "chars": 82,
+   "textSha256": "b5d25792e7f46ab4004fc36c67a7eb058db3d268f89944c75929aebb04c018d0",
+   "text": "Listen: for I am God, and there is none else; I am God, and there is none like me,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "b9d1eeabe92d666af8dda90548d3ff6771bddb141ec9fbf6d7f170df6e784655",
+   "blobPath": "jeremiah-audio/b9d1eeabe92d666af8dda90548d3ff6771bddb141ec9fbf6d7f170df6e784655.mp3",
+   "chars": 83,
+   "textSha256": "4c4692338f688de29ec9d3d460439096fe7b3ab959ced1e8c35f40bfd39e89e0",
+   "text": "From First Corinthians chapter eight, verses four to six, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "bb8086e60a65cc8db566a3f8afd203bbfaec63c362388388c1081ef1b5d3b08a",
+   "blobPath": "jeremiah-audio/bb8086e60a65cc8db566a3f8afd203bbfaec63c362388388c1081ef1b5d3b08a.mp3",
+   "chars": 73,
+   "textSha256": "f058da731c9f7cc69ae3ce5f4c6852722ab22f98e3a4ef8e41fc83a98744e9dd",
+   "text": "Listen: I am the LORD, and there is none else, there is no God beside me:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "bde9bdf4bd1bf7c897e12fe3d92f53f7c772c750dfa76f0ab83126c35be2a6af",
+   "blobPath": "jeremiah-audio/bde9bdf4bd1bf7c897e12fe3d92f53f7c772c750dfa76f0ab83126c35be2a6af.mp3",
+   "chars": 123,
+   "textSha256": "bf61d051dd7900a2a1ca091225942f51ecb4f98a44efd88ac3be98ff1a9103c7",
+   "text": "Here is the whole verse. Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "c0d95727c493b09455b5f972edf59057e65102b4a77c74fc8c4e4d273915d1f6",
+   "blobPath": "jeremiah-audio/c0d95727c493b09455b5f972edf59057e65102b4a77c74fc8c4e4d273915d1f6.mp3",
+   "chars": 49,
+   "textSha256": "d2d4a25cdf92bbd885c55dc0d371c9789bf882f1fc1beabc675e85f8ff4d9a9b",
+   "text": "Listen: baptizing them in the name of the Father,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "c426630a28d0c87822feae5b3b5d6e408df5262a218f42f2425064d0caeb0e4b",
+   "blobPath": "jeremiah-audio/c426630a28d0c87822feae5b3b5d6e408df5262a218f42f2425064d0caeb0e4b.mp3",
+   "chars": 70,
+   "textSha256": "4d7b3ec98f654d2e33d9dd1f4298b034242bb293ec583818e158e4656c141f17",
+   "text": "Here is the whole verse. Hear, O Israel: The LORD our God is one LORD.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "c76e75ce8798ef1c4c95700482c8769153119f5d5c7626f9d5a2136a8b1716f6",
+   "blobPath": "jeremiah-audio/c76e75ce8798ef1c4c95700482c8769153119f5d5c7626f9d5a2136a8b1716f6.mp3",
+   "chars": 68,
+   "textSha256": "9296be68abacfa7ced08ee87e37f9bffde570c3655218f92b23368fd22adf62b",
+   "text": "From Acts chapter two, verse thirty eight, say the words we learned.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "c7ff2bf8c588d55d864069446554e2c1af496a934ed56f4511ba6bf9dde046b7",
+   "blobPath": "jeremiah-audio/c7ff2bf8c588d55d864069446554e2c1af496a934ed56f4511ba6bf9dde046b7.mp3",
+   "chars": 87,
+   "textSha256": "67ba6b1c0770493297d6d477ad3955f50a54911ff82fc8f1102cf865101caa9a",
+   "text": "Here are the words. before me there was no God formed, neither shall there be after me.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "c900133b532109371eb46145701bf5a1165a9fe79e99030a58e5173062eba13d",
+   "blobPath": "jeremiah-audio/c900133b532109371eb46145701bf5a1165a9fe79e99030a58e5173062eba13d.mp3",
+   "chars": 45,
+   "textSha256": "f04fa38c0585754fcab0bb1b51e9af3e6b5830771d116ebd5d42a5c42f14a7cb",
+   "text": "Say Luke chapter twenty two, verse forty two.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "c9fba318d0883b93c4518f91bde1c9822effe14643adde59e5b38f80a2cb7228",
+   "blobPath": "jeremiah-audio/c9fba318d0883b93c4518f91bde1c9822effe14643adde59e5b38f80a2cb7228.mp3",
+   "chars": 103,
+   "textSha256": "3337e1bfd4302c9aa1761e70394418af7322fd6c941c9fe9d3433462e26a7ff3",
+   "text": "Listen: Look unto me, and be ye saved, all the ends of the earth: for I am God, and there is none else.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "cad541309fe7e4fa77ee0c428dc352f8331db93bb227233b12cb0d4c6870a173",
+   "blobPath": "jeremiah-audio/cad541309fe7e4fa77ee0c428dc352f8331db93bb227233b12cb0d4c6870a173.mp3",
+   "chars": 87,
+   "textSha256": "926b4a436c599ea6ebe1333a2b4c7a9746886f1da1f8c82e0f878aebb804b89f",
+   "text": "Listen: In the beginning was the Word, and the Word was with God, and the Word was God.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "cbc8f74cc3c144242503c379f29f18ff12c5518c6af4c0dc053a66aadeb79d41",
+   "blobPath": "jeremiah-audio/cbc8f74cc3c144242503c379f29f18ff12c5518c6af4c0dc053a66aadeb79d41.mp3",
+   "chars": 29,
+   "textSha256": "f39c216ea30d5e50db9abfe26251d0108a1f95bbd73ea6d983ce86cd3010b0e4",
+   "text": "Listen: For there is one God,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "ce4ec3ae7e5e005f8eab4d3a6c75e6e9e1168a10263932c02db2edb86d4d340d",
+   "blobPath": "jeremiah-audio/ce4ec3ae7e5e005f8eab4d3a6c75e6e9e1168a10263932c02db2edb86d4d340d.mp3",
+   "chars": 79,
+   "textSha256": "c4462eb36fe1324da6ef7bac122262831c32bcc73396f438106bd38614eb348e",
+   "text": "Listen: Look unto me, and be ye saved, all the ends of the earth: for I am God,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "cfd8bf35f4e07870ab904c41e28f49dd8c53e769360142f8f645e44193de738a",
+   "blobPath": "jeremiah-audio/cfd8bf35f4e07870ab904c41e28f49dd8c53e769360142f8f645e44193de738a.mp3",
+   "chars": 24,
+   "textSha256": "7d4ddb7326350c1de13b3dbe6fa995c32ae4a018f725b148efe9acc7771b1f06",
+   "text": "It begins: for I am God,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "d6c73dec1202af32fed82148ab871e777ec60a1fc6036e1a8526731863786cf5",
+   "blobPath": "jeremiah-audio/d6c73dec1202af32fed82148ab871e777ec60a1fc6036e1a8526731863786cf5.mp3",
+   "chars": 42,
+   "textSha256": "cfedea8d76b0a300d989239d429d7d293824230e9878932e020717add1ea7f3b",
+   "text": "Listen: I am the first, and I am the last;",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "d7661d3f1c91ccb0eb6dff22ba103b5b8b400389db80c16aa326e977c525b430",
+   "blobPath": "jeremiah-audio/d7661d3f1c91ccb0eb6dff22ba103b5b8b400389db80c16aa326e977c525b430.mp3",
+   "chars": 55,
+   "textSha256": "9dd1d6513670e902a1413e137a63e593ac95c9c4cb8807f8dd82c492d2b8033c",
+   "text": "Listen: for I am God, and there is none else; I am God,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "d7fd458529bea5a07065c9cb328edaee22a2de5767daa929a363224bf0340210",
+   "blobPath": "jeremiah-audio/d7fd458529bea5a07065c9cb328edaee22a2de5767daa929a363224bf0340210.mp3",
+   "chars": 53,
+   "textSha256": "43ca241204975f3f266b1aedbcb4f7de41d3acc31a8049519e767c2d635981da",
+   "text": "Listen: Hear, O Israel: The LORD our God is one LORD.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "d85d64ebc58b894c8605ddadc509e8e40964fa3307236f32e3a40250128f0255",
+   "blobPath": "jeremiah-audio/d85d64ebc58b894c8605ddadc509e8e40964fa3307236f32e3a40250128f0255.mp3",
+   "chars": 71,
+   "textSha256": "764d80eb610da2e37b51fc12ae104d68ddf1e443fdc5bbcecc1de68adc0e54d4",
+   "text": "Listen: Is there a God beside me? yea, there is no God; I know not any.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "d91baa8c7ae5ce4c451641f839dc8b0b76ae54cf16d9f26d8bdcaf9e91a760f8",
+   "blobPath": "jeremiah-audio/d91baa8c7ae5ce4c451641f839dc8b0b76ae54cf16d9f26d8bdcaf9e91a760f8.mp3",
+   "chars": 91,
+   "textSha256": "96306d9f1dc4e376e75279872a2fa27e9058114c800ae5cdabbb7d671c996cb5",
+   "text": "Listen: The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "e21584a8add8e539e4cee64866ad541fa004c9a5c550b1c8cfe7ac8e5d5c620e",
+   "blobPath": "jeremiah-audio/e21584a8add8e539e4cee64866ad541fa004c9a5c550b1c8cfe7ac8e5d5c620e.mp3",
+   "chars": 18,
+   "textSha256": "dbb3c05d23ba3b8973ac7e030c31f16bccb4aeb59c76afbf5c1e2d5b7bd8916f",
+   "text": "It begins: Father,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "e4eb78b4dff235ae5d225c55c40eb4cce51bae1d2806d2a4587d16e9f4454d68",
+   "blobPath": "jeremiah-audio/e4eb78b4dff235ae5d225c55c40eb4cce51bae1d2806d2a4587d16e9f4454d68.mp3",
+   "chars": 52,
+   "textSha256": "17463b729d2f3637f139e6fca2bf4643895f5d698f8e9d076ad0f69b0203c78f",
+   "text": "Here are the words. there is none other God but one.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "ec59a6603ca56cece86f71f07162f0c1ba47611b40d5327955ea5664a190d3a3",
+   "blobPath": "jeremiah-audio/ec59a6603ca56cece86f71f07162f0c1ba47611b40d5327955ea5664a190d3a3.mp3",
+   "chars": 22,
+   "textSha256": "ad787b62f48d494c11de0ce01c7a3a467fc4be6b08053dfa1db13b96cceaea19",
+   "text": "Listen: I am the LORD,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "ef43f7784e2129ebad964759d704b726e38cc2d16d9d3373e3bbd96569b423a9",
+   "blobPath": "jeremiah-audio/ef43f7784e2129ebad964759d704b726e38cc2d16d9d3373e3bbd96569b423a9.mp3",
+   "chars": 62,
+   "textSha256": "41414831f50a2dc001a86cb9443054e8b8b55c531ba5193c5000e6db14f87881",
+   "text": "Listen: Thou believest that there is one God; thou doest well:",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "f01c4d4f096962a48a9701c5bf54e69311fa1016343e91aa35b20a6b2f300e16",
+   "blobPath": "jeremiah-audio/f01c4d4f096962a48a9701c5bf54e69311fa1016343e91aa35b20a6b2f300e16.mp3",
+   "chars": 47,
+   "textSha256": "062e0512cebc9fd53a0c2556145d72a1ce68ad0fc6b622ad5ea78e2eea9d55e0",
+   "text": "Say Ephesians chapter four, verses five to six.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "f51ee7b2af831b790220847accf07c54091e8eafd26e1f308e8449feac4c032a",
+   "blobPath": "jeremiah-audio/f51ee7b2af831b790220847accf07c54091e8eafd26e1f308e8449feac4c032a.mp3",
+   "chars": 65,
+   "textSha256": "4633fc90ceacb87f00d79fa1ec0ab244f779bc319c7182a706f68c6d297c89f5",
+   "text": "Listen: In the beginning was the Word, and the Word was with God,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "f64663f4a95ec8d21350e3029a8e06a76d40a535b4c9f6af307b136ddd55c618",
+   "blobPath": "jeremiah-audio/f64663f4a95ec8d21350e3029a8e06a76d40a535b4c9f6af307b136ddd55c618.mp3",
+   "chars": 73,
+   "textSha256": "3b5b9c4ce3ea41890a208b0ce0d135d97e764432f6dc4a1de6e8d512488f6132",
+   "text": "Listen: I am the first, and I am the last; and beside me there is no God.",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "f697160da4970b885bb1faf726688e9517c575a41a913908a24357363eb734aa",
+   "blobPath": "jeremiah-audio/f697160da4970b885bb1faf726688e9517c575a41a913908a24357363eb734aa.mp3",
+   "chars": 24,
+   "textSha256": "715d088760e33d30c38c11f1559823346cf3c4f6ca352fc351f7d5631e90f971",
+   "text": "It begins: Look unto me,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "f7a09cff00a56c1ef85f80787c79e3606c71d027370da42a649be8d9d7238f89",
+   "blobPath": "jeremiah-audio/f7a09cff00a56c1ef85f80787c79e3606c71d027370da42a649be8d9d7238f89.mp3",
+   "chars": 16,
+   "textSha256": "85a9757351b0b4566570026cdb1e973fbbe1db7bcb59235d32ae5f6d72f4053b",
+   "text": "It begins: Hear,",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "fb13c33c8dfe19ae4dc82261f3297ac6f1f57d276fc9ee2bb4d8881940e12e8f",
+   "blobPath": "jeremiah-audio/fb13c33c8dfe19ae4dc82261f3297ac6f1f57d276fc9ee2bb4d8881940e12e8f.mp3",
+   "chars": 89,
+   "textSha256": "0fdb1143efb8b333526b3fb3bb1c4a6d515969ef2eade6f9f33d6796a1e33472",
+   "text": "Listen: For there is one God, and one mediator between God and men, the man Christ Jesus;",
+   "committedClip": true,
+   "localCache": false
+  },
+  {
+   "kind": "practice",
+   "key": "ffcde695dfe9722b4b3083ddf2dd1a8551597720dbe150a1f3d2be91fac7de7f",
+   "blobPath": "jeremiah-audio/ffcde695dfe9722b4b3083ddf2dd1a8551597720dbe150a1f3d2be91fac7de7f.mp3",
+   "chars": 106,
+   "textSha256": "64d4bc654081e7ba68e3c536bde2e571b707d520ed011a3db7115016e8bed62d",
+   "text": "Here is the whole verse. For there is one God, and one mediator between God and men, the man Christ Jesus;",
+   "committedClip": true,
+   "localCache": false
+  }
+ ]
+}

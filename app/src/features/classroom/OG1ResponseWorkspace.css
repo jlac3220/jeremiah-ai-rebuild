@@ -1,0 +1,123 @@
+.og2-workspace{--desk-line:#dce4ef;--desk-paper:#fff;color:var(--og-ink);margin:8px 0 24px}
+.og2-workspace-heading{margin-bottom:26px;max-width:850px}
+.og2-workspace-heading>span{font:750 .72rem/1.5 var(--font-body);letter-spacing:.12em;color:#4357b5}
+.og2-workspace-heading h2{font:700 clamp(1.8rem,3.6vw,3rem)/1.15 var(--font-body);letter-spacing:-.04em;color:var(--og-ink);margin:10px 0 0}
+.og2-workspace-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,48px);align-items:start}
+.og2-task-brief{padding:8px 0 20px;border-top:2px solid #5265c1}
+.og2-task-label{font:750 .72rem/1.5 var(--font-body);letter-spacing:.08em;color:#52647a;text-transform:uppercase}
+.og2-task-brief>p{margin:14px 0 20px;font:450 1.04rem/1.75 var(--font-body);color:#324c66}
+.og2-recall-note{display:flex;gap:12px;padding-top:18px;border-top:1px solid var(--desk-line);font:450 .85rem/1.65 var(--font-body);color:#52647a}
+.og2-recall-note .lesson-icon{margin-top:3px}
+.og2-answer-guidance{margin:0 0 4px;padding:12px 14px;border-left:3px solid #5265c1;border-radius:0 8px 8px 0;background:rgba(82,101,193,.06);font:450 .88rem/1.6 var(--font-body);color:#3f5168}
+.og2-answer-guidance strong{color:#24344a;font-weight:650}
+.og2-writing-desk{background:var(--desk-paper);border:1px solid var(--desk-line);border-radius:18px;padding:clamp(18px,3vw,30px);box-shadow:0 12px 34px #19314a0a;min-width:0}
+.og2-writing-meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.og2-writing-meta label{font:700 1rem/1.4 var(--font-body);color:var(--og-ink)}
+.og2-writing-meta>span{font:500 .72rem/1.4 var(--font-body);color:#52647a}
+.ogp-page .og2-writing-desk textarea{display:block;resize:vertical;width:100%;min-height:230px;margin:0;padding:17px 18px;border:1px solid #cbd7e5;border-radius:10px;background:#fcfdff;color:#172b45;font:400 1rem/1.8 var(--font-body);box-shadow:none}
+.ogp-page .og2-writing-desk textarea:focus-visible{outline:3px solid #5265c1;outline-offset:3px}
+.ogp-page .og2-writing-desk textarea:disabled{background:#f5f7fb;color:#52647a;opacity:1}
+.og2-save-state{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;font:450 .74rem/1.4 var(--font-body);color:#52647a;margin:12px 0 0}
+.ogp-page .og2-workspace-actions{position:static;border:0;padding:0;margin:24px 0 0;display:flex;gap:10px}
+.ogp-page .og2-workspace-actions .ogp-action{width:100%;min-height:48px;margin:0}
+.og2-support{margin-top:22px;padding-top:16px;border-top:1px solid var(--desk-line)}
+.og2-support>button{display:flex;align-items:center;gap:10px;justify-content:start;width:100%;min-height:44px;background:transparent;border:0;padding:6px 0;color:#3449a8;font:650 .85rem/1.5 var(--font-body);cursor:pointer;text-align:left}
+.og2-support>button>span{margin-left:auto}
+.og2-support>small{display:block;color:#52647a;font-size:.75rem;margin:5px 0}
+.og2-support aside{margin-top:12px;color:#324c66;font:450 .9rem/1.7 var(--font-body)}
+.og2-support-note{font-size:.82rem;color:#52647a;border-left:2px solid #6577d9;padding-left:12px}
+.og2-support ol{padding-left:22px}.og2-support li{margin:10px 0}
+.og2-support .shema-teachback-brief{box-shadow:none;border-radius:0;background:none;color:var(--og-ink);padding:0;margin-top:18px}
+.og2-support .shema-teachback-brief li span,.og2-support .shema-teachback-brief li strong{color:#324c66}
+.og2-teacher{margin-top:24px;border-top:2px solid #5265c1;padding:20px 0 0;color:#263e59;font:450 .95rem/1.7 var(--font-body)}
+.og2-teacher header{display:flex;align-items:center;gap:10px}
+.og2-teacher-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#1c344d;color:#fff;font:600 1rem Georgia,serif}
+.og2-teacher header strong{display:block;font-size:.85rem}.og2-teacher header small{font-size:.73rem;color:#52647a}
+.og2-teacher h3{font:700 1.06rem/1.4 var(--font-body);margin:18px 0 8px;color:#233d59}
+.og2-teacher p{margin:8px 0;font:450 .95rem/1.75 var(--font-body);color:#324c66}
+.og2-teacher ul{list-style:none;padding:0;margin:18px 0}.og2-teacher li{border-top:1px solid var(--desk-line);padding:12px 0;display:grid;gap:5px}
+.og2-teacher li strong{font-size:.82rem}.og2-teacher li span{font-size:.87rem}
+.og2-teacher-next strong{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.07em}
+.og2-teacher button{display:inline-flex;align-items:center;gap:8px;min-height:44px;background:none;border:0;padding:8px 0;color:#3449a8;font:650 .85rem/1.5 var(--font-body);cursor:pointer}
+.og2-teacher[data-status=unscored]{border-top-color:#8494a8}
+@media(max-width:760px){
+ .og2-workspace-heading{margin-bottom:22px}.og2-workspace-heading h2{font-size:clamp(1.7rem,7vw,2.2rem)}
+ .og2-workspace-grid{grid-template-columns:1fr;gap:16px}
+ .og2-task-brief{padding-bottom:0}.og2-task-brief>p{font-size:1rem;line-height:1.7;margin:10px 0 12px}
+ .og2-recall-note{font-size:.8rem;padding-top:12px}
+ .og2-answer-guidance{font-size:.82rem;padding:10px 12px}
+ .og2-writing-desk{padding:20px 16px;border-radius:14px}
+ .og2-writing-meta{gap:6px;margin-bottom:14px}.og2-writing-meta label{font-size:.94rem}
+ .ogp-page .og2-writing-desk textarea{min-height:210px;padding:14px;font-size:1rem}
+ .og2-workspace[data-mode=recall] .og2-writing-desk textarea{min-height:165px}
+}
+.og2-recall-diff{margin:10px 0;padding-left:20px;color:#263e59}
+.og2-recall-diff strong{display:inline;font-size:inherit}
+/* Voice-first answer workspace (owner redesign, Nov 30 2026): one central
+   microphone, the editable transcript beneath it, quiet secondary actions.
+   Typing stays a full alternative. */
+.og2-voice{--mic:#1c344d;--mic-live:#b84a00;--mic-gold:#e2a83a;--voice-quiet:#5a6b80;display:grid;justify-items:center;gap:6px;margin:0 0 18px;text-align:center}
+/* Voice presence: Jeremiah's flame orb (shared VoicePresence, VB-02/03/08)
+   is the speak control itself; the state motion and timing are Practice's. */
+.og2-voice-stage{display:grid;justify-items:center;gap:8px;width:100%;padding:4px 0 6px}
+.og2-voice-speak{position:relative;display:grid;place-items:center;width:132px;height:132px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+.og2-voice-speak .jv-presence{grid-area:1/1;margin:0}
+.og2-voice-speak:active{transform:scale(.96)}
+.og2-voice-speak:focus-visible{outline:3px solid var(--mic-gold);outline-offset:2px}
+.og2-voice-speak:disabled{opacity:.55;cursor:not-allowed}
+/* A small badge on the orb names the action: speak (mic) or stop. */
+.og2-voice-icon{position:absolute;z-index:2;right:22px;bottom:22px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--mic);box-shadow:0 3px 10px #1c344d33}
+.og2-voice-icon svg{width:18px;height:18px;fill:currentColor;stroke:currentColor}
+.og2-voice[data-phase=listening] .og2-voice-icon,.og2-voice[data-phase=resuming] .og2-voice-icon{background:var(--mic-live);color:#fff}
+@media (prefers-reduced-motion:reduce){
+ .og2-voice-speak{transition:none}
+ /* Without motion, the listening state still reads at a glance. */
+ .og2-voice[data-phase=listening] .jv-ring{border-width:4px;opacity:.9}
+}
+/* Status line in Practice's mood voice (bold display type; warm while listening). */
+.og2-voice-status{margin:0;min-height:1.5em;color:var(--mic);font:800 1.05rem/1.4 var(--font-display,var(--font-body))}
+.og2-voice[data-phase=listening] .og2-voice-status{color:var(--mic-live);font-variant-numeric:tabular-nums}
+.og2-voice-hint{margin:0;color:#7a4b12;font:500 .92rem/1.45 var(--font-body)}
+.og2-voice-interim,.og2-voice-hint{min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.og2-voice-hint{white-space:normal}
+.og2-voice-interim{margin:0;max-width:100%;color:var(--voice-quiet);font:italic 450 .98rem/1.5 var(--font-body)}
+.og2-voice-error{margin:0;max-width:34em;color:#8a2a24;font:600 .95rem/1.5 var(--font-body)}
+.og2-voice-links{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px}
+.og2-voice-switch{min-height:44px;padding:8px 6px;border:0;background:none;color:#3449a8;font:600 .92rem/1.3 var(--font-body);text-decoration:underline;text-decoration-color:#3449a84d;text-underline-offset:4px;cursor:pointer;touch-action:manipulation}
+.og2-voice-switch:focus-visible{outline:3px solid var(--mic-gold);outline-offset:2px;border-radius:6px}
+.og2-voice-switch:disabled{opacity:.55;cursor:not-allowed}
+.og2-voice-privacy{max-width:34em;color:var(--voice-quiet);font:450 .78rem/1.45 var(--font-body)}
+.ogp-page .og2-workspace .og2-writing-desk textarea{min-height:150px}
+.ogp-page .og2-workspace[data-mode=recall] .og2-writing-desk textarea{min-height:120px}
+/* Typing mode: one calm line and a way back to voice. */
+.og2-voice[data-input=type]{justify-items:start;text-align:left;gap:2px}
+.og2-voice[data-input=type] .og2-voice-help{margin:0;color:var(--voice-quiet);font:450 .9rem/1.5 var(--font-body)}
+.og2-voice[data-input=type] .og2-voice-switch{padding-left:0}
+/* After a recording: Re-record only (the lesson's Check button submits). */
+.og2-voice-review{display:grid;gap:8px;margin:10px 0 0;color:#263e59;font:450 .92rem/1.5 var(--font-body)}
+.og2-voice-review p{margin:0}
+.og2-voice-review-actions{display:flex;flex-wrap:wrap;gap:8px}
+.og2-voice-review-actions button{min-height:44px;padding:8px 14px;border:1px solid #c9d3e6;border-radius:999px;background:#fff;color:var(--og-ink,#1c344d);font:600 .88rem var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-review button:focus-visible{outline:3px solid #e2a83a;outline-offset:2px}
+.og2-voice-flags{color:#4a3a12;font-size:.88rem}
+.og2-voice-review-notice{color:#1c344d;font-weight:600}
+/* A same-sound word waiting for the next words while listening. */
+.og2-voice-processing{letter-spacing:.1em}
+/* Confirmation before grading a spoken answer. */
+.og2-voice-confirm{display:grid;gap:10px;margin:16px 0 0;padding:18px;border-radius:14px;background:#f6f3ea;color:#263e59;font:450 .95rem/1.5 var(--font-body)}
+.og2-voice-confirm h3{margin:0;font:700 1.05rem/1.3 var(--font-body);color:#1c344d}
+.og2-voice-confirm p{margin:0}
+.og2-voice-confirm blockquote{margin:0;padding:12px 14px;border-left:3px solid #e2a83a;border-radius:6px;background:#fff;font-family:Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.og2-voice-confirm .og2-voice-review-actions button{border-color:#1c344d}
+.og2-voice-confirm-yes{background:#1c344d!important;color:#fff!important}
+@media(max-width:380px){.og2-voice-status{min-height:3em;display:grid;align-items:center}}
+/* Communication Engine discussion prototype (preview flag ?discussionVoice=1). */
+.og2-voice-done{min-height:44px;margin-top:4px;padding:8px 22px;border:0;border-radius:999px;background:var(--og-ink,#1c344d);color:#fff;font:700 .95rem var(--font-body);cursor:pointer;touch-action:manipulation}
+.og2-voice-done:focus-visible{outline:3px solid var(--mic-gold,#e2a83a);outline-offset:2px}
+.og2-mic-setup{display:grid;gap:8px;margin:10px 0 0;padding:16px;border:1px solid #c9d3e6;border-radius:16px;background:#f7f9fd;color:#263e59;font:450 .92rem/1.5 var(--font-body)}
+.og2-mic-setup h3{margin:0;color:var(--og-ink,#1c344d);font:700 1.05rem/1.3 var(--font-body)}
+.og2-mic-setup p{margin:0}
+.og2-mic-setup .og2-mic-setup-later{justify-self:start;padding-left:0}
+.og2-mic-setup-blocked{color:#8a2a1c}
+.og2-mic-setup-note{color:var(--voice-quiet,#5b6b80)}
+.og2-mic-setup .og2-mic-setup-enable{background:var(--og-ink,#1c344d);color:#fff;border-color:transparent}

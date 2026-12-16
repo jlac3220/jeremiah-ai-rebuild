@@ -1,0 +1,59 @@
+/* Practice landing only: a compact identity header, today's exercise first, and a separate Blind Test card. */
+.pwj-landing{--pl-gold:#d97706;--pl-navy:#0f172a}
+.pwj-landing .pwj-head{position:relative;overflow:hidden;isolation:isolate;padding:14px 16px 20px;border-radius:0 0 28px 28px;
+ background:radial-gradient(ellipse 60% 80% at 85% 10%,#3b82f633,transparent 70%),linear-gradient(160deg,#0b1a42 0%,#1e3a8a 60%,#2350c4 100%)}
+.pwj-land-head{display:block;max-width:640px;margin:16px auto 0}
+.pwj-landing .pwj-land-head h1{margin:2px 0 4px;max-width:none;font-size:clamp(1.7rem,6.4vw,2.5rem)}
+.pwj-landing .pwj-land-head p{margin:0;max-width:none}
+.pwj-landing .pwj-land-head p:last-child{font-size:.92rem}
+
+.pwj-landing .pwj-body{max-width:640px}
+.pwj-landing .pwj-home,.pwj-col-main,.pwj-col-side{display:grid;gap:16px;align-content:start;min-width:0}
+.pwj-landing .pwj-today{background:linear-gradient(150deg,#1e3a8a,#0b1a42)}
+.pwj-landing .pwj-today-scripture{border-inline-start-color:var(--pl-gold)}
+.pwj-landing .pwj-today-start{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:var(--pl-navy)}
+.pwj-landing .pwj-today-start:hover{background:#fcd34d}
+
+/* Blind Test card: status first */
+.pwj-landing .pwj-blind{position:relative;border-inline-start:4px solid #cbd5e1}
+.pwj-landing .pwj-blind:has([data-unlocked=true]){border-inline-start-color:#fbbf24}
+.pwj-blind-count{font-size:.82rem;font-weight:700;margin:6px 0}
+
+/* Standards as module cards */
+.pwj-landing .pwj-topic-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.pwj-landing .pwj-topic{border-radius:14px;border:1px solid var(--pwj-line);background:var(--pwj-card);overflow:hidden}
+.pwj-landing .pwj-topic-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 12px;border:0;background:transparent;text-align:left}
+.pwj-landing .pwj-topic-id{display:grid;place-items:center;min-width:44px;height:32px;padding:0 6px;border-radius:9px;background:#1e3a8a;color:#fff;font-size:.74rem;font-weight:850;letter-spacing:.04em}
+.pwj-landing .pwj-topic-title{font-weight:720;font-size:.94rem;line-height:1.3;color:var(--pwj-ink)}
+.pwj-landing .pwj-topic-tag{font-size:.64rem}
+.pwj-landing .pwj-topic.is-open{border-color:#93b4ea;box-shadow:0 6px 18px #1e3a8a14}
+
+/* How Practice works: a disclosure card */
+.pwj-landing .pwj-howto-card{padding:0;border:1px solid var(--pwj-line);border-radius:18px;background:var(--pwj-card);box-shadow:var(--pwj-shadow)}
+.pwj-landing .pwj-howto-card summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;font-weight:780;color:var(--pwj-ink);cursor:pointer}
+.pwj-landing .pwj-howto-card[open] summary{border-bottom:1px solid var(--pwj-line)}
+.pwj-howto-mark{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#fef3c7;color:#b45309;font-weight:900}
+.pwj-landing .pwj-howto-card>p{margin:12px 16px}
+.pwj-landing .pwj-howto-card>p:last-child{margin-bottom:16px}
+.pwj-landing .pwj-foot{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0 4px}
+
+@media (prefers-color-scheme:dark){
+ .pwj-landing .pwj-topic-id{background:#8fb3ff;color:#0b1628}
+ .pwj-howto-mark{background:#3a2610;color:#ffd18a}
+}
+
+/* Desktop: two columns, modules beside the day's practice */
+@media(min-width:960px){
+ .pwj-landing .pwj-head{padding:16px 32px 22px}
+ .pwj-landing .pwj-head-bar,.pwj-land-head{max-width:1080px}
+ .pwj-landing .pwj-body{max-width:1080px;padding:24px 32px 0}
+ .pwj-landing .pwj-home{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:start}
+ .pwj-landing .pwj-home>.pwj-notice,.pwj-landing .pwj-home>.pwj-result{grid-column:1 / -1}
+ .pwj-landing .pwj-topic-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pwj-landing .pwj-topic.is-open{grid-column:1 / -1}
+ .pwj-landing .pwj-topic-head{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;min-height:84px;align-items:start}
+ .pwj-landing .pwj-topic-tag{grid-column:2;justify-self:start}
+}
+@media(max-width:480px){
+ .pwj-land-head{margin-top:12px}
+}

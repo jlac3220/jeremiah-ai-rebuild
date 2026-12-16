@@ -1,9 +1,27 @@
+import { useEffect } from "react";
+import { noteActivity } from "../core/lastActivity";
+import { getLearningDashboard } from "../core/classroom/learningDashboard";
 import { ROUTES } from "./routes";
 import HomePage from "../features/home/HomePage";
+import ClassroomEntrance, { ClassroomStudyRoom } from "../features/classroom/ClassroomEntrance";
 import ClassroomPage from "../features/classroom/ClassroomPage";
 import ProgressPage from "../features/progress/ProgressPage";
 import ProfilePage from "../features/profile/ProfilePage";
 import BibleSupportPage from "../features/bible-support/BibleSupportPage";
+import AskJeremiahPage from "../features/ask-jeremiah/AskJeremiahPage";
+import OG1PilotLanding from "../features/pilot/OG1PilotLanding";
+import OG1PilotSurvey from "../features/pilot/OG1PilotSurvey";
+
+// Home's "back to" line remembers the lesson that was opened (owner, Dec 14 2026).
+function NoteLessonActivity() {
+  useEffect(() => {
+    try {
+      const c = getLearningDashboard().active?.content;
+      if (c?.standardId) noteActivity({ kind: "lesson", label: `${String(c.standardId).split(".").slice(0, 2).join(".")} · ${c.standardTitle || "Lesson"}` });
+    } catch { /* optional */ }
+  }, []);
+  return null;
+}
 
 function Placeholder({ title }) {
   return (
@@ -25,7 +43,13 @@ export default function AppRouter({ currentRoute, onNavigate }) {
       return <Placeholder title="Profile Select" />;
 
     case ROUTES.CLASSROOM:
-      return <ClassroomPage onNavigate={onNavigate} />;
+      return <ClassroomEntrance onNavigate={onNavigate} />;
+
+    case ROUTES.CLASSROOM_STUDY:
+      return <ClassroomStudyRoom onNavigate={onNavigate} />;
+
+    case ROUTES.CLASSROOM_LESSON:
+      return <><NoteLessonActivity /><ClassroomPage onNavigate={onNavigate} /></>;
 
     case ROUTES.PROGRESS:
       return <ProgressPage onNavigate={onNavigate} />;
@@ -35,6 +59,15 @@ export default function AppRouter({ currentRoute, onNavigate }) {
 
     case ROUTES.BIBLE_SUPPORT:
       return <BibleSupportPage onNavigate={onNavigate} />;
+
+    case ROUTES.ASK_JEREMIAH:
+      return <AskJeremiahPage onNavigate={onNavigate} />;
+
+    case ROUTES.PILOT:
+      return <OG1PilotLanding onNavigate={onNavigate}/>;
+
+    case ROUTES.PILOT_FEEDBACK:
+      return <OG1PilotSurvey completed={false} onDone={()=>onNavigate(ROUTES.PILOT)}/>;
 
     case ROUTES.HOME:
     default:

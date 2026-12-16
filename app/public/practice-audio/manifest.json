@@ -1,0 +1,708 @@
+{
+ "schema": "jeremiah-practice-clips-v1",
+ "narrator": {
+  "model": "gpt-4o-mini-tts",
+  "voice": "ash",
+  "speed": 0.93,
+  "version": "jeremiah-ash-v1"
+ },
+ "count": 116,
+ "clips": [
+  {
+   "text": "Let us practise Scripture together. I will say a reference. When I stop, say the verse.",
+   "file": "601895d8dba9efee7138b39bf27edeada132e5eaf2ea814a362b5142ceb163ca.mp3",
+   "sha256": "e90111343120fd5ea5388fe3c496f87f8193063fa0316125c863fb171863b73d",
+   "bytes": 132480
+  },
+  {
+   "text": "Word for word. Well done.",
+   "file": "b883ffb7cc3b7edc45a0ca00071ee7d0d0e2eda6b300d1040c483cef35898b15.mp3",
+   "sha256": "ecfa355287a0ef5b64ee481d38769f7f9f1c2221c30af44e9a65d533e4b6e70f",
+   "bytes": 47232
+  },
+  {
+   "text": "Very close. Listen, then try again.",
+   "file": "54327658fe88578c1d4373ecde5d042524771f864e58765e3604768be74f0ee9.mp3",
+   "sha256": "9e13ab511e66862260b881cfca9c619813c1ffe207942a6d94f949a73f9c5385",
+   "bytes": 74496
+  },
+  {
+   "text": "Not quite yet. Listen, then try again.",
+   "file": "92e0b0b82454e2cc039e8b7e9b97b2640e4aabb6125c862ea33f8ae1c7560fc9.mp3",
+   "sha256": "55148841fcfb97cf0a25d8f9ce99c511c2767bc851a5ec43c6649fecc5b6b5c3",
+   "bytes": 69504
+  },
+  {
+   "text": "I was not sure I heard every word clearly. Please say it once more, slowly.",
+   "file": "6ca816ba6e8b54b9bcbf660f1de9640e58e6c77daa8272b84a7942344cb6afba.mp3",
+   "sha256": "62b20c8557523a3b93fae82865f51f095e65dcff0d7054c4e6a0e3d4ceb7c704",
+   "bytes": 130560
+  },
+  {
+   "text": "I could not hear that clearly enough to check it. We will come back to this verse.",
+   "file": "126cdd34fb1cb9f4f125cfc6e6e87b8a09ec61365f459286dbb1a1c4a1faeefc.mp3",
+   "sha256": "a3ec72d9ba2f416a11baea26ca44562862292d270e0d6f181d50f4c2411f4373",
+   "bytes": 100608
+  },
+  {
+   "text": "I did not hear anything. When I stop, say the verse.",
+   "file": "896eced7d67674b67e3e3e40849bbf7e91102f654fa47c40f2088565ab828789.mp3",
+   "sha256": "521c25494d7fee815813d72dc8c5d6930517822bf49c248943738ea3df6a2066",
+   "bytes": 80640
+  },
+  {
+   "text": "I will wait here. Tap Resume when you are ready.",
+   "file": "a05aa98502aa94addb085b8da40b0ed34e5bcd4e1823e86346a1e3082d1818fa.mp3",
+   "sha256": "c1aa326846651b603db796bfbe45d00ad01a040dff3165b25d45e8d3b262875c",
+   "bytes": 82560
+  },
+  {
+   "text": "Now you say it.",
+   "file": "2ebe383f704bb7c10ac1b4a700616b69a5cf60aae1f4b791ed27d9159205de8d.mp3",
+   "sha256": "e3aafa217f6dcbcb58f45c0a7b30ee705925c19075ec8ca0fc57293e6e263104",
+   "bytes": 48000
+  },
+  {
+   "text": "That one needs more practice. We will come back to it soon.",
+   "file": "b4dd4a0c944df4f057a0b050e9f8c8ecd4393b2e65296f3e584048ec19c48a28.mp3",
+   "sha256": "ce74041803a115feecec318b845173f6deb6aa1ee524f62e631fa9cd24a5d4da",
+   "bytes": 79872
+  },
+  {
+   "text": "That is the end of this round. Well done.",
+   "file": "657202ac915e59d19d85471177d3e7d5db7b62b4ead360d725d6fb9f05d06afd.mp3",
+   "sha256": "89b58472a8ad76e3318e1460b0b777b1fdb3f9197e624bbc4c8c119541939c54",
+   "bytes": 67968
+  },
+  {
+   "text": "Say Deuteronomy chapter six, verse four.",
+   "file": "2b843b3725638113e4ce10cee908c2054deac4ffa63ecb21da0f86d168b93620.mp3",
+   "sha256": "ad0f1105573bd555be7a04922f94f3da17863a462bb8a9df53fb0656dff7e357",
+   "bytes": 76416
+  },
+  {
+   "text": "It begins: Hear,",
+   "file": "f7a09cff00a56c1ef85f80787c79e3606c71d027370da42a649be8d9d7238f89.mp3",
+   "sha256": "93cc21b8d8ca4f7ddbd7c78506ca05b364c64c1438b5c1aed09133c44de560f3",
+   "bytes": 46464
+  },
+  {
+   "text": "Listen: Hear,",
+   "file": "74f085847e9835642bcda9bd378ba8ff739298b0313c4c2f5ee9be25be80ed11.mp3",
+   "sha256": "8b17333da9c988122128f6543fed078f417f7db7460ab4fda3f8747c0467c29d",
+   "bytes": 33408
+  },
+  {
+   "text": "Listen: Hear, O Israel:",
+   "file": "5ac0f0007c55c5e678f48eb8dcc44046a1b691b1fbade5c29c30a77efe1d835c.mp3",
+   "sha256": "b97ffa41dc6f162965e538b958a8c102b803bb329d279018c60090caf21ea964",
+   "bytes": 51456
+  },
+  {
+   "text": "Listen: Hear, O Israel: The LORD our God is one LORD.",
+   "file": "d7fd458529bea5a07065c9cb328edaee22a2de5767daa929a363224bf0340210.mp3",
+   "sha256": "2173c10ed79ae1691d45cfbaf9cc07bf16244d6de487677ff26c561b84ac2b0d",
+   "bytes": 110976
+  },
+  {
+   "text": "Here is the whole verse. Hear, O Israel: The LORD our God is one LORD.",
+   "file": "c426630a28d0c87822feae5b3b5d6e408df5262a218f42f2425064d0caeb0e4b.mp3",
+   "sha256": "75e2cc839057e5b56ce197a2a6b2f6e584fb03a2c80e009db9783ec9157ccab4",
+   "bytes": 138240
+  },
+  {
+   "text": "Say Mark chapter twelve, verse twenty nine.",
+   "file": "0ff6dfbce7a9d2ec13af325951bc5ab93891ddda740c7945970756f88b2a7cfb.mp3",
+   "sha256": "48597d9d369c35d4abb635ceb3845a63a31c53360d6a114377c2a53f5a8ad515",
+   "bytes": 85248
+  },
+  {
+   "text": "It begins: The first of all the commandments is,",
+   "file": "531738e6e3b5e85846efec049529d156afeb1bc4f2231405f2b365ae4ae97988.mp3",
+   "sha256": "fabf0b803f93709e152ef9af54dfe80058fc82f22420d14d336dd2051f755a4c",
+   "bytes": 83328
+  },
+  {
+   "text": "Listen: The first of all the commandments is,",
+   "file": "a73d9abc3cb5cef69b92f4c7ba9bcb67fb9b4c1182176ef54482aba9a916f2a7.mp3",
+   "sha256": "e8ff24dabbbbfacd2562e1f7c46c24c3c4b82bcddd94389d087fb197c66b9d23",
+   "bytes": 72960
+  },
+  {
+   "text": "Listen: The first of all the commandments is, Hear,",
+   "file": "5eb3d47b59fcce4db844f3716bdeb62797c8515628a5366584bbc874d473e5a7.mp3",
+   "sha256": "9151999a6cb447015c8e1dca1441bcf0c3b67aaaa843457131ad60eaf5eff639",
+   "bytes": 81792
+  },
+  {
+   "text": "Listen: The first of all the commandments is, Hear, O Israel;",
+   "file": "25aa2f5a3a5cdbdec2f6027c859af26573ea55509069f6181d38a09a25695888.mp3",
+   "sha256": "3a8e42bd0af18d945532a9cbfc6275de8407c5c15e82e2e18d24781416e42cf5",
+   "bytes": 86784
+  },
+  {
+   "text": "Listen: The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:",
+   "file": "d91baa8c7ae5ce4c451641f839dc8b0b76ae54cf16d9f26d8bdcaf9e91a760f8.mp3",
+   "sha256": "697cbb2b9fc492772a1d3ae93ad0b33715d08a42a90539eed3cda5a4d03445a9",
+   "bytes": 148608
+  },
+  {
+   "text": "Here is the whole verse. The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:",
+   "file": "407aa01ee31963a5ea4ed63e1da928eb27e3ea558dcedb12141d447c67e9d4c9.mp3",
+   "sha256": "a0148cec2244ff902d70b02ab80145a848117dc23ab6566a1abe413ebfb46891",
+   "bytes": 177024
+  },
+  {
+   "text": "From Isaiah chapter forty three, verse ten, say the words we learned.",
+   "file": "9c31157d11ea4e91298e92a59a2697b79946a1c907ccb5e028c072741b85767a.mp3",
+   "sha256": "4d40ea34b7cee6031640d253f5ce46632085534533dc93591e79e37c07984f96",
+   "bytes": 114432
+  },
+  {
+   "text": "It begins: before me there was no God formed,",
+   "file": "6f0f94b898e619089e997e6534751bfa038223e07dfe800bc91e73b1ea0134ad.mp3",
+   "sha256": "1834aabe4f2bfb3aa2e56b50f001c8ac800dbbb535e340f9092b4b135b63b3fb",
+   "bytes": 91776
+  },
+  {
+   "text": "Listen: before me there was no God formed,",
+   "file": "9855f57a6e3b84b1e21a49af519cee54d743a08613ad5d43c060a6daffb97925.mp3",
+   "sha256": "0244c6d7519a32e79ccdf081546c976ce5d280bb6b6c952c8ae179a538d6e396",
+   "bytes": 80640
+  },
+  {
+   "text": "Listen: before me there was no God formed, neither shall there be after me.",
+   "file": "6ecf71ac6362b448d95a6467b82d0987f25e13cfb019a3af88529868f71c7735.mp3",
+   "sha256": "47f9eb5b480778b387e279504cf2034cab6b05dd4d300e12aafd4974dcfdf7f4",
+   "bytes": 108288
+  },
+  {
+   "text": "Here are the words. before me there was no God formed, neither shall there be after me.",
+   "file": "c7ff2bf8c588d55d864069446554e2c1af496a934ed56f4511ba6bf9dde046b7.mp3",
+   "sha256": "52780bbe508383a677378f7ea0e2e01ad4452748610242bc3cf1cbc583681379",
+   "bytes": 115968
+  },
+  {
+   "text": "From Isaiah chapter forty four, verse six, say the words we learned.",
+   "file": "1e648fe13c687e74eece5f28cc6a6ef1f8cb8f014e62b5e7c98ebdaa92fe2fb0.mp3",
+   "sha256": "ffa467b3cc5d79dbfd3cdfa1ff55302c508d03da9972e5f4ddd2c34f6550b65d",
+   "bytes": 103296
+  },
+  {
+   "text": "It begins: I am the first,",
+   "file": "54fd315faf55bf039617b85cd648cbf8e3397eb01308985706fefadbcfc76b6a.mp3",
+   "sha256": "a05e854c11e239e7b2fa5a7254dc46c94aaeaf475e68503fd6d6810312f12a8e",
+   "bytes": 52992
+  },
+  {
+   "text": "Listen: I am the first,",
+   "file": "8ad6f46eaa806790ad9385cadc4316067853ccdc4cd857af73916f157a0beec3.mp3",
+   "sha256": "5e304a4b6698ee4bc23b96968fcef45b0912dd552b2f814fa6ff345fac6e6fc7",
+   "bytes": 54912
+  },
+  {
+   "text": "Listen: I am the first, and I am the last;",
+   "file": "d6c73dec1202af32fed82148ab871e777ec60a1fc6036e1a8526731863786cf5.mp3",
+   "sha256": "aa5c3250474984c3914d0a3ca8481a280c553fff754b193b9e73f68fbfa6ed1e",
+   "bytes": 84096
+  },
+  {
+   "text": "Listen: I am the first, and I am the last; and beside me there is no God.",
+   "file": "f64663f4a95ec8d21350e3029a8e06a76d40a535b4c9f6af307b136ddd55c618.mp3",
+   "sha256": "051dcdf682622b304eb7cb7f42f486e559b5ac44aac4b2e258ea99aacb351fa5",
+   "bytes": 128256
+  },
+  {
+   "text": "Here are the words. I am the first, and I am the last; and beside me there is no God.",
+   "file": "72a137f3e48e83ad3e27712b8826774dc63b65b777b30af4cee96ad06ecd20ea.mp3",
+   "sha256": "cbda2b9eadd83aa58a0ebcdd32c5220980f297e63ead686996d4ab1495c11552",
+   "bytes": 131328
+  },
+  {
+   "text": "From Isaiah chapter forty four, verse eight, say the words we learned.",
+   "file": "b4c43f7587a1ed30dc370f06bb22ada0e0b38e7066aeeaa9acb83ba622732a28.mp3",
+   "sha256": "ff222065d2c788bc47a97df973f72f947c3ff706f245852745e9f99ae4f6e0e6",
+   "bytes": 107520
+  },
+  {
+   "text": "It begins: Is there a God beside me?",
+   "file": "7ad2dbd864b18525ca5f0b2a683afba17059042c37f11dcf1850bda1146446a7.mp3",
+   "sha256": "e3307b9ca275cd42174193eae8ed81fa30b0615fd5c4e912c27a2234c8624715",
+   "bytes": 68736
+  },
+  {
+   "text": "Listen: Is there a God beside me?",
+   "file": "88afd3e36cb39f12dd38d3fe16f0b16e36d95ff34be4685d05e4f955d6738dcb.mp3",
+   "sha256": "9611ead40c835789a680f8ca7915865bd94e83365e9d04a1abfc721a42455523",
+   "bytes": 62592
+  },
+  {
+   "text": "Listen: Is there a God beside me? yea,",
+   "file": "7ebc87e4f7795f7fe7b75b90456a74895adad2e9ef8bfa808f24511e3679e285.mp3",
+   "sha256": "05b958435b9a8b17784225ba5b388a7b446da10b0b58a8b94450f5ef52ed344d",
+   "bytes": 71424
+  },
+  {
+   "text": "Listen: Is there a God beside me? yea, there is no God;",
+   "file": "76ab95715eae022a1faa8a0272152c16808896f3467a2dfd1e3dde12d22b30c2.mp3",
+   "sha256": "69334fb5453a81d66e3d09d44b7ecd31ba6629ab87b8df4ecd8744d53c4a9bd9",
+   "bytes": 97920
+  },
+  {
+   "text": "Listen: Is there a God beside me? yea, there is no God; I know not any.",
+   "file": "d85d64ebc58b894c8605ddadc509e8e40964fa3307236f32e3a40250128f0255.mp3",
+   "sha256": "adcde0d6f7be6976cda4fe252a7b46bfd061c1b4a3275edd7b5678440496ad50",
+   "bytes": 122112
+  },
+  {
+   "text": "Here are the words. Is there a God beside me? yea, there is no God; I know not any.",
+   "file": "161a27021ca65c19c210936f9f3fcad16361fadd87d65db9ad203f2abf34451f.mp3",
+   "sha256": "11a0e989795ae30fb89e227200f31922da07cb9adec7613f8fb6d7059e2ca205",
+   "bytes": 137472
+  },
+  {
+   "text": "From Isaiah chapter forty five, verse five, say the words we learned.",
+   "file": "a6158ffff709b09ad3ddcfd47db9f586db0ff7ed1d2ae9fff91ad1e09eef82dd.mp3",
+   "sha256": "40a19d2d97f026d3e1933a9e0cab5cbc1406179620e2bddc1b8e77a145570447",
+   "bytes": 132480
+  },
+  {
+   "text": "It begins: I am the LORD,",
+   "file": "72f73d870a895eef3f170f5cec2c8a8163c61f0a9565f10dc69f9c5c7ed23285.mp3",
+   "sha256": "987339b28370fdcba9e820e13cfefdeedce9b807109bcd4f43b50b2424d30e2a",
+   "bytes": 52992
+  },
+  {
+   "text": "Listen: I am the LORD,",
+   "file": "ec59a6603ca56cece86f71f07162f0c1ba47611b40d5327955ea5664a190d3a3.mp3",
+   "sha256": "c9d7aa50aa4e95572bc525139eaa412ecf51b958e2f08657f4fc960d5c6507eb",
+   "bytes": 48768
+  },
+  {
+   "text": "Listen: I am the LORD, and there is none else,",
+   "file": "abf1a61cf13603946cbe5eeb848954ce679bb4b89662218b03de20485ab7cc36.mp3",
+   "sha256": "7ce9c3909383ad3b108abe86fbec9a70cc17e0f7905fb139dfc9a752c3474f0d",
+   "bytes": 91008
+  },
+  {
+   "text": "Listen: I am the LORD, and there is none else, there is no God beside me:",
+   "file": "bb8086e60a65cc8db566a3f8afd203bbfaec63c362388388c1081ef1b5d3b08a.mp3",
+   "sha256": "9175f7e0c63f4ca5ea9365fae8f49b2d9aa95e5cab891fc50a3133d9177e64ab",
+   "bytes": 115968
+  },
+  {
+   "text": "Here are the words. I am the LORD, and there is none else, there is no God beside me:",
+   "file": "9d80d7b8f8a16b6da537664e5d7158030db9175809963baaf83c90bbb7833b0e.mp3",
+   "sha256": "b9db079f2055db634e0d8fff7b917858ca57c7bb1d0028b3db9084f24a75a43b",
+   "bytes": 134016
+  },
+  {
+   "text": "Say Isaiah chapter forty five, verse twenty two.",
+   "file": "772e657cd0d98495291e5a23effba46eeb2454b78c301de179977866ce6ef7ef.mp3",
+   "sha256": "45a25cb7d12a183007d58595953e256ecb1227607fd9160c4c430449ec28b7a7",
+   "bytes": 77952
+  },
+  {
+   "text": "It begins: Look unto me,",
+   "file": "f697160da4970b885bb1faf726688e9517c575a41a913908a24357363eb734aa.mp3",
+   "sha256": "8406b27db60b6c2ee0c70d90d5bf5c4f62ffc9be4f7b67e03992ca39bbd84fc2",
+   "bytes": 59136
+  },
+  {
+   "text": "Listen: Look unto me,",
+   "file": "6c8dba98e32748901f1ff728a18d042d14a1fbae394d41031cc7f1ef5a8dad84.mp3",
+   "sha256": "2637250f9aa7a644d10ebb70218d527d39f03d7e86aa3c1fec5e4793350b6050",
+   "bytes": 48000
+  },
+  {
+   "text": "Listen: Look unto me, and be ye saved,",
+   "file": "a3da57c50f379a39b216cf6f4cc74a4c3e31a834143f38d21881d6156e4304ec.mp3",
+   "sha256": "b97cf7a4e0504ef85ffc5695afeabb973c7c45030eb531b7141546233649b775",
+   "bytes": 80640
+  },
+  {
+   "text": "Listen: Look unto me, and be ye saved, all the ends of the earth:",
+   "file": "360a8b9869ae75875f1807292d5f345131ff5a5421d86d6d743e7aae52b0cbcf.mp3",
+   "sha256": "aa4238b0f2b9b67b0590ee0c900d8c9308284e5246cdf018a64493dede3591a7",
+   "bytes": 109824
+  },
+  {
+   "text": "Listen: Look unto me, and be ye saved, all the ends of the earth: for I am God,",
+   "file": "ce4ec3ae7e5e005f8eab4d3a6c75e6e9e1168a10263932c02db2edb86d4d340d.mp3",
+   "sha256": "1c6c0d364d3fbdee97eba9fd866ac0aa0495560b3514930a5829cd05d229c58b",
+   "bytes": 137472
+  },
+  {
+   "text": "Listen: Look unto me, and be ye saved, all the ends of the earth: for I am God, and there is none else.",
+   "file": "c9fba318d0883b93c4518f91bde1c9822effe14643adde59e5b38f80a2cb7228.mp3",
+   "sha256": "b3993ec051abeb32015ba6897adcd777b0f53bc11f51602a182100f17d06963b",
+   "bytes": 153984
+  },
+  {
+   "text": "Here is the whole verse. Look unto me, and be ye saved, all the ends of the earth: for I am God, and there is none else.",
+   "file": "7e00b37fdc31f5b41e73b275e9a8b3e8a6cbe599c87db09eb507d10ab5f14393.mp3",
+   "sha256": "248e35d40018ceacce5bf77e5ab7c906d7be199d8972cf06188b3270f4a48b24",
+   "bytes": 190080
+  },
+  {
+   "text": "From Isaiah chapter forty six, verse nine, say the words we learned.",
+   "file": "75bc6f1178611fc1605afd0b8456fbe7da450179dd4ba221ba84c94737e3c42d.mp3",
+   "sha256": "b1479622aeaa4338d8546f0bac0577ec89cb40762f2d3d410f117911bd80f170",
+   "bytes": 117504
+  },
+  {
+   "text": "It begins: for I am God,",
+   "file": "cfd8bf35f4e07870ab904c41e28f49dd8c53e769360142f8f645e44193de738a.mp3",
+   "sha256": "7b994100d04bc17803c9fc4d023c2ac455f594192c4641a71e96ee80a301714a",
+   "bytes": 51456
+  },
+  {
+   "text": "Listen: for I am God,",
+   "file": "16c46b800ef00c93e428165f3b4168093625e90a32661aa6b7cfdd11c40f4a2d.mp3",
+   "sha256": "6e74341649a64b60f8a785772eca84034faa7f4e5e6f6ecaa96f4b1887b386dd",
+   "bytes": 72192
+  },
+  {
+   "text": "Listen: for I am God, and there is none else;",
+   "file": "3400ef6d01820a86521014c1810c2ee73d76bdd6275411264a11a5be48213ee9.mp3",
+   "sha256": "756894790fd953cc71ccfec6d761fe798d2a251410b5021603fdd49f153df085",
+   "bytes": 102144
+  },
+  {
+   "text": "Listen: for I am God, and there is none else; I am God,",
+   "file": "d7661d3f1c91ccb0eb6dff22ba103b5b8b400389db80c16aa326e977c525b430.mp3",
+   "sha256": "6b6c11ac8b60ca6484795cbe6d2afd487a39a09d0d0d262298effa5d6fd503d2",
+   "bytes": 102144
+  },
+  {
+   "text": "Listen: for I am God, and there is none else; I am God, and there is none like me,",
+   "file": "b9332e519a44106f54be756660172b4190d59c9b6b127cfdf4ea5520acdf706d.mp3",
+   "sha256": "00ff40e9321bccf4e07f09678118921d17be9cdc609a02838b6c37a0960d9e84",
+   "bytes": 126336
+  },
+  {
+   "text": "Here are the words. for I am God, and there is none else; I am God, and there is none like me,",
+   "file": "39f398f9b91f6f6a33b08a3f805040d4cd175eb576829868c0292fe454755f9f.mp3",
+   "sha256": "227cff09cb5359ee64c4bd7f5ed856d72e3ff051901747fd280b4eb2101f662a",
+   "bytes": 131328
+  },
+  {
+   "text": "From First Corinthians chapter eight, verses four to six, say the words we learned.",
+   "file": "b9d1eeabe92d666af8dda90548d3ff6771bddb141ec9fbf6d7f170df6e784655.mp3",
+   "sha256": "1040aab0e7a6383af9501b0898b6bbf2ff1427d82f6037f9b1cd090480000be2",
+   "bytes": 126336
+  },
+  {
+   "text": "It begins: there is none other God but one.",
+   "file": "0794ab5a94e6dd363101ee147b780b655b57ccd57a08e229aaae474370ecfb6d.mp3",
+   "sha256": "6c3f5c2a89b15741d318600ad72b139f94daf7fef19c69228525a19583f0614e",
+   "bytes": 79872
+  },
+  {
+   "text": "Listen: there is none other God but one.",
+   "file": "94d9b0b9da91655134a7cff6dc1e0cf8b7d7269a1d4bace8849bdf4a09c54ce0.mp3",
+   "sha256": "75e93a56b0c50471006962c9841ecb899a1cce828f647936785be710e66dd7c3",
+   "bytes": 74496
+  },
+  {
+   "text": "Here are the words. there is none other God but one.",
+   "file": "e4eb78b4dff235ae5d225c55c40eb4cce51bae1d2806d2a4587d16e9f4454d68.mp3",
+   "sha256": "c7fe485723fd848a8bde82c886a4d28ee191d970bc927defbdc59d740569b673",
+   "bytes": 87552
+  },
+  {
+   "text": "Say Ephesians chapter four, verses five to six.",
+   "file": "f01c4d4f096962a48a9701c5bf54e69311fa1016343e91aa35b20a6b2f300e16.mp3",
+   "sha256": "68df884acc9d6bd28f6007b2ff94e0df8464fd1d694d94f35ac62d1934e919e0",
+   "bytes": 87552
+  },
+  {
+   "text": "It begins: One Lord,",
+   "file": "b5f909d47222013a1bf74958663c172a79d8038e5b8be09c2b0c2a4d79b90a98.mp3",
+   "sha256": "58ea7591d254828740f607bacdf5869b96f938aaf01f0420610739922e7e6ebe",
+   "bytes": 52992
+  },
+  {
+   "text": "Listen: One Lord,",
+   "file": "7e11156552c0db40e5776d02d5cf53c0f1082e5f1bae1de714594ae680267b3f.mp3",
+   "sha256": "b4ee18e36d2dd7f3debbab4af518de4e6e01d3fb5934d6a9a453bb0d48b914d4",
+   "bytes": 52224
+  },
+  {
+   "text": "Listen: One Lord, one faith,",
+   "file": "148f04c93fb16765f4f456770ab72552ee843d1143d83e419b83fe2e045372d0.mp3",
+   "sha256": "73f91290e372d7026c7fda55491f0171506eaa0644be206ea02276db8815dbd4",
+   "bytes": 70272
+  },
+  {
+   "text": "Listen: One Lord, one faith, one baptism,",
+   "file": "98b3b76e6bf3e868bab4556c3855805d9121b280efd7348a86b2c6824df74a39.mp3",
+   "sha256": "4c49da46b263d8d6edc4758f5622c23d36db6c42419f8d18152c4843e135c82f",
+   "bytes": 80640
+  },
+  {
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all,",
+   "file": "993050b4548460c7c8728b4e828a3cd274b2faa1791006c79ef5d5a3bbed8455.mp3",
+   "sha256": "2962537b65505ea0d6e1091b431f406d81da9ac01ac2195e1d0ad460b89502ca",
+   "bytes": 123648
+  },
+  {
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all, who is above all,",
+   "file": "789c64b347dce7578c51b52fa7927fa9b5a05cd92702797fb2ca86c3e8ff3025.mp3",
+   "sha256": "de34953e798db5dec517acd67d1cdf0443dde33f9b1cf78b968f6bd7554f577c",
+   "bytes": 152064
+  },
+  {
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all,",
+   "file": "18f699f672e8a2c4577dbb594ee6edac4e35de20968cb455a1245a51e559bd57.mp3",
+   "sha256": "4293f3ca89cdd5228d657d290430e385f2234abe47cc44c409e7ace0bba48e14",
+   "bytes": 187392
+  },
+  {
+   "text": "Listen: One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all, and in you all.",
+   "file": "13ad5221df1a2b864d62871d2986a2b3144884667d1ffc0bc4fa50b0ec6830bf.mp3",
+   "sha256": "8919612dd9a57738a4d76e6ea32d56bf052130600f16499e2f1bef91db9891fd",
+   "bytes": 208128
+  },
+  {
+   "text": "Here is the whole verse. One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all, and in you all.",
+   "file": "5062c8f6125036ac257e03678644d1e901e9cb18e4913d3ff9dcc4f6985e9128.mp3",
+   "sha256": "dca8913bc51ae603f0cac1d50c6bfeda02e762bf9b438ccb5a4525549cea113a",
+   "bytes": 225408
+  },
+  {
+   "text": "Say First Timothy chapter two, verse five.",
+   "file": "89dcb305e69a1938fa0dbcc62c4989e6f7239791f535b00213db99baf32562ab.mp3",
+   "sha256": "fb5c188ce99ae0793810d0110ac7007c261e54daccfee91ab22e62ed37b8fa22",
+   "bytes": 86784
+  },
+  {
+   "text": "It begins: For there is one God,",
+   "file": "13bae1dc6a592ea930b62083359a43e50fd8e151cbd222e77092dbdfe04e80af.mp3",
+   "sha256": "0b5e5b8a78018da497252e23396b2043fc482dacc333e71096de3ed4078fbd78",
+   "bytes": 79104
+  },
+  {
+   "text": "Listen: For there is one God,",
+   "file": "cbc8f74cc3c144242503c379f29f18ff12c5518c6af4c0dc053a66aadeb79d41.mp3",
+   "sha256": "5d9dd84f6568887d6b03a9110b470a81bc5b3dc0231fa6bf54040955225e5235",
+   "bytes": 73728
+  },
+  {
+   "text": "Listen: For there is one God, and one mediator between God and men,",
+   "file": "9bf3dbc8310b45665de0485e6120100b809318aa19651e68905f3cd899015438.mp3",
+   "sha256": "d74a5dd942717a2f101350a27467f3451208d779c89be4b44f0406a08195ad5d",
+   "bytes": 104064
+  },
+  {
+   "text": "Listen: For there is one God, and one mediator between God and men, the man Christ Jesus;",
+   "file": "fb13c33c8dfe19ae4dc82261f3297ac6f1f57d276fc9ee2bb4d8881940e12e8f.mp3",
+   "sha256": "6b42ecee9c685243ce1ccac20a762829d3ba0bcd409b516e174688c97d639019",
+   "bytes": 132480
+  },
+  {
+   "text": "Here is the whole verse. For there is one God, and one mediator between God and men, the man Christ Jesus;",
+   "file": "ffcde695dfe9722b4b3083ddf2dd1a8551597720dbe150a1f3d2be91fac7de7f.mp3",
+   "sha256": "d0ab8a97dbecc6262f366e962b7ad4d9eec5f09286a192b0bad6a3fb1b652e0f",
+   "bytes": 165888
+  },
+  {
+   "text": "Say James chapter two, verse nineteen.",
+   "file": "4b7193651a19e1c29b32f62310bb90ba3e283589ace82654bb5b3e4e34ecbd46.mp3",
+   "sha256": "304674b1a92e3583d5dcbdcb469ee4524210a860c3bfdad30df93846ac43ae61",
+   "bytes": 87552
+  },
+  {
+   "text": "It begins: Thou believest that there is one God;",
+   "file": "645a7a7a5dd99e0dfc9a097519c809b691d47ebac355ae6c9fc709c702cdea38.mp3",
+   "sha256": "d28c2ff7acbf9bf81e00c5dd6757ae37680a89d0b5310090f294d7d870ca1543",
+   "bytes": 80640
+  },
+  {
+   "text": "Listen: Thou believest that there is one God;",
+   "file": "81009b102811745196b14d9b817fc36d209728d450b3e92a8dbdc578dd3f1458.mp3",
+   "sha256": "7b99a20518e0ec9ef9ec6845aeb0458bebf0ee27140a11176883179b9039560e",
+   "bytes": 77952
+  },
+  {
+   "text": "Listen: Thou believest that there is one God; thou doest well:",
+   "file": "ef43f7784e2129ebad964759d704b726e38cc2d16d9d3373e3bbd96569b423a9.mp3",
+   "sha256": "5aebdf98ceec2e87be114f8a3f07e011d6d5d98cf2c72565d06244b1e8693d3f",
+   "bytes": 102144
+  },
+  {
+   "text": "Listen: Thou believest that there is one God; thou doest well: the devils also believe,",
+   "file": "aa460f1d967f7442d024863b8fd3b887134c0edf872f18e116977ddf593fa384.mp3",
+   "sha256": "9220ca8d3bc88e59dd4aad348d629534d8375f2b06246ea96fd715475d647fc5",
+   "bytes": 152064
+  },
+  {
+   "text": "Listen: Thou believest that there is one God; thou doest well: the devils also believe, and tremble.",
+   "file": "1ea230b36f1c0d1d2c244a36231a9c3c7e89d4dece32658c6ab1f4f738c2acad.mp3",
+   "sha256": "9b6dfcdb1ffcd7d8c9304ff7be348823cd8af5c895cab8b28736f0bdd5847d70",
+   "bytes": 148608
+  },
+  {
+   "text": "Here is the whole verse. Thou believest that there is one God; thou doest well: the devils also believe, and tremble.",
+   "file": "35eefe0f9c23340c54a08b4f755dd2f453d66b144e6b61121238dde4eab6fc73.mp3",
+   "sha256": "ba871efe36843353bc6581d5d859e7f28cb3764c323c070358e85782c5c6dba2",
+   "bytes": 181632
+  },
+  {
+   "text": "Say John chapter one, verse one.",
+   "file": "b0773dfa806f24aca3af8c149bcbe391a6c7f280a9d369936fc2bc22df5e06f4.mp3",
+   "sha256": "a3ba48e20e7d7a747123a1587fec33f503cd35dbed1d2d42e64c3a89d80368f5",
+   "bytes": 69504
+  },
+  {
+   "text": "It begins: In the beginning was the Word,",
+   "file": "a61ec1d1e905461c79739ef5a154da53a6440e6467fbf40106d8cc927e5f1a71.mp3",
+   "sha256": "156210c9f08df8d898a497afed97c41e9250e9426570675591a30de5d30442ba",
+   "bytes": 73728
+  },
+  {
+   "text": "Listen: In the beginning was the Word,",
+   "file": "2275715825ca4b7f8b6178b794ba5f6417146096c75627a05bbce1a7f33b7782.mp3",
+   "sha256": "a34623f49fbe7eb67a931826b76d5d296e70f08b92a7cde65c052a70de8f242b",
+   "bytes": 64512
+  },
+  {
+   "text": "Listen: In the beginning was the Word, and the Word was with God,",
+   "file": "f51ee7b2af831b790220847accf07c54091e8eafd26e1f308e8449feac4c032a.mp3",
+   "sha256": "08e624d830599a07871b6044dbb7d69cd524cececb9b562d154496474fadd0d4",
+   "bytes": 109824
+  },
+  {
+   "text": "Listen: In the beginning was the Word, and the Word was with God, and the Word was God.",
+   "file": "cad541309fe7e4fa77ee0c428dc352f8331db93bb227233b12cb0d4c6870a173.mp3",
+   "sha256": "e014346e3108396800d850aa64176240f8540f8f5dfd993e377f69218e0f2b6f",
+   "bytes": 135936
+  },
+  {
+   "text": "Here is the whole verse. In the beginning was the Word, and the Word was with God, and the Word was God.",
+   "file": "8484efbf3f4c581c932ac7f40f3f97ab913e9294f1c966d6be7d43aa7671565d.mp3",
+   "sha256": "b7703aba7fe34c5998fb4f12d932d5e48c96dc459c535fe8f5a8732f64da2603",
+   "bytes": 164352
+  },
+  {
+   "text": "From Matthew chapter twenty eight, verse nineteen, say the words we learned.",
+   "file": "aef0ae8db69f0435a28b8bfae063323968fa160931daea740932b5ef3ebaa539.mp3",
+   "sha256": "6db68a3864394c50bfe464524d1f332a834a269b9c1ee471ec6556734124dba7",
+   "bytes": 109056
+  },
+  {
+   "text": "It begins: baptizing them in the name of the Father,",
+   "file": "67c4aadd6200ae01b794faabefe4fe199807fcdf59d417b895a3ec115a1ed237.mp3",
+   "sha256": "66de6cc94a13668c26009e325ba6d0c5fbfdc81c074702842c4112147bcc182c",
+   "bytes": 90240
+  },
+  {
+   "text": "Listen: baptizing them in the name of the Father,",
+   "file": "c0d95727c493b09455b5f972edf59057e65102b4a77c74fc8c4e4d273915d1f6.mp3",
+   "sha256": "d3b684e246b0e3f45303e590915887bd21e15f077fe483261b9ff71363e0fc11",
+   "bytes": 80640
+  },
+  {
+   "text": "Listen: baptizing them in the name of the Father, and of the Son,",
+   "file": "b5cd9243e8f9c26c9f028c3dd2c8a63b0d34e4ea9164ae7cb6810b3e7c4a7da5.mp3",
+   "sha256": "3baa35e786b67e3fcfa4170437cc682f2fe4823bd0d26242ea4ab214c4dc24f0",
+   "bytes": 97152
+  },
+  {
+   "text": "Listen: baptizing them in the name of the Father, and of the Son, and of the Holy Ghost:",
+   "file": "9a0301c2ee1bbf299bdda3d5ec27e998bd00af683fe8f1afe8d5842cc729d3d0.mp3",
+   "sha256": "f8254899ee1f24b9867749ea7a113a0dade9aa8425627a6b812093ee8ca42f4a",
+   "bytes": 116736
+  },
+  {
+   "text": "Here are the words. baptizing them in the name of the Father, and of the Son, and of the Holy Ghost:",
+   "file": "0f913137ffdc9578760a3ddcd3e65fb5a35c17fb59157e020cea5171c88a30ac.mp3",
+   "sha256": "58022a76194bcb9b7cfd988998e667b9950e80741a9d9209bb78c17fb1853287",
+   "bytes": 149760
+  },
+  {
+   "text": "From Acts chapter two, verse thirty eight, say the words we learned.",
+   "file": "c76e75ce8798ef1c4c95700482c8769153119f5d5c7626f9d5a2136a8b1716f6.mp3",
+   "sha256": "73c59107d9fe58677e98febb57f858b78d2b9e75f945a76b91e56279805bb595",
+   "bytes": 104832
+  },
+  {
+   "text": "It begins: Repent,",
+   "file": "712d7199d27c1efa53040f49aeec755fd3f70a48e7d4951cfac09e6bc04b303d.mp3",
+   "sha256": "ccd2852e9f89143e340971e1e5e1fc4cb406f33003dc2a20164c6594b532f02b",
+   "bytes": 49920
+  },
+  {
+   "text": "Listen: Repent,",
+   "file": "b1ccc7246782fd963ee41a124437b20eed66a53355f7c238fa73988b476dd6ef.mp3",
+   "sha256": "fcd2bdf0b13ef773988244d9a33496fd2256e6fec7025be2a1398c938fec0ae0",
+   "bytes": 36864
+  },
+  {
+   "text": "Listen: Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,",
+   "file": "4aa34f359adf11c1be39095faf82718bcf5121069713ac2190c8a19c9884a863.mp3",
+   "sha256": "fd1e485d9542bbcf140872a40d4bf6ed01faaec9376e3bd5ff39f359ecc85b7f",
+   "bytes": 134016
+  },
+  {
+   "text": "Here are the words. Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,",
+   "file": "b50a2e3b7e9ad30bfd95ef927a2464a2bd28684289f3c05212ff19e6a5e438f1.mp3",
+   "sha256": "b7dc787230ac874f3bbf0a3992a5ad357952dcce5aac52b2bd1778e1c63ae9a2",
+   "bytes": 177792
+  },
+  {
+   "text": "Say Luke chapter twenty two, verse forty two.",
+   "file": "c900133b532109371eb46145701bf5a1165a9fe79e99030a58e5173062eba13d.mp3",
+   "sha256": "f64c69d72c6ed4cf5b47027e4353f69618c4d2f044defcb97ed95bc2cad59ae9",
+   "bytes": 87552
+  },
+  {
+   "text": "It begins: Father,",
+   "file": "e21584a8add8e539e4cee64866ad541fa004c9a5c550b1c8cfe7ac8e5d5c620e.mp3",
+   "sha256": "31c94ecb641b4ea7a98d10177c9022798e1f76afb6aa6daf02bfa237d7662ad6",
+   "bytes": 40320
+  },
+  {
+   "text": "Listen: Father,",
+   "file": "5272ad7cf53eb99a3f6cf8bf0e7d9dfa404f8b0f957cf99a205eaab376aa5a43.mp3",
+   "sha256": "a944057cb666e22bdd901f32c49f64f76260a32f673b2dfb4f9d8b9e25ec443d",
+   "bytes": 49920
+  },
+  {
+   "text": "Listen: Father, if thou be willing,",
+   "file": "3d43ee4613f1c9638cdc84b815b80297c1fb4cc33fb46952665bfdce7adc20f2.mp3",
+   "sha256": "413406ecb404cd345586d7f851de46232419b24b9c2db9270f2cb9ddcb299ba7",
+   "bytes": 63744
+  },
+  {
+   "text": "Listen: Father, if thou be willing, remove this cup from me:",
+   "file": "2423de52c3d81e685956fdfacd1c2c40f5fcebc19c3b42e65cd1f69993400970.mp3",
+   "sha256": "9ec789dba2f46839570ac715131d0f341cd8694d363c494d3287405fd205cef5",
+   "bytes": 87552
+  },
+  {
+   "text": "Listen: Father, if thou be willing, remove this cup from me: nevertheless not my will,",
+   "file": "37d14f422fa6ecf9cb21d147fad351c46c1aa72c9e56def570850dfab47b4e49.mp3",
+   "sha256": "d43fe6821145fc9be9187f1fc90dbd81959f415cfa4517df7e2663c9940f5aa0",
+   "bytes": 132480
+  },
+  {
+   "text": "Listen: Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine,",
+   "file": "8bacf9ddc572193bd909e189b5cbf26d964a7f62b5d7cbfa4a8294c031b5e455.mp3",
+   "sha256": "316818ccdada955c021112ad98a0c25e962f7a3b2a78ac1c41b6b834ad919cd9",
+   "bytes": 165120
+  },
+  {
+   "text": "Listen: Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done.",
+   "file": "5138c4c0d5828a6521f7795886c7a9a973046364e4389c441c8d04b75f28b70c.mp3",
+   "sha256": "02309a63b92a90e531e6179bcbf9232877b4e3decf7928251eef74c753cb6912",
+   "bytes": 160896
+  },
+  {
+   "text": "Here is the whole verse. Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done.",
+   "file": "bde9bdf4bd1bf7c897e12fe3d92f53f7c772c750dfa76f0ab83126c35be2a6af.mp3",
+   "sha256": "54415f4f436786ec49e2cd2044b204c232ba8263041209c964f430fe4afbe4c5",
+   "bytes": 204672
+  }
+ ]
+}

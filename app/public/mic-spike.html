@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Jeremiah | Mic Spike</title>
+<style>
+ :root{color-scheme:light;--ink:#152338;--muted:#5d6e82;--line:#dde5ee;--accent:#4c60df;--paper:#f5f7fb;--ok:#1f7a4d;--bad:#b3261e;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--paper);color:var(--ink);padding:16px;max-width:640px;margin-inline:auto;line-height:1.45}
+ h1{font-size:1.25rem;margin:.2rem 0 .6rem}
+ p,li{color:var(--muted);font-size:.95rem}
+ .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+ label{display:flex;gap:.6rem;align-items:flex-start;font-size:.95rem}
+ input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px}
+ button{font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--line);padding:.75rem 1rem;min-height:48px;background:#fff;color:var(--ink)}
+ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+ button.stop{border-color:var(--bad);color:var(--bad)}
+ button:disabled{opacity:.45}
+ .row{display:flex;gap:.6rem;flex-wrap:wrap}
+ #status{font-weight:600;color:var(--ink)}
+ meter{width:100%;height:22px}
+ pre{white-space:pre-wrap;word-break:break-word;font-size:.75rem;background:#0f1726;color:#d8e2f0;padding:10px;border-radius:8px;max-height:50vh;overflow:auto}
+ .say{font-weight:600;color:var(--ink)}
+</style>
+</head>
+<body>
+<h1>Microphone test (diagnostic)</h1>
+<p>This page checks one thing: whether this phone's microphone keeps hearing you after Jeremiah's voice plays. It opens the microphone <b>once</b>, then repeats: play a short clip, then listen to your answer.</p>
+<div class="card">
+ <label><input id="consent" type="checkbox"> <span>I am an adult (18+). I agree that this page may use the microphone until I tap <b>Stop and release</b> or leave the page. Audio stays on this phone. It is not uploaded, transcribed or saved, and it is thrown away after each answer is measured.</span></label>
+</div>
+<div class="row">
+ <button id="start" class="primary" disabled>Start</button>
+ <button id="done" disabled>Done speaking</button>
+ <button id="stop" class="stop" disabled>Stop and release</button>
+</div>
+<div class="card">
+ <div id="status">Not started.</div>
+ <p>After each clip ends, say aloud: <span class="say">Hear, O Israel: The LORD our God is one LORD.</span> Take your time. Pauses under 2 seconds never end your answer.</p>
+ <meter id="level" min="-90" max="0" low="-50" high="-20" optimum="-10" value="-90"></meter>
+</div>
+<div class="card">
+ <div class="row"><button id="copy" disabled>Copy report</button></div>
+ <p>Report (levels and timings only, no audio and no words):</p>
+ <pre id="report">-</pre>
+</div>
+<script type="module">
+import {FRAME_MS,rmsOf,toDb,parseSpikeFlags,createEndpointer,turnVerdict,formatReport} from './mic-spike/spikeCore.js';
+
+const $=id=>document.getElementById(id);
+const flags=parseSpikeFlags(location.search);
+const FILE_RE=/^[0-9a-f]{64}\.mp3$/;
+let t0=0,ctx=null,stream=null,analyser=null,buf=null,el=null,released=false,currentEp=null;
+const events=[],turns=[];
+const log=m=>{events.push(m+' @'+Math.round(performance.now()-t0));render();};
+const status=m=>{$('status').textContent=m;};
+const render=()=>{$('report').textContent=formatReport({flags,ua:navigator.userAgent,events,turns});};
+const level=()=>{analyser.getFloatTimeDomainData(buf);return toDb(rmsOf(buf));};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+$('consent').addEventListener('change',e=>{$('start').disabled=!e.target.checked||!!stream;});
+
+async function clipUrls(){
+ try{
+  const res=await fetch('/practice-audio/manifest.json',{cache:'no-cache'});
+  const m=await res.json();
+  return (m.clips||[]).map(c=>c&&c.file).filter(f=>typeof f==='string'&&FILE_RE.test(f)).slice(1,7).map(f=>'/practice-audio/'+f);
+ }catch{return [];}
+}
+
+async function playClip(url,i){
+ // Measure what the open mic picks up while Ash plays (echo leakage).
+ let peak=-120;const iv=setInterval(()=>{const d=level();if(d>peak)peak=d;$('level').value=d;},FRAME_MS);
+ try{
+  if(flags.play==='webaudio'){
+   const data=await (await fetch(url)).arrayBuffer();
+   const audio=await ctx.decodeAudioData(data);
+   const src=ctx.createBufferSource();src.buffer=audio;src.connect(ctx.destination);
+   log('clip#'+i+' play(webaudio)');
+   await new Promise(r=>{src.onended=r;src.start();});
+  }else{
+   el.muted=false;el.src=url;
+   log('clip#'+i+' play(element)');
+   await new Promise((resolve,reject)=>{
+    el.onplaying=()=>log('clip#'+i+' playing');
+    el.onended=resolve;el.onerror=()=>reject(new Error('clip error'));
+    el.play().catch(reject);
+   });
+  }
+  log('clip#'+i+' ended');
+ }catch(e){log('clip#'+i+' failed '+(e&&e.name||'error'));}
+ finally{clearInterval(iv);}
+ return Math.round(peak);
+}
+
+async function recordTurn(i){
+ const ep=createEndpointer();currentEp=ep;
+ let rec=null,chunks=[];
+ try{rec=new MediaRecorder(stream);rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};rec.start();log('#'+i+' rec start '+(rec.mimeType||'?'));}
+ catch(e){log('#'+i+' rec unavailable '+(e&&e.name||''));}
+ const tr=stream.getAudioTracks()[0];
+ log('#'+i+' listen track='+(tr?tr.readyState:'none')+' muted='+(tr?tr.muted:'-')+' ctx='+ctx.state);
+ status('Turn '+i+' of '+flags.turns+': listening. Say the verse now.');
+ $('done').disabled=false;
+ await new Promise(resolve=>{
+  const iv=setInterval(()=>{
+   if(released){clearInterval(iv);ep.finish('released');return resolve();}
+   const d=level();$('level').value=d;
+   if(ep.push(d)){clearInterval(iv);resolve();}
+  },FRAME_MS);
+ });
+ $('done').disabled=true;
+ const stats=ep.stats();
+ const turn={stats,verdict:turnVerdict(stats)};
+ if(rec&&rec.state!=='inactive'){
+  await new Promise(r=>{rec.onstop=r;rec.stop();});
+  const blob=new Blob(chunks,{type:rec.mimeType||'audio/mp4'});chunks=[];
+  turn.recBytes=blob.size;
+  try{
+   const audio=await ctx.decodeAudioData(await blob.arrayBuffer());
+   turn.recMs=Math.round(audio.duration*1000);
+   const ch=audio.getChannelData(0),win=Math.max(1,Math.round(audio.sampleRate*FRAME_MS/1000));let peak=-120;
+   for(let k=0;k+win<=ch.length;k+=win){const d=toDb(rmsOf(ch.subarray(k,k+win)));if(d>peak)peak=d;}
+   turn.recPeakDb=Math.round(peak);
+  }catch(e){log('#'+i+' decode failed '+(e&&e.name||''));}
+  // The recording is now dropped; nothing keeps a reference to it.
+ }
+ log('#'+i+' end '+stats.end);
+ return turn;
+}
+
+const urlsReady=clipUrls();
+
+async function run(){
+ $('start').disabled=true;$('consent').disabled=true;
+ t0=performance.now();
+ const urls=await urlsReady;
+ if(!urls.length){status('Could not load the clips. Nothing was started.');log('no clips');return;}
+ // Still inside the tap (the clip list was loaded before it): unlock playback
+ // and the audio context synchronously, then let the muted prime settle so it
+ // cannot abort the first real clip.
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ ctx.onstatechange=()=>log('ctx '+ctx.state);
+ const resumed=ctx.resume().catch(()=>{});
+ el=new Audio();el.playsInline=true;el.setAttribute('playsinline','');el.muted=true;el.src=urls[0];
+ const primed=el.play().then(()=>{el.pause();log('prime ok');}).catch(e=>log('prime '+(e&&e.name||'failed')));
+ await Promise.all([resumed,primed]);
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+ }catch(e){status('Microphone not allowed. Nothing was recorded.');log('getUserMedia failed '+(e&&e.name||''));return;}
+ await ctx.resume().catch(()=>{});
+ const tr=stream.getAudioTracks()[0];
+ log('mic open label='+(tr&&tr.label?'yes':'no')+' ctx='+ctx.state);
+ if(tr){tr.onmute=()=>log('track mute');tr.onunmute=()=>log('track unmute');tr.onended=()=>log('track ended');}
+ const src=ctx.createMediaStreamSource(stream);
+ analyser=ctx.createAnalyser();analyser.fftSize=2048;buf=new Float32Array(analyser.fftSize);src.connect(analyser);
+ $('stop').disabled=false;
+ for(let i=1;i<=flags.turns&&!released;i++){
+  status('Turn '+i+' of '+flags.turns+': Jeremiah is speaking. Wait for the clip to end.');
+  const clipPeakDb=await playClip(urls[(i-1)%urls.length],i);
+  if(released)break;
+  await wait(150);
+  const turn=await recordTurn(i);turn.clipPeakDb=clipPeakDb;
+  turns.push(turn);render();
+ }
+ if(!released){status('Finished. Tap Copy report and paste it into the issue, then tap Stop and release.');}
+ $('copy').disabled=false;render();
+}
+
+function release(reason){
+ if(released)return;released=true;
+ if(currentEp)currentEp.finish('released');
+ try{stream&&stream.getTracks().forEach(t=>t.stop());}catch{ /* ignore */ }
+ try{el&&el.pause();}catch{ /* ignore */ }
+ try{ctx&&ctx.state!=='closed'&&ctx.close();}catch{ /* ignore */ }
+ if(t0)log('released '+reason);
+ status('Microphone released. Reload the page to run again.');
+ $('stop').disabled=true;$('done').disabled=true;$('copy').disabled=!events.length;
+}
+
+$('start').addEventListener('click',()=>{run().catch(e=>{log('run failed '+(e&&e.name||''));status('Something failed. Tap Copy report.');$('copy').disabled=false;});});
+$('done').addEventListener('click',()=>{if(currentEp)currentEp.finish('done-tap');});
+$('stop').addEventListener('click',()=>release('tap'));
+window.addEventListener('pagehide',()=>release('pagehide'));
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('report').textContent);$('copy').textContent='Copied';}catch{$('copy').textContent='Select the report and copy it';}});
+</script>
+</body>
+</html>

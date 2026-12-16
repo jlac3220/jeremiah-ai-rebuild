@@ -1,344 +1,105 @@
-import { ROUTES } from "../../app/routes";
-import { profileData } from "../../data/profileData";
-import {
-  CLASSROOM_ENTRY_INTENTS,
-  setClassroomEntryIntent,
-} from "../../core/classroom/classroomEntryIntent";
-import {
-  selectProfileSessionPreset,
-  setActiveClassroomSessionPreset,
-} from "../../core/classroom/classroomSessionData";
+import { useState } from 'react';
+import { ROUTES } from '../../app/routes';
+import { getLearningDashboard } from '../../core/classroom/learningDashboard';
+import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../../core/classroom/classroomEntryIntent';
+import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
+import { loadLedger, learnedEntries, masteredEntries } from '../../core/practice/masteryEvidence';
+import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
+import { BIBLE_BOOKS } from '../../core/bible/bibleCatalog';
+import { loadReading, totals, streak, askOpenTracker } from '../../core/bible/bibleReading';
+import { practiceEnabled } from '../practice/practiceRoute';
+import { PAGE_TIPS, resetTips } from '../../core/pageTips';
+import PageTip from '../../shared/layout/PageTip.jsx';
+import VoiceFlameSwitch from '../live/VoiceFlameSwitch.jsx';
+import '../home/LearningDashboard.css';
+import './ProfilePage.css';
+
+// Profile (owner, Dec 15 2026: "work on profile"). Everything the person has
+// done across the app, not only lessons: some people may never do lessons.
+const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
+const store = () => { try { return window.localStorage; } catch { return null; } };
+const readJson = (key) => { try { return JSON.parse(store()?.getItem(key) || 'null'); } catch { return null; } };
+
+const Chevron = () => <span className="pf-go" aria-hidden="true">›</span>;
 
 export default function ProfilePage({ onNavigate }) {
-  const data = profileData;
+  const data = getLearningDashboard();
+  const active = data.active;
+  const withPractice = practiceEnabled();
+  const ledger = withPractice ? loadLedger(store()) : null;
+  const learned = ledger ? learnedEntries(ledger).length : 0;
+  const mastered = ledger ? masteredEntries(ledger).length : 0;
+  const bible = readJson(BIBLE_LAST_KEY);
+  const lastRead = bible?.book && bible?.chapter ? `${bible.book} ${bible.chapter}` : null;
+  const reading = loadReading();
+  const readTotals = totals(reading, BIBLE_BOOKS);
+  const readStreak = streak(reading);
+  const [tipsReset, setTipsReset] = useState(false);
 
-  return (
-    <div style={pageStyle}>
-      <div style={contentStyle}>
-        <section style={heroStyle}>
-          <p style={eyebrowStyle}>JEREMIAH AI PROFILE</p>
-          <h1 style={titleStyle}>Learner profile</h1>
-          <p style={subtitleStyle}>
-            Identity, continuity, and learner-level expectations all live here.
-          </p>
-        </section>
+  function openLesson() {
+    setClassroomEntryIntent(active.started ? CLASSROOM_ENTRY_INTENTS.RESUME : CLASSROOM_ENTRY_INTENTS.DIRECT);
+    setActiveClassroomStandardId(active.content.standardId);
+    setActiveClassroomSessionPreset(active.preset);
+    onNavigate(active.started ? ROUTES.CLASSROOM_STUDY : ROUTES.CLASSROOM);
+  }
 
-        <section style={identityCardStyle}>
-          <div style={identityTopStyle}>
-            <div style={avatarStyle}>{data.learner.initial}</div>
+  const stats = [
+    withPractice && { n: learned, label: learned === 1 ? 'Verse learned' : 'Verses learned' },
+    { n: data.mastered, label: data.mastered === 1 ? 'Lesson mastered' : 'Lessons mastered' },
+    { n: lastRead || '—', label: 'Last read', text: true },
+  ].filter(Boolean);
 
-            <div>
-              <p style={identityEyebrowStyle}>Active Learner</p>
-              <h2 style={identityNameStyle}>{data.learner.name}</h2>
-              <p style={identityMetaStyle}>
-                {data.learner.levelLabel} • {data.learner.trackTitle}
-              </p>
-            </div>
-          </div>
+  return <div className="ld-page ld-nav-page pf-page"><div className="ld-content">
+    <header className="ld-header page-bar"><h1 className="page-bar-title">Profile<PageTip page="profile"/></h1></header>
 
-          <div style={snapshotGridStyle}>
-            <div style={snapshotCardStyle}>
-              <p style={snapshotValueStyle}>{data.snapshot.mastered}</p>
-              <p style={snapshotLabelStyle}>Mastered</p>
-            </div>
+    <section className="pf-hero" aria-labelledby="pf-hero-title">
+      <p className="pf-eyebrow">Your space</p>
+      <h2 id="pf-hero-title">Keep growing.</h2>
+      <dl className="pf-stats">
+        {stats.map((s) => <div key={s.label} className={s.text ? 'is-text' : ''}><dt>{s.label}</dt><dd>{s.n}</dd></div>)}
+      </dl>
+    </section>
 
-            <div style={snapshotCardStyle}>
-              <p style={snapshotValueStyle}>{data.snapshot.inProgress}</p>
-              <p style={snapshotLabelStyle}>In Progress</p>
-            </div>
+    <section className="pf-section" aria-labelledby="pf-learning-title">
+      <h2 id="pf-learning-title" className="pf-h">Your learning</h2>
+      {withPractice && <button type="button" className="pf-row" onClick={() => onNavigate(PRACTICE_NAV_ID)}>
+        <span className="pf-row-text"><strong>Practice</strong>
+          <small>{learned ? `${learned} ${learned === 1 ? 'verse' : 'verses'} learned${mastered ? ` · ${mastered} mastered` : ''}` : 'Hide the Word in your heart'}</small></span>
+        <Chevron/>
+      </button>}
+      {active && <button type="button" className="pf-row" onClick={openLesson}>
+        <span className="pf-row-text"><strong>Lessons</strong>
+          <small>{active.started ? `Continue: ${active.content.standardTitle}` : `Start with ${active.content.standardTitle}`}</small></span>
+        <Chevron/>
+      </button>}
+      <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.PROGRESS)}>
+        <span className="pf-row-text"><strong>Lesson progress</strong>
+          <small>{data.mastered} mastered · {data.inProgress} in progress · {data.reviewNeeded} to revisit</small></span>
+        <Chevron/>
+      </button>
+      <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.BIBLE_SUPPORT)}>
+        <span className="pf-row-text"><strong>Bible</strong>
+          <small>{lastRead ? `Pick up at ${lastRead}` : 'Start reading the King James Bible'}</small></span>
+        <Chevron/>
+      </button>
+      <button type="button" className="pf-row" onClick={() => { askOpenTracker(); onNavigate(ROUTES.BIBLE_SUPPORT); }}>
+        <span className="pf-row-text"><strong>Reading tracker</strong>
+          <small>{readTotals.read ? `${readTotals.read} of ${readTotals.total.toLocaleString('en-US')} chapters read${readStreak ? ` · ${readStreak}-day streak` : ''}` : 'Mark chapters as you read and pick a plan'}</small></span>
+        <Chevron/>
+      </button>
+    </section>
 
-            <div style={snapshotCardStyle}>
-              <p style={snapshotValueStyle}>{data.snapshot.reviewNeeded}</p>
-              <p style={snapshotLabelStyle}>Review Needed</p>
-            </div>
-          </div>
-        </section>
+    {/* Always-available guide (owner, Dec 15 2026). */}
+    <section className="pf-section ld-howto" aria-labelledby="ld-howto-title">
+      <h2 id="ld-howto-title" className="pf-h">How it works</h2>
+      {PAGE_TIPS.map((t) => <details key={t.id}><summary>{t.title}</summary><p>{t.text}</p></details>)}
+      <button type="button" className="ld-link ld-howto-reset" onClick={() => { resetTips(); setTipsReset(true); }}>{tipsReset ? 'Tips will show again on each page ✓' : 'Show tips again on each page →'}</button>
+    </section>
 
-        <section style={continueCardStyle}>
-          <p style={sectionEyebrowLightStyle}>Continue Learning</p>
-          <h3 style={continueTitleStyle}>{data.continueCard.title}</h3>
-          <p style={continueTextStyle}>{data.continueCard.text}</p>
+    <section className="pf-section pf-settings" aria-label="Settings">
+      <VoiceFlameSwitch />
+    </section>
 
-          <button
-            type="button"
-            style={primaryButtonStyle}
-            onClick={() => {
-            setClassroomEntryIntent(CLASSROOM_ENTRY_INTENTS.ADAPTATION);
-            setActiveClassroomSessionPreset(selectProfileSessionPreset(profileData));
-            onNavigate?.(ROUTES.CLASSROOM);
-          }}
-          >
-            {data.continueCard.buttonLabel}
-          </button>
-        </section>
-
-        <section style={sectionCardStyle}>
-          <div style={sectionHeaderStyle}>
-            <div>
-              <p style={sectionEyebrowStyle}>Learner Adaptation</p>
-              <h3 style={sectionTitleStyle}>Instructional expectations</h3>
-            </div>
-          </div>
-
-          <div style={adaptationCardStyle}>
-            <p style={adaptationTitleStyle}>{data.adaptation.title}</p>
-            <p style={adaptationTextStyle}>{data.adaptation.text}</p>
-          </div>
-        </section>
-
-        <section style={sectionCardStyle}>
-          <div style={sectionHeaderStyle}>
-            <div>
-              <p style={sectionEyebrowStyle}>Profile Management</p>
-              <h3 style={sectionTitleStyle}>Support actions</h3>
-            </div>
-          </div>
-
-          <div style={actionsListStyle}>
-            {data.actions.map((action) => (
-              <button key={action} type="button" style={secondaryActionStyle}>
-                {action}
-              </button>
-            ))}
-          </div>
-        </section>
-      </div>
-    </div>
-  );
+    <p className="pf-privacy">Your progress is kept in this browser on this device. Clearing your browser data removes it.</p>
+  </div></div>;
 }
-
-const pageStyle = {
-  minHeight: "100%",
-  background: "var(--page-gradient)",
-};
-
-const contentStyle = {
-  width: "100%",
-  maxWidth: "1040px",
-  margin: "0 auto",
-  padding: "32px 20px 40px",
-  boxSizing: "border-box",
-};
-
-const heroStyle = {
-  marginBottom: "24px",
-};
-
-const eyebrowStyle = {
-  margin: 0,
-  fontSize: "0.82rem",
-  fontWeight: 800,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "#475569",
-};
-
-const titleStyle = {
-  margin: "8px 0 0",
-  fontSize: "clamp(2rem, 5vw, 3.1rem)",
-  lineHeight: 1.02,
-  fontWeight: 900,
-  color: "var(--ink)",
-};
-
-const subtitleStyle = {
-  margin: "14px 0 0",
-  maxWidth: "760px",
-  fontSize: "1.05rem",
-  lineHeight: 1.7,
-  color: "#475569",
-};
-
-const identityCardStyle = {
-  background: "#ffffff",
-  borderRadius: "28px",
-  padding: "26px",
-  boxShadow: "0 12px 36px rgba(15, 23, 42, 0.08)",
-  marginBottom: "20px",
-};
-
-const identityTopStyle = {
-  display: "flex",
-  alignItems: "center",
-  gap: "16px",
-  marginBottom: "22px",
-};
-
-const avatarStyle = {
-  width: "72px",
-  height: "72px",
-  borderRadius: "999px",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  background: "linear-gradient(135deg, #0b1228 0%, #1f2f4b 100%)",
-  color: "#ffffff",
-  fontSize: "1.8rem",
-  fontWeight: 900,
-  boxShadow: "0 14px 30px rgba(15, 23, 42, 0.18)",
-};
-
-const identityEyebrowStyle = {
-  margin: 0,
-  fontSize: "0.8rem",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "#64748b",
-  fontWeight: 700,
-};
-
-const identityNameStyle = {
-  margin: "8px 0 0",
-  fontSize: "1.9rem",
-  lineHeight: 1.1,
-  color: "var(--ink)",
-  fontWeight: 900,
-};
-
-const identityMetaStyle = {
-  margin: "8px 0 0",
-  fontSize: "0.98rem",
-  lineHeight: 1.6,
-  color: "#64748b",
-};
-
-const snapshotGridStyle = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
-  gap: "14px",
-};
-
-const snapshotCardStyle = {
-  background: "#f8fafc",
-  borderRadius: "22px",
-  padding: "20px",
-  border: "1px solid #e2e8f0",
-};
-
-const snapshotValueStyle = {
-  margin: 0,
-  fontSize: "2rem",
-  fontWeight: 900,
-  color: "var(--ink)",
-};
-
-const snapshotLabelStyle = {
-  margin: "8px 0 0",
-  fontSize: "0.95rem",
-  color: "#64748b",
-  fontWeight: 700,
-};
-
-const continueCardStyle = {
-  background: "var(--brand-gradient)",
-  color: "#ffffff",
-  borderRadius: "28px",
-  padding: "26px",
-  boxShadow: "0 28px 70px rgba(15, 23, 42, 0.18)",
-  marginBottom: "20px",
-};
-
-const sectionEyebrowLightStyle = {
-  margin: 0,
-  fontSize: "0.8rem",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "rgba(255,255,255,0.65)",
-  fontWeight: 700,
-};
-
-const continueTitleStyle = {
-  margin: "10px 0 0",
-  fontSize: "1.65rem",
-  lineHeight: 1.15,
-  color: "#ffffff",
-  fontWeight: 900,
-};
-
-const continueTextStyle = {
-  margin: "12px 0 0",
-  fontSize: "1rem",
-  lineHeight: 1.75,
-  color: "rgba(255,255,255,0.84)",
-  maxWidth: "720px",
-};
-
-const primaryButtonStyle = {
-  marginTop: "20px",
-  border: "none",
-  background: "#ffffff",
-  color: "var(--ink)",
-  padding: "14px 18px",
-  borderRadius: "16px",
-  fontSize: "0.98rem",
-  fontWeight: 800,
-  cursor: "pointer",
-};
-
-const sectionCardStyle = {
-  background: "#ffffff",
-  borderRadius: "26px",
-  padding: "24px",
-  boxShadow: "0 12px 36px rgba(15, 23, 42, 0.08)",
-  marginBottom: "20px",
-};
-
-const sectionHeaderStyle = {
-  marginBottom: "18px",
-};
-
-const sectionEyebrowStyle = {
-  margin: 0,
-  fontSize: "0.8rem",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "#64748b",
-  fontWeight: 700,
-};
-
-const sectionTitleStyle = {
-  margin: "10px 0 0",
-  fontSize: "1.35rem",
-  lineHeight: 1.2,
-  color: "var(--ink)",
-  fontWeight: 900,
-};
-
-const adaptationCardStyle = {
-  borderRadius: "22px",
-  padding: "20px",
-  background: "#f8fafc",
-  border: "1px solid #e2e8f0",
-};
-
-const adaptationTitleStyle = {
-  margin: 0,
-  fontSize: "1rem",
-  lineHeight: 1.4,
-  color: "var(--ink)",
-  fontWeight: 800,
-};
-
-const adaptationTextStyle = {
-  margin: "10px 0 0",
-  fontSize: "0.96rem",
-  lineHeight: 1.75,
-  color: "#475569",
-};
-
-const actionsListStyle = {
-  display: "grid",
-  gap: "12px",
-};
-
-const secondaryActionStyle = {
-  border: "1px solid #e2e8f0",
-  background: "#f8fafc",
-  color: "var(--ink)",
-  padding: "14px 16px",
-  borderRadius: "16px",
-  fontSize: "0.96rem",
-  fontWeight: 800,
-  cursor: "pointer",
-  textAlign: "left",
-};

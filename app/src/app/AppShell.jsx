@@ -1,27 +1,53 @@
-import { useState } from "react";
-import AppRouter from "./AppRouter";
-import { MAIN_NAV_ROUTES, ROUTES } from "./routes";
-import BottomNav from "../shared/layout/BottomNav";
-
+import { useEffect, useState } from 'react';
+import AppRouter from './AppRouter';
+import { MAIN_NAV_ROUTES, ROUTES } from './routes';
+import BottomNav from '../shared/layout/BottomNav';
+import { PRACTICE_NAV_ID } from '../shared/layout/navItems';
+import { clearBibleReaderIntent } from '../core/bible/bibleReaderIntent';
+import { getLearningDashboard } from '../core/classroom/learningDashboard';
+import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../core/classroom/classroomSessionData';
+import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../core/classroom/classroomEntryIntent';
+import { applyClassroomTestEntry } from './applyClassroomTestEntry';
+function readRoute() {
+  const route = window.location.hash.slice(1);
+  return [...MAIN_NAV_ROUTES, ROUTES.CLASSROOM_STUDY, ROUTES.CLASSROOM_LESSON, ROUTES.PILOT, ROUTES.PILOT_FEEDBACK].includes(route) ? route : ROUTES.HOME;
+}
 export default function AppShell() {
-  const [currentRoute, setCurrentRoute] = useState(ROUTES.HOME);
-  const showBottomNav = MAIN_NAV_ROUTES.includes(currentRoute);
-  return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to main content</a>
-      <header className="brand-header">
-        <div className="brand-header-inner">
-          <button className="brand-home" onClick={() => setCurrentRoute(ROUTES.HOME)} aria-label="Jeremiah home">
-            <img src="/brand/jeremiah-flame.png" alt="" />
-            <span className="brand-wordmark">Jeremiah<span className="brand-caption">ROOTED IN THE WORD</span></span>
-          </button>
-          <span className="brand-header-note">Learn. Understand. Grow.</span>
-        </div>
-      </header>
-      <main id="main-content" tabIndex={-1} className={showBottomNav ? "app-main with-navigation" : "app-main"}>
-        <AppRouter currentRoute={currentRoute} onNavigate={setCurrentRoute} />
-      </main>
-      {showBottomNav && <BottomNav currentRoute={currentRoute} onNavigate={setCurrentRoute} />}
-    </div>
-  );
+  // Preview-only ?classroomTest=1#lesson: applied once on load, before Classroom reads its session.
+  const [entry] = useState(() => { const route = readRoute(); return { route, testMode: applyClassroomTestEntry(route) }; });
+  const [currentRoute, setCurrentRoute] = useState(entry.route);
+  useEffect(() => {
+    function syncRoute() { setCurrentRoute(readRoute()); window.scrollTo(0, 0); }
+    window.addEventListener('hashchange', syncRoute);
+    return () => window.removeEventListener('hashchange', syncRoute);
+  }, []);
+  function navigate(route) {
+    if (route === currentRoute) return;
+    // A reader opened from the main navigation is independent of a lesson link.
+    if (currentRoute === ROUTES.BIBLE_SUPPORT && route !== ROUTES.CLASSROOM_LESSON) clearBibleReaderIntent();
+    window.location.hash = route;
+    setCurrentRoute(route);
+    window.scrollTo(0, 0);
+  }
+  function navigateFromNav(route) {
+    // Practice lives outside the shell (App.jsx); the hash switches to it.
+    if (route === PRACTICE_NAV_ID) { window.location.hash = PRACTICE_NAV_ID; return; }
+    if (route === ROUTES.BIBLE_SUPPORT) clearBibleReaderIntent();
+    if (route === ROUTES.CLASSROOM) {
+      const active = getLearningDashboard().active;
+      setActiveClassroomStandardId(active.content.standardId);
+      setActiveClassroomSessionPreset(active.preset);
+      setClassroomEntryIntent(active.started ? CLASSROOM_ENTRY_INTENTS.RESUME : CLASSROOM_ENTRY_INTENTS.DIRECT);
+    }
+    navigate(route);
+  }
+  const showBottomNav = MAIN_NAV_ROUTES.includes(currentRoute) || currentRoute === ROUTES.CLASSROOM_STUDY;
+  return <div className={showBottomNav ? "app-shell brand-surface" : "app-shell"}><a className="brand-skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a><main id="main-content" tabIndex={-1} className={showBottomNav ? 'app-main has-nav' : 'app-main'}><AppRouter currentRoute={currentRoute} onNavigate={navigate} /></main>{entry.testMode && <ClassroomTestBadge />}{showBottomNav && <BottomNav currentRoute={currentRoute === ROUTES.CLASSROOM_STUDY ? ROUTES.CLASSROOM : currentRoute} onNavigate={navigateFromNav} />}</div>;
+}
+
+function ClassroomTestBadge() {
+  return <div role="note" data-classroom-test-badge style={{ position: 'fixed', left: 8, bottom: 8, zIndex: 9999, display: 'flex', gap: 8, alignItems: 'center', padding: '3px 10px', borderRadius: 999, background: '#7c2d12', color: '#fff', font: '600 11px/1.4 system-ui, sans-serif', boxShadow: '0 2px 8px rgba(0,0,0,.25)', maxWidth: 'calc(100vw - 16px)' }}>
+    <span title="Preview only. Test progress is kept apart from real progress; pilot milestones and feedback are not sent.">Test mode</span>
+    <a href="?classroomTest=0#home" style={{ color: '#fed7aa' }}>Exit</a>
+  </div>;
 }

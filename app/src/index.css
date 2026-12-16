@@ -1,58 +1,70 @@
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
-  color: #334155;
-  background: #f1f5f9;
-  color-scheme: light;
+  --font-body: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+  --color-ink: #172033;
+  --color-muted: #64748B;
+  --color-blue: #0051C1;
+  --color-blue-dark: #00409A;
+  --flame-blue: #0051C1;
+  --flame-navy: #0a2a6b;
+  --flame-gold: #FCC823;
+  --flame-orange: #FD7625;
+  --flame-red: #FF5D34;
+  --color-accent: #0051C1;
+  --color-accent-dark: #00409A;
+  font-family: var(--font-body);
+  color: #1E293B;
+  background: #ffffff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --ink: #142b50;
-  --brand-blue: #003da5;
-  --brand-gradient: linear-gradient(125deg, #002366 0%, #003da5 72%, #2155b5 100%);
-  --flame-gradient: linear-gradient(100deg, #ffb400, #ff6a00 55%, #e02121);
-  --page-gradient: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 65%, #e9eef4 100%);
 }
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
-button, input, textarea, select { font: inherit; }
+
+html { min-width: 320px; min-height: 100%; background: #fff; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, textarea, input, select { font: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
-button:not(:disabled) { touch-action: manipulation; }
-button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #f59e0b; outline-offset: 4px; }
-button:disabled { cursor: not-allowed; }
-h1, h2, h3 { text-wrap: balance; }
-p { text-wrap: pretty; }
-#root { min-height: 100svh; }
-.app-shell { min-height: 100svh; background: var(--page-gradient); }
-.app-main { min-width: 0; }
-.app-main.with-navigation { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-.app-main:focus { outline: none; }
-.brand-header { background: #fff; border-bottom: 1px solid #e2e8f0; }
-.brand-header-inner { max-width: 1040px; margin: auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand-home { display: inline-flex; align-items: center; gap: 10px; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; color: var(--ink); }
-.brand-home img { width: 37px; height: 45px; object-fit: contain; }
-.brand-wordmark { font-size: 25px; font-weight: 850; line-height: 1.1; letter-spacing: -.8px; }
-.brand-caption { display: block; margin-top: 5px; font-size: 8px; letter-spacing: 2px; font-weight: 750; color: #64748b; }
-.brand-header-note { color: #64748b; font-size: 12px; letter-spacing: .04em; }
-.home-flame { width: 64px; height: 76px; object-fit: contain; margin-bottom: 12px; filter: drop-shadow(0 8px 12px #ea580c20); }
-.skip-link { position: fixed; left: 16px; top: -100px; padding: 12px 18px; background: white; color: var(--brand-blue); border-radius: 12px; z-index: 100; }
-.skip-link:focus { top: 12px; }
-.bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: #ffffffed; backdrop-filter: blur(16px); border-top: 1px solid #e2e8f0; box-shadow: 0 -8px 30px #142b5008; }
-.bottom-nav-rail { max-width: 980px; margin: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); }
-.nav-item { min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; position: relative; background: transparent; color: #64748b; border: 0; border-radius: 16px; font-size: 12px; font-weight: 650; cursor: pointer; transition: background .18s, color .18s; }
-.nav-item:hover { background: #f1f5f9; color: var(--brand-blue); }
-.nav-item[aria-current="page"] { color: var(--brand-blue); background: #edf3ff; }
-.nav-item[aria-current="page"]::before { content: ""; position: absolute; top: 0; width: 24px; height: 3px; border-radius: 4px; background: var(--flame-gradient); }
-.nav-icon { height: 30px; display: flex; align-items: center; justify-content: center; }
-.nav-icon img { width: 29px; height: 30px; object-fit: contain; }
-@media (max-width: 480px) {
-  .brand-header-inner { padding: 14px 20px; }
-  .brand-header-note { display: none; }
-  .bottom-nav-rail { gap: 4px; padding-inline: 8px; }
-  .home-flame { width: 52px; height: 62px; }
+#root { min-height: 100vh; }
+
+* { box-sizing: border-box; }
+button { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #60a5fa; outline-offset: 4px; }
+.app-shell { min-height: 100vh; background: #fff; }
+.app-main.has-nav { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+.app-home-corner { position: fixed; top: calc(12px + env(safe-area-inset-top,0px)); left: 12px; z-index: 61; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid #dbe3f0; background: #fff; color: #0051C1; box-shadow: 0 4px 12px #0a2a6b1f; cursor: pointer; }
+.app-home-corner svg { width: 20px; height: 20px; }
+/* The Home corner takes the place of each screen's own top-left logo or home link (owner, Dec 14 2026). */
+body:has(.app-home-corner) .ld-header > .brand-logo,
+body:has(.app-home-corner) .pwj-head-bar > .brand-logo,
+body:has(.app-home-corner) .av-home,
+body:has(.app-home-corner) .br-back[aria-label="Return home"] { visibility: hidden; }
+/* A Bible opened from a lesson keeps its own way back to the lesson. */
+body:has(.br-back[aria-label="Return to Classroom"]) .app-home-corner { display: none; }
+.app-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 60; background: rgba(255,255,255,.97); border-top: 1px solid #edf0f3; backdrop-filter: blur(12px); }
+.app-nav-rail { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); max-width: 980px; margin: auto; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+.app-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 9px 2px; min-width: 0; border: 0; border-radius: 12px; background: transparent; color: #64748b; font: 600 .72rem/1.2 var(--font-body); cursor: pointer; }
+.app-nav svg { width: 22px; height: 22px; }
+.app-nav button[aria-current] { color: var(--color-blue); background: #eff6ff; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+.sc-page button, .scl-page button, .br-page button { font-family: var(--font-body); }
+.sc-page, .scl-page, .br-page { color: var(--color-ink); }
+
+
+/* Phone-sized bottom navigation: familiar iOS layout, safe-area and active-state treatment. */
+@media (max-width: 640px) {
+  .app-shell { background: #ffffff; }
+  .app-main.has-nav { padding-bottom: calc(77px + env(safe-area-inset-bottom)); }
+  .app-nav { background: rgba(252,253,255,.92); border-top: 1px solid #e4e9f2; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+  .app-nav-rail { padding: 5px 9px calc(7px + env(safe-area-inset-bottom)); gap: 2px; }
+  .app-nav button { min-height: 56px; gap: 3px; border-radius: 12px; color: #8a93a8; font-size: .64rem; font-weight: 650; }
+  .app-nav svg { width: 23px; height: 23px; stroke-width: 1.75; }
+  .app-nav button[aria-current] { color: #0051C1; background: transparent; font-weight: 800; }
+  .app-nav button[aria-current] svg { stroke-width: 2.3; }
+  .app-nav button:active { background: #EEF0FF; }
+  .app-nav button:focus-visible { outline-offset: -2px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
-}
+
+/* Six real destinations, sized to remain reachable on narrow phones. */
+@media(max-width:380px){.app-nav-rail{padding-left:3px;padding-right:3px;gap:0}.app-nav button{font-size:.58rem}.app-nav svg{width:21px;height:21px}}

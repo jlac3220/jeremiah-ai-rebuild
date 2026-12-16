@@ -1,0 +1,165 @@
+/*
+ * One page bar for Ask, Practice, Bible, Profile and Progress (owner, Dec 14
+ * 2026: "scan all the pages' banners … not home or lessons … bring some
+ * uniformity"). Navy, edge to edge and up under the status bar, the page
+ * title in the serif, the Home button on the left, the gold-to-orange rule
+ * underneath. Each page keeps its own action on the right.
+ */
+html body .page-bar{
+  position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;
+  min-height:42px;margin-bottom:18px !important;padding-bottom:12px !important;
+  border:0 !important;border-radius:0 !important;color:#fff;
+  background:#0c3a8f !important;
+  box-shadow:0 0 0 100vmax #0c3a8f !important;
+  clip-path:inset(-100vmax -100vmax 0 -100vmax);
+}
+html body .page-bar::after{content:"";position:absolute;left:calc(50% - 50vw);width:100vw;bottom:0;height:3px;z-index:1;
+  background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+html body .page-bar :is(h1,.page-bar-title,.br-brand-title){margin:0;color:#fff;font:700 1.42rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+html body .page-bar .brand-flame{display:none}
+
+/* Practice: title left, streak chip right */
+html body .pwj-top.page-bar{justify-content:space-between;padding-left:52px}
+html body .pwj-top.page-bar .pwj-streak{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);color:#fff}
+
+/* Profile / Progress */
+html body .ld-header.page-bar{justify-content:flex-start;padding-left:52px}
+
+/* Bible: title + translation on the left, text size on the right */
+html body .br-topbar.page-bar{justify-content:space-between;padding-left:52px}
+html body .br-topbar.page-bar .br-back{display:none}
+html body .br-topbar.page-bar .br-top-title{display:flex;align-items:baseline;gap:8px;margin:0;padding:0;background:transparent;border:0;color:#f6c35b;text-align:left}
+html body .br-topbar.page-bar .br-top-title *{color:inherit}
+html body .br-topbar.page-bar .br-top-title .br-brand-title{color:#fff}
+html body .page-bar .br-font-controls{background:rgba(255,255,255,.12) !important;border:1px solid rgba(255,255,255,.22) !important;box-shadow:none !important}
+html body .page-bar .br-font-controls button{color:#fff !important;background:transparent !important}
+
+/* Ask: same bar (drop its own gradient and second rule) */
+html body .av-header.page-bar{margin-bottom:0 !important}
+html body .av-header.page-bar::before{display:none}
+
+/* Same left edge and height everywhere: title starts 64px in, clear of Home */
+html body .pwj-top.page-bar,html body .br-topbar.page-bar{padding-left:64px}
+html body .ld-header.page-bar{padding-left:48px}
+html body .page-bar{min-height:46px}
+html body .av-header.page-bar h1{font-size:1.42rem}
+/* Even bar height (bottom edge at ~63px on a phone) */
+html body .av-header.page-bar{padding-bottom:11px !important}
+html body .pwj-top.page-bar{padding-bottom:14px !important}
+html body .br-topbar.page-bar{padding-bottom:15px !important}
+html body .av-header.page-bar{padding-bottom:9px !important}
+html body .br-topbar.page-bar{height:auto !important;min-height:0 !important;padding-top:calc(env(safe-area-inset-top,0px) + 6px) !important}
+
+/* Home gets the same bar (owner, Dec 15 2026), and every page name is
+   centred in its bar. The Home button stays left, page actions stay right. */
+html body .hm-top.page-bar{justify-content:flex-end;margin:0 0 18px !important;padding:calc(env(safe-area-inset-top,0px) + 10px) 0 12px !important}
+html body .hm-top.page-bar .hm-profile{position:relative;z-index:2}
+html body .page-bar{--pb:12px}
+html body .av-header.page-bar{--pb:9px}
+html body .pwj-top.page-bar{--pb:14px}
+html body .br-topbar.page-bar{--pb:15px}
+html body .page-bar :is(.hm-title,.pwj-top h1,.page-bar-title,.br-top-title),
+html body .av-header.page-bar .av-title{
+  position:absolute;left:50%;bottom:var(--pb);height:42px;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;white-space:nowrap;margin:0;z-index:1}
+html body .page-bar .hm-title{color:#fff;font:700 1.42rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+html body .av-header.page-bar .av-title{flex:none;min-width:0}
+html body .av-header.page-bar .av-identity{min-height:42px}
+html body .av-header.page-bar .av-title p{display:none}
+html body .pwj-top.page-bar,html body .br-topbar.page-bar{justify-content:flex-end}
+html body .hm-top.page-bar{margin-top:-18px !important}
+html body .pwj-top.page-bar{--pb:9px}
+html body .br-topbar.page-bar{--pb:10px}
+html body .br-topbar.page-bar{--pb:2px}
+
+/* The page must never slide sideways (owner, Dec 15 2026: "the screen is
+   losing its lock … it floats and I can slide to the left"). Nothing may
+   widen the page past the screen. */
+html{overflow-x:hidden}
+body{overflow-x:clip;max-width:100%}
+
+/* On a computer the menu is as wide as the app, not the whole window
+   (owner, Dec 15 2026: "bottom stretch all the way out … app does not"). */
+html body .app-nav .app-nav-rail{max-width:640px !important;margin-left:auto;margin-right:auto}
+
+/* On a computer the bar is as wide as the app, like the bottom menu, not the
+   whole window (owner, Dec 15 2026: "it's also stretched out all the way to
+   the side"), and the Home button sits inside it. */
+@media (min-width:900px){
+  html body .page-bar{
+    width:min(640px,100%);margin-left:auto !important;margin-right:auto !important;
+    clip-path:inset(-100vmax 0 0 0 round 0 0 18px 18px);anchor-name:--page-bar}
+  html body .page-bar::after{left:0;width:100%}
+  html body .hm-top.page-bar{padding-right:12px !important}
+  html body .app-home-corner{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:16px}
+  @supports (anchor-name:--a){
+    html body:has(.page-bar) .app-home-corner{position-anchor:--page-bar;left:calc(anchor(left) + 12px);top:calc(anchor(bottom) - 54px)}
+  }
+}
+
+
+/* The Home button never floats (owner, Dec 15 2026: "I really don't think
+   home should float"): it sits in the top bar and scrolls away with it. */
+html body .app-home-corner{position:absolute}
+html body .av-header.page-bar{position:relative !important;top:auto}
+
+/* Header and footer stay put while the page scrolls, and both are see-through
+   (owner, Dec 15 2026: "can the header bar and footer bar both be transparent
+   and lock in place while the page scrolls?"). The Home button stays with the
+   header, so it never drifts. */
+html body .page-bar,html body .av-header.page-bar{position:sticky !important;top:0;z-index:50}
+html body .page-bar{
+  background:rgba(12,58,143,.80) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+  box-shadow:0 0 0 100vmax rgba(12,58,143,.80) !important}
+html body .app-home-corner{position:fixed;z-index:60}
+html body .app-nav{background:rgba(250,252,255,.70) !important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+@media (min-width:900px){
+  html body .app-home-corner{position:fixed}
+}
+/* Let the Home bar stick (its page clipped overflow), and give every bar its
+   own top padding so it is the same height once it locks to the top. */
+html body .hm-page{overflow:clip visible}
+html body .page-bar{padding-top:calc(env(safe-area-inset-top,0px) + 10px) !important}
+html body .page-bar{min-height:calc(env(safe-area-inset-top,0px) + 64px) !important;box-sizing:border-box}
+/* Every bar starts at the very top of the screen */
+html body .ld-header.page-bar{margin-top:-17px !important}
+@media (min-width:900px){
+  html body .ld-header.page-bar{margin-top:-32px !important}
+  html body .hm-top.page-bar{margin-top:-28px !important}
+}
+
+/* Profile on every page (owner, Dec 15 2026): the right end of the bar,
+   mirroring Home on the left. */
+html body .app-profile-corner{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:61;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid #dbe3f0;background:#fff;color:#64748B;cursor:pointer;
+  box-shadow:inset 0 1px 0 #fff,0 4px 0 #d2dae7,0 8px 16px rgba(10,42,107,.10)}
+html body .app-profile-corner svg{width:19px;height:19px}
+html body .app-profile-corner:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff,0 1px 0 #d2dae7}
+html body:has(.app-profile-corner) .page-bar{padding-right:62px !important}
+@media (min-width:900px){
+  html body .app-profile-corner{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:16px}
+  @supports (anchor-name:--a){
+    html body:has(.page-bar) .app-profile-corner{position:fixed;position-anchor:--page-bar;right:auto;left:calc(anchor(right) - 54px);top:calc(anchor(bottom) - 54px)}
+  }
+}
+
+html body .bv-side{display:none !important}
+html body .bv-layout{grid-template-columns:minmax(0,1fr) !important}
+/* Bible bar: same height and top padding as the others (an older rule had
+   squashed it), so it locks to the top like every other page. */
+html body .br-topbar.page-bar{min-height:calc(env(safe-area-inset-top,0px) + 64px) !important;padding-top:calc(env(safe-area-inset-top,0px) + 10px) !important;--pb:2px}
+
+/* One width on a PC (owner, Dec 15 2026: "you can widen for PC .. just need
+   to be uniform"): the top bar, each page's content and the bottom menu all
+   share the same 960px column. The bar's height is fixed so it can never grow. */
+@media (min-width:900px){
+  html body{--app-w:min(960px,calc(100vw - 32px))}
+  html body .page-bar{width:var(--app-w) !important;height:calc(env(safe-area-inset-top,0px) + 64px) !important}
+  html body .av-header.page-bar{width:100% !important}
+  html body :is(.hm-column,.pwj-body,.br-shell,.ld-content,.av-frame){max-width:var(--app-w) !important;width:100%;margin-left:auto !important;margin-right:auto !important}
+  html body .app-nav .app-nav-rail{max-width:var(--app-w) !important}
+}
+@media (min-width:900px){
+  html body .pwj-top.page-bar{max-width:none !important;margin-left:auto !important;margin-right:auto !important}
+  html body .pwj-body{padding-left:0 !important;padding-right:0 !important}
+}

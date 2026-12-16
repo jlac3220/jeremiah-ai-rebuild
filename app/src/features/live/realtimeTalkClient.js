@@ -1,0 +1,224 @@
+// Real-time Live Jeremiah, browser side (server: server/liveTalkHandler.mjs).
+// One continuous GPT-Live call over WebRTC: the microphone goes up, Jeremiah's
+// voice comes down, and the data channel carries transcripts and the brain's
+// read_standards calls, which this page relays to our server. Owner-only and
+// preview-only on the server. Words are checked right after he says them
+// (talk-check); the result arrives as a flag on that line.
+const API='/api/jeremiah/live-voice?action=';
+const FLAG_TEXT=Object.freeze({
+ 'quote-not-approved':'a quotation is not exact approved KJV text',
+ 'reference-not-approved':'a verse reference is outside the approved standards',
+ 'quote-unreadable':'a quotation could not be checked',
+ 'reference-unreadable':'a reference could not be read',
+});
+export const flagText=issues=>'Check: '+issues.map(i=>FLAG_TEXT[i]||i).join('; ');
+
+async function post(action,body,fetchImpl=fetch){
+ const r=await fetchImpl(API+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ let json=null;try{json=await r.json();}catch{/* non-JSON */}
+ return {ok:r.ok,status:r.status,json};
+}
+
+// Callbacks: onPhase(phase), onStatus(text), onLines(lines), onEnded(reason).
+// Phases: connecting, listening, user-speaking, thinking, speaking, muted, ended, error.
+// mode: 'talk' (Live Ask) or 'practice' (Live practice, memorization only).
+// localTools: {names, run(name)} answered on this device instead of the
+//   server (Live practice: core/practice/livePracticeTools.js).
+// checkLines: false skips the standards check of Jeremiah's lines; practice
+//   verses are not standards excerpts, and his verse words come only from
+//   the device's KJV tool output.
+// Why Live is off here, in plain words (owner, Dec 15 2026).
+const OFF_WHY={'gate-off':'Live is switched off in this preview’s settings','not-preview':'this is not a preview link','pilot-released':'this is the released pilot',
+ branch:'Live is only on for the iPhone trial branch','not-vercel':'this is not a Vercel deployment','pilot-host':'this is the pilot address','no-budget':'no Live budget is set','talk-off':'Live talk is switched off'};
+const offMessage=j=>{const why=(j.reasons||[]).map(r=>OFF_WHY[r]||r);const where=j.branch?` (branch: ${j.branch})`:'';
+ return 'Live Jeremiah is not switched on for this link'+where+(why.length?': '+why.join('; ')+'.':'.');};
+const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':'Today’s Live budget is used up. It resets tomorrow.';
+
+// speakFirst: Jeremiah opens the call himself (Live practice, owner Dec 13:
+//   "Jeremiah should open … kinda don't know what to do when first opened").
+// tapToTalk (default, owner Dec 13: "I'd rather have tap to talk than him
+//   listening to instructions"): the microphone is OFF unless the learner
+//   taps the flame (talkStart) and goes off again when they tap when done
+//   (talkEnd). Background voices and long pauses can't reach him, and his
+//   voice is silenced while they talk. tapToTalk:false = always listening
+//   (an advanced switch).
+// localTools.run(name, argumentsJson) may also answer navigation (go_to).
+// Tap to start, stops on its own (owner, Dec 13: no second tap to remember):
+//   after they tap, the mic closes once they go quiet for silenceMs, or as
+//   soon as isComplete(whatTheySaidThisTurn) says they have finished (Live
+//   practice: the last words of the verse), or after noSpeechMs if they never
+//   start. A second tap still stops it early.
+// idleEndMs: end the call by itself after this long with nobody talking
+//   (Ask, owner Dec 13: "kicks on until conversation ends by silence or
+//   pushing the flame"). 0 = never.
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+ let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
+ let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
+ let lastActivity=0,idleWatch=null;
+ let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
+ const pending=[];let flushTimer=null;
+ const emit=()=>onLines(lines.map(l=>({...l})));
+ const phase=p=>{if(!ended||p==='ended'||p==='error')onPhase(p);};
+ const send=ev=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({event_id:'c_'+Math.random().toString(36).slice(2,12),...ev}));};
+
+ function add(who,delta){
+  lastActivity=Date.now();
+  if(who==='you'){lastHeardAt=Date.now();if(talking){turnText+=delta;if(!completeAt&&isComplete?.(turnText))completeAt=Date.now();}}
+  if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null};lines.push(current);}
+  current.text+=delta;emit();
+  // He started answering while the mic was still open (the server heard the
+  // end of their turn first): in Ask that means they are done, so close the
+  // mic now. In practice, recitations wait for the done signal anyway.
+  if(who==='jeremiah'&&talking&&!isComplete)talkEnd();
+  if(who==='jeremiah'){phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted&&!talking)phase('listening');},1800);}
+  else phase(talking||!tapToTalk?'user-speaking':'listening');
+ }
+ async function finishJeremiah(){
+  clearTimeout(speakTimer);
+  const line=current?.who==='jeremiah'?current:null;
+  if(line)current=null;
+  if(!line||!line.text.trim()||line.checked)return;
+  line.checked=true;
+  if(!checkLines)return;
+  try{const r=await post('talk-check',{text:line.text});if(r.ok&&r.json?.ok===false){line.flag=flagText(r.json.issues||[]);emit();}}catch{/* check is best-effort */}
+ }
+ async function runTool(item){
+  let output;
+  if(localTools?.names?.includes(item.name)){
+   output=await localTools.run(item.name,item.arguments);
+  }else{
+   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
+   catch{output=JSON.stringify({error:'unavailable'});}
+  }
+  pending.push({type:'function_call_output',call_id:item.call_id,output});
+  clearTimeout(flushTimer);flushTimer=setTimeout(()=>{while(pending.length)send({type:'response.item.create',item:pending.shift()});send({type:'response.create'});},250);
+ }
+ function onEvent(e){
+  let m;try{m=JSON.parse(e.data);}catch{return;}
+  if(m.type==='session.started'){
+   lastActivity=Date.now();
+   if(idleEndMs>0){clearInterval(idleWatch);idleWatch=setInterval(()=>{
+    if(ended){clearInterval(idleWatch);return;}
+    if(Date.now()-lastActivity>=idleEndMs){onStatus('Ended after a quiet moment. Tap the flame to talk again.');end();}
+   },1000);}
+   if(tapToTalk&&!talking)setMic(false);
+   phase('listening');onStatus(startedStatus);if(speakFirst)send({type:'response.create'});
+  }
+  else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
+  else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);
+  else if(m.type==='response.event'){const ev=m.event||{};if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){phase('thinking');runTool(ev.item);}}
+  else if(m.type==='error'){const er=m.error||m;onStatus('Problem: '+(er.code||er.type||'error')+(er.param?' ('+er.param+')':'')+(er.message?': '+String(er.message).slice(0,140):'')+' Tap the flame and try again.');if(!talking)phase('listening');}
+  else if(m.type==='session.closed')cleanup('Conversation ended.');
+ }
+ async function start(){
+  if(!ended)return;
+  // Make the player inside the tap itself: iPhone only lets sound start from
+  // a tap, and the first reply was silent or late when it was made after the
+  // microphone prompt (Dec 13 trial: "tap… waiting… tap again… delayed voice").
+  audio=new Audio();audio.autoplay=true;audio.playsInline=true;
+  audio.play().catch(()=>{});
+  ended=false;muted=false;micOn=true;lines=[];current=null;emit();
+  phase('connecting');onStatus('Starting… allow the microphone.');
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch{cleanup('Microphone permission is needed to talk.','error');return;}
+  pc=new RTCPeerConnection();
+  pc.ontrack=ev=>{audio.srcObject=ev.streams[0];audio.play().catch(()=>{onStatus('Tap the flame if you can’t hear Jeremiah.');});};
+  mic.getTracks().forEach(t=>pc.addTrack(t,mic));
+  dc=pc.createDataChannel('oai-events');dc.onmessage=onEvent;
+  pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc?.connectionState)&&!ended)cleanup('Connection lost. Start again.','error');};
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
+  onStatus('Connecting to Jeremiah…');
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode});
+  if(!r.ok){
+   const j=r.json||{};
+   const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):r.status===404?offMessage(j)
+    :'Could not start'+(j.code?' ('+j.code+(j.param?': '+j.param:'')+')':j.reason?' ('+j.reason+')':'')+'.';
+   cleanup(msg,'error');return;
+  }
+  await pc.setRemoteDescription({type:'answer',sdp:r.json.sdp});
+  timer=setTimeout(()=>{onStatus('Time limit reached.');end();},(r.json.maxMinutes||15)*60000);
+  // Live's own budget is held a few minutes at a time; if it runs out, end politely.
+  extendTimer=setInterval(async()=>{
+   if(ended)return;
+   const x=await post('talk-extend',{}).catch(()=>null);
+   if(x&&!x.ok&&x.json?.reason==='budget'){onStatus(budgetMessage(x.json.which));end();}
+  },(r.json.extendEveryMinutes||3)*60000);
+ }
+ // Only send a mute/unmute when it actually changes: a repeated one may be
+ // refused (Dec 13 trial: "invalid_request_error" after tap to talk).
+ // Tap to talk gates what Jeremiah HEARS with the session's own mute
+ // (session.input_audio.mute/unmute). The phone's microphone track stays on:
+ // switching it on and off mid-call made his voice choppy and robotic on
+ // iPhone (Dec 13 trial), where the audio session re-routes each time.
+ let micOn=true;
+ function setMic(on){
+  if(micOn===on)return;
+  micOn=on;send({type:on?'session.input_audio.unmute':'session.input_audio.mute'});
+ }
+ // Tap the flame: the microphone opens and his voice is silenced, so they can
+ // talk (or interrupt him) without being talked over.
+ function talkStart(){
+  if(ended||talking)return;
+  clearTimeout(talkTail);talking=true;muted=false;
+  talkStartedAt=Date.now();turnText='';completeAt=0;
+  // His voice is NOT silenced while they talk: that cut off the first words
+  // of every answer (Dec 13 trial: "the first words getting cut off").
+  setMic(true);phase('talking');
+  clearInterval(talkWatch);
+  talkWatch=setInterval(()=>{
+   if(!talking){clearInterval(talkWatch);return;}
+   const now=Date.now(),heard=lastHeardAt>talkStartedAt;
+   if(completeAt&&now-completeAt>=600)talkEnd();             // said the last words
+   else if(heard&&now-lastHeardAt>=silenceMs)talkEnd();      // went quiet
+   else if(!heard&&now-talkStartedAt>=noSpeechMs)talkEnd();  // never started
+  },200);
+ }
+ // Tap again when done: keep the mic open a moment for the last word, then close it.
+ function talkEnd(){
+  if(ended||!talking)return;
+  talking=false;clearInterval(talkWatch);
+  phase('thinking');
+  clearTimeout(talkTail);talkTail=setTimeout(()=>{if(!talking&&tapToTalk)setMic(false);},450);
+ }
+ function toggleMute(){
+  if(ended)return muted;
+  muted=!muted;setMic(!muted);
+  phase(muted?'muted':'listening');onStatus(muted?'Muted. Jeremiah can’t hear you.':'Live. Just talk; you can interrupt him anytime.');
+  return muted;
+ }
+ function end(){
+  if(ended)return;
+  mic?.getTracks().forEach(t=>{t.enabled=false;});
+  send({type:'session.close'});onStatus('Ending…');
+  setTimeout(()=>cleanup('Conversation ended.'),5000);
+ }
+ function cleanup(msg,kind='ended'){
+  if(ended&&kind!=='error')return;
+  ended=true;talking=false;clearTimeout(talkTail);clearInterval(talkWatch);clearInterval(idleWatch);clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
+  try{dc?.close();}catch{/* closed */}try{pc?.close();}catch{/* closed */}
+  mic?.getTracks().forEach(t=>t.stop());
+  pc=dc=mic=null;if(audio)audio.srcObject=null;
+  onPhase(kind);onEnded(msg);
+ }
+ // What the learner said since Jeremiah last spoke, once the recognizer has
+ // settled (no new words for settleMs, at most maxWaitMs).
+ async function learnerText({settleMs=700,maxWaitMs=2500,now=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+  const start=now();
+  // Tap to talk: never check while they are still talking; wait for the tap.
+  while(talking&&now()-start<60000)await sleep(100);
+  const begun=now();
+  while(now()-lastHeardAt<settleMs&&now()-begun<maxWaitMs)await sleep(100);
+  // Jeremiah may have said a short filler after they finished, so step back
+  // over his lines to their latest turn. A turn is used once: asking again
+  // without new speech returns ''.
+  let i=lines.length-1;
+  while(i>=0&&lines[i].who!=='you')i--;
+  if(i<0||lines[i].used)return '';
+  const said=[];
+  for(;i>=0&&lines[i].who==='you'&&!lines[i].used;i--){said.unshift(lines[i].text);lines[i].used=true;}
+  return said.join(' ').trim();
+ }
+ const transcript=()=>lines.filter(l=>l.text.trim()).map(l=>(l.who==='you'?'YOU':'JEREMIAH')+'\n'+l.text.trim()+(l.flag?'\n⚠ '+l.flag:'')).join('\n\n');
+ return Object.freeze({start,end,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
+}

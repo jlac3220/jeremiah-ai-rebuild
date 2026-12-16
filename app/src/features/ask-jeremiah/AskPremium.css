@@ -1,0 +1,78 @@
+/* Ask, premium pass (owner, Dec 14 2026: "Work on ask … it's kind of generic").
+   Same language as Home: navy hero with the gold rule, colour tiles with a
+   sheen and a 3-D pill, a premium composer. */
+
+/* Header: deeper hero with the Home gold-to-orange rule under it */
+html body .av-header{padding-bottom:22px}
+html body .av-header::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;z-index:1;background:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34)}
+.av-title h1{font:700 1.7rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+.av-title p{color:#c9d6f2}
+
+/* Welcome: Jeremiah opens the conversation; starters are tappable questions */
+.ask-open{display:flex;flex-direction:column;gap:14px;padding-top:6px}
+.ask-open .ask-open-msg{margin:0}
+.ask-open .ask-open-msg h2{margin:4px 0 4px;font:600 1.3rem/1.25 Georgia,"Times New Roman",serif;color:#0b1f44}
+.ask-open .ask-open-msg p{margin:0;color:#4a5a75}
+.av-welcome.ask-open .ask-topics-h{margin:6px 0 0 44px;font:800 .7rem/1 var(--font-body,Inter,sans-serif);letter-spacing:.14em;text-transform:uppercase;color:#5b6b86}
+.ask-topics{display:flex;flex-wrap:wrap;gap:10px 8px;margin-left:44px}
+html body .ask-topics>.ask-topic{
+  padding:10px 15px;border:1px solid #cfdcf3;border-radius:999px;cursor:pointer;
+  background:linear-gradient(180deg,#fff 0%,#eef3fc 100%);color:#0b3a92;font:700 .95rem/1 var(--font-body,Inter,sans-serif);
+  box-shadow:inset 0 1px 0 #fff,0 3px 0 #c3d2ee,0 6px 12px -8px rgba(10,42,107,.35);transition:transform .08s ease}
+html body .ask-topics>.ask-topic:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff,0 1px 0 #c3d2ee}
+html body .ask-topics>.ask-topic:disabled{opacity:.55}
+
+/* Conversation: Jeremiah's answers as cards with a gold byline, the learner's in navy */
+.av-page .aj-message--assistant .aj-message-body{background:linear-gradient(180deg,#fff 0%,#f8faff 100%) !important;border:0 !important;
+  box-shadow:inset 0 0 0 1px #e3e9f2,0 10px 22px -14px rgba(10,42,107,.25)}
+.av-page .aj-message-byline{color:#c2410c;letter-spacing:.14em}
+.av-page .aj-message--user .aj-message-body{background:linear-gradient(150deg,#1a52b8 0%,#0b3a92 60%,#082a6b 100%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 18px -10px #082a6bcc}
+
+/* Composer: raised white pill, orange 3-D send */
+html body .av-page .av-composer form{background:linear-gradient(180deg,#fff 0%,#f8faff 100%);border:1px solid #dfe6f0;
+  box-shadow:inset 0 1px 0 #fff,0 4px 0 #d2dae7,0 10px 20px -8px rgba(10,42,107,.18)}
+html body .av-page .av-composer form button{background:linear-gradient(180deg,#ffbb66 0%,#f98a2e 55%,#ee6f16 100%) !important;color:#2a1400;
+  box-shadow:inset 0 1px 0 #ffe0b8,0 4px 0 #a8430a,0 8px 14px #fd762555 !important}
+html body .av-page .av-composer form button:disabled{filter:saturate(.35);opacity:.7}
+html body .av-page .av-composer form button:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 #ffe0b8,0 1px 0 #a8430a !important}
+
+/* Phone layout (owner, Dec 14 2026: "lots of wasted space banner and white at
+   the bottom … doesn't really scroll very good"). One compact header row that
+   clears the Home button, the page scrolls as a whole (no box-in-a-box), and
+   the composer stays pinned just above the menu. */
+@media (max-width:720px){
+  html body .aj-chat.av-chat{height:auto;min-height:calc(100dvh - 77px - env(safe-area-inset-bottom,0px));overflow:visible}
+  html body .av-page .aj-thread{overflow:visible;flex:1;padding:16px 14px 12px}
+  html body .av-page .aj-thread>*{scroll-margin-bottom:150px}
+  html body .av-header{position:sticky;top:0;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 14px 64px}
+  html body .av-topline{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:62px;min-height:0;z-index:2}
+  html body .av-page .av-identity{display:flex;align-items:center;gap:10px;min-height:42px;margin:0 !important;padding-right:50px}
+  html body .av-page .av-presence.jv-presence{width:44px;height:44px;margin:0}
+  html body .av-page .av-presence .jv-orb{width:38px;height:38px}
+  html body .av-page .av-presence .jv-orb .brand-flame,html body .av-page .av-presence .jv-orb .brand-flame img{width:22px;height:22px}
+  html body .av-title h1{font-size:1.32rem}
+  html body .av-title p{font-size:.76rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html body .av-page.is-started .av-title p{display:none}
+  html body .av-page .aj-talk{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;bottom:auto;width:42px;height:42px;min-height:0;margin:0;padding:0;justify-content:center;border-radius:50%}
+  html body .av-page .aj-talk span,html body .av-page .aj-talk small{display:none}
+  html body .av-page .aj-talk svg{width:42px;height:42px;padding:11px}
+  html body .av-page .aj-reset{min-height:34px;padding:6px 12px;font-size:.78rem}
+  html body .aj-page.av-page{min-height:0}
+  html body .av-title{flex:1;min-width:0}
+  html body .av-page .av-composer.aj-composer{position:sticky;bottom:calc(94px + env(safe-area-inset-bottom,0px));z-index:4;padding:8px 12px 6px;border-top:0}
+  html body .av-page .av-composer.aj-composer::after{content:"";position:absolute;left:0;right:0;top:100%;height:20px;background:#fff}
+  html body .aj-chat.av-chat{padding-bottom:18px}
+  html body .av-page .av-composer>p{margin:4px 0 0;font-size:.68rem;line-height:1.3}
+  html body .av-page .av-composer>p:not(.aj-voice-note){display:none}
+  html body .ask-open .ask-open-msg h2{font-size:1.2rem}
+  html body .av-welcome.ask-open .ask-topics-h{margin-left:0}
+  html body .ask-topics{margin-left:0}
+}
+
+/* Header is just the title (owner, Dec 14 2026: "Just say Ask Jeremiah at top"). */
+html body .av-page .av-identity{padding-right:0}
+.av-welcome .ask-topics-box>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.av-welcome .ask-topics-box>summary::-webkit-details-marker{display:none}
+.av-welcome .ask-topics-box>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.av-welcome .ask-topics-box:not([open])>summary::after{transform:rotate(-45deg)}

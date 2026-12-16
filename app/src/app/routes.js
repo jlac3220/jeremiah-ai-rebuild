@@ -4,9 +4,14 @@ export const ROUTES = {
   PROFILE_SELECT: "profileSelect",
   HOME: "home",
   CLASSROOM: "classroom",
+  CLASSROOM_STUDY: "study",
+  CLASSROOM_LESSON: "lesson",
   PROGRESS: "progress",
   PROFILE: "profile",
   BIBLE_SUPPORT: "bibleSupport",
+  ASK_JEREMIAH: "askJeremiah",
+  PILOT: "pilot",
+  PILOT_FEEDBACK: "pilot-feedback",
 };
 
 export const MAIN_NAV_ROUTES = [
@@ -14,4 +19,6 @@ export const MAIN_NAV_ROUTES = [
   ROUTES.CLASSROOM,
   ROUTES.PROGRESS,
   ROUTES.PROFILE,
+  ROUTES.BIBLE_SUPPORT,
+  ROUTES.ASK_JEREMIAH,
 ];

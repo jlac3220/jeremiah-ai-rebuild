@@ -1,447 +1,123 @@
-import { ROUTES } from "../../app/routes";
-import { homeData } from "../../data/homeData";
-import {
-  CLASSROOM_ENTRY_INTENTS,
-  setClassroomEntryIntent,
-} from "../../core/classroom/classroomEntryIntent";
-import {
-  selectHomeSessionPreset,
-  setActiveClassroomSessionPreset,
-} from "../../core/classroom/classroomSessionData";
+import { BrandFlame } from '../../shared/brand/BrandLogo';
+import { ROUTES } from '../../app/routes';
+import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
+import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
+import { getLearningDashboard } from '../../core/classroom/learningDashboard';
+import { loadProgress } from '../../core/practice/spacedRepetition';
+import { summarize, practiceStreak } from '../../core/practice/practiceHome';
+import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
+import { practiceEnabled } from '../practice/practiceRoute';
+import { readActivity, activityLine, askResume } from '../../core/lastActivity';
+import './HomeFlame.css';
+import PageTip from '../../shared/layout/PageTip.jsx';
 
-export default function HomePage({ onNavigate }) {
-  const data = homeData;
-  const progressWidth = `${data.continueCard.progressPercent}%`;
+// Home (owner, Dec 13 2026: "not clear what to do… too busy… not color
+// consistent… my flame"). Logo, one clear next step (with Jeremiah 20:9),
+// three cards (today's verse removed, owner Dec 13). Colours come from the Jeremiah flame (index.css --flame-*).
+// Talking to Jeremiah is the flame in the menu.
 
-  return (
-    <div style={pageStyle}>
-      <div style={contentStyle}>
-        <section style={heroStyle}>
-          <img className="home-flame" src="/brand/jeremiah-flame.png" alt="" />
-          <p style={eyebrowStyle}>APOSTLES’ DOCTRINE · PENTECOSTAL EXPERIENCE</p>
-          <h1 style={titleStyle}>{data.welcomeTitle}</h1>
-          <p style={subtitleStyle}>{data.welcomeSubtitle}</p>
-        </section>
+const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
+const store = () => { try { return window.localStorage; } catch { return null; } };
 
-        <section style={primaryCardStyle}>
-          <div style={cardHeaderStyle}>
-            <div>
-              <div style={pillStyle}>Continue Learning</div>
-              <p style={trackLabelStyle}>Current Track</p>
-              <h2 style={trackTitleStyle}>{data.continueCard.trackTitle}</h2>
-            </div>
+function readJson(key) { try { return JSON.parse(store()?.getItem(key)||'null'); } catch { return null; } }
 
-            <div style={stageBoxStyle}>
-              <span style={stageLabelStyle}>Session Type</span>
-              <span style={stageValueStyle}>{data.continueCard.sessionType}</span>
-            </div>
-          </div>
+export default function HomePage({onNavigate}) {
+ const data=getLearningDashboard();
+ const active=data.active;
+ const withPractice=practiceEnabled();
+ const practice=withPractice?summarize(loadProgress(store())):null;
+ const due=practice?.due.length||0;
+ const streak=withPractice?practiceStreak(store()):0;
+ const lastRead=readJson(BIBLE_LAST_KEY);
+ const last=readActivity();
+ const lastLine=activityLine(last);
 
-          <div style={cardBodyStyle}>
-            <div style={mainInfoStyle}>
-              <p style={sectionEyebrowStyle}>Current Standard</p>
-              <h3 style={standardTitleStyle}>{data.continueCard.standardTitle}</h3>
-              <p style={descriptionStyle}>{data.continueCard.description}</p>
-            </div>
+ function openLesson() {
+  if (!active) {onNavigate(ROUTES.CLASSROOM);return;}
+  setClassroomEntryIntent(active.started?CLASSROOM_ENTRY_INTENTS.RESUME:CLASSROOM_ENTRY_INTENTS.DIRECT);
+  setActiveClassroomStandardId(active.content.standardId);
+  setActiveClassroomSessionPreset(active.preset);
+  onNavigate(ROUTES.CLASSROOM_LESSON);
+ }
+ function openLast(a){
+  if(a.kind==='lesson')return openLesson();
+  if(a.kind==='bible')return onNavigate(ROUTES.BIBLE_SUPPORT);
+  if(a.kind==='practice'){if(a.key)askResume(a.key);return onNavigate(PRACTICE_NAV_ID);}
+  if(a.kind==='ask')return onNavigate(ROUTES.ASK_JEREMIAH);
+ }
+ const primary=active?.mastered?'Review lesson':active?.started?'Resume lesson':'Start lesson';
+ const bibleNote=lastRead?.book?`Pick up in ${lastRead.book} ${lastRead.chapter||1}`:'Read any chapter in the KJV';
 
-            <div style={nextStepCardStyle}>
-              <p style={nextStepEyebrowStyle}>Next Step</p>
-              <p style={nextStepTitleStyle}>{data.continueCard.nextStepTitle}</p>
-              <p style={nextStepTextStyle}>{data.continueCard.nextStepText}</p>
-            </div>
-          </div>
+ return <div className="hm-page">
+  <div className="hm-glow" aria-hidden="true"/>
+  <div className="hm-column">
+   {/* Page row above the banner (owner, Dec 14 2026): "Home" top left,
+       profile top right, outside the banner. */}
+   <div className="hm-top page-bar">
+    <h1 className="hm-title">Home<PageTip page="home"/></h1>
+    <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+    </button>
+   </div>
+   {/* Open header like the Bible chapter title (owner, Dec 15 2026: "no
+       borders and a fade into the existing background"). */}
+   <section className="hm-head" aria-label="Jeremiah 20:9">
+    <span className="hm-head-flame" aria-hidden="true"><BrandFlame/></span>
+    <span className="hm-head-eyebrow">Jeremiah 20:9<i aria-hidden="true"> · </i>King James Version</span>
+    <p className="hm-head-verse"><q>His word was in mine heart as a <em>burning fire</em> shut up in my bones</q></p>
+   </section>
 
-          <div style={progressWrapStyle}>
-            <div style={progressHeaderStyle}>
-              <span style={progressLabelStyle}>Session progress</span>
-              <span style={progressValueStyle}>
-                {data.continueCard.progressPercent}%
-              </span>
-            </div>
+   {/* Back to whatever they were doing last (owner, Dec 14 2026). Not shown on a first visit. */}
+   {lastLine?<button type="button" className={`hm-back hm-back-${last.kind}`} onClick={()=>openLast(last)}>
+    <span className="hm-back-lead">{lastLine.lead}</span>
+    <span className="hm-back-what">{lastLine.what} <em>{lastLine.place}</em></span>
+    <span className="hm-back-go" aria-hidden="true">→</span>
+   </button>:<div className="hm-back hm-back-start" role="note">
+    {/* First visit (owner, Dec 14 2026): the bar is always there. */}
+    <span className="hm-back-lead">Get started</span>
+    <span className="hm-back-what">Pick one below to begin</span>
+    <span className="hm-back-go" aria-hidden="true">↓</span>
+   </div>}
 
-            <div style={progressTrackStyle}>
-              <div style={{ ...progressFillStyle, width: progressWidth }} />
-            </div>
-          </div>
+   {streak>0&&<p className="hm-streak-row"><span className="hm-streak"><BrandFlame/>{streak}-day streak</span></p>}
 
-          <div style={cardFooterStyle}>
-            <button
-              type="button"
-              style={primaryButtonStyle}
-              onClick={() => {
-              setClassroomEntryIntent(CLASSROOM_ENTRY_INTENTS.RESUME);
-              setActiveClassroomSessionPreset(selectHomeSessionPreset(homeData));
-              onNavigate?.(ROUTES.CLASSROOM);
-            }}
-            >
-              {data.continueCard.buttonLabel}
-            </button>
-          </div>
-        </section>
+   {/* Each place sells itself (owner, Dec 13 2026: "more of an advertisement
+       for each"): a promise, what's waiting for you, one action. */}
+   <section className="hm-ads" aria-label="Your next steps">
+    {/* Ask has its own card; the banner above is only the Scripture (owner, Dec 14 2026). Typed chat. */}
+    <AdCard kind="ask" icon={ICONS.ask} onClick={()=>onNavigate(ROUTES.ASK_JEREMIAH)}
+     eyebrow="Ask Jeremiah" headline="Bring him your question."
+     detail="Answers from Scripture" action="Ask"/>
+    <AdCard kind="lesson" icon={ICONS.lesson} onClick={openLesson}
+     eyebrow="Lessons"
+     headline="Know what you believe, and why."
+     action={active?primary:'See lessons'}/>
+    {withPractice&&<AdCard kind="practice" icon={ICONS.heart} onClick={()=>onNavigate(PRACTICE_NAV_ID)}
+     eyebrow="Practice" headline="Hide the Word in your heart."
+     action={due?'Review now':'Practice'} count={due||null}/>}
+    <AdCard kind="bible" icon={ICONS.bible} onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}
+     eyebrow="Bible" headline="Read it for yourself."
+     detail={bibleNote} action={lastRead?.book?'Keep reading':'Open the Bible'}/>
+   </section>
 
-        <section style={snapshotSectionStyle}>
-          <div style={sectionHeaderStyle}>
-            <h3 style={sectionTitleStyle}>Progress Snapshot</h3>
-            <p style={sectionTextStyle}>
-              A quick view of what is mastered, in progress, and waiting for
-              review.
-            </p>
-          </div>
-
-          <div style={statsGridStyle}>
-            <div style={statCardStyle}>
-              <div style={statValueStyle}>{data.progressSnapshot.mastered}</div>
-              <div style={statLabelStyle}>Mastered</div>
-            </div>
-
-            <div style={statCardStyle}>
-              <div style={statValueStyle}>{data.progressSnapshot.inProgress}</div>
-              <div style={statLabelStyle}>In Progress</div>
-            </div>
-
-            <div style={statCardStyle}>
-              <div style={statValueStyle}>{data.progressSnapshot.reviewNeeded}</div>
-              <div style={statLabelStyle}>Review Needed</div>
-            </div>
-          </div>
-        </section>
-
-        <section style={reviewCardStyle}>
-          <div style={reviewTopStyle}>
-            <span style={reviewPillStyle}>Review</span>
-          </div>
-
-          <h3 style={reviewTitleStyle}>{data.reviewCard.title}</h3>
-
-          <p style={reviewTextStyle}>{data.reviewCard.text}</p>
-        </section>
-      </div>
-    </div>
-  );
+   <p className="hm-close"><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></p>
+  </div>
+ </div>;
 }
 
-const pageStyle = {
-  minHeight: "100%",
-  background: "var(--page-gradient)",
-};
-
-const contentStyle = {
-  width: "100%",
-  maxWidth: "980px",
-  margin: "0 auto",
-  padding: "32px 20px 40px",
-  boxSizing: "border-box",
-};
-
-const heroStyle = {
-  marginBottom: "24px",
-  textAlign: "center",
-};
-
-const eyebrowStyle = {
-  margin: 0,
-  fontSize: "0.82rem",
-  fontWeight: 800,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "#475569",
-};
-
-const titleStyle = {
-  margin: "10px 0 0",
-  fontSize: "clamp(2rem, 5vw, 3.1rem)",
-  lineHeight: 0.98,
-  fontWeight: 900,
-  color: "var(--ink)",
-};
-
-const subtitleStyle = {
-  margin: "16px auto 0",
-  maxWidth: "700px",
-  fontSize: "1.08rem",
-  lineHeight: 1.65,
-  color: "#475569",
-};
-
-const primaryCardStyle = {
-  background: "var(--brand-gradient)",
-  color: "#ffffff",
-  borderRadius: "32px",
-  padding: "28px",
-  boxShadow: "0 30px 70px rgba(15, 23, 42, 0.18)",
-  marginBottom: "20px",
-};
-
-const cardHeaderStyle = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "flex-start",
-  gap: "18px",
-  flexWrap: "wrap",
-};
-
-const pillStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  padding: "9px 14px",
-  borderRadius: "999px",
-  background: "rgba(255,255,255,0.14)",
-  fontSize: "0.82rem",
-  fontWeight: 800,
-  color: "#ffffff",
-};
-
-const trackLabelStyle = {
-  margin: "18px 0 0",
-  fontSize: "0.82rem",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "rgba(255,255,255,0.6)",
-  fontWeight: 700,
-};
-
-const trackTitleStyle = {
-  margin: "8px 0 0",
-  fontSize: "1.4rem",
-  lineHeight: 1.2,
-  fontWeight: 800,
-  color: "#ffffff",
-};
-
-const stageBoxStyle = {
-  minWidth: "180px",
-  padding: "14px 16px",
-  borderRadius: "20px",
-  background: "rgba(255,255,255,0.08)",
-  border: "1px solid rgba(255,255,255,0.08)",
-};
-
-const stageLabelStyle = {
-  display: "block",
-  fontSize: "0.76rem",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "rgba(255,255,255,0.6)",
-  fontWeight: 700,
-};
-
-const stageValueStyle = {
-  display: "block",
-  marginTop: "8px",
-  fontSize: "1rem",
-  fontWeight: 800,
-  color: "#ffffff",
-};
-
-const cardBodyStyle = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
-  gap: "18px",
-  marginTop: "24px",
-};
-
-const mainInfoStyle = {
-  padding: "22px",
-  borderRadius: "24px",
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.08)",
-};
-
-const sectionEyebrowStyle = {
-  margin: 0,
-  fontSize: "0.8rem",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "rgba(255,255,255,0.62)",
-  fontWeight: 700,
-};
-
-const standardTitleStyle = {
-  margin: "10px 0 0",
-  fontSize: "2.15rem",
-  lineHeight: 1.05,
-  fontWeight: 900,
-  color: "#ffffff",
-};
-
-const descriptionStyle = {
-  margin: "14px 0 0",
-  fontSize: "1.02rem",
-  lineHeight: 1.75,
-  color: "rgba(255,255,255,0.84)",
-  maxWidth: "620px",
-};
-
-const nextStepCardStyle = {
-  padding: "22px",
-  borderRadius: "24px",
-  background: "rgba(255,255,255,0.08)",
-  border: "1px solid rgba(255,255,255,0.08)",
-};
-
-const nextStepEyebrowStyle = {
-  margin: 0,
-  fontSize: "0.8rem",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "rgba(255,255,255,0.62)",
-  fontWeight: 700,
-};
-
-const nextStepTitleStyle = {
-  margin: "10px 0 0",
-  fontSize: "1.1rem",
-  lineHeight: 1.35,
-  fontWeight: 800,
-  color: "#ffffff",
-};
-
-const nextStepTextStyle = {
-  margin: "12px 0 0",
-  fontSize: "0.96rem",
-  lineHeight: 1.7,
-  color: "rgba(255,255,255,0.8)",
-};
-
-const progressWrapStyle = {
-  marginTop: "22px",
-};
-
-const progressHeaderStyle = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  marginBottom: "10px",
-};
-
-const progressLabelStyle = {
-  fontSize: "0.94rem",
-  color: "rgba(255,255,255,0.78)",
-};
-
-const progressValueStyle = {
-  fontSize: "0.94rem",
-  fontWeight: 800,
-  color: "#ffffff",
-};
-
-const progressTrackStyle = {
-  width: "100%",
-  height: "12px",
-  borderRadius: "999px",
-  background: "rgba(255,255,255,0.14)",
-  overflow: "hidden",
-};
-
-const progressFillStyle = {
-  height: "100%",
-  borderRadius: "999px",
-  background: "var(--flame-gradient)",
-};
-
-const cardFooterStyle = {
-  marginTop: "22px",
-  display: "flex",
-  justifyContent: "flex-start",
-};
-
-const primaryButtonStyle = {
-  border: "none",
-  background: "#ffffff",
-  color: "var(--ink)",
-  padding: "15px 20px",
-  borderRadius: "18px",
-  fontSize: "1rem",
-  fontWeight: 800,
-  cursor: "pointer",
-  boxShadow: "0 10px 24px rgba(255,255,255,0.12)",
-};
-
-const snapshotSectionStyle = {
-  background: "#ffffff",
-  borderRadius: "26px",
-  padding: "24px",
-  boxShadow: "0 12px 36px rgba(15, 23, 42, 0.08)",
-  marginBottom: "20px",
-};
-
-const sectionHeaderStyle = {
-  marginBottom: "18px",
-};
-
-const sectionTitleStyle = {
-  margin: 0,
-  fontSize: "1.18rem",
-  fontWeight: 800,
-  color: "var(--ink)",
-};
-
-const sectionTextStyle = {
-  margin: "8px 0 0",
-  fontSize: "0.96rem",
-  lineHeight: 1.65,
-  color: "#64748b",
-};
-
-const statsGridStyle = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
-  gap: "14px",
-};
-
-const statCardStyle = {
-  background: "#f8fafc",
-  borderRadius: "20px",
-  padding: "18px",
-  border: "1px solid #e2e8f0",
-};
-
-const statValueStyle = {
-  fontSize: "1.85rem",
-  fontWeight: 900,
-  color: "var(--ink)",
-};
-
-const statLabelStyle = {
-  marginTop: "6px",
-  fontSize: "0.92rem",
-  color: "#64748b",
-  fontWeight: 700,
-};
-
-const reviewCardStyle = {
-  background: "#fff7ed",
-  border: "1px solid #fed7aa",
-  borderRadius: "24px",
-  padding: "22px",
-  boxShadow: "0 10px 24px rgba(249, 115, 22, 0.08)",
-};
-
-const reviewTopStyle = {
-  marginBottom: "10px",
-};
-
-const reviewPillStyle = {
-  display: "inline-flex",
-  alignItems: "center",
-  padding: "7px 12px",
-  borderRadius: "999px",
-  background: "#ffedd5",
-  color: "#9a3412",
-  fontSize: "0.8rem",
-  fontWeight: 700,
-};
-
-const reviewTitleStyle = {
-  margin: 0,
-  fontSize: "1.15rem",
-  fontWeight: 800,
-  color: "#7c2d12",
-};
-
-const reviewTextStyle = {
-  margin: "10px 0 0",
-  fontSize: "0.98rem",
-  lineHeight: 1.65,
-  color: "#9a3412",
-};
+const ICONS=Object.freeze({
+ lesson:'m2 8 10-5 10 5-10 5Zm4 3v6c4 3 8 3 12 0v-6M22 8v9',
+ heart:'M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.56Z',
+ bible:'M12 5v16M3 4c3-1 6-1 9 1 3-2 6-2 9-1v16c-3-1-6-1-9 1-3-2-6-2-9-1Z',
+ ask:'M21 11.5c0 4.7-4 8.5-9 8.5-1.3 0-2.7-.3-3.8-.8L3 21l1.7-4.7A8.2 8.2 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5Z',
+});
+// One place, sold in one card: eyebrow, a promise, what's waiting, one action.
+function AdCard({kind,icon,eyebrow,headline,detail,action,onClick,count=null}){
+ return <button type="button" className={'hm-ad hm-ad-'+kind} onClick={onClick}>
+  <svg className="hm-ad-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon}/></svg>
+  <span className="hm-ad-eyebrow">{eyebrow}{count?<b className="hm-ad-count">{count}</b>:null}</span>
+  <strong className="hm-ad-headline">{headline}</strong>
+  {detail&&<span className="hm-ad-detail">{detail}</span>}
+  <span className="hm-ad-action">{action} <span aria-hidden="true">→</span></span>
+ </button>;
+}
