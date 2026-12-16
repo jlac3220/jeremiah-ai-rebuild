@@ -10,11 +10,12 @@ let pass=0;const ok=m=>{pass++;console.log('PASS',m);};
 // 1. Build gate: preview or explicit local opt-in; never production or pilot.
 assert.equal(buildFlags({VERCEL_ENV:'preview'}).lessonSignaturePreview,true);
 assert.equal(buildFlags({VITE_LESSON_SIGNATURE_PREVIEW:'true'}).lessonSignaturePreview,true);
-assert.equal(buildFlags({}).lessonSignaturePreview,false);
-assert.equal(buildFlags({VERCEL_ENV:'production'}).lessonSignaturePreview,false);
-assert.equal(buildFlags({VERCEL_ENV:'production',VITE_LESSON_SIGNATURE_PREVIEW:'true'}).lessonSignaturePreview,false);
-assert.equal(buildFlags({VERCEL_ENV:'preview',VITE_OG1_EVALUATION:'true'}).lessonSignaturePreview,false);
-assert.equal(buildFlags({VITE_OG1_BROWSER_SPEECH:'true'}).lessonSignaturePreview,false,'browser speech does not enable it');
+// Owner, Dec 16 2026: the lesson design is on everywhere, including production
+// and the standalone pilot (presentation-only); only an explicit false turns it off.
+assert.equal(buildFlags({}).lessonSignaturePreview,true);
+assert.equal(buildFlags({VERCEL_ENV:'production'}).lessonSignaturePreview,true);
+assert.equal(buildFlags({VERCEL_ENV:'preview',VITE_OG1_EVALUATION:'true'}).lessonSignaturePreview,true);
+assert.equal(buildFlags({VERCEL_ENV:'production',VITE_LESSON_SIGNATURE_PREVIEW:'false'}).lessonSignaturePreview,false);
 assert.match(src('vite.config.js'),/__LESSON_SIGNATURE_PREVIEW__: JSON.stringify\(lessonSignaturePreview\)/);
 ok('build gate: Vercel preview / local opt-in only; never production or the standalone pilot');
 
