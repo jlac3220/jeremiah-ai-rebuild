@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {OG1_SCENE_NARRATION,OG1_AUTHORED_NARRATION_TEXTS} from "../src/core/classroom/og1NarrationManifest.js";
-import { NARRATOR, handleNarrationApi, isAllowedNarrationText } from "../server/narrationHandler.mjs";
+import { NARRATOR, handleNarrationApi, isAllowedNarrationText, narrationGenerationBlocker } from "../server/narrationHandler.mjs";
 
 // This test never calls the paid TTS service. It verifies the fixed voice
 // configuration, the GET-only route and the authored-script allowlist.
@@ -10,6 +10,7 @@ function responseRecorder() {
     status: null,
     headers: null,
     body: null,
+    setHeader() {},
     writeHead(status, headers) {
       this.status = status;
       this.headers = headers;
@@ -56,5 +57,22 @@ assert.ok(!player.includes("current?.kind==='identity'&&moment===0"),
  'Identity narration should not be suppressed by its actual scene index');
 assert.match(player,/current\?\.kind==='identity'&&evidenceIndex===0\s*\? OG1_SCENE_NARRATION\.identity/,
  'Identity narration plays on its first reveal regardless of its scene index, without repeating for each passage pair');
+
+// Jan 6, 2027 retirement: never call the retired model; a cache miss is a 503
+// (captions in the player), not a 502 and not a paid request.
+assert.equal(narrationGenerationBlocker(Date.parse('2027-01-05T23:59:59Z')),null);
+assert.equal(narrationGenerationBlocker(Date.parse('2027-01-06T00:00:00Z')),'narrator_model_retired');
+{
+ const realNow=Date.now,realFetch=globalThis.fetch,savedKey=process.env.OPENAI_API_KEY;let called=false;
+ Date.now=()=>Date.parse('2027-01-07T12:00:00Z');globalThis.fetch=async()=>{called=true;throw new Error('must not call provider');};process.env.OPENAI_API_KEY='unit-test-key';
+ try{
+  const retired=await request('GET','Hear, O Israel.');
+  assert.equal(retired.status,503,'A missing clip after retirement must be 503, not 502');
+  assert.equal(called,false,'The retired narrator model must never be called');
+ }finally{Date.now=realNow;globalThis.fetch=realFetch;if(savedKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=savedKey;}
+}
+const hook=readFileSync(new URL('../src/features/classroom/useLessonNarration.js',import.meta.url),'utf8');
+assert.match(hook,/unavailable:/,'Hook must report when a clip could not be served');
+assert.match(player,/narration\.unavailable&&narrationText&&<p className="ogp-voice-caption"/,'Player must show the line as a caption when audio is unavailable');
 
 console.log("PASS: Jeremiah narrator is fixed and narration accepts only authored lesson text.");
