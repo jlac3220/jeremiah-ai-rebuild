@@ -1,5 +1,7 @@
+import {og1Only} from './pilotCapabilities.mjs';
 import {withPilotService,pilotEnforced} from './pilotSecurity.mjs';
 import {openAIRequest} from './openaiService.mjs';
+import {isModelRetired} from './modelRetirement.mjs';
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -64,6 +66,13 @@ export function isAllowedNarrationText(text) {
 const AUDITION_TEXT = "Hear, O Israel: The LORD our God is one LORD.";
 const AUDITION_VOICES = new Set(["onyx", "cedar", "echo", "ash", "marin"]);
 
+// After the narrator model retires (Jan 6, 2027) the server never calls it.
+// Clips already saved (memory, disk or private Blob) keep playing; a missing
+// clip returns 503 and the lesson shows the line as a caption instead.
+export function narrationGenerationBlocker(now = Date.now()) {
+  return isModelRetired(NARRATOR.model, now) ? "narrator_model_retired" : null;
+}
+
 const cacheDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".cache", "narration");
 const pending = new Map();
 const maxMemoryEntries = 100;
@@ -115,6 +124,14 @@ async function getAudio(text, voice = NARRATOR.voice) {
         } catch(error) {
           console.warn(JSON.stringify({event:'narration_cache_unavailable'}));
         }
+      }
+
+      const blocked = narrationGenerationBlocker();
+      if (blocked) {
+        const error = new Error("Narration audio is not available for this line.");
+        error.statusCode = 503;
+        error.code = blocked;
+        throw error;
       }
 
       const apiKey = process.env.OPENAI_API_KEY;
@@ -184,7 +201,7 @@ async function handleNarrationApiUnchecked(req, res) {
   const url = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
   const text = url.searchParams.get("text") || "";
   const auditionVoice = url.searchParams.get("audition");
-  if(pilotEnforced()&&auditionVoice!==null&&auditionVoice!==NARRATOR.voice){replyJson(res,400,"The pilot uses Jeremiah’s approved narrator.");return;}
+  if((pilotEnforced()||og1Only(req))&&auditionVoice!==null&&auditionVoice!==NARRATOR.voice){replyJson(res,400,"The pilot uses Jeremiah’s approved narrator.");return;}
   // Protect the voice selection: non-default voices are available ONLY for
   // this single public-domain audition sentence, never arbitrary input.
   if (auditionVoice !== null && (!AUDITION_VOICES.has(auditionVoice) || text !== AUDITION_TEXT)) {
