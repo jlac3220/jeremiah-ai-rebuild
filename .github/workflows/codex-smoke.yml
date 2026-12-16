@@ -1,0 +1,44 @@
+name: Jeremiah Codex smoke
+on:
+  issues:
+    types: [labeled]
+permissions: {}
+concurrency:
+  group: jeremiah-codex-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.event.issue.number == 81 && github.event.label.name == 'ask-codex-smoke' && github.event.sender.login == github.repository_owner && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.codex.outputs.final-message }}
+    steps:
+      - name: Run isolated Codex handshake
+        id: codex
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec
+        with:
+          openai-api-key: ${{ secrets.CODEX_OPENAI_API_KEY }}
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          effort: low
+          prompt: "This is a bounded connectivity smoke test for Jeremiah. Do not use tools, read files, run commands or perform additional work. Respond exactly: CODEX_SMOKE_OK"
+  report:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    steps:
+      - name: Post validated handshake
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ needs.smoke.outputs.result }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -eu
+          test "$RESULT" = CODEX_SMOKE_OK
+          gh issue comment 81 --repo "$REPO" --body "[Codex] CODEX_SMOKE_OK — workflow run $RUN_ID. Read-only handshake only."
