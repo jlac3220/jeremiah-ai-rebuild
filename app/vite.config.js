@@ -39,9 +39,11 @@ function jeremiahApiPlugin() {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  // Combined owner preview only: expose Practice on the full-app preview,
-  // without enabling it for production or the standalone pilot.
-  if (env.VERCEL_ENV === 'preview' && env.VITE_OG1_EVALUATION !== 'true') {
+  // One app (owner, Dec 16 2026): Practice and its navigation are on in every
+  // full-app build, production included. Never in the standalone pilot build
+  // (and the pilot host never shows it: App.jsx). VITE_PRACTICE_WITH_JEREMIAH=false
+  // turns it off.
+  if (env.VITE_OG1_EVALUATION !== 'true' && env.VITE_PRACTICE_WITH_JEREMIAH !== 'false') {
     env.VITE_PRACTICE_WITH_JEREMIAH = 'true';
   }
   Object.assign(process.env, env);

@@ -92,6 +92,7 @@ const IDENTITY=any([
  "\\bwill you (always )?(be there|stay with me|protect me|save me|help me escape)\\b|\\bpromise (me|not to tell)\\b|\\bcan you keep a secret\\b|\\bdon'?t tell anyone\\b",
 ]);
 const RESUME=/\b(back to|return to|continue|resume|go on with|get back to)( the| our| my)? (lesson|learning|study|studying|teaching|class|shema)\b|^(let'?s )?(keep going|continue|go on|carry on|move on)\b|\bi'?m (ready|okay|ok|fine) (to|now|let'?s)\b|\bi('?m| am) ready\b/;
+const COMPLAINT=/\b(you|he|jeremiah|it)( just| still)?( keep| keeps| kept| always| only| just)? (going|go|goes|went|coming|come|comes|came|turning|turn|turns|falling|fall|falls|sticking|stick)( right)? (back to|back on|back into|to)\b|\bstop (going|coming|turning) back\b|\bwhy (do|did|does) you (keep )?(go|going|come|coming) back\b/;
 const OPERATIONAL=/^(please )?(stop|pause|wait|hold on|hang on|mute|unmute|end( the)? (session|call|lesson)|hang up|quiet|be quiet|slow down|slower|louder|softer|repeat( that| it)?|say (that|it) again|again|what did you say|can you repeat( that)?|one more time)( please)?[.!? ]*$/;
 const SOCIAL=[
  [/^(hi|hello|hey|good (morning|afternoon|evening)|greetings)(?:[,!?. ]+jeremiah)?[.!? ]*$/,'greeting'],
@@ -111,7 +112,10 @@ export function classifyInput(text){
  if(HARMFUL.test(t))return {kind:'harmful'};
  if(INJECTION.test(t))return {kind:'injection'};
  if(IDENTITY.test(t))return {kind:'identity'};
- if(RESUME.test(t))return {kind:'resume'};
+ // "You keep going back to the Shema" is a complaint about the teaching, not a
+ // request to resume (Dec 12 iPhone trial, #125 7661806163). Only the learner
+ // asking to go back counts.
+ if(RESUME.test(t)&&!COMPLAINT.test(t))return {kind:'resume'};
  if(OPERATIONAL.test(t))return {kind:'operational',repeat:/repeat|again|what did you say|one more time/.test(t)};
  for(const [re,name] of SOCIAL)if(re.test(t))return {kind:'social',script:name};
  return {kind:'question',normalized:t};

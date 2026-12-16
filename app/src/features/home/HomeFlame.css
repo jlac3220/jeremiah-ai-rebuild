@@ -261,3 +261,14 @@
 .hm-head,.hm-close{background:none}
 .hm-head-flame .brand-flame{filter:none}
 .hm-head-verse em{background:linear-gradient(90deg,#F5A300 0%,#FD7625 45%,#E8311A 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+
+/* Owner, Dec 16 2026: "Fill up the space some more … the Bible has black text
+   on its tile … the others are white". The four cards grow to fill the screen
+   above the menu (never smaller than before), and the Bible card uses white
+   text like the others, on a deeper gold so white stays readable. */
+.hm-ad{min-height:max(196px,calc((100svh - 330px) / 2))}
+.hm-ad-headline{font-size:1.3rem}
+.hm-ad-bible{color:#fff;background:linear-gradient(150deg,#f2b134 0%,#d98a12 48%,#a85d00 100%);box-shadow:0 14px 28px -10px #a85d0088,0 2px 6px #0a2a6b14}
+.hm-ad-bible .hm-ad-headline{text-shadow:0 1px 2px rgba(0,0,0,.18)}
+.hm-ad-bible .hm-ad-action{color:#8a4b00}
+.hm-ad-bible .hm-ad-mark{opacity:.11}
