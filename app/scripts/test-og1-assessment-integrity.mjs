@@ -51,7 +51,8 @@ const legacy=[{id:'x',description:'lesson-wide'}];
 assert.deepEqual(applicableMisconceptions(legacy,moves['shema-try']),legacy,'entries without standardIds (older lessons) stay lesson-wide');
 
 // 3. sanitizeDecision: drop unknown, cross-move and cross-standard IDs; dedupe.
-const cont=moves['continuity-try'];
+// continuity-defend is the part graded on OG.1.3.18 evidence level 4 (#171 split the essay into parts).
+const cont=moves['continuity-defend'];
 const s1=sanitizeDecision({verdict:'weak',strategy:'misconception_correction',teacherMessage:'',followUpPrompt:'',
  misconceptionIds:['OG.1.3.18:father-distinct-person','OG.1.3.18:father-distinct-person','OG.1.1.18:echad-compound-unity','made-up',null],
  evidenceObserved:['OG.1.3.18:evidence-4','OG.1.3.18:evidence-4','OG.1.2.18:evidence-2','OG.1.3.18:evidence-9','evidence-4','',7]},OG1,cont);
@@ -121,7 +122,9 @@ assert.match(quoteCriterion,/unreferenced gist or an inaccurate paraphrase does 
 // Only criteria that ask for quotation get the note; everything else is verbatim.
 for(const move of Object.values(moves).filter(m=>m.assessmentCriteria&&isDiscussionQuestion(m))){
  const std=standardById[move.standardIds[0]];
- const expected=(move.id==='shema-try'?std.evidence.slice(1):std.evidence).map(e=>e.text);
+ // Each part is graded on the evidence levels it asks for (#171); its criteria are those levels' text.
+ const expected=std.evidence.filter(e=>move.evidenceIds.includes(`${std.id}:evidence-${e.level}`)).map(e=>e.text);
+ assert.ok(expected.length>0,move.id+' grades at least one evidence level');
  assert.deepEqual(move.assessmentCriteria,expected.map(t=>/\bquot(?:e|es|ing)\b/i.test(t)?`${t} ${DISCUSSION_RUBRIC_NOTE}`:t),move.id+' criteria = standard text (+ note on quote criteria only)');
 }
 assert.equal(discussionCriterion('Explains the force of each declaration.'),'Explains the force of each declaration.');
@@ -238,7 +241,7 @@ assert.equal(report.paidRequests,24,'exactly one request per row');
 assert.equal(report.results.length,24);
 for(const r of report.results){
  assert.equal(r.source,'openai',r.id);
- const ownEvidence=moves[r.moveId].evidenceIds.includes('OG.1.3.18:evidence-4')?[moves[r.moveId].evidenceIds[0],'OG.1.3.18:evidence-4']:[moves[r.moveId].evidenceIds[0]];
+ const ownEvidence=[...new Set(moves[r.moveId].evidenceIds.includes('OG.1.3.18:evidence-4')?[moves[r.moveId].evidenceIds[0],'OG.1.3.18:evidence-4']:[moves[r.moveId].evidenceIds[0]])];
  assert.deepEqual(r.evidence,ownEvidence,r.id+': only the move\'s own evidence kept, deduped');
  const own=applicableMisconceptions(OG1_MISCONCEPTIONS,moves[r.moveId]).map(x=>x.id);
  assert.deepEqual(r.misconceptions,own.includes('OG.1.3.18:father-distinct-person')?['OG.1.3.18:father-distinct-person']:[],r.id+': out-of-scope misconceptions dropped');

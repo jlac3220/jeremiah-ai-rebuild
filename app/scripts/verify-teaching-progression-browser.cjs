@@ -39,15 +39,15 @@ const out=process.env.JEREMIAH_SCREENSHOT_DIR||path.resolve(__dirname,'../../doc
     }
     if(phase==='after'){
      const copy=await p.locator('.ogp-stage').innerText();
-     if(name?.startsWith('echad-')&&!['echad-intro','echad-conclusion'].includes(name)){assert.match(copy,/WHAT THIS ESTABLISHES/);assert.match(copy,/WHAT IT DOES NOT SETTLE/);}
-     if(name==='echad-conclusion'){assert.match(copy,/Neither interpretation rests on one Hebrew word/);assert.match(copy,/John’s Word, baptism in Jesus’ name, and Jesus’ prayer/);}
+     if(name?.startsWith('echad-')&&!['echad-intro','echad-conclusion'].includes(name)){assert.match(copy,/WHAT THIS ESTABLISHES/);assert.match(copy,/WHAT IT RULES OUT/);}
+     if(name==='echad-conclusion'){assert.match(copy,/one in number/);assert.match(copy,/John 1, baptism in Jesus’ name, and Jesus’ prayer/);}
      if(name?.startsWith('identity-')){
       assert.equal(await p.locator('.og1-identity-passage').count(),2,'Both passages must be visible');assert.match(copy,/Trinitarian/);assert.match(copy,/Apostolic Oneness/);assert.match(copy,/What this clarifies/);
       const link=p.locator('.og1-identity-passage button').last(),ref=(await link.innerText()).split(' · ')[0];await link.click();assert.match(await p.locator('.og1-bible-header').innerText(),new RegExp(ref.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));await p.keyboard.press('Escape');
      }
      if(name==='identity-prayer'){const before=await stored(p),track=p.locator('.og1-identity-deck button');await track.last().focus();await p.keyboard.press('Home');assert.equal(await p.locator('.og1-identity').getAttribute('data-question'),'word');await p.keyboard.press('End');assert.equal(await p.locator('.og1-identity').getAttribute('data-question'),'prayer');assert.deepEqual(await stored(p),before,'Review never changes evidence');}
      if(name==='comparison-2'){assert.match(copy,/Essence/);assert.match(copy,/person/);assert.match(copy,/Proceeding/);assert.match(copy,/not a later creation/);}
-     if(name==='doctrinal-synthesis'){assert.match(copy,/John 1:1, 14/);assert.match(copy,/Matthew 28:19/);assert.match(copy,/Acts 2:38/);assert.match(copy,/Luke 22:42/);assert.match(copy,/1 Timothy 2:5/);assert.match(copy,/cumulative interpretation, not a dictionary proof/);}
+     if(name==='doctrinal-synthesis'){assert.match(copy,/John 1:1, 14/);assert.match(copy,/Matthew 28:19/);assert.match(copy,/Acts 2:38/);assert.match(copy,/Luke 22:42/);assert.match(copy,/1 Timothy 2:5/);assert.match(copy,/departs from it/);}
     }
    }
    if(name==='return-devotion')break;

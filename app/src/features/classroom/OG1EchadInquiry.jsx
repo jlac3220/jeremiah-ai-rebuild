@@ -3,9 +3,9 @@ import LessonIcon from '../../shared/lesson/LessonIcon';
 import './OG1Inquiry.css';
 
 const EVIDENCE=[
- {ref:'Genesis 2:24',quote:'and they shall be one flesh.',title:'A word can describe a union.',shows:'Here echad describes two people becoming “one flesh.” The subject is a marriage, not God.',limit:'This shows how the word can be used. It neither proves nor refutes three eternal divine persons.',thread:'Word usage → Read the subject'},
- {ref:'Isaiah 44:6',quote:'I am the first, and I am the last; and beside me there is no God.',title:'The LORD excludes every rival.',shows:'Isaiah identifies the LORD as the only God. This gives Israel’s confession its exclusive force.',limit:'Both interpretations affirm one God. Exclusivity alone does not explain how Father, Son and Spirit relate.',thread:'Word usage → The one God'},
- {ref:'Mark 12:29',quote:'The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:',title:'Jesus carries the confession forward.',shows:'Asked for the first commandment, Jesus repeats the Shema. The one-God confession continues into the New Testament.',limit:'Repeating the confession does not, by itself, explain Jesus’ incarnation or his prayers to the Father.',thread:'The one God → Jesus’ confession'}
+ {ref:'Genesis 2:24',quote:'and they shall be one flesh.',title:'A word can describe a union.',shows:'Here echad describes two people becoming “one flesh.” The subject is a marriage, not God.',limit:'Using marriage to define God. The Shema’s own setting decides what “one” means.',thread:'Word usage → Read the subject'},
+ {ref:'Isaiah 44:6',quote:'I am the first, and I am the last; and beside me there is no God.',title:'The LORD excludes every rival.',shows:'The LORD says there is no God beside him. That is why the Shema’s “one” means one in number.',limit:'Any other divine person standing before him, beside him, or after him.',thread:'Word usage → The one God'},
+ {ref:'Mark 12:29',quote:'The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:',title:'Jesus carries the confession forward.',shows:'Asked for the first commandment, Jesus repeats the Shema word for word. He confirms the same one LORD.',limit:'Any idea that Jesus revised the Shema into three persons. He confirmed it as Israel had always confessed it.',thread:'The one God → Jesus’ confession'}
 ];
 
 export default function OG1EchadInquiry({className,index,image,onImageError,onOpenBible}) {
@@ -24,25 +24,25 @@ export default function OG1EchadInquiry({className,index,image,onImageError,onOp
   <section className="og1-inquiry-copy" key={index} aria-live="polite" aria-atomic="true">
    <span className="og1-inquiry-kicker">{index===0?'01 · ASK THE QUESTION':index===4?'05 · CARRY THE QUESTION FORWARD':`0${index+1} · FOLLOW THE EVIDENCE`}</span>
    {index===0?<>
-    <h2>Does “one” answer every question?</h2>
-    <p>Christians agree that God is one. How, then, should we understand Father, Son and Holy Spirit?</p>
+    <h2>Does “one” really mean one?</h2>
+    <p>Many Christians say God is one, yet three persons. So what did Israel mean by “one”?</p>
     <div className="og1-inquiry-claims" role="group" aria-label="Explore two interpretations, not a quiz">
      <button type="button" aria-pressed={claim==='trinity'} onClick={()=>setClaim('trinity')}><strong>Trinitarian</strong><span>One divine being; Father, Son and Spirit are three eternal persons.</span></button>
      <button type="button" aria-pressed={claim==='oneness'} onClick={()=>setClaim('oneness')}><strong>Apostolic Oneness</strong><span>One indivisible God, truly becoming human in Jesus—without three eternal persons.</span></button>
     </div>
-    <p className="og1-inquiry-limit">{claim===null?'Explore either reading. Neither is proved or refuted by the dictionary meaning of echad alone.':claim==='trinity'?'“One flesh” shows a use of the word, not a proof of three divine persons. The Trinitarian reading makes its case from wider Scripture.':'“One” names the confession, but the Apostolic explanation must also account for the Word, incarnation and Jesus’ real prayer.'}</p>
+    <p className="og1-inquiry-limit">{claim===null?'Tap each view, then follow the evidence.':claim==='trinity'?'“One flesh” shows a use of the word, not proof of three persons in God. Follow the evidence to see what Scripture says.':'“One” means one. The Apostolic explanation also shows how the one God came in real flesh as Jesus, whose prayers were real.'}</p>
     <small className="og1-inquiry-note">Discovery only · No answer to submit or score.</small>
    </>:evidence?<>
     <h2>{evidence.title}</h2>
     <div className="og1-inquiry-evidence"><blockquote>“{evidence.quote}”</blockquote>{read(evidence.ref)}<small>KJV excerpt · Read the whole passage in context.</small></div>
     <div className="og1-inquiry-reason"><strong>WHAT THIS ESTABLISHES</strong><p>{evidence.shows}</p></div>
-    <div className="og1-inquiry-limit"><strong>WHAT IT DOES NOT SETTLE</strong><p>{evidence.limit}</p></div>
+    <div className="og1-inquiry-limit"><strong>WHAT IT RULES OUT</strong><p>{evidence.limit}</p></div>
     <small className="og1-inquiry-note">{evidence.thread}</small>
    </>:<>
-    <h2>A starting point. Not a shortcut.</h2>
-    <div className="og1-inquiry-reason"><strong>WHAT WE CAN SAY</strong><p>Echad means “one.” Isaiah excludes rival gods; Jesus repeats the confession. This is the shared one-God ground from which we continue.</p></div>
-    <div className="og1-inquiry-limit"><strong>THE QUESTION WE WILL RETURN TO</strong><p>Do Father, Son and Spirit name three eternal persons, or the one God revealed in genuine incarnation? Neither interpretation rests on one Hebrew word.</p></div>
-    <p className="og1-inquiry-next">Next we follow Isaiah and Paul. Then John’s Word, baptism in Jesus’ name, and Jesus’ prayer will bring us back to this question.</p>
+    <h2>One means one.</h2>
+    <div className="og1-inquiry-reason"><strong>WHAT WE CAN SAY</strong><p>Echad means “one.” Isaiah rules out any God before, beside, or after the LORD, and Jesus confirms the same confession. The Shema confesses one God, one in number.</p></div>
+    <div className="og1-inquiry-limit"><strong>THE QUESTION WE WILL RETURN TO</strong><p>If God is one, who are the Father, Son and Holy Ghost, and who was Jesus praying to? Later in the lesson, John 1, baptism in Jesus’ name, and Jesus’ prayer answer that.</p></div>
+    <p className="og1-inquiry-next">Next we follow Isaiah and Paul.</p>
    </>}
   </section>
  </article>;

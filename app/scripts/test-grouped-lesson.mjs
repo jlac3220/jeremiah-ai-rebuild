@@ -39,13 +39,14 @@ while(state.currentMoveId!=='complete'){
   const error=evaluateTeachingChoice(move,{text:'The LORD is one'});
   assert.equal(error.verdict,'weak','Incomplete memory recall is not verified');
   assert.deepEqual(error.evidenceObserved,[]);
-  const spoken=evaluateTeachingChoice(move,{text:'HEAR O ISRAEL the lord our God is one LORD'});
+  // Same words, different case and no punctuation (every recall move, Shema and Isaiah).
+  const spoken=evaluateTeachingChoice(move,{text:expected.toUpperCase().replace(/[^A-Z\s]/g,' ')});
   assert.equal(spoken.verdict,'strong','Case and punctuation do not affect KJV recall scoring');
-  assert.deepEqual(spoken.evidenceObserved,['OG.1.1.18:evidence-1']);
+  assert.deepEqual(spoken.evidenceObserved,move.evidenceIds);
   const api=await teachWithJeremiah({standardId:content.standardId,moveId:move.id,learnerResponse:{text:expected}});
   assert.equal(api.source,'lesson','Scripture recall uses deterministic authored evaluation');
   state=saveTeachingDecision(state,content,move,api);
-  assert.equal(state.experience.standardEvidence['OG.1.1.18'].evidenceIds.length,1);
+  for(const e of move.evidenceIds)assert.ok(state.experience.standardEvidence[move.standardIds[0]].evidenceIds.includes(e),'Recall evidence is saved');
   saveLearningState(state);
   state=loadLearningState(content);
  }else if(move.interaction?.type==='reasoning'){
