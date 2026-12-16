@@ -34,10 +34,14 @@ export function buildFlags(env = {}) {
   // Jeremiah Live mock owner screen (#live-mock, issue #91): mock transport
   // only, no microphone/network. Same gate shape; never production, never the
   // standalone pilot build.
+  // Live everywhere (owner, Dec 16 2026, #181): VITE_LIVE_EVERYWHERE=owner
+  // also builds the Live screens into production. The server still serves Live
+  // to the owner only; on the pilot the button shows only for the owner.
   const liveMockPreview =
+    (env.VITE_LIVE_EVERYWHERE === "owner" && env.VITE_OG1_EVALUATION !== "true") || (
     env.VERCEL_ENV !== "production" &&
     env.VITE_OG1_EVALUATION !== "true" &&
-    (env.VERCEL_ENV === "preview" || env.VITE_LIVE_MOCK_PREVIEW === "true");
+    (env.VERCEL_ENV === "preview" || env.VITE_LIVE_MOCK_PREVIEW === "true"));
 
   return { browserSpeechByDefault, classroomTestEntry, discussionVoicePreview, lessonSignaturePreview, liveMockPreview };
 }

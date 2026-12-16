@@ -29,7 +29,7 @@ async function post(action,body,fetchImpl=fetch){
 //   the device's KJV tool output.
 // Why Live is off here, in plain words (owner, Dec 15 2026).
 const OFF_WHY={'gate-off':'Live is switched off in this preview’s settings','not-preview':'this is not a preview link','pilot-released':'this is the released pilot',
- branch:'Live is only on for the iPhone trial branch','pilot-host':'this is the pilot address','no-budget':'no Live budget is set','talk-off':'Live talk is switched off'};
+ branch:'Live is only on for the iPhone trial branch','not-vercel':'this is not a Vercel deployment','pilot-host':'this is the pilot address','no-budget':'no Live budget is set','talk-off':'Live talk is switched off'};
 const offMessage=j=>{const why=(j.reasons||[]).map(r=>OFF_WHY[r]||r);const where=j.branch?` (branch: ${j.branch})`:'';
  return 'Live Jeremiah is not switched on for this link'+where+(why.length?': '+why.join('; ')+'.':'.');};
 const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':'Today’s Live budget is used up. It resets tomorrow.';

@@ -99,7 +99,8 @@
     "verify:home-ask-refinement-browser": "node scripts/verify-home-ask-refinement-browser.cjs",
     "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs",
     "test:practice-search": "node scripts/test-practice-search.mjs",
-    "test:bible-reading": "node scripts/test-bible-reading.mjs"
+    "test:bible-reading": "node scripts/test-bible-reading.mjs",
+    "test:live-everywhere": "node scripts/test-live-everywhere.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",
