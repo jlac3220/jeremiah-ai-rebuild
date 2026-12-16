@@ -78,6 +78,8 @@ jobs:
         run: npm run test:pilot-services
       - name: Owner passkey (password-free owner identity for the voice preview)
         run: npm run test:owner-passkey
+      - name: Live everywhere (owner only, every link, #181)
+        run: npm run test:live-everywhere
       - name: Owner passkey Lua scripts on a real Redis (atomic activate / counter / revoke)
         run: |
           command -v redis-server >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq redis-server)

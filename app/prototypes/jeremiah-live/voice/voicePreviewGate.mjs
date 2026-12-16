@@ -11,14 +11,24 @@ import {pilotHostname} from '../../../server/pilotCapabilities.mjs';
 import {ledgerCaps} from './voiceLedger.mjs';
 
 export const VOICE_PREVIEW_OPT_IN='owner-approved-voice-preview';
+// Exact value only; anything else leaves Live preview-only.
+export const LIVE_EVERYWHERE_OWNER='owner';
+export const liveEverywhere=(env={})=>env.JEREMIAH_LIVE_EVERYWHERE===LIVE_EVERYWHERE_OWNER;
 export function voicePreviewGate(env={},req=null){
  const reasons=[];
  if(env.JEREMIAH_LIVE_VOICE_PREVIEW!==VOICE_PREVIEW_OPT_IN)reasons.push('gate-off');
- if(env.VERCEL!=='1'||env.VERCEL_ENV!=='preview')reasons.push('not-preview');
- if(env.PILOT_RELEASE_APPROVED==='true')reasons.push('pilot-released');
- const branch=env.JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH;
- if(!branch||env.VERCEL_GIT_COMMIT_REF!==branch)reasons.push('branch');
- if(req&&pilotHostname(req))reasons.push('pilot-host');
+ // Owner, Dec 16 2026 (#181): "make live available everywhere" — for the
+ // owner only, on every link. This switch drops only the WHERE checks
+ // (preview-only, branch, pilot host, released pilot). The opt-in above, the
+ // budget caps below, the owner check, the safety lock and pricing all stay.
+ const everywhere=liveEverywhere(env);
+ if(!everywhere){
+  if(env.VERCEL!=='1'||env.VERCEL_ENV!=='preview')reasons.push('not-preview');
+  if(env.PILOT_RELEASE_APPROVED==='true')reasons.push('pilot-released');
+  const branch=env.JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH;
+  if(!branch||env.VERCEL_GIT_COMMIT_REF!==branch)reasons.push('branch');
+  if(req&&pilotHostname(req))reasons.push('pilot-host');
+ }else if(env.VERCEL!=='1')reasons.push('not-vercel');
  const caps=ledgerCaps(env);
  if(!caps.cents||!caps.attempts)reasons.push('no-budget');
  return Object.freeze({enabled:reasons.length===0,reasons:Object.freeze(reasons),caps});

@@ -38,6 +38,7 @@ import {lessonSignatureEnabled,signatureEyebrow} from './lessonSignature';
 import './OG1LessonSignature.css';
 import './OG1LessonSceneInteriors.css';
 import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
+import {useOwnerLive} from '../live/ownerLive.js';
 
 // These are instructional purposes, not image IDs or keyword searches.
 // Broad worship may use broad imagery; specific evidence must match the
@@ -162,6 +163,7 @@ function createMoments(move,video) {
 }
 
 export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,standalone=false}) {
+ const ownerLive=useOwnerLive({enabled:standalone});
  const move=getInstructionalMove(content,state.currentMoveId);
  const video=getLessonMedia(content).find(item=>item.id==='unpacked-shema');
  const moments=createMoments(move,video);
@@ -322,7 +324,7 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
   {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span>{narration.unavailable&&narrationText&&<p className="ogp-voice-caption"><span className="ogp-visually-hidden">Jeremiah says: </span>{narrationText}</p>}</div>}
   {/* Live Jeremiah in Lessons (#81 7412625248). The surface carries this lesson; graded responses and the exit exam are the
       lesson's assessment, where the server holds all teaching (assessment rules). Preview builds only. */}
-  {!standalone&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label="Talk with Jeremiah about this lesson" onOpen={()=>narration.stop()}/></div>}
+  {(!standalone||ownerLive)&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label="Talk with Jeremiah about this lesson" onOpen={()=>narration.stop()}/></div>}
   {confirmRestart && <OG1RestartDialog onCancel={()=>setConfirmRestart(false)} onRestart={restart}/>}
   <main className="ogp-shell" key={move.id}>
    {!signature&&compactHeader}

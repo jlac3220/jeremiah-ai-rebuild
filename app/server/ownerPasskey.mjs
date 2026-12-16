@@ -42,7 +42,7 @@
 // Challenges are single-use (GETDEL) and expire after 5 minutes. The
 // signature counter is checked to detect cloned authenticators.
 import {createHash,createHmac,createPublicKey,randomBytes,timingSafeEqual,verify as verifySig} from 'node:crypto';
-import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
+import {voicePreviewGate,liveEverywhere} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
 
 export const PASSKEY_LIMITS=Object.freeze({challengeTtlSec:300,sessionTtlSec:8*3600,maxEnrollAheadMs:48*3600*1000,maxBodyBytes:16000,pendingTtlSec:24*3600,maxPendingPerDay:5});
@@ -114,14 +114,22 @@ export const formatFingerprint=fp=>fp.match(/.{4}/g).join('-');
 export function normalizeFingerprint(v){const h=String(v||'').toLowerCase().replace(/[\s-]/g,'');return /^[0-9a-f]{32}$/.test(h)?h:'';}
 
 // ---------- configuration (server env only; request data never opens it) ----------
+// Extra owner addresses for Live everywhere: plain host names only.
+export function ownerPasskeyHosts(env={}){return String(env.JEREMIAH_OWNER_PASSKEY_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(h=>/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));}
 export function passkeyConfig(env,req,now=Date.now()){
  const gate=voicePreviewGate(env,req);
- const rpId=String(env.VERCEL_BRANCH_URL||'').trim().toLowerCase();
+ const branchUrl=String(env.VERCEL_BRANCH_URL||'').trim().toLowerCase();
  const host=String(req?.headers?.host||'').trim().toLowerCase().split(':')[0];
- const enabled=gate.enabled&&/^[a-z0-9.-]+\.vercel\.app$/.test(rpId)&&host===rpId;
+ let rpId=branchUrl,enabled=gate.enabled&&/^[a-z0-9.-]+\.vercel\.app$/.test(branchUrl)&&host===branchUrl;
+ // Live everywhere (#181): a passkey is bound to one web address, so each
+ // extra owner address listed in JEREMIAH_OWNER_PASSKEY_HOSTS gets its own
+ // enrollment and its own Redis keys. The Host must match an entry exactly.
+ if(!enabled&&gate.enabled&&liveEverywhere(env)&&ownerPasskeyHosts(env).includes(host)){rpId=host;enabled=true;}
+ const branchName=env.VERCEL_GIT_COMMIT_REF||'';
+ const scope=rpId===branchUrl?branchName:branchName+'@'+rpId;
  const until=Date.parse(env.JEREMIAH_OWNER_PASSKEY_ENROLL_UNTIL||'');
  const enrollWindow=Number.isFinite(until)&&until>now&&until-now<=PASSKEY_LIMITS.maxEnrollAheadMs;
- return {enabled,rpId,origin:'https://'+rpId,enrollWindow,approvedFp:normalizeFingerprint(env.JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT),branch:env.VERCEL_GIT_COMMIT_REF||''};
+ return {enabled,rpId,origin:'https://'+rpId,enrollWindow,approvedFp:normalizeFingerprint(env.JEREMIAH_OWNER_PASSKEY_APPROVED_FINGERPRINT),branch:branchName,scope};
 }
 const keysFor=branch=>{const p='{jeremiah-pilot-v1}:owner-passkey:v1:'+sha256(branch==='codex/jeremiah-iphone-trial'?branch+':reenrollment-1':String(branch)).toString('hex').slice(0,16)+':';return {cred:p+'credential',secret:p+'signing-secret',chal:c=>p+'challenge:'+c,pending:fp=>p+'pending:'+fp,pendingCount:p+'pending-count',revoked:fp=>p+'revoked:'+fp};};
 
@@ -188,14 +196,14 @@ async function consumeChallenge(store,branch,b64,purpose){
 // ---------- ceremonies ----------
 export async function registrationOptions({store,cfg}){
  const challenge=b64u(randomBytes(32));
- await store.setNX(keysFor(cfg.branch).chal(challenge),'register',PASSKEY_LIMITS.challengeTtlSec);
+ await store.setNX(keysFor(cfg.scope).chal(challenge),'register',PASSKEY_LIMITS.challengeTtlSec);
  return {challenge,rp:{id:cfg.rpId,name:'Jeremiah owner preview'},user:{id:b64u(Buffer.from(cfg.branch==='codex/jeremiah-iphone-trial'?'jeremiah-owner-iphone-2':'jeremiah-owner')),name:cfg.branch==='codex/jeremiah-iphone-trial'?'iphone-owner':'owner',displayName:cfg.branch==='codex/jeremiah-iphone-trial'?'Jeremiah iPhone owner':'Jeremiah owner'},
   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:cfg.branch==='codex/jeremiah-iphone-trial'?{authenticatorAttachment:'platform',residentKey:'required',requireResidentKey:true,userVerification:'required'}:{residentKey:'preferred',userVerification:'required'},attestation:'none',timeout:120000};
 }
 export async function verifyRegistration({store,cfg,credential,now=Date.now()}){
  const r=credential?.response;
  if(credential?.type!=='public-key'||typeof r?.clientDataJSON!=='string'||typeof r?.attestationObject!=='string')throw fail('malformed');
- const challenge=await consumeChallenge(store,cfg.branch,r.clientDataJSON,'register');
+ const challenge=await consumeChallenge(store,cfg.scope,r.clientDataJSON,'register');
  checkClientData(r.clientDataJSON,{type:'webauthn.create',challenge,origin:cfg.origin});
  const {value:att}=decodeCbor(fromB64u(r.attestationObject));
  if(!(att instanceof Map)||!Buffer.isBuffer(att.get('authData')))throw fail('attestation');
@@ -208,8 +216,8 @@ export async function verifyRegistration({store,cfg,credential,now=Date.now()}){
  createPublicKey({key:ad.key.jwk,format:'jwk'});
  const fp=keyFingerprint(ad.key.jwk);
  const record={id:b64u(ad.credId),alg:ad.key.alg,jwk:ad.key.jwk,fp,signCount:ad.signCount,createdAt:new Date(now).toISOString()};
- const k=keysFor(cfg.branch);
- if(await readCredential(store,cfg.branch))throw fail('already-enrolled');
+ const k=keysFor(cfg.scope);
+ if(await readCredential(store,cfg.scope))throw fail('already-enrolled');
  // STAGED only: nothing is granted until the owner approves this fingerprint.
  const staged=await store.stagePending(k.pending(fp),k.pendingCount,JSON.stringify(record),PASSKEY_LIMITS.pendingTtlSec,PASSKEY_LIMITS.maxPendingPerDay);
  if(staged===0)throw fail('too-many-pending');
@@ -218,7 +226,7 @@ export async function verifyRegistration({store,cfg,credential,now=Date.now()}){
 // Promote the staged credential the owner approved (env fingerprint), once.
 export async function activateApproved({store,cfg}){
  if(!cfg.approvedFp||!cfg.enrollWindow)return false;
- const k=keysFor(cfg.branch);
+ const k=keysFor(cfg.scope);
  return (await store.activate(k.cred,k.pending(cfg.approvedFp),k.revoked(cfg.approvedFp)))===1;
 }
 // Revoke the active passkey: tombstone its fingerprint and delete it, atomically.
@@ -228,11 +236,11 @@ export async function revokeOwnerPasskey({store,branch,now=Date.now()}){
  return (await store.revoke(k.cred,k.revoked(fp),cred.id,new Date(now).toISOString()))===1;
 }
 export async function loginOptions({store,cfg}){
- let cred=await readCredential(store,cfg.branch);
- if(!cred&&await activateApproved({store,cfg}))cred=await readCredential(store,cfg.branch);
+ let cred=await readCredential(store,cfg.scope);
+ if(!cred&&await activateApproved({store,cfg}))cred=await readCredential(store,cfg.scope);
  if(!cred)throw fail('not-enrolled');
  const challenge=b64u(randomBytes(32));
- await store.setNX(keysFor(cfg.branch).chal(challenge),'login',PASSKEY_LIMITS.challengeTtlSec);
+ await store.setNX(keysFor(cfg.scope).chal(challenge),'login',PASSKEY_LIMITS.challengeTtlSec);
  const onIPhonePreview=cfg.branch==='codex/jeremiah-iphone-trial';
  const credential={type:'public-key',id:cred.id};
  return {challenge,rpId:cfg.rpId,allowCredentials:[credential],userVerification:'required',timeout:120000,...(onIPhonePreview?{hints:['client-device']}:{})};
@@ -240,9 +248,9 @@ export async function loginOptions({store,cfg}){
 export async function verifyLogin({store,cfg,credential}){
  const r=credential?.response;
  if(credential?.type!=='public-key'||typeof credential.id!=='string'||typeof r?.clientDataJSON!=='string'||typeof r?.authenticatorData!=='string'||typeof r?.signature!=='string')throw fail('malformed');
- const challenge=await consumeChallenge(store,cfg.branch,r.clientDataJSON,'login');
+ const challenge=await consumeChallenge(store,cfg.scope,r.clientDataJSON,'login');
  const clientData=checkClientData(r.clientDataJSON,{type:'webauthn.get',challenge,origin:cfg.origin});
- const cred=await readCredential(store,cfg.branch);
+ const cred=await readCredential(store,cfg.scope);
  if(!cred)throw fail('not-enrolled');
  if(!same(credential.id,cred.id))throw fail('unknown-credential');
  const authData=fromB64u(r.authenticatorData);
@@ -256,7 +264,7 @@ export async function verifyLogin({store,cfg,credential}){
  if((ad.signCount>0||cred.signCount>0)&&ad.signCount<=cred.signCount)throw fail('sign-count');
  // Compare-and-set: fails if the credential was revoked or replaced meanwhile,
  // so a racing login can never write a revoked credential back.
- const bumped=await store.bumpCount(keysFor(cfg.branch).cred,cred.id,ad.signCount);
+ const bumped=await store.bumpCount(keysFor(cfg.scope).cred,cred.id,ad.signCount);
  if(bumped===0)throw fail('not-enrolled');
  if(bumped!==1)throw fail('sign-count');
  return cred;
@@ -280,11 +288,11 @@ export async function verifyOwnerPasskeySession(req,{env=process.env,store,now=D
  const raw=readCookie(req);if(!raw)return {owner:false};
  const [value,sig]=raw.split('.');if(!value||!sig)return {owner:false};
  try{
-  const secret=await ownerSigningSecret(store,cfg.branch);
+  const secret=await ownerSigningSecret(store,cfg.scope);
   if(!same(sig,mac(secret,value)))return {owner:false};
   const s=JSON.parse(fromB64u(value).toString('utf8'));
   if(s?.v!==1||!(Number.isFinite(s.exp)&&s.exp>now))return {owner:false};
-  const cred=await readCredential(store,cfg.branch);
+  const cred=await readCredential(store,cfg.scope);
   if(!cred||!same(s.c,credTag(cred.id)))return {owner:false};
   return {owner:true,secret};
  }catch{return {owner:false};}
@@ -299,7 +307,7 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
  const action=(new URL(req.url||'/','http://x').searchParams.get('action')||'').replace(/^passkey-/,'');
  try{
   if(req.method==='GET'&&action==='status'){
-   const cred=await readCredential(store,cfg.branch);
+   const cred=await readCredential(store,cfg.scope);
    const v=await verifyOwnerPasskeySession(req,{env,store,now:now()});
    sendJson(res,200,{available:true,enrolled:Boolean(cred),enrollOpen:!cred&&cfg.enrollWindow,approvalSet:!cred&&cfg.enrollWindow&&Boolean(cfg.approvedFp),verified:v.owner});return;
   }
@@ -308,11 +316,11 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
   if(action==='logout'){res.setHeader('Set-Cookie',clearCookie);sendJson(res,200,{ok:true});return;}
   if(action==='revoke'){
    if(!(await verifyOwnerPasskeySession(req,{env,store,now:now()})).owner){sendJson(res,401,{ok:false,reason:'owner-required'});return;}
-   const revoked=await revokeOwnerPasskey({store,branch:cfg.branch,now:now()});
+   const revoked=await revokeOwnerPasskey({store,branch:cfg.scope,now:now()});
    res.setHeader('Set-Cookie',clearCookie);log({action,status:200});sendJson(res,200,{ok:true,revoked});return;
   }
   if(action==='register-options'){
-   if(!cfg.enrollWindow||await readCredential(store,cfg.branch)){sendJson(res,403,{ok:false,reason:'enroll-closed'});return;}
+   if(!cfg.enrollWindow||await readCredential(store,cfg.scope)){sendJson(res,403,{ok:false,reason:'enroll-closed'});return;}
    sendJson(res,200,{ok:true,publicKey:await registrationOptions({store,cfg})});return;
   }
   if(action==='login-options'){sendJson(res,200,{ok:true,publicKey:await loginOptions({store,cfg})});return;}
@@ -325,7 +333,7 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
   }
   if(action==='login'){
    const cred=await verifyLogin({store,cfg,credential:body?.credential});
-   res.setHeader('Set-Cookie',sessionCookie(await ownerSigningSecret(store,cfg.branch),cred.id,now()));
+   res.setHeader('Set-Cookie',sessionCookie(await ownerSigningSecret(store,cfg.scope),cred.id,now()));
    log({action,status:200});sendJson(res,200,{ok:true,verified:true});return;
   }
   sendJson(res,400,{ok:false,reason:'action'});
