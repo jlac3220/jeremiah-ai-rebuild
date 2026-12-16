@@ -39,8 +39,8 @@ export function deepenOG1(moves) {
  // Support teaches the missing thinking move rather than offering a generic exhortation.
  const support={
   'shema-try':['Say what each phrase does: hear, the LORD our God, one LORD.','Echad here means one in number.','Verse 5 is the response: love him with everything.'],
-  'shema-defend':['A word used about marriage does not define God.','Isaiah 44:6: no God beside him.','Jesus repeated the Shema in Mark 12:29; he did not change it.'],
-  'isaiah-try':['Sort them by what they rule out: before, beside, after, or another savior.','One sentence per verse is enough.'],
+  'shema-defend':['A word used about marriage does not define God.','Isaiah 44:6: no God beside him.','Jesus repeated the Shema in Mark 12:29; he did not change it.','Paul still confesses one God: 1 Corinthians 8:4–6, Ephesians 4:5–6.'],
+  'isaiah-try':['Sort them by what they rule out: before, beside, after, or another savior.','Quote the words; then one sentence on each is enough.'],
   'isaiah-defend':['First say their view the way they would say it.','Then ask: if there is no God beside him, can there be divine persons beside each other?'],
   'continuity-try':['Start with the Shema, then Jesus repeating it.','For each apostle, say how he keeps the same one God.'],
   'continuity-defend':['Look at verses 4–5: Paul is talking about idols and so-called gods.','Ask what he is contrasting the one God with.'],

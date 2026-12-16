@@ -73,7 +73,7 @@ const moves=[
  ],[{id:'confession',label:'Confesses God’s oneness'},{id:'summons',label:'Calls Israel to listen'},{id:'identity',label:'Identifies the covenant God'}],'shema-try',standards[0].id),
  shemaRecall,
  part('shema-try','Explain the Shema','In your own words: what do “hear” and “one” (echad) mean in Deuteronomy 6:4, and why does verse 5 come right after it?',standards[0],[2],'shema-defend',[shema,verse('Deuteronomy 6:5','And thou shalt love the LORD thy God with all thine heart, and with all thy soul, and with all thy might.','KJV.')]),
- part('shema-defend','Answer a friend','A friend says “one flesh” in Genesis 2:24 proves the Shema means more than one divine person. How would you answer? Use the context, Isaiah 44:6, and Jesus’ words in Mark 12:29.',standards[0],[3,4],'isaiah-show',[shema,mark,...isaiah.slice(0,2),...nt.slice(0,2)]),
+ part('shema-defend','Answer a friend','A friend says “one flesh” in Genesis 2:24 proves the Shema means more than one divine person. How would you answer? Use the context, Isaiah 44:6, Jesus’ words in Mark 12:29, and Paul in 1 Corinthians 8:4–6 or Ephesians 4:5–6.',standards[0],[3,4],'isaiah-show',[shema,mark,...isaiah.slice(0,2),...nt.slice(0,2)]),
  show('isaiah-show','The witness stand',[
   'In Isaiah 43, God calls witnesses. The question is not which god deserves first place. The LORD says no God was formed before him and none will come after. Then he adds “beside me” and “none else.” No God before him, none beside him, none after him.',
   'Watch the three directions in the picture: before, beside, after. They organize the words; they are not a picture of God. That language leaves no room for other divine persons alongside him. And in Isaiah 45 this one God calls the whole earth to be saved.',
@@ -85,7 +85,7 @@ const moves=[
   {id:'local',label:'“This God can only call Israel to salvation.”',answer:'earth',explanation:'Isaiah 45:22 calls all the ends of the earth to the one God.'}
  ],[{id:'earth',label:'Isaiah 45:22 · all the ends of the earth'},{id:'before',label:'Isaiah 43:10 · no God before me'},{id:'beside',label:'Isaiah 44:6 · no God beside me'}],'isaiah-try',standards[1].id,{activityLabel:'Evidence challenge'}),
  isaiahRecall,
- part('isaiah-try','Line up the witnesses','Pick four of Isaiah’s declarations about God (Isaiah 43–46). For each one, say what it rules out: a God before him, beside him, after him, or another savior.',standards[1],[1,2],'isaiah-defend',isaiah),
+ part('isaiah-try','Line up the witnesses','Quote four of Isaiah’s declarations about God (Isaiah 43–46), with their references. For each one, say what it rules out: a God before him, beside him, after him, or another savior.',standards[1],[1,2],'isaiah-defend',isaiah),
  part('isaiah-defend','Answer the objection','Someone says, “These verses only rule out false gods. They say nothing about persons inside God.” Say their view fairly, without claiming they believe in three gods. Then explain why “beside me there is no God” leaves no room for that.',standards[1],[3,4],'continuity-show',isaiah),
  show('continuity-show','Follow the same thread',[
   'Jesus answers with the Shema. Paul says there is “none other God but one,” then speaks of “one God, the Father” and “one Lord Jesus Christ.” Look at what he is doing: setting the true God against the so-called gods of idols, not adding a second divine person.',
