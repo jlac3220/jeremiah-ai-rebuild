@@ -25,14 +25,11 @@ export function buildFlags(env = {}) {
     env.VITE_OG1_EVALUATION !== "true" &&
     (env.VERCEL_ENV === "preview" || env.VITE_DISCUSSION_VOICE_PREVIEW === "true");
 
-  // Lesson signature presentation (lesson visual flow, owner #70 7358817616):
-  // presentation-only, same gate shape. Vercel preview builds or an explicit
-  // local VITE_LESSON_SIGNATURE_PREVIEW opt-in; never production, never the
-  // standalone pilot build.
-  const lessonSignaturePreview =
-    env.VERCEL_ENV !== "production" &&
-    env.VITE_OG1_EVALUATION !== "true" &&
-    (env.VERCEL_ENV === "preview" || env.VITE_LESSON_SIGNATURE_PREVIEW === "true");
+  // Lesson signature presentation (lesson visual flow, owner #70 7358817616).
+  // Presentation-only (no paid service). On everywhere, including production
+  // and the pilot, so invited reviewers see the lesson as the app shows it
+  // (owner, Dec 16 2026). VITE_LESSON_SIGNATURE_PREVIEW=false turns it off.
+  const lessonSignaturePreview = env.VITE_LESSON_SIGNATURE_PREVIEW !== "false";
 
   // Jeremiah Live mock owner screen (#live-mock, issue #91): mock transport
   // only, no microphone/network. Same gate shape; never production, never the
