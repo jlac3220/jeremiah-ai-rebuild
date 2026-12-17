@@ -60,3 +60,7 @@
 .jf-current button{color:#064da7;background:#edf4ff;border:none;border-radius:12px;padding:10px;font-weight:650;min-height:44px}
 @media(max-width:360px){.jf{padding-inline:9px}.jf-card{padding-inline:15px}.jf-foot{gap:2px}}
 @media(max-height:720px){.jf{padding-block:12px}.jf-brand{margin-bottom:12px;font-size:30px}.jf-brand img{height:40px}.jf-card:before{margin-bottom:17px}}
+
+html body .hm-profile:has(.jf-face),html body .app-profile-corner:has(.jf-face){padding:0;border:2px solid #ffc54d;overflow:hidden}
+html body :is(.hm-profile,.app-profile-corner) .jf-face{position:absolute;inset:0;width:100%;height:100%;font-size:15px;box-shadow:none}
+html body :is(.hm-profile,.app-profile-corner) .jf-face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}

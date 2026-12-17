@@ -1,3 +1,4 @@
+import ProfileMark from '../../account/ProfileMark.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
 import { BrandFlame } from '../../shared/brand/BrandLogo';
 import { ROUTES } from '../../app/routes';
@@ -57,7 +58,7 @@ export default function HomePage({onNavigate}) {
    <div className="hm-top page-bar">
     <h1 className="hm-title">Home<PageTip page="home"/></h1>
     <button type="button" className="hm-profile" onClick={()=>onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
-     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+     <ProfileMark/>
     </button>
    </div>
    {/* Open header like the Bible chapter title (owner, Dec 15 2026: "no
