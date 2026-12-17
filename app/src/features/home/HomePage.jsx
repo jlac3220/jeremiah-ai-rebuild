@@ -59,10 +59,10 @@ export default function HomePage({onNavigate}) {
  const recent=['lesson','ask','bible',...(withPractice?['practice']:[])].includes(last?.kind)?last:null;
  const resume=recent||(active?.started?{kind:'lesson'}:lastRead?.book?{kind:'bible'}:null);
  const detail={
-  lesson:title+' · '+percent+'%',
-  ask:'Ask Jeremiah',
-  practice:recent?.label||'Scripture practice',
-  bible:recent?.label||(lastRead?.book?lastRead.book+' '+lastRead.chapter:'Bible')
+  lesson:'Lessons: '+title+' · '+percent+'%',
+  ask:'Ask Jeremiah: '+(recent?.kind==='ask'&&recent.label?recent.label:'Previous conversation'),
+  practice:'Practice: '+(recent?.kind==='practice'&&recent.label?recent.label:'Scripture memory'),
+  bible:'Bible: '+(recent?.kind==='bible'&&recent.label?recent.label:lastRead?.book?lastRead.book+' '+(lastRead.chapter||1):'Continue reading')
  };
  function begin(){
   if(resume)return openLast(resume);
