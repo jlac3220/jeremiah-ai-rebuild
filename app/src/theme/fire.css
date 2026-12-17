@@ -1,6 +1,6 @@
 /* Jeremiah home. The art contains no type or controls. */
-html body .app-shell:has(.fire-home){background:#fff9ef}
-.fire-home{--gold:#ffce4f;--navy:#03162e;background:#fff9ef;color:#fffaf0;min-height:100svh;font-family:Georgia,'Times New Roman',serif;padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+html body .app-shell:has(.fire-home){background:#f6f9ff}
+.fire-home{--gold:#ffce4f;--navy:#03162e;background:#f6f9ff;color:#fffaf0;min-height:100svh;font-family:Georgia,'Times New Roman',serif;padding-bottom:calc(26px + env(safe-area-inset-bottom))}
 .fire-layout{margin:auto;max-width:610px}
 .fire-home :is(h1,h2,p,blockquote){margin:0;color:inherit;font-family:inherit}
 .fire-home button{cursor:pointer;font-family:inherit;touch-action:manipulation;transition:transform .14s}
@@ -30,10 +30,23 @@ html body .fire-home .hm-profile{position:relative;display:grid;place-items:cent
 .ft-heart{--lit:#e80e43;--base:#910024}
 .ft-bible{--lit:#ffdf52;--base:#f4a400;color:#13223a}
 .fire-home .fire-today button:focus-visible{outline-color:#10254a}
-.fire-last{display:block;color:#14345b;font-size:17px;font-weight:bold;background:#fff;border:1px solid #eed6b4;border-radius:12px;margin:8px auto;width:100%;padding:12px;overflow-wrap:anywhere}
+.fire-last{display:block;color:#14345b;font-size:17px;font-weight:bold;background:#fff;border:1px solid #cddbee;border-radius:12px;margin:8px auto;width:100%;padding:12px;overflow-wrap:anywhere}
 .fire-home .hm-close{margin:16px 0 0;padding:10px 0 20px}
 .fire-home .hm-close:before{margin-bottom:6px}
-.fire-home .fire-last:has(+ .fire-tiles){background:#0b2b56;color:#fff;border-color:#173968;margin-bottom:14px}
+ .fire-banner{
+ display:flex;align-items:center;gap:clamp(8px,2.5vw,16px);width:100%;text-align:left;
+ margin:5px 0 16px;padding:13px 3.5%;border:1px solid transparent;border-radius:18px;
+ color:white;background:radial-gradient(ellipse at 90% 140%,#2158ad,transparent 70%) padding-box,
+ linear-gradient(115deg,#071932,#103570) padding-box,linear-gradient(110deg,#ffad22,#ff592b 30%,#417cd4 70%,#ffca42) border-box;
+ box-shadow:0 3px #061936,0 7px 14px #15326430;
+}
+.fire-spark{flex:none;display:grid;place-items:center;font-size:clamp(31px,9vw,43px);padding:4px;border-radius:50%;background:#091a39;border:1px solid #ffba42;box-shadow:0 0 14px #ff801b66,inset 0 0 9px #ff740644}
+.fire-spark img{filter:drop-shadow(0 0 4px #ff77199c)}
+.fire-invite{min-width:0;display:grid;gap:4px}
+.fire-invite strong{color:#ffda73;font-size:clamp(17px,4.55vw,24px);line-height:1.08;text-wrap:balance}
+.fire-invite>span{font:550 clamp(13px,3.6vw,17px)/1.3 system-ui;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fire-banner>svg{flex:none;width:clamp(26px,7vw,34px);border-radius:50%;background:linear-gradient(#ffe579,#ffaf16);color:#0c2652;padding:4px;margin-left:auto}
+.fire-tiles:focus-visible{outline:2px solid #3462af;outline-offset:5px;border-radius:17px}
 @media(min-width:900px){
  .fire-layout{max-width:1200px;display:grid;grid-template-columns:50% 50%;align-items:start;padding:5vh 24px}
  .fire-cover{border-radius:23px;overflow:hidden;border:none;box-shadow:0 4px #f68011}

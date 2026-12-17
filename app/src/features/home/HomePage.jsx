@@ -1,4 +1,4 @@
-import {useContext} from 'react';
+import {useContext,useRef} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
 import ProfileMark from '../../account/ProfileMark.jsx';
@@ -12,7 +12,7 @@ import { loadProgress } from '../../core/practice/spacedRepetition';
 import { summarize, practiceStreak } from '../../core/practice/practiceHome';
 import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
 import { practiceEnabled } from '../practice/practiceRoute';
-import { readActivity, activityLine, askResume } from '../../core/lastActivity';
+import { readActivity, askResume } from '../../core/lastActivity';
 const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
 const store = () => { try { return learnerStorage(); } catch { return null; } };
 
@@ -27,7 +27,7 @@ export default function HomePage({onNavigate}) {
  const streak=withPractice?practiceStreak(store()):0;
  const lastRead=readJson(BIBLE_LAST_KEY);
  const last=readActivity();
- const lastLine=activityLine(last);
+ const choices=useRef(null);
 
  function openLesson() {
   if (!active) {onNavigate(ROUTES.CLASSROOM);return;}
@@ -51,6 +51,19 @@ export default function HomePage({onNavigate}) {
  const chapter=active?.content.lessonChapters?.find(c=>c.standardId===active.move?.standardIds?.[0]);
  const title=shema?(chapter?.title||'The Shema'):active?.content.standardTitle||'Choose a lesson';
  const percent=active?.percent||0;
+ const recent=['lesson','ask','bible',...(withPractice?['practice']:[])].includes(last?.kind)?last:null;
+ const resume=recent||(active?.started?{kind:'lesson'}:lastRead?.book?{kind:'bible'}:null);
+ const detail={
+  lesson:title+' · '+percent+'%',
+  ask:'Ask Jeremiah',
+  practice:recent?.label||'Scripture practice',
+  bible:recent?.label||(lastRead?.book?lastRead.book+' '+lastRead.chapter:'Bible')
+ };
+ function begin(){
+  if(resume)return openLast(resume);
+  choices.current?.focus({preventScroll:true});
+  choices.current?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ }
  const tiles=[
   ['ask','Ask Jeremiah','Talk through a Bible question.',ROUTES.ASK_JEREMIAH],
   ['lesson','Lessons','Learn what you believe and why.',ROUTES.CLASSROOM],
@@ -72,19 +85,28 @@ export default function HomePage({onNavigate}) {
     </div>
    </section>
    <div className="fire-today">
-    {lastLine&&last.kind!=='lesson'&&<button className="fire-last" onClick={()=>openLast(last)}>Continue · {last.kind==='ask'?'Ask Jeremiah':lastLine.what||(last.kind==='practice'?'Practice':'Bible')} →</button>}
-    {active?.started&&<button className="fire-last" onClick={openLesson}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
-    <section className="fire-tiles" aria-label="Explore Jeremiah">
+    <button type="button" className="fire-banner" onClick={begin}>
+     <span className="fire-spark"><BrandFlame/></span>
+     <span className="fire-invite">
+      <strong>{resume?'Continue Where You Left Off':'Get Started'}</strong>
+      <span>{resume?detail[resume.kind]:'Choose a starting point below'}</span>
+     </span>
+     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={resume?'M4 12h16m-7-7 7 7-7 7':'M12 4v16m-7-7 7 7 7-7'}/>
+     </svg>
+    </button>
+    <section ref={choices} tabIndex={-1} className="fire-tiles" aria-label="Explore Jeremiah">
      {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>
        <strong>{label}</strong>
        <span>{detail}</span>
      </button>)}
     </section>
+    {active?.started&&resume?.kind!=='lesson'&&<button className="fire-last" onClick={openLesson}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
     {withPractice&&!!(mastered||streak||due)&&<button className="fire-last" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
-    {lastRead?.book&&last?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
+    {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
     <footer className="hm-close"><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></footer>
    </div>
   </div>
