@@ -54,47 +54,45 @@ export default function HomePage({onNavigate}) {
  const title=shema?(chapter?.title||'The Shema'):active?.content.standardTitle||'Choose a lesson';
  const percent=active?.percent||0;
  const tiles=[
-  ['ask','Ask Jeremiah',ROUTES.ASK_JEREMIAH],
-  ['lesson','Lessons',ROUTES.CLASSROOM],
-  ...(withPractice?[['heart','Practice',PRACTICE_NAV_ID]]:[]),
-  ['bible','Bible',ROUTES.BIBLE_SUPPORT]
+  ['ask','Ask Jeremiah','Talk through a Bible question.',ROUTES.ASK_JEREMIAH],
+  ['lesson','Lessons','Learn what you believe and why.',ROUTES.CLASSROOM],
+  ...(withPractice?[['heart','Practice','Recite Scripture from memory.',PRACTICE_NAV_ID]]:[]),
+  ['bible','Bible','Read a passage in context.',ROUTES.BIBLE_SUPPORT]
  ];
  return <div className="fire-home">
   <div className="fire-layout">
-   <section className="fire-cover" aria-label="Current lesson">
+   <section className="fire-cover" aria-label="Jeremiah">
     <header className="fire-hero">
      <div><h1><BrandFlame/>Jeremiah</h1>
-      <p>{name?greeting+', '+name:greeting}</p>
+      {name&&<p>{greeting}, {name}</p>}
      </div>
      <button type="button" className="hm-profile" aria-label="Open profile" onClick={()=>onNavigate(ROUTES.PROFILE)}><ProfileMark/></button>
     </header>
-    <div className="fire-current">
-     <p>{shema?'The One True God  •  Lesson 1':active?.started?'Continue your study':'Lessons'}</p>
-     <h2>{title}</h2>
-     <div className="fire-progress"><progress value={percent} max="100" aria-label="Lesson progress"/>{percent}%</div>
-     <button className="fire-start" onClick={openLesson}>{active?.mastered?'Review lesson':active?.started?'Continue lesson':'Start lesson'} <span aria-hidden="true">→</span></button>
+    <div className="fire-motto">
+     <blockquote>“His word was in mine heart as a <em>burning fire</em> shut up in my bones”</blockquote>
+     <p>Jeremiah 20:9 · KJV</p>
     </div>
    </section>
    <div className="fire-today">
-    <section className="fire-scripture">
-     <h2>Today’s Scripture</h2>
-     <blockquote>“{today?.kjvText}”</blockquote>
-     <p>{today?.reference}  •  KJV</p>
-    </section>
-    {withPractice&&<button type="button" className="fire-review" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
-     <span className="fire-orbit"><BrandFlame/></span>
-     <span><strong>{mastered?mastered+' '+(mastered===1?'verse':'verses')+' mastered':'Scripture memory'}</strong>
-      <small>{due?due+' ready for review':streak?streak+'-day streak · Keep practicing':'Practice a verse'}</small></span>
-     <span aria-hidden="true">›</span>
-    </button>}
-    <section className="fire-tiles" aria-label="Your next steps">
-     {tiles.map(([kind,label,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
-       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>
-       <span>{label}</span>
+    <h2>Apostles’ Doctrine <span>•</span> Pentecostal Experience</h2>
+    <section className="fire-tiles" aria-label="Explore Jeremiah">
+     {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>
+       <strong>{label}</strong>
+       <span>{detail}</span>
      </button>)}
     </section>
     {lastLine&&last.kind!=='lesson'&&<button className="fire-last" onClick={()=>openLast(last)}>{lastLine.lead} {lastLine.what} {lastLine.place} →</button>}
+    {active?.started&&<button className="fire-last" onClick={openLesson}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
+    {withPractice&&!!(mastered||streak||due)&&<button className="fire-last" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
+     {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
+    </button>}
     {lastRead?.book&&last?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
+    {today&&<section className="fire-scripture">
+     <h2>Today’s Scripture</h2>
+     <blockquote>“{today.kjvText}”</blockquote>
+     <p>{today.reference} · KJV</p>
+    </section>}
    </div>
   </div>
  </div>;
