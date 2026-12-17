@@ -1,4 +1,3 @@
-import {todaysVerse} from '../../core/practice/standardsPractice.js';
 import {useContext} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
@@ -20,7 +19,6 @@ const store = () => { try { return learnerStorage(); } catch { return null; } };
 function readJson(key) { try { return JSON.parse(store()?.getItem(key)||'null'); } catch { return null; } }
 
 export default function HomePage({onNavigate}) {
- const today=todaysVerse();
  const data=getLearningDashboard();
  const active=data.active;
  const withPractice=practiceEnabled();
@@ -74,7 +72,8 @@ export default function HomePage({onNavigate}) {
     </div>
    </section>
    <div className="fire-today">
-    <h2>Apostles’ Doctrine <span>•</span> Pentecostal Experience</h2>
+    {lastLine&&last.kind!=='lesson'&&<button className="fire-last" onClick={()=>openLast(last)}>Continue · {last.kind==='ask'?'Ask Jeremiah':lastLine.what||(last.kind==='practice'?'Practice':'Bible')} →</button>}
+    {active?.started&&<button className="fire-last" onClick={openLesson}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
     <section className="fire-tiles" aria-label="Explore Jeremiah">
      {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>
@@ -82,17 +81,11 @@ export default function HomePage({onNavigate}) {
        <span>{detail}</span>
      </button>)}
     </section>
-    {lastLine&&last.kind!=='lesson'&&<button className="fire-last" onClick={()=>openLast(last)}>{lastLine.lead} {lastLine.what} {lastLine.place} →</button>}
-    {active?.started&&<button className="fire-last" onClick={openLesson}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
     {withPractice&&!!(mastered||streak||due)&&<button className="fire-last" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
     {lastRead?.book&&last?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
-    {today&&<section className="fire-scripture">
-     <h2>Today’s Scripture</h2>
-     <blockquote>“{today.kjvText}”</blockquote>
-     <p>{today.reference} · KJV</p>
-    </section>}
+    <footer className="hm-close"><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></footer>
    </div>
   </div>
  </div>;

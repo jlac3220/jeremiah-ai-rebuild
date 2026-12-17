@@ -3,7 +3,7 @@
 // "How it works" in Profile. Wording describes the app, not doctrine.
 export const PAGE_TIPS = [
   { id: 'home', title: 'Home',
-    text: 'Ask Jeremiah a question, explore Lessons, practice a verse from memory, or read the Bible. Look below the four choices to pick up where you left off.' },
+    text: 'Ask Jeremiah a question, explore Lessons, practice a verse from memory, or read the Bible. When you return, look above the four choices to pick up where you left off.' },
   { id: 'lessons', title: 'Lessons',
     text: 'Pick a course to see its lessons. There is one lesson for each part of the course, and your place is saved as you go.' },
   { id: 'practice', title: 'Practice',
