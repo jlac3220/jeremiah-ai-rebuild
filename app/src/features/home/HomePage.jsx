@@ -1,4 +1,5 @@
-import {useContext,useRef} from 'react';
+import {GALLERY_ART} from '../../data/curriculum/visualCatalog.js';
+import {useContext,useRef,useEffect,useState} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
 import ProfileMark from '../../account/ProfileMark.jsx';
@@ -79,14 +80,10 @@ export default function HomePage({onNavigate}) {
      </div>
      <button type="button" className="hm-profile" aria-label="Open profile" onClick={()=>onNavigate(ROUTES.PROFILE)}><ProfileMark/></button>
     </header>
-    <div className="fire-motto">
-     <blockquote>“His word was in mine heart as a <em>burning fire</em> shut up in my bones”</blockquote>
-     <p>Jeremiah 20:9 · KJV</p>
-    </div>
+    <LessonSnapshots/>
    </section>
    <div className="fire-today">
     <button type="button" className="fire-banner" onClick={begin}>
-     <span className="fire-spark"><BrandFlame/></span>
      <span className="fire-invite">
       <strong>{resume?'Continue Where You Left Off':'Get Started'}</strong>
       <span>{resume?detail[resume.kind]:'Choose a starting point below'}</span>
@@ -119,3 +116,52 @@ const ICONS=Object.freeze({
  bible:'M12 5v16M3 4c3-1 6-1 9 1 3-2 6-2 9-1v16c-3-1-6-1-9 1-3-2-6-2-9-1Z',
  ask:'M21 11.5c0 4.7-4 8.5-9 8.5-1.3 0-2.7-.3-3.8-.8L3 21l1.7-4.7A8.2 8.2 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5Z',
 });
+
+
+const scenes=[
+ [GALLERY_ART.moses,'Moses teaches the Shema'],
+ [GALLERY_ART.prophets,'Isaiah and the idols'],
+ [GALLERY_ART.jesus,'Jesus answers the scribe'],
+ [GALLERY_ART.apostles,'Paul writes to Corinth']
+];
+
+function LessonSnapshots(){
+ const [index,setIndex]=useState(0);
+ const [paused,setPaused]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const touch=useRef(null);
+ useEffect(()=>{
+  if(paused)return;
+  const timer=setInterval(()=>{
+   if(!document.hidden)setIndex(i=>(i+1)%scenes.length);
+  },6500);
+  return ()=>clearInterval(timer);
+ },[paused]);
+ function select(i){
+  setPaused(true);
+  setIndex((i+scenes.length)%scenes.length);
+ }
+ function swipe(e){
+  if(!touch.current)return;
+  const end=e.changedTouches[0];
+  const dx=end.clientX-touch.current.clientX;
+  const dy=end.clientY-touch.current.clientY;
+  touch.current=null;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))select(index+(dx<0?1:-1));
+ }
+ return <div className="snapshots" role="region" aria-label="Lesson snapshots" aria-roledescription="carousel"
+  onTouchStart={e=>{touch.current=e.touches.length===1?e.touches[0]:null}} onTouchEnd={swipe}>
+  {scenes.map(([art],i)=><img key={art.src} src={art.src} alt={art.alt} aria-hidden={i!==index}
+   style={{objectPosition:'center top'}} fetchPriority={i===0?'high':'low'}/>)}
+  <div className="snapshot-caption" aria-live={paused?'polite':'off'}>
+   <small>The One True God</small>
+   <h2>{scenes[index][1]}</h2>
+  </div>
+  <div className="snapshot-controls">
+   {scenes.map(([,name],i)=><button key={name} type="button" aria-label={'Show '+name}
+    aria-pressed={index===i} onClick={()=>select(i)}><span/></button>)}
+   <button type="button" aria-label={paused?'Play lesson snapshots':'Pause lesson snapshots'} onClick={()=>setPaused(p=>!p)}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={paused?'M3 1L15 8L3 15Z':'M3 2h3v12H3zM10 2h3v12h-3z'}/></svg>
+   </button>
+  </div>
+ </div>;
+}

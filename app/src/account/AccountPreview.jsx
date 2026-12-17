@@ -187,6 +187,10 @@ export default function AccountPreview({children}){
  const managing=page==='manage';
  return <main className="jf"><div className="jf-wrap">
   <Brand/>
+  {page==='login'&&<div className="jf-motto">
+     <blockquote>“His word was in mine heart as a <em>burning fire</em> shut up in my bones”</blockquote>
+     <p>Jeremiah 20:9 · KJV</p>
+    </div>}
   <section className="jf-card">
    {page==='loading'&&<p role="status">Opening Jeremiah…</p>}
    {page==='retry'&&<><h1>Couldn’t load profiles</h1><button className="jf-hot" onClick={()=>location.reload()}>Try again</button><button className="jf-link" onClick={()=>leave()}>Sign out</button></>}
