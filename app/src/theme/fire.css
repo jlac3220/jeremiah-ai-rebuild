@@ -156,15 +156,13 @@ html body .app-nav .nf-button:focus-visible{outline-offset:3px}
 .fire-home .fire-banner[data-resume-area] .fire-invite strong{color:white}
 .fire-home .fire-banner[data-resume-area]>svg{background:var(--resume-lit);color:var(--resume-ink)}
 
-/* Desktop home: a balanced, centered composition above the fixed navigation. */
+/* Desktop home follows the same stacked composition as mobile. */
 @media(min-width:900px){
- .fire-home{min-height:calc(100svh - 76px);padding:32px 0;display:grid;align-items:center;box-sizing:border-box}
- .fire-home .fire-layout{width:100%;max-width:1360px;box-sizing:border-box;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:stretch;padding:0 32px}
- .fire-home .fire-cover{display:flex;flex-direction:column;min-width:0}
- .fire-home .daily-scene{flex:1;min-height:clamp(360px,44vh,540px)}
- .fire-home .fire-today{display:flex;flex-direction:column;min-width:0;padding:0}
+ .fire-home .fire-layout{display:block;width:100%;max-width:760px;box-sizing:border-box;padding:24px 24px 32px}
+ .fire-home .fire-cover{border-radius:23px;overflow:hidden}
+ .fire-home .daily-scene{min-height:clamp(310px,36vh,420px)}
+ .fire-home .fire-today{padding:16px 0 0}
  .fire-home .fire-banner{margin:0 0 16px}
- .fire-home .fire-tiles{flex:1;grid-auto-rows:1fr;margin:0 0 16px;gap:16px}
- .fire-home .fire-tile{justify-content:center;min-height:145px;padding:20px 9%}
- .fire-home .hm-close{padding:0;margin:4px 0 0}
+ .fire-home .fire-tiles{gap:16px}
+ .fire-home .hm-close{padding-bottom:16px}
 }
