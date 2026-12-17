@@ -1,3 +1,4 @@
+import {learnerStorage} from '../../account/learnerStorage.js';
 import { BrandFlame } from '../../shared/brand/BrandLogo';
 import { ROUTES } from '../../app/routes';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
@@ -17,7 +18,7 @@ import PageTip from '../../shared/layout/PageTip.jsx';
 // Talking to Jeremiah is the flame in the menu.
 
 const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
-const store = () => { try { return window.localStorage; } catch { return null; } };
+const store = () => { try { return learnerStorage(); } catch { return null; } };
 
 function readJson(key) { try { return JSON.parse(store()?.getItem(key)||'null'); } catch { return null; } }
 

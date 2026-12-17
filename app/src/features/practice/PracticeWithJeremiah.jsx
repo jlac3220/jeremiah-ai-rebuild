@@ -1,3 +1,4 @@
+import {learnerStorage} from '../../account/learnerStorage.js';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import './PracticeWithJeremiah.css';
@@ -40,7 +41,7 @@ const LESSON_LINES=new Set(OG1_PRACTICE_LINES);
 // Restricted by design for children: no free chat, no AI replies, no links
 // out, no accounts, nothing recorded or uploaded by the app.
 const CONSENT_KEY='jeremiah.practice.consent.v1';
-const storage=()=>{try{return window.localStorage;}catch{return null;}};
+const storage=()=>{try{return learnerStorage();}catch{return null;}};
 const readConsent=()=>{try{return JSON.parse(storage()?.getItem(CONSENT_KEY)||'null');}catch{return null;}};
 // Separate, adult-only consent for the persistent-mic prototype, which sends
 // each spoken answer to OpenAI for transcription.

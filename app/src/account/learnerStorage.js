@@ -1,0 +1,56 @@
+// Only saved learning milestones and authored practice material leave this tab.
+const practice = /^jeremiah\.practice\.(?:(?:mastery|lesson|days)\.)?v1$/;
+const lesson = key => key.startsWith('jeremiah-learning-state:');
+const fields = ['standardId','curriculumVersion','sourceRevision','presetId','currentMoveId',
+ 'completedMoveIds','attemptsByMove','evidenceIds','misconceptions','milestones','lastUpdatedAt'];
+function snapshot(data) {
+ const out = {};
+ for (const [key,value] of data) {
+  if (practice.test(key)) out[key]=value;
+  if (lesson(key)) {
+   const s=JSON.parse(value);
+   const safe=Object.fromEntries(fields.map(f=>[f,s[f]]));
+   safe.experience={sceneIndex:s.experience?.sceneIndex,sceneId:s.experience?.sceneId};
+   out[key]=JSON.stringify(safe);
+  }
+ }
+ return out;
+}
+let selected;
+export function learnerStorage() {
+ if (selected) return selected;
+ return window.localStorage;
+}
+export function openProfile(row,write,status) {
+ const data=new Map(Object.entries(row?.progress||{}).filter(([k,v])=>
+  (lesson(k)||practice.test(k)) && typeof v==='string'));
+ let revision=row?.revision||0, pending=false, saving=false, timer;
+ async function flush(){
+  if(saving||!pending)return;
+  saving=true;
+  try{
+   while(pending){
+    pending=false;
+    const next=await write(snapshot(data),revision);
+    if(next!==revision+1)throw Error('conflict');
+    revision=next;
+   }
+   status('Saved');
+  }catch{
+   pending=true;
+   status('Unsaved · check connection or reload if edited elsewhere');
+  }finally{saving=false;}
+ }
+ function change(){
+  pending=true;
+  status('Saving…');
+  clearTimeout(timer);
+  timer=setTimeout(flush,350);
+ }
+ selected={
+  getItem(key){return data.get(key)??null;},
+  setItem(key,value){data.set(key,value);if(lesson(key)||practice.test(key))change();},
+  removeItem(key){data.delete(key);if(lesson(key)||practice.test(key))change();}
+ };
+ return {flush,busy:()=>pending||saving};
+}

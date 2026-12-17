@@ -1,0 +1,15 @@
+.ja-entry{min-height:100dvh;display:grid;place-items:center;background:linear-gradient(160deg,#103e84,#071e4a);padding:24px 16px;color:#122646;font:1rem/1.5 system-ui}
+.ja-entry section{width:min(100%,390px);box-sizing:border-box;padding:30px 26px;background:#fff;border-radius:24px;text-align:center;border-top:5px solid #ffae42}
+.ja-entry .ja-brand{font-size:12px;letter-spacing:.24em;color:#9b4717;font-weight:800;margin:8px}
+.ja-entry h1{font:700 30px/1.15 Georgia,serif;margin:10px 0}
+.ja-entry label{display:block;text-align:left;margin:14px 0;font-weight:600}
+.ja-entry input,.ja-entry button{display:block;width:100%;box-sizing:border-box;border-radius:12px;font:inherit;padding:12px}
+.ja-entry input{color:#122646;background:white;border:1px solid #92a4c2;margin-top:4px}
+.ja-entry button,.ja-session button{background:#003da5;color:white;border:none;cursor:pointer;font-weight:700;margin-top:9px}
+.ja-entry .ja-link{background:transparent;color:#003da5}
+.ja-entry [role=alert]{color:#972612}
+.ja-session{background:#071e4a;color:white;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 10px;font:14px/1.3 system-ui;position:relative;z-index:50;flex-wrap:wrap}
+.ja-session span{max-width:36vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ja-session button{border-radius:9px;padding:9px;margin:0}
+.ja-session small{max-width:42vw}
+.ja-session + .app-shell{height:calc(100dvh - 46px);min-height:0}

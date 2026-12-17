@@ -1,0 +1,9 @@
+set local lock_timeout = '4s';
+alter table public.user_lesson_progress enable row level security;
+create policy jeremiah_owned_progress_profile on public.user_lesson_progress as restrictive for all to authenticated using (exists(select 1 from public.profiles p where p.id=user_lesson_progress.profile_id and p.user_id=(select auth.uid()))) with check (exists(select 1 from public.profiles p where p.id=user_lesson_progress.profile_id and p.user_id=(select auth.uid())));
+alter table public.conversations enable row level security;
+create policy jeremiah_own_conversations on public.conversations for all to authenticated using (exists(select 1 from public.profiles p where p.id=conversations.profile_id and p.user_id=(select auth.uid()))) with check (exists(select 1 from public.profiles p where p.id=conversations.profile_id and p.user_id=(select auth.uid())));
+alter table public.conversation_messages enable row level security;
+create policy jeremiah_own_conversation_messages on public.conversation_messages for all to authenticated using (exists(select 1 from public.conversations c join public.profiles p on p.id=c.profile_id where c.id=conversation_messages.conversation_id and p.user_id=(select auth.uid()))) with check (exists(select 1 from public.conversations c join public.profiles p on p.id=c.profile_id where c.id=conversation_messages.conversation_id and p.user_id=(select auth.uid())));
+alter table public.share_attempts enable row level security;
+create policy jeremiah_own_share_attempts on public.share_attempts for all to authenticated using (exists(select 1 from public.profiles p where p.id=share_attempts.profile_id and p.user_id=(select auth.uid()))) with check (exists(select 1 from public.profiles p where p.id=share_attempts.profile_id and p.user_id=(select auth.uid())));

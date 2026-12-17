@@ -1,3 +1,4 @@
+import {learnerStorage} from '../../account/learnerStorage.js';
 import { learningStoragePrefix } from "./classroomTestEntry.js";
 
 const STORAGE_PREFIX = "jeremiah-learning-state";
@@ -58,7 +59,7 @@ export function loadLearningState(content, presetId = "direct") {
   if (typeof window === "undefined") return createLearningState(content, presetId);
 
   const storageKey = keyFor(content.standardId, presetId);
-  const raw = window.localStorage.getItem(storageKey);
+  const raw = learnerStorage().getItem(storageKey);
 
   if (!raw) return createLearningState(content, presetId);
 
@@ -130,7 +131,7 @@ export function saveLearningState(state) {
     return;
   }
 
-  window.localStorage.setItem(
+  learnerStorage().setItem(
     keyFor(state.standardId, state.presetId),
     JSON.stringify({ ...state, lastUpdatedAt: Date.now() })
   );
@@ -138,7 +139,7 @@ export function saveLearningState(state) {
 
 export function clearLearningState(content, presetId = "direct") {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(keyFor(content.standardId, presetId));
+  learnerStorage().removeItem(keyFor(content.standardId, presetId));
 }
 
 export function updateLearningExperience(state, patch = {}) {
