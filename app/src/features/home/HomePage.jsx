@@ -88,7 +88,7 @@ export default function HomePage({onNavigate}) {
      standards={data.standards} openLesson={openLesson}/>
    </section>
    <div className="fire-today">
-    <button type="button" className="fire-banner" onClick={begin}>
+    <button type="button" className="fire-banner" data-resume-area={resume?.kind} onClick={begin}>
      <span className="fire-invite">
       <strong>{resume?'Continue Where You Left Off':'Get Started'}</strong>
       <span>{resume?detail[resume.kind]:'Choose a starting point below'}</span>
