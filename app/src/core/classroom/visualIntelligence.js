@@ -1,3 +1,4 @@
+import {matchesCharacter} from '../../data/curriculum/characterArt.js';
 // One decision path for every classroom. Standards define the teaching target;
 // visual assets are optional supporting evidence, never a source of doctrine.
 const normalize = value => String(value || '').toLowerCase().replace(/\bdeut\.?\b/g, 'deuteronomy')
@@ -41,10 +42,11 @@ export function createVisualBrief({content={},move={},placement={}}={}) {
  const revision = fingerprint({
   id:standard.id || content.standardId,statement:standard.statement,scope:standard.scope,
   focus:standard.focus,evidence:standard.evidence,sourceRevision:content.sourceRevision,scripture:move.scripture,
-  goal,reference,intent,topic:placement.topic,subject:placement.subject
+  goal,reference,intent,topic:placement.topic,subject:placement.subject,lifeStage:placement.lifeStage,period:placement.period
  });
  return {
   intent,reference,subject:placement.subject || '',topic:placement.topic || '',
+  lifeStage:placement.lifeStage||'',period:placement.period||'',
   setting:placement.setting || '',purpose:placement.purpose || 'support-understanding',
   learningGoal:goal,standardId:standard.id || move.standardIds?.[0] || content.standardId || '',
   revision,editorialStatus:content.editorialStatus || 'unreviewed'
@@ -57,6 +59,7 @@ export function chooseLessonVisual(brief,assets=[],{recentIds=[],failedIds=[]}={
  if(!brief?.learningGoal || brief.intent==='none') return {asset:null,status:'not-needed',brief};
  const matches = assets.filter(asset=>{
   if(!asset?.id || !asset.src || !asset.alt || asset.previewApproved!==true || failedIds.includes(asset.id))return false;
+  if(asset.intent==='scripture'&&!matchesCharacter(brief,asset,normalize))return false;
   if(brief.intent==='general') return asset.intent==='general' && normalizedIncludes(asset.topics,brief.topic);
   if(brief.intent==='artifact') return asset.intent==='artifact' && normalizedIncludes(asset.references,brief.reference);
   if(brief.intent==='scripture') return (['scripture','artifact'].includes(asset.intent) && normalizedIncludes(asset.references,brief.reference))
@@ -81,8 +84,8 @@ export function chooseLessonVisual(brief,assets=[],{recentIds=[],failedIds=[]}={
     || (asset.approvedRevision && asset.approvedRevision!==brief.revision))),
   // A missing image becomes an editorial request, never an unrelated fallback.
   creationBrief:asset?null:{
-   intent:brief.intent,reference:brief.reference,subject:brief.subject,topic:brief.topic,
+   intent:brief.intent,reference:brief.reference,subject:brief.subject,topic:brief.topic,lifeStage:brief.lifeStage,period:brief.period,
    learningGoal:brief.learningGoal,standardId:brief.standardId,revision:brief.revision,
-   instruction:'Find or create a directly relevant, rights-cleared visual; otherwise leave this placement empty.'
+   instruction:'Match the person, age and historical setting to the passage. Use the same face and build as the approved reference for that life stage. Leave empty until reviewed.'
   }};
 }

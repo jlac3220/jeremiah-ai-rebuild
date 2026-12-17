@@ -1,8 +1,9 @@
+import {CHARACTER_ART} from './characterArt.js';
 // Curated illustrations are educational depictions, not historical photographs.
 import {EVERYDAY_PHOTO_LIBRARY} from '../../features/classroom/everydayPhotoLibrary.js';
 // External imagery still requires rights review before publication.
-const illustrated = (src,alt,artist,source,reference,quote,focal='50% 38%')=>({
- src,alt,artist,work:'Modern illustrative reconstruction',source,focal,reference,quote
+const illustrated = (portrait,alt,artist,source,reference,quote,focal='50% 38%')=>({
+ src:portrait.referenceImage,portrait,alt,artist,work:'Modern illustrative reconstruction',source,focal,reference,quote
 });
 const SHEMA='“Hear, O Israel: The LORD our God is one LORD.”';
 const ISAIAH='“I am the first, and I am the last; and beside me there is no God.”';
@@ -12,11 +13,11 @@ const PAUL='“There is none other God but one.”';
 // A duplicate relevant witness is preferable to an unrelated camel, street, or desk.
 // Unique, rights-cleared renderings can replace these slots without changing lesson content.
 export const GALLERY_ART = Object.freeze({
- shema: illustrated("/images/og1/og1-moses-shema.webp","Moses addresses the people of Israel as they hear the Shema","Jeremiah image library","","Deuteronomy 6:4",SHEMA,"50% 38%"),
- moses: illustrated("/images/og1/og1-moses-shema.webp","Moses delivers the confession to Israel in the wilderness","Jeremiah image library","","Deuteronomy 6:4",SHEMA,"50% 38%"),
- prophets: illustrated("/images/og1/og1-isaiah-declaration.webp","A prophet explains the message of the one LORD to craftsmen surrounded by carved idols","Jeremiah image library","","Isaiah 44:6",ISAIAH,"50% 35%"),
- jesus: illustrated("/images/og1/og1-jesus-scribe.webp","Jesus answers a scribe about the greatest commandment","Jeremiah image library","","Mark 12:29",JESUS,"50% 38%"),
- apostles: illustrated("/images/og1/og1-paul-writing.webp","Paul composes his message to the Corinthian believers","Jeremiah image library","","1 Corinthians 8:4",PAUL,"50% 40%"),
+ shema: illustrated(CHARACTER_ART.moses,"Elderly Moses addresses Israel beneath heavy clouds on the plains of Moab","Jeremiah · AI-generated illustration","","Deuteronomy 6:4",SHEMA,"50% 38%"),
+ moses: illustrated(CHARACTER_ART.moses,"Moses delivers the confession to Israel in the wilderness","Jeremiah · AI-generated illustration","","Deuteronomy 6:4",SHEMA,"50% 38%"),
+ prophets: illustrated(CHARACTER_ART.isaiah,"Isaiah speaks to a woodcarver beside a carved idol in a dim workshop","Jeremiah · AI-generated illustration","","Isaiah 44:6",ISAIAH,"50% 35%"),
+ jesus: illustrated(CHARACTER_ART.jesusMinistry,"Jesus answers a scribe about the greatest commandment in a shaded portico","Jeremiah · AI-generated illustration","","Mark 12:29",JESUS,"50% 38%"),
+ apostles: illustrated(CHARACTER_ART.paul,"Paul writes to the Corinthian believers by lamplight","Jeremiah · AI-generated illustration","","1 Corinthians 8:4",PAUL,"50% 40%"),
 });
 export const BIBLICAL_ART = Object.freeze({
  ...GALLERY_ART,
@@ -33,7 +34,7 @@ export const BIBLICAL_ART = Object.freeze({
 
 
 const media = (id,art,options) => Object.freeze({
- id,src:art.src,alt:art.alt,credit:art.artist,sourceUrl:art.source,
+ id,src:art.src,portrait:art.portrait,alt:art.alt,credit:art.artist,sourceUrl:art.source,
  previewApproved:true,rightsStatus:'needs-review',...options
 });
 

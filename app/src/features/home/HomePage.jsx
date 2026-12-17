@@ -1,3 +1,7 @@
+import {CHARACTER_ART} from '../../data/curriculum/characterArt.js';
+import {parseStandardReference,verifiedItemFor} from '../../core/practice/standardsPractice.js';
+import {loadKjvChapter,buildPassageItem} from '../../core/practice/passageSource.js';
+import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {GALLERY_ART} from '../../data/curriculum/visualCatalog.js';
 import {useContext,useRef,useEffect,useState} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
@@ -13,7 +17,7 @@ import { loadProgress } from '../../core/practice/spacedRepetition';
 import { summarize, practiceStreak } from '../../core/practice/practiceHome';
 import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
 import { practiceEnabled } from '../practice/practiceRoute';
-import { readActivity, askResume } from '../../core/lastActivity';
+import { readActivity, askResume, chooseDiscovery } from '../../core/lastActivity';
 const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
 const store = () => { try { return learnerStorage(); } catch { return null; } };
 
@@ -30,7 +34,7 @@ export default function HomePage({onNavigate}) {
  const last=readActivity();
  const choices=useRef(null);
 
- function openLesson() {
+ function openLesson(active=data.active) {
   if (!active) {onNavigate(ROUTES.CLASSROOM);return;}
   setClassroomEntryIntent(active.started?CLASSROOM_ENTRY_INTENTS.RESUME:CLASSROOM_ENTRY_INTENTS.DIRECT);
   setActiveClassroomStandardId(active.content.standardId);
@@ -80,7 +84,8 @@ export default function HomePage({onNavigate}) {
      </div>
      <button type="button" className="hm-profile" aria-label="Open profile" onClick={()=>onNavigate(ROUTES.PROFILE)}><ProfileMark/></button>
     </header>
-    <LessonSnapshots/>
+    <DailyDiscovery withPractice={withPractice} onNavigate={onNavigate}
+     standards={data.standards} openLesson={openLesson}/>
    </section>
    <div className="fire-today">
     <button type="button" className="fire-banner" onClick={begin}>
@@ -99,7 +104,7 @@ export default function HomePage({onNavigate}) {
        <span>{detail}</span>
      </button>)}
     </section>
-    {active?.started&&resume?.kind!=='lesson'&&<button className="fire-last" onClick={openLesson}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
+    {active?.started&&resume?.kind!=='lesson'&&<button className="fire-last" onClick={()=>openLesson()}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
     {withPractice&&!!(mastered||streak||due)&&<button className="fire-last" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
@@ -118,50 +123,144 @@ const ICONS=Object.freeze({
 });
 
 
-const scenes=[
- [GALLERY_ART.moses,'Moses teaches the Shema'],
- [GALLERY_ART.prophets,'Isaiah and the idols'],
- [GALLERY_ART.jesus,'Jesus answers the scribe'],
- [GALLERY_ART.apostles,'Paul writes to Corinth']
+// Each scene is paired with a standards passage and a related classroom entry.
+function scene(name,reference,alt,portrait){
+ return {src:'/images/discovery/'+name+'.webp',reference,alt,portrait};
+}
+const topics=[
+ [scene('well','John 4:24','Jesus and the Samaritan woman at the well',CHARACTER_ART.jesusMinistry),[
+  'What does it mean to worship in spirit and in truth?',
+  'Why did Jesus say God is a Spirit?',
+  'Does worship depend on where you are?'
+ ],'OG.2.1.18','God as Spirit'],
+ [scene('passover','Exodus 12:13','A marked doorway on the night of Passover'),[
+  'Why was the doorway marked at Passover?',
+  'What did the blood on the doorposts signify?',
+  'What did God promise the families inside?'
+ ],'NB.2.2.18','Sacrifice, blood, and cleansing'],
+ [scene('philip','Acts 8:36','Philip and the Ethiopian official read a scroll together'),[
+  'Why did the Ethiopian official ask to be baptized?',
+  'What did Philip explain on the road?',
+  'What happened when they came to water?'
+ ],'NB.5.6.18','Water baptism in Acts'],
+ [GALLERY_ART.moses,[
+  'Why did Moses tell Israel to listen?',
+  'What does it mean that the LORD is one?',
+  'Why is the Shema central to Israel’s faith?'
+ ]],
+ [scene('temple','Luke 2:52','Jesus as a boy among teachers in the temple',CHARACTER_ART.jesusTemple),[
+  'What does Luke tell us about Jesus growing up?',
+  'How did Jesus grow in wisdom?',
+  'What does Jesus’ childhood reveal about His humanity?'
+ ],'OG.10.1.18','The deity and humanity of Jesus'],
+ [scene('rainbow','Genesis 9:13','A rainbow over the mountains after the flood'),[
+  'What promise did the rainbow represent?',
+  'Why did God give Noah a sign?',
+  'What is a covenant?'
+ ],'OG.3.3.18','God’s covenant promises'],
+ [GALLERY_ART.prophets,[
+  'Why does God call Himself the first and the last?',
+  'What makes God different from an idol?',
+  'How did Isaiah describe the one God?'
+ ]],
+ [scene('nicodemus','John 3:5','Jesus speaking with Nicodemus at night',CHARACTER_ART.jesusMinistry),[
+  'What did Jesus mean by being born again?',
+  'Why did Jesus speak of water and the Spirit?',
+  'What did Jesus tell Nicodemus about entering God’s kingdom?'
+ ],'NB.6.1.18','The necessity of spiritual birth'],
+ [scene('tomb','Matthew 28:6','The empty tomb at dawn with the stone rolled aside'),[
+  'Why was the tomb empty?',
+  'What did the angel tell the women at the tomb?',
+  'Why is the resurrection central to the gospel?'
+ ],'NB.3.1.18','The death, burial, and resurrection of Jesus'],
+ [GALLERY_ART.jesus,[
+  'Why did Jesus quote Moses to the scribe?',
+  'How did Jesus answer the scribe’s question?',
+  'What did Jesus teach about the one God?'
+ ]],
+ [scene('scrolls','Acts 17:11','Scripture scrolls open for study in Berea'),[
+  'How did the Bereans test what they heard?',
+  'Why did the Bereans search the Scriptures daily?',
+  'How can we check a teaching against Scripture?'
+ ],'OG.15.3.18','Discernment and doctrinal maturity'],
+ [GALLERY_ART.apostles,[
+  'Why did Paul talk about idols in a letter about food?',
+  'What did Paul teach Corinth about the one God?',
+  'How did Paul explain the difference between God and idols?'
+ ]]
 ];
 
-function LessonSnapshots(){
- const [index,setIndex]=useState(0);
- const [paused,setPaused]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
- const touch=useRef(null);
+function localDay(){
+ const now=new Date();
+ return Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+}
+function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
+ const [day,setDay]=useState(localDay);
+ const dialog=useRef(null);
  useEffect(()=>{
-  if(paused)return;
-  const timer=setInterval(()=>{
-   if(!document.hidden)setIndex(i=>(i+1)%scenes.length);
-  },6500);
-  return ()=>clearInterval(timer);
- },[paused]);
- function select(i){
-  setPaused(true);
-  setIndex((i+scenes.length)%scenes.length);
+  let timer;
+  function refresh(){
+   clearTimeout(timer);
+   if(!dialog.current?.open)setDay(localDay());
+   const now=new Date();
+   timer=setTimeout(refresh,new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now+100);
+  }
+  refresh();
+  document.addEventListener('visibilitychange',refresh);
+  return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',refresh);};
+ },[]);
+ const [art,questions,id='OG.1.LESSON.18',title='One God · The confession through Scripture']=topics[day%topics.length];
+ const lesson=standards.find(s=>s.content.standardId===id);
+ const [loading,setLoading]=useState(false);
+ const [error,setError]=useState('');
+ const request=useRef(0);
+ const question=questions[Math.floor(day/topics.length)%questions.length];
+ const passage=art===GALLERY_ART.apostles?'1 Corinthians 8:4-6':art.reference;
+ async function explore(kind){
+  if(kind==='practice'){
+   const token=++request.current;
+   const p=parseStandardReference(passage);
+   let item=p&&verifiedItemFor(p);
+   if(!item&&p){
+    setLoading(true);
+    const data=await loadKjvChapter(p.book,p.chapter);
+    if(token!==request.current||!dialog.current?.open)return;
+    setLoading(false);
+    if(!data.error)item=buildPassageItem({...p,verses:data.verses}).item;
+   }
+   if(!item){setError('This verse could not load. Try again or choose another option.');return;}
+   chooseDiscovery('practice',item);
+   dialog.current.close();
+   return onNavigate(PRACTICE_NAV_ID);
+  }
+  dialog.current.close();
+  if(kind==='lesson')return openLesson(lesson);
+  if(kind==='bible'){
+   setBibleReaderIntent(art.reference);
+   return onNavigate(ROUTES.BIBLE_SUPPORT);
+  }
+  chooseDiscovery('ask',question+' ('+art.reference+')');
+  onNavigate(ROUTES.ASK_JEREMIAH);
  }
- function swipe(e){
-  if(!touch.current)return;
-  const end=e.changedTouches[0];
-  const dx=end.clientX-touch.current.clientX;
-  const dy=end.clientY-touch.current.clientY;
-  touch.current=null;
-  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))select(index+(dx<0?1:-1));
- }
- return <div className="snapshots" role="region" aria-label="Lesson snapshots" aria-roledescription="carousel"
-  onTouchStart={e=>{touch.current=e.touches.length===1?e.touches[0]:null}} onTouchEnd={swipe}>
-  {scenes.map(([art],i)=><img key={art.src} src={art.src} alt={art.alt} aria-hidden={i!==index}
-   style={{objectPosition:'center top'}} fetchPriority={i===0?'high':'low'}/>)}
-  <div className="snapshot-caption" aria-live={paused?'polite':'off'}>
-   <small>The One True God</small>
-   <h2>{scenes[index][1]}</h2>
-  </div>
-  <div className="snapshot-controls">
-   {scenes.map(([,name],i)=><button key={name} type="button" aria-label={'Show '+name}
-    aria-pressed={index===i} onClick={()=>select(i)}><span/></button>)}
-   <button type="button" aria-label={paused?'Play lesson snapshots':'Pause lesson snapshots'} onClick={()=>setPaused(p=>!p)}>
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={paused?'M3 1L15 8L3 15Z':'M3 2h3v12H3zM10 2h3v12h-3z'}/></svg>
-   </button>
-  </div>
- </div>;
+ return <>
+  <button type="button" className="daily-scene" aria-haspopup="dialog" onClick={()=>dialog.current.showModal()}>
+   <img src={art.src} alt={art.alt} fetchPriority="high"/>
+   <span className="daily-question">{question}</span>
+   <span className="daily-link">{art.reference} <i aria-hidden="true"/> Explore →</span>
+  </button>
+  <dialog ref={dialog} className="daily-panel" aria-labelledby="daily-heading" onClose={()=>{request.current++;setLoading(false);setError('');setDay(localDay());}}>
+   <button className="daily-close" aria-label="Close" onClick={()=>dialog.current.close()}>×</button>
+   <small>{art.reference}</small>
+   <h2 id="daily-heading">{question}</h2>
+   {[
+    ['ask','Ask Jeremiah','Review the question before sending'],
+    ...(lesson?[['lesson','Lessons',title]]:[]),
+    ...(withPractice?[['practice','Practice',loading?'Opening verse…':'Memorize '+passage]]:[]),
+    ['bible','Bible','Read '+art.reference+' in context']
+   ].map(([kind,label,description])=><button type="button" disabled={loading&&kind==='practice'} key={kind} className={'daily-path ft-'+(kind==='practice'?'heart':kind)} onClick={()=>explore(kind)}>
+    <strong>{label}</strong><span>{description}</span>
+   </button>)}
+  {error&&<p role="alert">{error}</p>}
+  </dialog>
+ </>;
 }

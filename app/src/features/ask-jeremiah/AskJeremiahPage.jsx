@@ -4,7 +4,7 @@ import {askJeremiah} from '../../services/askJeremiah';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import './AskJeremiahPage.css';
-import {noteActivity} from '../../core/lastActivity';
+import {noteActivity,takeDiscovery} from '../../core/lastActivity';
 import './AskRedesign.css';
 import './AskPremium.css';
 import PageTip from '../../shared/layout/PageTip.jsx';
@@ -33,6 +33,10 @@ function restoreConversation(){
 export default function AskJeremiahPage({onNavigate}){
  const [messages,setMessages]=useState(restoreConversation);
  const [draft,setDraft]=useState('');
+ useEffect(()=>{
+  const question=takeDiscovery('ask');
+  if(question)setDraft(question);
+ },[]);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  // Standards drawer: open beside the chat on desktop, collapsed elsewhere.

@@ -30,3 +30,14 @@ export function activityLine(a){
 const RESUME_KEY='jeremiah.practice.resume.v1';
 export function askResume(key){try{sessionStorage.setItem(RESUME_KEY,String(key));}catch{/* optional */}}
 export function takeResume(){try{const k=sessionStorage.getItem(RESUME_KEY);sessionStorage.removeItem(RESUME_KEY);return k;}catch{return null;}}
+
+// A single in-app navigation, never persisted or sent automatically.
+let discovery=null;
+export function chooseDiscovery(kind,value){
+ discovery={kind,value,at:Date.now()};
+}
+export function takeDiscovery(kind){
+ const choice=discovery;
+ discovery=null;
+ return choice?.kind===kind&&Date.now()-choice.at<60000?choice.value:null;
+}

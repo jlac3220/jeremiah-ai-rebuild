@@ -24,7 +24,7 @@ import {createCaptureListener,createServerTranscriber,createWebVoiceCapture,pers
 import {createMicSession,micHelp,watchMicPermission} from './micSession.js';
 import {micPlatform,micSetupCopy,needsMicSetup,readMicSetup,saveMicSetup} from './micSetup.js';
 import {LiveTalkButton} from '../live/LiveTalkSheet.jsx';
-import {noteActivity,takeResume} from '../../core/lastActivity.js';
+import {noteActivity,takeResume,takeDiscovery} from '../../core/lastActivity.js';
 import {bindMediaSession,createAshSpeaker,createUtteranceListener,holdPracticeAudioSession,practiceSpeechMode,practiceFlags,primeAudio,requestWakeLock} from './practiceVoice.js';
 import PageTip from '../../shared/layout/PageTip.jsx';
 
@@ -189,6 +189,10 @@ export default function PracticeWithJeremiah(){
   noteActivity({kind:'practice',label:item.reference,key});
   setScreen('home');setLesson({key:key+':'+Date.now(),item:{...item,source:keepSource},review,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
  };
+ useEffect(()=>{
+  const chosen=takeDiscovery('practice');
+  if(chosen)openLesson(chosen);
+ },[]);
  // Every Practice screen opens at the top.
  useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[screen,lesson]);
  // A finished lesson counts like any practice: dated evidence for spacing and
