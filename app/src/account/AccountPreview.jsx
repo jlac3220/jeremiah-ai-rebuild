@@ -1,102 +1,213 @@
-import {useState,useEffect,useRef} from 'react';
-import {openProfile} from './learnerStorage.js';
+import {useEffect,useState,useRef} from 'react';
+import {db,remember,logout,result,family,saveAccount,saveProfile,learning,writeProgress} from './client';
+import {openProfile,closeProfile} from './learnerStorage';
+import {FamilyContext} from './FamilyContext';
+import {Portrait,ageText,portraitFile} from './Portrait';
 import './account.css';
 
-// Public client configuration only. This trial keeps the session in memory.
-const origin='https://jogycozrhylfzpwcoeed.supabase.co';
-const apikey='sb_publishable_aGrwoKPUYvRetC4XF2mwMg_KGiGz3qe';
-async function request(path, token, body, method=body?'POST':'GET'){
- const headers={apikey,'Content-Type':'application/json'};
- if(token)headers.Authorization='Bearer '+token;
- if(path.startsWith('/rest/')&&body)headers.Prefer='return=representation';
- const res=await fetch(origin+path,{method,headers,body:body?JSON.stringify(body):undefined,
-  cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
- if(!res.ok)throw Error(String(res.status));
- return res.status===204?null:res.json();
+function Brand(){
+ return <div className="jf-brand"><svg width="41" height="52" viewBox="0 0 42 54" aria-hidden="true"><defs><linearGradient id="jf-fire" x1="0" y1="1" x2=".65" y2=".1"><stop stopColor="#ffc622"/><stop offset=".6" stopColor="#ff8325"/><stop offset="1" stopColor="#ff482b"/></linearGradient></defs><path fill="url(#jf-fire)" d="M19 52C7 50 1 41 4 30C7 19 22 15 19 1C28 7 34 17 29 27Q35 24 35 18C46 36 37 49 24 52Z"/><path fill="#084ca9" d="M21 53C10 49 11 41 17 34Q22 29 21 24C30 34 34 46 21 53Z"/></svg>Jeremiah</div>;
 }
-export default function AccountPreview({children}){
- const [profiles,setProfiles]=useState(null);
- const [active,setActive]=useState(null);
- const [busy,setBusy]=useState(false);
+function Login({busy,run,guest,clear}){
+ const [create,setCreate]=useState(false);
+ const [show,setShow]=useState(false);
+ const [message,setMessage]=useState('');
+ const [email,setEmail]=useState('');
+ function toggle(){clear();setMessage('');setCreate(!create);setShow(false);}
+ function submit(e){
+  e.preventDefault();
+  const form=new FormData(e.currentTarget);
+  const password=form.get('password');
+  setMessage('');
+  if(create&&password!==form.get('confirm')){setMessage('Those passwords don’t match.');return;}
+  run(async()=>{
+   remember(form.has('stay'));
+   const credentials={email:email.trim(),password};
+   const data=await result(create?db.auth.signUp(credentials):db.auth.signInWithPassword(credentials));
+   if(!data.session){
+    setCreate(false);setShow(false);
+    setMessage('Check your email to confirm your account, then come back here to sign in.');
+   }
+  },create?'Check your email and password and try again.':'Check your email and password or try again in a moment.');
+ }
+ return <>
+  <h1>{create?'Create an account':'Welcome back'}</h1>
+  <p>{create?'One account for everyone in your family.':'Sign in to pick up where you left off.'}</p>
+  <form key={String(create)} onSubmit={submit}>
+   <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required/></label>
+   <label htmlFor="jf-pw">Password</label>
+   <div className="jf-pass"><input id="jf-pw" name="password" type={show?'text':'password'} minLength={create?8:1} required autoComplete={create?'new-password':'current-password'} placeholder={create?'At least 8 characters':'Your password'}/>
+    <button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>{show?'Hide':'Show'}</button>
+   </div>
+   {create&&<label>Confirm password<input type="password" name="confirm" autoComplete="new-password" required/></label>}
+   <label className="jf-check"><input type="checkbox" name="stay" defaultChecked/>Stay signed in on this device</label>
+   {message&&<p role="status">{message}</p>}
+   <button className="jf-hot" disabled={busy}>{busy?'Please wait…':create?'Create account':'Sign in'} <span aria-hidden="true">→</span></button>
+  </form>
+  <button className="jf-line" disabled={busy} onClick={toggle}>{create?'Already have an account? Sign in':'Create a new account'}</button>
+  <div className="jf-or">or</div>
+  <button className="jf-link" disabled={busy} onClick={guest}>Continue as guest</button>
+ </>;
+}
+function Edit({person,index,back,save,busy}){
+ const [name,setName]=useState(person?.name||'');
+ const [photo,setPhoto]=useState(person?.profile_image_url||null);
+ const [processing,setProcessing]=useState(false);
  const [error,setError]=useState('');
- const [status,setStatus]=useState('Ready');
- const session=useRef(null),sync=useRef(null);
+ async function pick(e){
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';setProcessing(true);setError('');
+  try{setPhoto(await portraitFile(file));}
+  catch{setError('Choose a JPG, PNG or WebP photo up to 12 MB.');}
+  finally{setProcessing(false);}
+ }
+ const today=new Date();
+ const max=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+ return <><h1>{person?'Edit profile':'Add a profile'}</h1>
+  <form onSubmit={e=>{e.preventDefault();save({name:name.trim(),date_of_birth:e.currentTarget.elements.birthday.value||null,profile_image_url:photo});}}>
+   <div className="jf-picture"><Portrait person={{name,profile_image_url:photo}} index={index}/>
+    <label className="jf-photo">{processing?'Preparing…':photo?'Change photo':'Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={processing||busy} onChange={pick}/></label>
+    {photo&&<button type="button" className="jf-link" disabled={processing||busy} onClick={()=>setPhoto(null)}>Remove photo</button>}
+   </div>
+   {error&&<p role="alert">{error}</p>}
+   <label>First name or nickname<input value={name} required maxLength={50} onChange={e=>setName(e.target.value)}/></label>
+   <label>Birthday <small>Optional</small><input name="birthday" type="date" max={max} defaultValue={person?.date_of_birth||''}/></label>
+   <button className="jf-hot" disabled={processing||busy||!name.trim()}>Save profile</button>
+   <button type="button" className="jf-link" onClick={back} disabled={busy}>Cancel</button>
+  </form></>;
+}
+function Settings({user,account,busy,save,back,leave}){
+ const [saved,setSaved]=useState(false);
+ return <>
+  <h1>Account settings</h1><p>{user.email}</p>
+  <form onChange={()=>setSaved(false)} onSubmit={e=>{
+   e.preventDefault();const fields=new FormData(e.currentTarget);
+   save({name:fields.get('name').trim(),family_name:fields.get('family').trim(),billing_email:fields.get('billing').trim()||null},()=>setSaved(true));
+  }}>
+   <label>Your name<input name="name" maxLength={80} defaultValue={account?.name||''}/></label>
+   <label>Family name<input name="family" maxLength={80} defaultValue={account?.family_name||''}/></label>
+   <div className="jf-plan"><small>Membership</small>
+    <strong>{account?.plan_name||'Free'}</strong>
+    <p>{account?.renewal_note||'No renewal scheduled.'}</p>
+    <label>Billing email <small>Optional</small><input type="email" name="billing" defaultValue={account?.billing_email||''}/></label>
+    <p>Payments and plan changes are unavailable in this preview.</p>
+   </div>
+   {saved&&<p role="status">Account saved.</p>}
+   <button className="jf-hot" disabled={busy}>Save changes</button>
+  </form>
+  <button className="jf-line" disabled={busy} onClick={back}>Back to profiles</button>
+  <button className="jf-link" disabled={busy} onClick={leave}>Sign out</button>
+ </>;
+}
+
+export default function AccountPreview({children}){
+ const [user,setUser]=useState(null),[details,setDetails]=useState(null);
+ const [page,setPage]=useState('loading'),[edit,setEdit]=useState(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [active,setActive]=useState(null),[status,setStatus]=useState('Ready');
+ const sync=useRef(null),version=useRef(0),uid=useRef(null);
+ const account=details?.account,profiles=details?.profiles||[];
+ const clear=()=>setError('');
+ function go(to){clear();setPage(to);window.scrollTo(0,0);}
  useEffect(()=>{
+  let mounted=true;
+  const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
+   if(!mounted)return;
+   const id=session?.user?.id||null;
+   if(id===uid.current&&event!=='INITIAL_SESSION')return;
+   const current=++version.current;
+   uid.current=id;sync.current=null;closeProfile();
+   setDetails(null);setActive(null);setEdit(null);setUser(null);setBusy(false);setError('');
+   if(!id){setPage('login');return;}
+   setPage('loading');
+   // Wait until the Auth callback releases its lock before querying PostgREST.
+   setTimeout(async()=>{
+    if(!mounted||current!==version.current)return;
+    try{
+     const {user:verified}=await result(db.auth.getUser());
+     if(!verified||verified.id!==id)throw Error();
+     const data=await family(verified);
+     if(mounted&&current===version.current){setUser(verified);setDetails(data);setPage('picker');}
+    }catch{if(mounted&&current===version.current)setPage('retry');}
+   },0);
+  });
   function warn(e){if(sync.current?.busy()){e.preventDefault();e.returnValue='';}}
   function flush(){if(document.hidden)sync.current?.flush();}
   window.addEventListener('beforeunload',warn);
   document.addEventListener('visibilitychange',flush);
-  return ()=>{window.removeEventListener('beforeunload',warn);document.removeEventListener('visibilitychange',flush);};
+  return ()=>{mounted=false;subscription.unsubscribe();window.removeEventListener('beforeunload',warn);document.removeEventListener('visibilitychange',flush);};
  },[]);
- async function access(){
-  if(Date.now()>session.current.expires_at*1000-60000){
-   session.current=await request('/auth/v1/token?grant_type=refresh_token',null,{refresh_token:session.current.refresh_token});
-  }
-  return session.current.access_token;
- }
- async function signIn(e){
-  e.preventDefault();
+ async function run(fn,fallback){
   if(busy)return;
-  setBusy(true);setError('');
-  const form=e.currentTarget;
-  const data=new FormData(form);
-  form.elements.password.value='';
-  try{
-   session.current=await request('/auth/v1/token?grant_type=password',null,
-    {email:data.get('email').trim(),password:data.get('password')});
-   const rows=await request('/rest/v1/profiles?select=id,name&user_id=eq.'+encodeURIComponent(session.current.user.id)+'&order=name',await access());
-   setProfiles(rows);
-  }catch(err){
-   setError(session.current?'Could not load profiles. Sign out and retry.':err.message==='400'?'Check your email and password.':'Sign-in unavailable. Please try again.');
-  }finally{setBusy(false);}
+  const v=version.current;setBusy(true);clear();
+  try{await fn(v);}
+  catch(e){if(v===version.current)setError(e.code==='weak_password'?'Choose a stronger password.':e.status===429?'Too many attempts. Please wait a few minutes.':fallback);}
+  finally{if(v===version.current)setBusy(false);}
  }
- async function choose(profile){
-  if(busy)return;
-  setBusy(true);setError('');
-  const table='/rest/v1/jeremiah_learning_v1';
-  const filter='?profile_id=eq.'+encodeURIComponent(profile.id);
-  try{
-   const [row]=await request(table+filter+'&select=progress,revision',await access());
-   sync.current=openProfile(row,async(progress,rev)=>{
-    const rows=rev
-     ?await request(table+filter+'&revision=eq.'+rev+'&select=revision',await access(),{progress,revision:rev+1},'PATCH')
-     :await request(table+'?select=revision',await access(),{profile_id:profile.id,progress});
-    return rows[0]?.revision;
-   },setStatus);
-   setActive(profile);
-  }catch{setError('Could not load saved progress. Try again.');}
-  finally{setBusy(false);}
+ function choose(p){
+  run(async v=>{
+   const row=await learning(p);
+   if(v!==version.current)return;
+   sync.current=openProfile(row,(data,rev)=>writeProgress(p,data,rev),setStatus);
+   setStatus('Ready');setEdit(null);setActive(p);go('app');
+  },'Could not open this profile. Please try again.');
+ }
+ function switchProfile(){
+  if(sync.current?.busy()){sync.current.flush();return;}
+  closeProfile();sync.current=null;setActive(null);
+  window.history.replaceState(null,'',location.pathname+location.search);
+  go('picker');
  }
  async function leave(guest=false){
-  if(sync.current?.busy()&&!window.confirm('Some progress is unsaved. Leave and lose those changes?'))return;
   setBusy(true);
-  if(session.current){
-   try{await request('/auth/v1/logout?scope=local',session.current.access_token,null,'POST');}
-   catch{ /* Reload still removes in-memory credentials. */ }
-  }
-  sync.current=null;session.current=null;
-  window.location.replace(guest?'/':'/?account=1');
+  try{await logout();}finally{location.replace(guest?'/?guest=1':'/?account=1');}
  }
- if(active)return <>
-  <div className="ja-session"><span>{active.name}</span><small role="status">{status}</small>
-   {status.startsWith('Unsaved')&&<button onClick={()=>sync.current.flush()}>Retry</button>}
-   <button disabled={busy} onClick={()=>leave()}>Sign out</button></div>
+ function savePerson(values){
+  run(async v=>{
+   const owner=account||await saveAccount(user,null,{});
+   if(v!==version.current)return;
+   setDetails({...details,account:owner});
+   const p=await saveProfile(user,owner,edit,values);
+   if(v!==version.current)return;
+   setDetails({account:owner,profiles:edit?profiles.map(x=>x.id===p.id?p:x):[...profiles,p]});
+   go('picker');
+  },'Your profile could not be saved. Try again.');
+ }
+ function update(values,done){
+  run(async v=>{
+   const next=await saveAccount(user,account,values);
+   if(v!==version.current)return;
+   setDetails({...details,account:next});done();
+  },'Account changes could not be saved.');
+ }
+ if(page==='app'&&active)return <FamilyContext.Provider value={{active,status,switchProfile,retry:()=>sync.current?.flush()}}>
   {children}
- </>;
- return <main className="ja-entry"><section>
-  <img src="/brand/jeremiah-flame.png" width="46" alt=""/>
-  <p className="ja-brand">JEREMIAH</p>
-  <h1>{profiles?'Who’s studying today?':'Welcome back'}</h1>
-  {!profiles&&!session.current&&<form onSubmit={signIn}>
-   <p>Use your original account. This preview signs you out when you reload.</p>
-   <label>Email<input name="email" type="email" autoComplete="username" required/></label>
-   <label>Password<input name="password" type="password" autoComplete="current-password" required/></label>
-   <button disabled={busy}>{busy?'Signing in…':'Sign in'}</button>
-  </form>}
-  {profiles&&<><p>{profiles.length?'Choose a profile to save lesson milestones and Scripture practice. Your old test scores stay separate.':'This account has no family profiles yet.'}</p>
-   {profiles.map(p=><button key={p.id} disabled={busy} onClick={()=>choose(p)}>{p.name}</button>)}</>}
-  {error&&<p role="alert">{error}</p>}
-  {session.current&&<button className="ja-link" disabled={busy} onClick={()=>leave()}>Sign out</button>}
-  <button className="ja-link" disabled={busy} onClick={()=>leave(true)}>Continue as guest</button>
- </section></main>;
+  {status.startsWith('Unsaved')&&<button className="jf-retry" onClick={()=>sync.current?.flush()}>{status} · Retry</button>}
+ </FamilyContext.Provider>;
+ const managing=page==='manage';
+ return <main className="jf"><div className="jf-wrap">
+  <Brand/>
+  <section className="jf-card">
+   {page==='loading'&&<p role="status">Opening Jeremiah…</p>}
+   {page==='retry'&&<><h1>Couldn’t load profiles</h1><button className="jf-hot" onClick={()=>location.reload()}>Try again</button><button className="jf-link" onClick={()=>leave()}>Sign out</button></>}
+   {page==='login'&&<Login busy={busy} run={run} guest={()=>location.replace('/?guest=1')} clear={clear}/>}
+   {(page==='picker'||managing)&&<>
+    <h1>{managing?'Manage profiles':'Who’s studying today?'}</h1>
+    <p>{managing?'Choose a profile to edit.':profiles.length?'Each learner has their own progress.':'Add your first learner to get started.'}</p>
+    <div className="jf-grid">
+     {profiles.map((p,i)=><button key={p.id} disabled={busy} onClick={()=>{if(managing){setEdit(p);go('edit');}else choose(p);}}>
+      <Portrait person={p} index={i}/><strong>{p.name}</strong>
+      <small>{managing?'Edit profile':ageText(p.date_of_birth)}</small>
+     </button>)}
+     <button disabled={busy} onClick={()=>{setEdit(null);go('edit');}}><span className="jf-add" aria-hidden="true">+</span><strong>Add profile</strong></button>
+    </div>
+    <button className="jf-line" disabled={busy} onClick={()=>go(managing?'picker':'manage')}>{managing?'Done':'Manage profiles'}</button>
+    <button className="jf-link" disabled={busy} onClick={()=>go('settings')}>Account settings</button>
+    <div className="jf-foot"><button disabled={busy} onClick={()=>leave(true)}>Continue as guest</button><button disabled={busy} onClick={()=>leave()}>Sign out</button></div>
+   </>}
+   {page==='edit'&&<Edit person={edit} index={edit?profiles.findIndex(p=>p.id===edit.id):profiles.length} busy={busy} save={savePerson} back={()=>go(edit?'manage':'picker')}/>}
+   {page==='settings'&&<Settings user={user} account={account} save={update} busy={busy} back={()=>go('picker')} leave={()=>leave()}/>}
+   {error&&<p role="alert">{error}</p>}
+  </section>
+ </div></main>;
 }

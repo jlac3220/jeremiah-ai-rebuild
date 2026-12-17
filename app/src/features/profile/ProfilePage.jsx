@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import {FamilyContext} from '../../account/FamilyContext.js';
+import {Portrait} from '../../account/Portrait.jsx';
+import {learnerStorage} from '../../account/learnerStorage.js';
+import { useState,useContext } from 'react';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../../core/classroom/classroomEntryIntent';
@@ -17,12 +20,13 @@ import './ProfilePage.css';
 // Profile (owner, Dec 15 2026: "work on profile"). Everything the person has
 // done across the app, not only lessons: some people may never do lessons.
 const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
-const store = () => { try { return window.localStorage; } catch { return null; } };
+const store = () => { try { return learnerStorage(); } catch { return null; } };
 const readJson = (key) => { try { return JSON.parse(store()?.getItem(key) || 'null'); } catch { return null; } };
 
 const Chevron = () => <span className="pf-go" aria-hidden="true">›</span>;
 
 export default function ProfilePage({ onNavigate }) {
+  const family = useContext(FamilyContext);
   const data = getLearningDashboard();
   const active = data.active;
   const withPractice = practiceEnabled();
@@ -52,6 +56,11 @@ export default function ProfilePage({ onNavigate }) {
   return <div className="ld-page ld-nav-page pf-page"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">Profile<PageTip page="profile"/></h1></header>
 
+    {family ? <section className="jf-current">
+      <Portrait person={family.active}/>
+      <div><strong>{family.active.name}</strong><small role="status">{family.status}</small></div>
+      <button onClick={family.switchProfile}>Switch profile</button>
+    </section> : new URLSearchParams(location.search).get('guest')==='1' && <a className="pf-row" href="/?account=1">Sign in or create an account</a>}
     <section className="pf-hero" aria-labelledby="pf-hero-title">
       <p className="pf-eyebrow">Your space</p>
       <h2 id="pf-hero-title">Keep growing.</h2>

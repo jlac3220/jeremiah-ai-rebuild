@@ -7,7 +7,8 @@ import './theme/jeremiahAppBrand.css'
 import './theme/tactile.css'
 import './theme/pageBars.css'
 
-const preview = new URLSearchParams(location.search).get('account') === '1' && !location.hostname.startsWith('pilot.');
+import {isStandalonePilot} from './features/pilot/standalonePilot.js'
+const preview = !isStandalonePilot() && new URLSearchParams(location.search).get('account') === '1';
 const Gate = lazy(()=>import('./account/AccountPreview.jsx'));
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -1,9 +1,10 @@
+import {learnerStorage} from '../account/learnerStorage.js';
 // "Back to whatever they were doing last" (owner, Dec 14 2026). One line on
 // Home, never on a first visit, never "you should": only "back to". Kept on
 // this device only, and forgotten after a week.
 export const LAST_ACTIVITY_KEY='jeremiah.last-activity.v1';
 export const LAST_ACTIVITY_MAX_AGE_MS=7*24*60*60*1000;
-const store=()=>{try{return window.localStorage;}catch{return null;}};
+const store=()=>{try{return learnerStorage();}catch{return null;}};
 
 // kind: 'bible' | 'practice' | 'ask' | 'lesson'
 export function noteActivity(entry,{now=Date.now(),storage=store()}={}){

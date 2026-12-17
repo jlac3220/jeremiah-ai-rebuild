@@ -1,3 +1,4 @@
+import {learnerStorage} from '../../account/learnerStorage.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,7 +32,7 @@ const LAST_LOCATION_KEY = "jeremiah-bible-reader-last";
 function readSavedLocation() {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(LAST_LOCATION_KEY);
+    const raw = learnerStorage().getItem(LAST_LOCATION_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -40,7 +41,7 @@ function readSavedLocation() {
 
 function saveLocation(location) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(location));
+  learnerStorage().setItem(LAST_LOCATION_KEY, JSON.stringify(location));
   noteActivity({ kind: "bible", label: `${location.book} ${location.chapter}` });
 }
 

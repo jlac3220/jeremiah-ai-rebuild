@@ -1,3 +1,4 @@
+import {learnerStorage} from '../../account/learnerStorage.js';
 // Bible reading tracker (owner, Dec 15 2026). A chapter counts only when the
 // reader taps "Mark as read"; the app reminds them, it never marks for them.
 // Kept in this browser only.
@@ -12,7 +13,7 @@ export const READING_PLANS = Object.freeze([
 
 export const emptyReading = () => ({ version: 1, read: {}, days: {}, plan: null, pending: null });
 
-const browser = () => { try { return window.localStorage; } catch { return null; } };
+const browser = () => { try { return learnerStorage(); } catch { return null; } };
 
 export function loadReading(storage = browser()) {
   try {
