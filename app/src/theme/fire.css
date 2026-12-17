@@ -199,20 +199,28 @@ html body .br-page :is(.rd-entry,.br-chapter-nav button:not(:disabled),.rd-btn){
 html body .br-page .br-scripture p.is-highlighted{background:#ffe06a!important}
 html body :is(.ln-page,main.pwj,.aj-page,.br-page) button:focus-visible{outline:2px solid var(--section);outline-offset:3px}
 
-/* Flame-spectrum home concept, preserving the existing stacked layout and discovery content. */
-.fire-home .fire-hero{background:linear-gradient(115deg,#152747 0%,#343456 48%,#834329 100%)}
-.fire-home .fire-cover{border-image:linear-gradient(90deg,#e7ad37,#e56b22,#7951a3) 1}
-.fire-home .fire-tile{background:radial-gradient(ellipse at 95% 0%,var(--flare),transparent 62%),linear-gradient(135deg,var(--lit),var(--base));box-shadow:inset 0 1px 0 #ffffff35,0 3px 0 var(--base),0 5px 12px #17233b20}
-.fire-home .ft-lesson{--lit:#a92832;--base:#741524;--flare:#e87532}
-.fire-home .ft-heart{--lit:#c34b13;--base:#92300e;--flare:#f5a323}
-.fire-home .ft-ask{--lit:#205ca8;--base:#143c79;--flare:#438ed8}
-.fire-home .ft-bible{--lit:#65349b;--base:#412367;--flare:#9654c2;text-shadow:none}
-.fire-home .fire-banner:not([data-resume-area]){background:linear-gradient(115deg,#884017,#b65c20) padding-box,linear-gradient(110deg,#e8ae48,#9a4919) border-box;box-shadow:0 3px #743710,0 6px 12px #42271520}
-.fire-home .fire-banner[data-resume-area="ask"]{--resume-lit:#438ed8;--resume-base:#205ca8}
-.fire-home .fire-banner[data-resume-area="lesson"]{--resume-lit:#e87532;--resume-base:#a92832}
-.fire-home .fire-banner[data-resume-area="practice"]{--resume-lit:#f5a323;--resume-base:#c34b13}
-.fire-home .fire-banner[data-resume-area="bible"]{--resume-lit:#b68ae0;--resume-base:#65349b;--resume-ink:#28153c}
-.app-nav [data-section=askJeremiah]{--tone:#65b7ff}
-.app-nav [data-section=classroom]{--tone:#ff6460}
-.app-nav [data-section=practice]{--tone:#ff9d35}
-.app-nav [data-section=bibleSupport]{--tone:#c69af5}
+
+/* Approved premium home concept; daily discovery stays daily, not a carousel. */
+.fire-home .fire-hero{background:linear-gradient(115deg,#071b32,#14365b);padding-bottom:15px}
+.fire-home .fire-hero p:after{content:"";display:block;width:72px;height:2px;margin-top:7px;background:linear-gradient(90deg,#ef6518,#ffce4f,transparent)}
+.fire-home .fire-cover{border-radius:22px;overflow:hidden;border:0;box-shadow:0 3px 12px #10254a18}
+.fire-home .daily-scene{border:2px solid #fff;border-radius:19px;overflow:hidden}
+.fire-home .fire-banner{--resume-lit:#ffce4f;--resume-base:#815200;--resume-ink:#231600;background:#fff!important;border:1px solid #dbe1ea;color:#10254a;box-shadow:0 4px 12px #10254a12!important;padding:15px 4%;gap:14px}
+.fire-home .fire-banner[data-resume-area] .fire-invite strong,.fire-home .fire-invite strong{color:#10254a}
+.fire-home .fire-banner .fire-resume-icon{width:clamp(29px,8vw,48px);padding:0;background:none;color:var(--resume-base);margin:0;border-radius:0}
+.fire-home .fire-banner .fire-resume-arrow{background:var(--resume-lit);color:var(--resume-ink);margin-left:auto}
+.fire-home .fire-invite{flex:1}
+.fire-home .fire-tile{display:flex;flex-direction:row;align-items:center;gap:12px;padding:18px 5%;border:1px solid #ffffff70;box-shadow:0 4px 10px #10254a19;background:linear-gradient(135deg,var(--lit),var(--base));min-height:100px}
+.fire-home .fire-tile svg{width:clamp(25px,6vw,43px);height:auto;flex:none;margin:0}
+.fire-home .fire-tile-copy{display:grid;gap:5px;min-width:0}
+.fire-home .fire-tile-copy strong{font-size:clamp(16px,4vw,26px)}
+.fire-home .fire-tile-copy>span{font:500 clamp(12px,3vw,16px)/1.3 system-ui}
+.fire-home .fire-tile:after{font-size:17px;top:7px;right:9px}
+.fire-home .ft-ask{--lit:#e8790b;--base:#a83d00}
+.fire-home .ft-lesson{--lit:#2078c5;--base:#07356e}
+.fire-home .ft-heart{--lit:#d92a46;--base:#940c2b}
+.fire-home .ft-bible{--lit:#dca31a;--base:#875700;text-shadow:none}
+.fire-home .hm-close:before{display:none}
+.fire-home .hm-close .brand-flame{width:30px;height:30px;margin-top:6px}
+.fire-home .hm-close strong{margin-top:4px}
+@media(max-width:480px){.fire-home .fire-tile{flex-direction:column;align-items:flex-start;gap:6px;padding:13px 8%}.fire-home .fire-tile svg{width:28px}.fire-home .fire-cover{border-radius:0 0 19px 19px}}
