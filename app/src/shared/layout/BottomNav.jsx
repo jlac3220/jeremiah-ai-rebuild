@@ -19,7 +19,7 @@ export default function BottomNav({ currentRoute, onNavigate }) {
  // Ask Jeremiah, the same place as the Home banner's Ask Jeremiah button.
  const items = [CHAT_ITEM, ...navItems().filter(item => item.id !== ROUTES.ASK_JEREMIAH && item.id !== ROUTES.HOME)];
  const columns = items.length + 1;
- const buttons = items.map(item=><button key={item.id} type="button" onClick={()=>onNavigate(item.id)} aria-current={currentRoute===item.id?'page':undefined}>
+ const buttons = items.map(item=><button key={item.id} data-section={item.id} type="button" onClick={()=>onNavigate(item.id)} aria-current={currentRoute===item.id?'page':undefined}>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={item.path}/></svg>
   <span>{item.label}</span>
  </button>);

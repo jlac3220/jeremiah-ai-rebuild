@@ -1,0 +1,122 @@
+/* Jeremiah home. The art contains no type or controls. */
+html body .app-shell:has(.fire-home){background:#03162e}
+.fire-home{--gold:#ffce4f;--navy:#03162e;background:var(--navy);color:#fffaf0;min-height:100svh;font-family:Georgia,'Times New Roman',serif;padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+.fire-layout{margin:auto;max-width:610px}
+.fire-home :is(h1,h2,p,blockquote){margin:0;color:inherit;font-family:inherit}
+.fire-home button{cursor:pointer;font-family:inherit;touch-action:manipulation;transition:transform .14s}
+.fire-home button:active{transform:translateY(2px)}
+.fire-home button:focus-visible{outline:3px solid white;outline-offset:3px}
+.fire-hero{display:flex;align-items:start;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 5% 0;gap:10px;height:clamp(201px,56vw,330px);background:linear-gradient(#02162d66,transparent 40%,transparent 69%,var(--navy)),url(/brand/sinai-dawn.webp) center 38%/cover;text-shadow:0 1px 5px #01172d}
+.fire-hero h1{font-size:clamp(29px,8.6vw,44px);font-weight:700;line-height:1.05;letter-spacing:-.04em;display:flex;align-items:center;gap:7px}
+.fire-home .brand-flame,.fire-home .brand-flame img{display:block;width:1em;height:1em;object-fit:contain}
+.fire-hero p{font-size:clamp(15px,4vw,20px);font-weight:bold;margin-top:3px;overflow-wrap:anywhere;max-width:32ch}
+html body .fire-home .hm-profile{position:relative;display:grid;place-items:center;border-radius:50%;border:2px solid var(--gold);background:#102d53;color:white;width:clamp(48px,13vw,62px);aspect-ratio:1;padding:0;flex:none;box-shadow:0 4px 12px #03142d55}
+.hm-profile svg{width:54%;height:54%}
+.fire-current,.fire-today{padding:0 5%}
+.fire-current{position:relative;margin-top:-6px}
+.fire-current p,.fire-scripture p{font:750 clamp(10px,2.8vw,13px)/1.4 system-ui;letter-spacing:.15em;text-transform:uppercase;color:var(--gold)}
+.fire-current h2{font-size:clamp(32px,9vw,48px);line-height:1.16;letter-spacing:-.03em;text-wrap:balance}
+.fire-progress{display:flex;gap:12px;align-items:center;font-weight:bold;margin:4px 0 10px}
+.fire-progress progress{appearance:none;display:block;border:1px solid #8193ad;width:100%;flex:1;min-width:0;height:10px;border-radius:14px;overflow:hidden;background:#304766}
+.fire-progress progress::-webkit-progress-bar{background:#304766}
+.fire-progress progress::-webkit-progress-value{background:linear-gradient(#ffde61,#ffae00);border-radius:20px}
+.fire-progress progress::-moz-progress-bar{background:#ffc42d}
+.fire-start{border:1px solid #ffdf74;background:linear-gradient(#ffdc61,#ffbb0a);color:#071c37;font-size:clamp(19px,5vw,24px);font-weight:bold;min-height:48px;width:100%;border-radius:14px;box-shadow:inset 0 1px #ffefb3,0 3px 0 #b97506}
+.fire-start span{margin-left:7px}
+.fire-scripture{text-align:center;padding:17px 0 14px}
+.fire-scripture h2{font-size:17px;font-style:italic;color:var(--gold);display:flex;gap:12px;align-items:center;justify-content:center}
+.fire-scripture h2:before,.fire-scripture h2:after{content:"";height:1px;width:19%;background:currentColor}
+.fire-scripture blockquote{font-size:clamp(19px,5.1vw,26px);font-weight:bold;text-wrap:balance;line-height:1.14;margin:5px auto 7px}
+.fire-scripture p{color:#f0f5ff;font-weight:600}
+.fire-review{display:flex;gap:14px;align-items:center;color:#fffaf0;background:linear-gradient(115deg,#103461,#041b39);border:1px solid #5176a2;border-radius:16px;width:100%;text-align:left;padding:10px 5%;line-height:1.18}
+.fire-review strong,.fire-review small{display:block;font-size:clamp(16px,4.5vw,21px)}
+.fire-review small{color:var(--gold);font-size:clamp(14px,4vw,18px);margin-top:2px}
+.fire-review>span:last-child{margin-left:auto;font-size:32px}
+.fire-orbit{display:grid;place-items:center;flex:none;width:47px;aspect-ratio:1;position:relative;background:conic-gradient(#ffba26,#ff7832,#e7112f,#ffbf00,#ffda48);border-radius:50%}
+.fire-orbit:before{content:'';position:absolute;inset:5px;background:#071d39;border-radius:50%}
+.fire-orbit .brand-flame{position:relative;font-size:25px}
+.fire-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.fire-tile{display:flex;align-items:center;justify-content:center;gap:8%;color:#fff;border:1px solid #ffffff35;border-radius:14px;min-height:clamp(64px,16vw,86px);font-size:clamp(17px,4.75vw,24px);font-weight:700;line-height:1.06;box-shadow:inset 0 1px #ffffff50,0 4px 10px #01081877;text-align:left;background:radial-gradient(ellipse at top,var(--lit),transparent 80%),var(--base);text-shadow:0 1px 3px #0006}
+.fire-tile svg{flex:none;width:25%;max-width:48px;filter:drop-shadow(0 1px 1px #0015)}
+.ft-ask{--lit:#ff8116;--base:#b13b00}
+.ft-ask span{max-width:4.4em}
+.ft-lesson{--lit:#0a7bfb;--base:#00349a}
+.ft-heart{--lit:#ee1045;--base:#900020}
+.ft-bible{--lit:#ffeb68;--base:#f6ab00;color:#061935;text-shadow:none}
+.fire-last{background:none;border:none;color:#c5d7f4;font-size:16px;display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:10px auto 0;min-height:42px}
+@media(min-width:900px){
+ .fire-layout{max-width:1100px;display:grid;grid-template-columns:55% 45%;align-items:center;padding:5vh 24px 0}
+ .fire-hero{height:360px;border-radius:22px}
+ .fire-today{padding-top:64px}
+ .fire-current{margin-top:-22px}
+ .fire-scripture{padding-bottom:28px}
+ .fire-tiles{margin-top:22px;gap:15px}
+ .fire-tile{font-size:22px;min-height:100px}
+}
+html body .app-nav,html body .app-nav .app-nav-rail{background:#041830!important;color:#fff;box-shadow:none!important}
+html body .app-nav{border-top:1px solid #385779!important}
+html body .app-nav .app-nav-rail{padding-bottom:calc(6px + env(safe-area-inset-bottom));gap:2px}
+html body .app-nav .app-nav-rail>button[data-section]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0!important;background:transparent!important;box-shadow:none!important;color:#fffaf3!important;font:bold 14px Georgia;min-height:53px;padding:2px}
+.app-nav [data-section=askJeremiah]{--tone:#ff882b}
+.app-nav [data-section=classroom]{--tone:#65b7ff}
+.app-nav [data-section=practice]{--tone:#ff4863}
+.app-nav [data-section=bibleSupport]{--tone:#ffd23a}
+html body .app-nav .app-nav-rail>button[data-section] svg{color:var(--tone,#fff);width:25px;height:25px}
+html body .app-nav .app-nav-rail>button[data-section][aria-current] span{color:var(--tone,#fff)}
+html body .app-nav .nf-label{color:#fff;font-size:10px}
+html body .app-nav .nf-button{outline:2px solid #ffce4f;outline-offset:-2px}
+/* Each section keeps its color from tab to title to primary action. */
+html body .ln-page{--section:#073586;--light:#1788ff}
+html body main.pwj{--section:#87001f;--light:#f51648;--pm-navy:linear-gradient(135deg,#4e031b,#9b0d31);--pm-orange:#da0039;--pm-gold:#ffce98}
+html body .br-page{--section:#f8b51d;--light:#ffeb88}
+html body .aj-page{--section:#aa3400;--light:#ef680b}
+html body :is(.ln-page,main.pwj,.br-page,.aj-page) .page-bar{background:linear-gradient(115deg,var(--section),var(--light))!important;box-shadow:0 0 0 100vmax var(--section)!important}
+html body :is(.ln-page,main.pwj,.br-page,.aj-page) .page-bar:after{background:linear-gradient(90deg,var(--section),var(--light),var(--section))!important}
+html body .br-page,html body .br-page :is(.br-shell,.br-scripture,.bv-layout){background:#fffaea!important;color:#2c241c}
+html body .br-page .br-topbar :is(.br-brand-title,.br-top-title,.br-size-toggle,.page-tip-q){color:#132444!important;border-color:#725007}
+html body .br-page :is(.bv-title,.br-heading,.br-verse-num,.rd-entry strong){color:#683b03!important}
+html body .br-page :is(.rd-entry,.br-chapter-nav button:not(:disabled),.rd-btn){background:linear-gradient(#fff6cd,#ffe292)!important;color:#432804!important;border-color:#dfac42!important}
+html body .br-page .br-read-progress{background:#c47900!important}
+html body .ln-page .ln-card .pm-focus{background:linear-gradient(0deg,#051d45 0%,#062564fa calc(100% - clamp(125px,34vw,198px)),transparent 93%),url(/brand/sinai-dawn.webp) center 39%/cover!important;padding-top:clamp(125px,34vw,198px);text-shadow:0 1px 4px #001735}
+html body .ln-page .ln-card .pm-go{background:linear-gradient(#2086ff,#084ac1)!important;color:white!important;box-shadow:0 3px #062d81!important}
+html body .ln-page .pf-row{background:linear-gradient(120deg,#fff,#e3efff)!important;border-color:#b6cff1}
+html body main.pwj.brand-surface{background:radial-gradient(ellipse at top,#aa102e,#420616 410px,#260619)!important;color:#fff7ef}
+html body main.pwj .pm-focus{background:linear-gradient(135deg,#fff9ee,#ffeace)!important;border:2px solid #e5ac6d;color:#62142c;box-shadow:0 10px 18px #16000a44}
+html body main.pwj .pm-focus :is(.pm-verse,.pm-topic,.pm-line,h2,.pm-progress,.pm-eyebrow){color:#641125}
+html body main.pwj :is(.pm-go,.ml-go,.pwj-primary,.pwj-dock-main){background:linear-gradient(#ee1749,#ac002a)!important;color:white!important;box-shadow:0 3px #74021e!important}
+html body main.pwj :is(.pm-progress i.is-on,.ml-steps .is-now){background:#db0f3d}
+html body main.pwj .pm-link{background:#fff6ed!important;border-color:#eca18b;color:#610b24}
+html body main.pwj .pm-link :is(.pm-link-title,.pm-link-chev){color:#800928}
+html body main.pwj .pwj-proto{color:#f4cbd2}
+html body .aj-page.av-page,html body .aj-page :is(.av-frame,.av-chat,.aj-thread){background:linear-gradient(155deg,#481a10,#1d1014 60%,#55200e)!important;color:#fff7ed}
+html body .aj-page .aj-message--assistant .aj-message-body{background:#fff4e6!important;color:#321b14!important;border:1px solid #f7be8a}
+html body .aj-page .aj-message--user .aj-message-body,html body .aj-page .aj-composer button[type=submit]{background:linear-gradient(#d75100,#ad3200)!important;color:white!important}
+html body .aj-page .aj-message-byline{color:#a73700!important}
+html body .aj-page .ask-topic{color:#ffdcaf!important;background:#52220f!important;border-color:#ab582c!important}
+html body .aj-page .aj-composer{background:#2a1411!important;border-color:#a74e22!important}
+html body main.pwj .ml-hero{background:linear-gradient(135deg,#560317,#b80733)!important}
+html body main.pwj .pm-focus .pm-progress i{background:#b99080}
+html body main.pwj .pm-focus .pm-progress i.is-on{background:#bd0632}
+html body main.pwj .pm-focus .pm-progress span{color:#62142c}
+html body main.pwj .pwj-card{color:var(--pwj-ink)}
+html body main.pwj:not(.pwj-landing){color:#481426;background:linear-gradient(#fce1dd,#fff8f3)!important;--pwj-ink:#411426;--pwj-card:#fffbf7;--pwj-muted:#674353;--pwj-accent:#9e0531;--pwj-accent-soft:#ffe5e8}
+html body main.pwj .ml-hero :is(.ml-ref,.ml-verse){color:white}
+html body main.pwj .ml-steps .is-now{background:none;color:#fff8df}
+html body main.pwj :is(.ml-check,.ml-mic){background:#b90635!important;color:white}
+html body .aj-page .av-welcome.ask-open .ask-topics-h,html body .aj-page .aj-voice-note{color:#ffcf98!important}
+html body .aj-page .aj-thread .ask-open:before{content:'';display:block;width:92%;height:clamp(80px,19svh,168px);margin:0 auto 14px;background:radial-gradient(ellipse at center,#ff771d55,transparent 68%),url(/brand/jeremiah-flame.png) center/68px auto no-repeat}
+html body .aj-page .aj-composer form{border-color:#dc641f!important}
+html body .aj-page .aj-composer button{background:#c14200!important;color:#fff!important}
+html body .br-page .br-scripture p.is-highlighted{background:#ffe393!important;color:#1c2134!important}
+html body .br-page .br-scripture sup{color:#9b5000!important}
+html body .br-page .br-chapter-nav button,html body .br-page .rd-entry{box-shadow:0 3px #cc9b40!important}
+html body .br-page .br-chapter-nav button *{color:#754808}
+html body .ln-page .ln-card .pm-focus{background-size:100% 100%,100% auto!important;background-position:center,center top!important;background-repeat:no-repeat!important;background-color:#051d45!important}
+html body .ln-page .ln-card .pm-focus h2{font-family:Georgia,serif}
+html body .ln-page .ln-card .pm-verse{font-size:1.17rem}
+html body .app-nav .nf-off{background:#143765}
+html body .app-nav .nf-off .nf-presence{filter:none;opacity:1}
+html body .app-nav .nf-button:focus-visible{outline-offset:3px}
+@media(max-width:390px){
+ html body .br-page .br-topbar.page-bar > :is(.br-top-title,.page-tip-q,.br-size){translate:calc((100vw - 390px) * .5) 0}
+}

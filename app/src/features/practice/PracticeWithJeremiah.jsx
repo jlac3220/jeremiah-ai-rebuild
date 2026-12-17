@@ -674,6 +674,6 @@ function Shell({children,compact=false,landing=false}){
    <h1>Practice<PageTip page="practice"/></h1>
   </header>
   <div className="pwj-body">{children}</div>
-  {landing&&<p className="pwj-proto">Prototype · KJV · progress stays on this device</p>}
+  {landing&&<p className="pwj-proto">King James Version · Scripture memory</p>}
  </main>;
 }
