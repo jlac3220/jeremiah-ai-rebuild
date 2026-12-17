@@ -89,19 +89,19 @@ export default function HomePage({onNavigate}) {
    </section>
    <div className="fire-today">
     <button type="button" className="fire-banner" data-resume-area={resume?.kind} onClick={begin}>
+     <svg className="fire-resume-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[resume?.kind==='practice'?'heart':resume?.kind]||'M12 2v20M2 12h20'}/></svg>
      <span className="fire-invite">
       <strong>{resume?'Continue Where You Left Off':'Get Started'}</strong>
       <span>{resume?detail[resume.kind]:'Choose a starting point below'}</span>
      </span>
-     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+     <svg className="fire-resume-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <path d={resume?'M4 12h16m-7-7 7 7-7 7':'M12 4v16m-7-7 7 7 7-7'}/>
      </svg>
     </button>
     <section ref={choices} tabIndex={-1} className="fire-tiles" aria-label="Explore Jeremiah">
      {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>
-       <strong>{label}</strong>
-       <span>{detail}</span>
+       <span className="fire-tile-copy"><strong>{label}</strong><span>{detail}</span></span>
      </button>)}
     </section>
     {active?.started&&resume?.kind!=='lesson'&&<button className="fire-last" onClick={()=>openLesson()}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
@@ -109,7 +109,7 @@ export default function HomePage({onNavigate}) {
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
     {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
-    <footer className="hm-close"><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></footer>
+    <footer className="hm-close"><BrandFlame/><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></footer>
    </div>
   </div>
  </div>;
