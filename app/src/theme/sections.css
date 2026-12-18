@@ -203,6 +203,12 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   display:flex;flex-direction:column;gap:12px;align-items:stretch;max-width:760px!important;
 }
 .aj-page .av-frame>.av-drawer {order:2;position:static;margin:auto;width:min(100% - 36px,560px);box-shadow:none}
+.aj-page .av-frame>.av-drawer:not([open]) {margin-block:0 20px;background:none;border:0}
+.aj-page .av-frame>.av-drawer summary {justify-content:center;min-height:44px;color:#4e5e72;font-weight:600}
+.aj-page .av-frame>.av-drawer .av-drawer-icon {background:transparent;color:inherit;width:18px}
+.aj-page .av-frame>.av-drawer:not([open]) summary span:last-child {
+  position:static;width:auto;height:auto;overflow:visible;clip:auto;
+}
 .ask-start {
   width:100%;display:flex;flex-direction:column;align-items:center;
   padding-bottom:20px;
