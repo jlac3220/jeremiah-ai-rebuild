@@ -255,3 +255,38 @@ html body .fire-home{background:linear-gradient(180deg,#fff 0%,#f8f7f4 42%,#e8e9
 .fire-home .fire-tile{background:linear-gradient(135deg,var(--lit),var(--base));border:1px solid #0002;box-shadow:0 3px 8px #10243d20;min-height:125px}
 .fire-home .hm-close strong,.fire-home .fire-last{color:#10243d!important}
 .fire-home .hm-close-sub{color:#92651b!important}
+
+/* Approved reference proportions, scoped to home. */
+html body .fire-home{background:linear-gradient(155deg,#fff9ef 0%,#fff 40%,#e8edf3 100%)!important}
+html body .fire-home .fire-hero{padding:8px 4% 12px;text-shadow:none;background:transparent}
+.fire-home .fire-hero h1{font:700 clamp(32px,7vw,56px)/1 Georgia,serif;letter-spacing:-.035em}
+.fire-home .fire-hero p{font:600 clamp(15px,3.2vw,25px)/1.15 Georgia,serif}
+.fire-home .fire-hero p:after{width:70%;height:3px;background:linear-gradient(90deg,#b33913,#ffc52a,#174d80,transparent)}
+.fire-home .fire-layout{width:100%;max-width:850px;margin:auto;padding:0 2.3% 12px;box-sizing:border-box}
+.fire-home .fire-cover{border-radius:15px;box-shadow:0 4px 9px #55381330}
+.fire-home .daily-scene{min-height:0;aspect-ratio:2.58; padding:12px 5% 5%;border:2px solid #f4b423;border-radius:15px}
+.fire-home .daily-scene:after{background:linear-gradient(transparent 25%,#0002 45%,#000b 80%,#000d)}
+.fire-home .daily-question{font:700 clamp(19px,4.8vw,39px)/1.02 Georgia,serif;max-width:90%}
+.fire-home .daily-link{font:700 clamp(12px,2.8vw,22px) Georgia,serif;color:#ffe083;margin-top:6px}
+.fire-home .fire-today{padding:10px 0 0}
+html body .fire-home .fire-banner{background:linear-gradient(155deg,#2164a1,#073762 48%,#04213e)!important;border:2px solid #a9cce7;border-radius:13px;padding:8px 3%;gap:9px;margin:0 0 10px;box-shadow:0 4px 8px #10243d35!important}
+html body .fire-home .fire-banner .fire-invite strong{font:700 clamp(16px,3.7vw,30px)/1.05 Georgia,serif;color:white!important}
+html body .fire-home .fire-banner .fire-invite span{color:white!important;font:500 clamp(12px,2.8vw,20px)/1.2 system-ui}
+.fire-home .fire-banner .fire-resume-icon{width:clamp(35px,9vw,76px);color:#ffda78}
+.fire-home .fire-banner .fire-resume-arrow{background:linear-gradient(#ffe792,#f5a813);color:#082b4c}
+.fire-home .fire-tiles{gap:8px;margin:0 0 8px}
+html body .fire-home .fire-tile{flex-direction:row;align-items:center;gap:7px;padding:9px 6%;min-height:0;aspect-ratio:3.15;border:1.5px solid var(--flare);border-radius:12px;background:radial-gradient(ellipse at 10% 0%,var(--flare),transparent 65%),linear-gradient(145deg,var(--lit),var(--base));box-shadow:inset 0 1px 2px #fff5,0 4px 8px #15243b35}
+.fire-home .fire-tile svg{width:clamp(25px,7.5vw,62px);flex:none;color:#fff3d1}
+.fire-home .fire-tile .fire-tile-copy strong{font:700 clamp(15px,3.8vw,30px)/1.05 Georgia,serif!important;letter-spacing:-.025em}
+.fire-home .fire-tile .fire-tile-copy>span{font:500 clamp(10px,2.55vw,18px)/1.2 system-ui}
+.fire-home .fire-tile:after{font-size:13px;top:4px;right:6px}
+.fire-home .ft-ask{--lit:#e66a06;--base:#9b3003;--flare:#ffb330}
+.fire-home .ft-lesson{--lit:#0879cb;--base:#052b58;--flare:#40c9ff}
+.fire-home .ft-heart{--lit:#d22b28;--base:#790d1d;--flare:#f16a52}
+.fire-home .ft-bible{--lit:#e7a307;--base:#925000;--flare:#ffd348}
+.fire-home .hm-close{padding:0 0 12px;margin:0}
+.fire-home .hm-close .brand-flame{width:clamp(23px,5vw,40px);height:clamp(23px,5vw,40px);margin:0}
+.fire-home .hm-close strong{font:700 clamp(19px,4.4vw,35px)/1.1 Georgia,serif;margin:2px 0;color:#092746!important}
+.fire-home .hm-close-sub{font:700 clamp(8px,1.9vw,14px)/1.2 system-ui;letter-spacing:.2em;color:#092746!important;margin:4px 0}
+html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
+@media(min-width:900px){.fire-home .fire-layout{padding:10px 20px 18px}.fire-home .daily-scene{min-height:0}.fire-home .fire-tiles{gap:12px}}
