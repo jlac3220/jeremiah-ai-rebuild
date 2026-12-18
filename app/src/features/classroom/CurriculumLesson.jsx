@@ -51,7 +51,7 @@ export default function CurriculumLesson({ content, move, state, onProgress, per
     setBibleReaderIntent(item.reference,{translation:'kjv',returnRoute:ROUTES.CLASSROOM_LESSON,source:'classroom'});
     onNavigate(ROUTES.BIBLE_SUPPORT);
   }
-  return <div className="cl-page">
+  return <div className="cl-page" data-standard={content.standardId}>
     <header className="cl-topbar"><button type="button" aria-label="Leave lesson" onClick={() => onNavigate(ROUTES.CLASSROOM_STUDY)}>←</button><span>{content.studyTitle}</span><span className="cl-percent">{percent}%</span></header>
     <div className="cl-progress" role="progressbar" aria-label="Lesson progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{width:percent+'%'}} /></div>
     <main className="cl-shell"><p className="ld-eyebrow">Domain {String(domain.number).padStart(2,'0')} · {labels[move.id]}</p><h1>{move.title}</h1><LessonPath content={content} move={move} state={state} compact />

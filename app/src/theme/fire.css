@@ -10,93 +10,9 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:var(--tone,#fff)
 html body .app-nav .app-nav-rail>button[data-section] span{color:#fff!important}
 html body .app-nav .nf-label{color:#fff;font-size:10px}
 html body .app-nav .nf-button{outline:2px solid #ffce4f;outline-offset:-2px}
-/* Each section keeps its color from tab to title to primary action. */
-html body .ln-page{--section:#073586;--light:#1788ff}
-html body main.pwj{--section:#87001f;--light:#f51648;--pm-navy:linear-gradient(135deg,#4e031b,#9b0d31);--pm-orange:#da0039;--pm-gold:#ffce98}
-html body .br-page{--section:#f8b51d;--light:#ffeb88}
-html body .aj-page{--section:#aa3400;--light:#ef680b}
-html body :is(.ln-page,main.pwj,.br-page,.aj-page) .page-bar{background:linear-gradient(115deg,var(--section),var(--light))!important;box-shadow:0 0 0 100vmax var(--section)!important}
-html body :is(.ln-page,main.pwj,.br-page,.aj-page) .page-bar:after{background:linear-gradient(90deg,var(--section),var(--light),var(--section))!important}
-html body .br-page,html body .br-page :is(.br-shell,.br-scripture,.bv-layout){background:#fffaea!important;color:#2c241c}
-html body .br-page .br-topbar :is(.br-brand-title,.br-top-title,.br-size-toggle,.page-tip-q){color:#132444!important;border-color:#725007}
-html body .br-page :is(.bv-title,.br-heading,.br-verse-num,.rd-entry strong){color:#683b03!important}
-html body .br-page :is(.rd-entry,.br-chapter-nav button:not(:disabled),.rd-btn){background:linear-gradient(#fff6cd,#ffe292)!important;color:#432804!important;border-color:#dfac42!important}
-html body .br-page .br-read-progress{background:#c47900!important}
-html body .ln-page .ln-card .pm-focus{background:linear-gradient(0deg,#051d45 0%,#062564fa calc(100% - clamp(125px,34vw,198px)),transparent 93%),url(/brand/sinai-dawn.webp) center 39%/cover!important;padding-top:clamp(125px,34vw,198px);text-shadow:0 1px 4px #001735}
-html body .ln-page .ln-card .pm-go{background:linear-gradient(#2086ff,#084ac1)!important;color:white!important;box-shadow:0 3px #062d81!important}
-html body .ln-page .pf-row{background:linear-gradient(120deg,#fff,#e3efff)!important;border-color:#b6cff1}
-html body main.pwj.brand-surface{background:radial-gradient(ellipse at top,#aa102e,#420616 410px,#260619)!important;color:#fff7ef}
-html body main.pwj .pm-focus{background:linear-gradient(135deg,#fff9ee,#ffeace)!important;border:2px solid #e5ac6d;color:#62142c;box-shadow:0 10px 18px #16000a44}
-html body main.pwj .pm-focus :is(.pm-verse,.pm-topic,.pm-line,h2,.pm-progress,.pm-eyebrow){color:#641125}
-html body main.pwj :is(.pm-go,.ml-go,.pwj-primary,.pwj-dock-main){background:linear-gradient(#ee1749,#ac002a)!important;color:white!important;box-shadow:0 3px #74021e!important}
-html body main.pwj :is(.pm-progress i.is-on,.ml-steps .is-now){background:#db0f3d}
-html body main.pwj .pm-link{background:#fff6ed!important;border-color:#eca18b;color:#610b24}
-html body main.pwj .pm-link :is(.pm-link-title,.pm-link-chev){color:#800928}
-html body main.pwj .pwj-proto{color:#f4cbd2}
-html body .aj-page.av-page,html body .aj-page :is(.av-frame,.av-chat,.aj-thread){background:linear-gradient(155deg,#481a10,#1d1014 60%,#55200e)!important;color:#fff7ed}
-html body .aj-page .aj-message--assistant .aj-message-body{background:#fff4e6!important;color:#321b14!important;border:1px solid #f7be8a}
-html body .aj-page .aj-message--user .aj-message-body,html body .aj-page .aj-composer button[type=submit]{background:linear-gradient(#d75100,#ad3200)!important;color:white!important}
-html body .aj-page .aj-message-byline{color:#a73700!important}
-html body .aj-page .ask-topic{color:#ffdcaf!important;background:#52220f!important;border-color:#ab582c!important}
-html body .aj-page .aj-composer{background:#2a1411!important;border-color:#a74e22!important}
-html body main.pwj .ml-hero{background:linear-gradient(135deg,#560317,#b80733)!important}
-html body main.pwj .pm-focus .pm-progress i{background:#b99080}
-html body main.pwj .pm-focus .pm-progress i.is-on{background:#bd0632}
-html body main.pwj .pm-focus .pm-progress span{color:#62142c}
-html body main.pwj .pwj-card{color:var(--pwj-ink)}
-html body main.pwj:not(.pwj-landing){color:#481426;background:linear-gradient(#fce1dd,#fff8f3)!important;--pwj-ink:#411426;--pwj-card:#fffbf7;--pwj-muted:#674353;--pwj-accent:#9e0531;--pwj-accent-soft:#ffe5e8}
-html body main.pwj .ml-hero :is(.ml-ref,.ml-verse){color:white}
-html body main.pwj .ml-steps .is-now{background:none;color:#fff8df}
-html body main.pwj :is(.ml-check,.ml-mic){background:#b90635!important;color:white}
-html body .aj-page .av-welcome.ask-open .ask-topics-h,html body .aj-page .aj-voice-note{color:#ffcf98!important}
-html body .aj-page .aj-thread .ask-open:before{content:'';display:block;width:92%;height:clamp(80px,19svh,168px);margin:0 auto 14px;background:radial-gradient(ellipse at center,#ff771d55,transparent 68%),url(/brand/jeremiah-flame.png) center/68px auto no-repeat}
-html body .aj-page .aj-composer form{border-color:#dc641f!important}
-html body .aj-page .aj-composer button{background:#c14200!important;color:#fff!important}
-html body .br-page .br-scripture p.is-highlighted{background:#ffe393!important;color:#1c2134!important}
-html body .br-page .br-scripture sup{color:#9b5000!important}
-html body .br-page .br-chapter-nav button,html body .br-page .rd-entry{box-shadow:0 3px #cc9b40!important}
-html body .br-page .br-chapter-nav button *{color:#754808}
-html body .ln-page .ln-card .pm-focus{background-size:100% 100%,100% auto!important;background-position:center,center top!important;background-repeat:no-repeat!important;background-color:#051d45!important}
-html body .ln-page .ln-card .pm-focus h2{font-family:Georgia,serif}
-html body .ln-page .ln-card .pm-verse{font-size:1.17rem}
 html body .app-nav .nf-off{background:#143765}
 html body .app-nav .nf-off .nf-presence{filter:none;opacity:1}
 html body .app-nav .nf-button:focus-visible{outline-offset:3px}
-@media(max-width:390px){
- html body .br-page .br-topbar.page-bar > :is(.br-top-title,.page-tip-q,.br-size){translate:calc((100vw - 390px) * .5) 0}
-}
-/* Fire palette: rich middle tones carry the surfaces; extremes are accents. */
-html body .ln-page{--section:#245da5;--light:#387fc9;--fire-deep:#102744;--fire-glint:#83c4ff}
-html body main.pwj{--section:#ad263d;--light:#cf3d48;--fire-deep:#590b20;--fire-glint:#ff8277}
-html body .aj-page{--section:#b74712;--light:#d86b24;--fire-deep:#63250e;--fire-glint:#ffb65a}
-html body .br-page{--section:#a87513;--light:#d2a12c;--fire-deep:#634006;--fire-glint:#ffe06a}
-html body :is(.ln-page,main.pwj,.aj-page,.br-page) .page-bar{background:linear-gradient(112deg,var(--section),var(--light))!important;box-shadow:0 0 0 100vmax var(--section)!important;border-bottom:1px solid var(--fire-deep)}
-html body :is(.ln-page,main.pwj,.aj-page,.br-page) .page-bar:after{background:linear-gradient(90deg,var(--section),var(--fire-glint),var(--section))!important;height:2px}
-html body main.pwj.brand-surface{background:#fff!important;color:#321722}
-html body main.pwj .pm-focus{background:linear-gradient(125deg,#a52139,#c63b48)!important;border:1px solid #a52139;color:white;box-shadow:0 5px 15px #590b2020}
-html body main.pwj .pm-focus :is(.pm-verse,.pm-topic,.pm-line,h2,.pm-progress,.pm-eyebrow,.pm-progress span){color:white}
-html body main.pwj .pm-focus .pm-progress i{background:#ffffff45}
-html body main.pwj .pm-focus .pm-progress i.is-on{background:#ffb4a4}
-html body main.pwj .pm-link{background:#fff!important;border-color:#d9c9cc;color:#590b20;box-shadow:0 2px 8px #590b200c}
-html body main.pwj .pwj-proto{color:#63434b}
-html body main.pwj:not(.pwj-landing){background:#fff!important}
-html body main.pwj :is(.pm-go,.ml-go,.pwj-primary,.pwj-dock-main){background:#a51e36!important;box-shadow:none!important;border:1px solid #821d32}
-html body main.pwj .pm-focus .pm-go{background:#fff!important;color:#8d1830!important;border-color:white}
-html body .ln-page .ln-card .pm-go{background:#245da5!important;box-shadow:none!important}
-html body .ln-page .pf-row{background:#fff!important;border-color:#c6d2df}
-html body .aj-page.av-page,html body .aj-page :is(.av-frame,.av-chat,.aj-thread){background:#fff!important;color:#382419}
-html body .aj-page .aj-thread .ask-open:before{background:radial-gradient(ellipse at center,#d86b2422,transparent 68%),url(/brand/jeremiah-flame.png) center/68px auto no-repeat}
-html body .aj-page .aj-message--assistant .aj-message-body{background:#fff!important;color:#382419!important;border:1px solid #dbc8b9}
-html body .aj-page .aj-message--user .aj-message-body{background:#b74712!important;color:white!important}
-html body .aj-page .ask-topic{background:#fff!important;color:#963b18!important;border-color:#c99b7e!important}
-html body .aj-page .av-welcome.ask-open .ask-topics-h,html body .aj-page .aj-voice-note{color:#963b18!important}
-html body .aj-page .aj-composer{background:#fff!important;border-color:#d5b7a3!important}
-html body .aj-page .aj-composer button{background:#b74712!important}
-html body .br-page,html body .br-page :is(.br-shell,.br-scripture,.bv-layout){background:#fff!important;color:#30271a}
-html body .br-page :is(.rd-entry,.br-chapter-nav button:not(:disabled),.rd-btn){background:#fff!important;color:#634006!important;border-color:#c9a55b!important;box-shadow:none!important}
-html body .br-page .br-scripture p.is-highlighted{background:#ffe06a!important}
-html body :is(.ln-page,main.pwj,.aj-page,.br-page) button:focus-visible{outline:2px solid var(--section);outline-offset:3px}
-
 html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
 
 /* Daily Discovery and Home share one centered column on every screen. */
@@ -212,10 +128,10 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
   gap:clamp(8px,2cqw,14px) clamp(6px,1.6cqw,12px);
 }
 .fire-tile:last-child:nth-child(odd){grid-column:1/-1}
-.ft-ask{--lit:#ec6200;--base:#8c2900;--flare:#ffb729;--edge:#ffa525}
-.ft-lesson{--lit:#006bc2;--base:#03234b;--flare:#00a6ff;--edge:#4dc4ff}
-.ft-practice{--lit:#c62219;--base:#640418;--flare:#fa4c2b;--edge:#ee6650}
-.ft-bible{--lit:#e49000;--base:#824600;--flare:#ffcb29;--edge:#ffc82a}
+.ft-ask, .aj-page{--lit:#ec6200;--base:#8c2900;--flare:#ffb729;--edge:#ffa525}
+.ft-lesson, :is(.pf-page,.jf){--lit:#006bc2;--base:#03234b;--flare:#00a6ff;--edge:#4dc4ff}
+.ft-practice, main.pwj{--lit:#c62219;--base:#640418;--flare:#fa4c2b;--edge:#ee6650}
+.ft-bible, .br-page{--lit:#e49000;--base:#824600;--flare:#ffcb29;--edge:#ffc82a}
 .fire-home .fire-tile{
   position:relative;display:flex;align-items:center;gap:clamp(6px,1.85cqw,16px);
   min-height:clamp(68px,17cqw,115px);padding:clamp(9px,2.3cqw,19px) 5.5%;
@@ -240,17 +156,17 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
 .hm-close strong:after{transform:scaleX(-1)}
 .hm-close-sub{margin-top:5px;font:750 clamp(9px,2.45cqw,13px)/1.25 var(--font-body);text-transform:uppercase;letter-spacing:.21em}
 
-html body .app-shell:has(.fire-home) .app-nav,
-html body .app-shell:has(.fire-home) .app-nav-rail{background:#032043!important}
+html body .app-shell.brand-surface .app-nav,
+html body .app-shell.brand-surface .app-nav-rail{background:#032043!important}
 /* Leave the live states and motion to VoicePresence. */
-html body .app-shell:has(.fire-home) .app-nav .nf-off{
+html body .app-shell.brand-surface .app-nav .nf-off{
   background:var(--brand-gradient);
   border-color:#ffcb49;
   box-shadow:0 0 0 2px #fff9e9,0 4px 14px #011c4f47;
 }
-.app-shell:has(.fire-home) .nf-off .jv-orb{box-shadow:none}
-.app-shell:has(.fire-home) .nf-off .jv-orb .brand-flame{width:75px;height:75px}
-html body .app-shell:has(.fire-home) .nf-label-off{font:700 clamp(11px,3.25vw,14px)/1 Georgia,serif;margin-top:5px}
+.app-shell.brand-surface .nf-off .jv-orb{box-shadow:none}
+.app-shell.brand-surface .nf-off .jv-orb .brand-flame{width:75px;height:75px}
+html body .app-shell.brand-surface .nf-label-off{font:700 clamp(11px,3.25vw,14px)/1 Georgia,serif;margin-top:5px}
 @media(max-width:520px){
   .fire-home .fire-tile{gap:1.55cqw;padding-inline:5% 3.5%}
   .fire-tile-copy strong{font-size:clamp(14px,4.18cqw,21px);padding-right:6px}

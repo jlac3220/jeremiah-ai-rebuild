@@ -1,3 +1,4 @@
+import SectionMark from '../../shared/layout/SectionMark.jsx';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {Portrait} from '../../account/Portrait.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
@@ -72,26 +73,31 @@ export default function ProfilePage({ onNavigate }) {
     <section className="pf-section" aria-labelledby="pf-learning-title">
       <h2 id="pf-learning-title" className="pf-h">Your learning</h2>
       {withPractice && <button type="button" className="pf-row" onClick={() => onNavigate(PRACTICE_NAV_ID)}>
+        <SectionMark kind="practice" />
         <span className="pf-row-text"><strong>Practice</strong>
           <small>{learned ? `${learned} ${learned === 1 ? 'verse' : 'verses'} learned${mastered ? ` · ${mastered} mastered` : ''}` : 'Hide the Word in your heart'}</small></span>
         <Chevron/>
       </button>}
       {active && <button type="button" className="pf-row" onClick={openLesson}>
+        <SectionMark kind="lesson" />
         <span className="pf-row-text"><strong>Lessons</strong>
           <small>{active.started ? `Continue: ${active.content.standardTitle}` : `Start with ${active.content.standardTitle}`}</small></span>
         <Chevron/>
       </button>}
       <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.PROGRESS)}>
+        <SectionMark kind="progress" />
         <span className="pf-row-text"><strong>Lesson progress</strong>
           <small>{data.mastered} mastered · {data.inProgress} in progress · {data.reviewNeeded} to revisit</small></span>
         <Chevron/>
       </button>
       <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.BIBLE_SUPPORT)}>
+        <SectionMark kind="bible" />
         <span className="pf-row-text"><strong>Bible</strong>
           <small>{lastRead ? `Pick up at ${lastRead}` : 'Start reading the King James Bible'}</small></span>
         <Chevron/>
       </button>
       <button type="button" className="pf-row" onClick={() => { askOpenTracker(); onNavigate(ROUTES.BIBLE_SUPPORT); }}>
+        <SectionMark kind="tracker" />
         <span className="pf-row-text"><strong>Reading tracker</strong>
           <small>{readTotals.read ? `${readTotals.read} of ${readTotals.total.toLocaleString('en-US')} chapters read${readStreak ? ` · ${readStreak}-day streak` : ''}` : 'Mark chapters as you read and pick a plan'}</small></span>
         <Chevron/>

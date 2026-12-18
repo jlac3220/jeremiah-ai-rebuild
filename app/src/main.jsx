@@ -7,6 +7,7 @@ import './theme/jeremiahAppBrand.css'
 import './theme/tactile.css'
 import './theme/pageBars.css'
 import './theme/fire.css'
+import './theme/sections.css'
 
 import {isStandalonePilot} from './features/pilot/standalonePilot.js'
 const preview = !isStandalonePilot() && new URLSearchParams(location.search).get('account') === '1';

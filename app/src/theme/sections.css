@@ -1,0 +1,249 @@
+/* The four palettes come from the Home tiles in fire.css. Keep these
+   surfaces out of the standalone pilot and the immersive lesson player. */
+.app-shell.brand-surface, main.jf {
+  --ink:#081f40;
+  --serif:Georgia,"Times New Roman",serif;
+  --signature:linear-gradient(90deg,#ffb400,#ff6a00 36%,#e02121 61%,#002366 95%);
+  --paper:radial-gradient(ellipse at 48% 48%,white 26%,transparent 85%),
+    linear-gradient(165deg,#fff9ee,#fff 52%,#e8eef8);
+  --lift:0 3px 6px #0520440b,0 7px 20px #0520440c;
+  --rim:#f1ba43;
+}
+.app-shell.brand-surface :is(.pf-page,main.pwj,.br-page,.aj-page), main.jf {
+  --glow:radial-gradient(ellipse at 14% -35%,var(--flare),transparent 54%),
+    linear-gradient(151deg,var(--lit) -22%,var(--base) 82%);
+  background:var(--paper) !important;
+  color:var(--ink);
+}
+.app-shell.brand-surface :is(.pf-page,.br-page,.aj-page,main.pwj) .page-bar {
+  background:#fffaf1 !important;
+  box-shadow:0 0 0 100vmax #fffaf1 !important;
+  color:var(--ink);
+  --pb:10px;
+}
+.app-shell.brand-surface .page-bar::after {height:3px;background:var(--signature)}
+.app-shell.brand-surface .page-bar :is(h1,.page-bar-title,.br-top-title .br-brand-title) {
+  color:var(--ink);
+  font:700 clamp(1.42rem,5.8vw,1.85rem)/1.05 var(--serif);
+  letter-spacing:-.025em;
+  text-shadow:none;
+}
+.app-shell.brand-surface .ln-course .page-bar-title {
+  width:calc(100% - 120px);white-space:normal;text-wrap:balance;text-align:center;
+  font-size:clamp(1rem,4.6vw,1.6rem);
+}
+html body .app-shell.brand-surface :is(.app-home-corner,.app-profile-corner) {
+  background:#09284c;color:#fff;border:2px solid #f8c74c;
+  box-shadow:0 2px 0 #06254e20,0 4px 10px #06254e17;
+}
+.app-shell.brand-surface .page-bar :is(.page-tip-q,.br-size-toggle,.aj-reset) {
+  background:white;color:var(--ink);border:1px solid #aaa998;
+  box-shadow:none;
+}
+.app-shell.brand-surface .page-bar :is(.page-tip-q,.br-size-toggle).is-open {
+  background:var(--ink);color:white;
+}
+body:has(.app-shell.brand-surface) .page-tip {border-top-color:#efb33a;box-shadow:0 6px 28px #0119393b}
+body:has(.app-shell.brand-surface) .page-tip-ok {background:#09284c;box-shadow:none;min-height:36px}
+html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(svg,span) {color:#ffce57!important}
+.app-shell.brand-surface :is(.pf-page,main.pwj,.br-page,.aj-page) button:focus-visible {
+  outline:3px solid #096bb9;outline-offset:3px;
+}
+
+/* Shared feature panels. The lesson entrance shows Sinai above the reading. */
+.app-shell.brand-surface :is(.pm-focus,.ml-hero,.pf-hero,.ask-open-msg,.rt-hero) {
+  background:var(--glow);
+  border:2px solid var(--rim);border-radius:18px;
+  color:white;box-shadow:inset 0 1px 1px #fff3,0 5px 14px #04152c29;
+}
+.app-shell.brand-surface .ln-card .pm-focus {
+  --scene:clamp(125px,34vw,220px);
+  padding-top:var(--scene);
+  background:linear-gradient(180deg,transparent 15%,#04224999 67%,#042249 100%) top/100% calc(var(--scene) + 46px) no-repeat,
+    url(/brand/sinai-dawn.webp) center 38%/cover no-repeat;
+  background-size:100% calc(var(--scene) + 46px),100% auto;
+  background-position:center top;
+  background-color:#042249;
+}
+.app-shell.brand-surface .ln-card .pm-focus::before {
+  content:"";position:absolute;inset:calc(var(--scene) + 45px) 0 0;z-index:-1;
+  background:linear-gradient(#042249,#031b38);
+}
+.app-shell.brand-surface :is(.pm-focus h2,.ml-ref,.pf-hero h2,.rt-hero h2,.ask-open-msg h2) {
+  color:white;font:700 clamp(1.65rem,6vw,2.2rem)/1.1 var(--serif);
+  letter-spacing:-.025em;text-wrap:balance;
+}
+.app-shell.brand-surface :is(.pm-eyebrow,.ml-eyebrow,.ln-ref,.pf-eyebrow,.rt-eyebrow) {color:#ffe19b}
+.app-shell.brand-surface :is(.pm-topic,.pm-line,.pm-progress span,.ml-verse,.pf-stats dt,.rt-hero .rt-sub,.rt-stats dt) {color:#fff}
+.app-shell.brand-surface .pm-verse {
+  font:400 clamp(1.18rem,4.8vw,1.45rem)/1.36 var(--serif);
+  max-width:55ch;color:#fffaf0;
+}
+.app-shell.brand-surface .pm-progress i.is-on {background:#ffcb4c;box-shadow:none}
+.app-shell.brand-surface .pwj .pm-focus .pm-go {
+  background:linear-gradient(#ffde75,#fbb22a)!important;color:#081e3e!important;
+  box-shadow:inset 0 1px #ffedb3,0 3px 6px #0002!important;
+  border-radius:12px;border:1px solid #f8cd55;min-height:48px;
+  width:100%;max-width:420px;gap:10px;text-shadow:none;
+}
+.app-shell.brand-surface .pm-go::after {content:"→";font-size:1.3em}
+.app-shell.brand-surface :is(.pm-focus,.ml-hero) button:focus-visible {outline-color:white}
+.app-shell.brand-surface :is(.pf-h,.rt-h) {
+  font:700 clamp(1.23rem,4.8vw,1.5rem)/1.15 var(--serif);
+  text-transform:none;color:var(--ink);letter-spacing:-.015em;
+}
+.app-shell.brand-surface :is(.pf-row,.pwj .pm-link,.rt-plan-pick,.rt-plan,.jf-current,.pwj-card,.ml-coach,.pf-settings .vfs,.ld-howto details) {
+  background:#fff!important;color:var(--ink);border:1px solid #dce1e8;border-radius:14px;
+  box-shadow:var(--lift);
+}
+.app-shell.brand-surface :is(.pf-row-text strong,.pwj .pm-link-title,.rt-plan-pick strong) {
+  font:700 1.17rem/1.16 var(--serif);color:var(--ink);letter-spacing:-.015em;
+}
+.app-shell.brand-surface :is(.pf-row-text small,.pwj .pm-link-sub,.pf-privacy,.ln-summary,.pwj-proto){color:#47576b}
+.app-shell.brand-surface :is(.pf-go,.pm-link-chev,.ln-back){color:var(--base)}
+.app-shell.brand-surface :is(.ln-num,.section-mark) {
+  display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;
+  background:linear-gradient(155deg,var(--lit),var(--base) 90%);
+  border:1px solid var(--edge);color:white;
+}
+.section-mark svg {width:25px;height:25px}
+.app-shell.brand-surface .is-done .ln-num {background:#082544;color:#ffda70;border-color:var(--rim)}
+
+/* Scripture memory. Preserve the hidden words and recording states. */
+.app-shell.brand-surface main.pwj {
+  --pwj-ink:#081f40;--pwj-card:#fff;--pwj-muted:#47576b;--pwj-line:#dce1e8;
+  --pwj-accent:#930c22;--pwj-accent-soft:#fff8f1;--pm-gold:#ffdb80;
+  --pm-orange:#d12920;--pm-serif:var(--serif);
+}
+.app-shell.brand-surface main.pwj :is(.ml-go,.pwj-primary,.pwj-dock-main,.ml-check,.ml-mic:not(.is-on)) {
+  background:var(--glow)!important;color:white!important;border:1px solid #a4272b;
+  box-shadow:0 3px 7px #64041829!important;
+}
+.app-shell.brand-surface main.pwj .pm-link {border-inline-start:4px solid #a41423}
+.app-shell.brand-surface main.pwj :is(.pwj-card h2,.pwj-path h2,.pwj-result h2){font-family:var(--serif)}
+.app-shell.brand-surface main.pwj :is(.ml-coach-who,.pwj-link,.ml-quiet:not([aria-pressed=true])) {color:#8c1124}
+.app-shell.brand-surface .ml-steps .is-now span {background:#ffcf58;color:#290717;border-color:#ffdd86;box-shadow:none}
+
+/* Ask Jeremiah keeps the thread, topic disclosure and composer in place. */
+.app-shell.brand-surface .aj-page :is(.av-frame,.av-chat,.aj-thread,.av-composer) {
+  background:transparent!important;color:var(--ink);
+}
+.app-shell.brand-surface .aj-page .av-topline {
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:64px;z-index:2;
+}
+.app-shell.brand-surface .aj-page .av-identity {margin:0}
+.app-shell.brand-surface .aj-page .ask-open-msg {
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+  margin:0;width:100%;max-width:none;padding:clamp(20px,4.5vh,44px) 18px;
+  background:radial-gradient(ellipse at 10% -55%,var(--flare),transparent 63%),
+    linear-gradient(145deg,#c64d00,#892700 83%);
+  text-align:center;
+}
+.app-shell.brand-surface .ask-open-msg .aj-message-mark {
+  display:grid;place-items:center;background:#07274f;
+  width:58px;height:58px;border-radius:50%;border:2px solid #ffcf57;
+}
+.app-shell.brand-surface .ask-open-msg .brand-flame,
+.app-shell.brand-surface .ask-open-msg .brand-flame img {width:62px;height:62px}
+.app-shell.brand-surface .aj-page .ask-open-msg .aj-message-body {
+  background:none!important;box-shadow:none!important;padding:0;max-width:100%;text-align:center;
+}
+.app-shell.brand-surface .aj-page .ask-open-msg .aj-message-byline {color:#ffe095}
+.app-shell.brand-surface .ask-open-msg h2 {margin:5px auto 10px;max-width:23ch}
+.app-shell.brand-surface .aj-page .ask-open-msg p {color:white}
+.app-shell.brand-surface .aj-page .ask-topics-h {
+  margin:0;min-height:44px;justify-content:center;color:#8c2900;
+  letter-spacing:0;text-transform:none;font:700 1.12rem var(--serif);
+}
+.app-shell.brand-surface .aj-page .ask-topics {margin:6px 0 14px;justify-content:center}
+.app-shell.brand-surface .ask-topics .ask-topic {
+  background:white;color:#802a02;border-color:#ceaa81;box-shadow:var(--lift);min-height:42px;
+}
+.app-shell.brand-surface .aj-page .aj-message--user .aj-message-body,
+html body .app-shell.brand-surface .av-composer form button {
+  background:linear-gradient(150deg,#c44900,#8c2900)!important;color:white;
+  box-shadow:0 3px 8px #60290021!important;
+}
+.app-shell.brand-surface .aj-page .av-composer form {
+  background:#fff;box-shadow:var(--lift);border-color:#bd8d5e
+}
+.app-shell.brand-surface .aj-page .av-composer form:focus-within {outline:2px solid #bb4600}
+.app-shell.brand-surface .aj-page .aj-voice-note {color:#694026}
+@media(max-width:720px){
+  .app-shell.brand-surface .aj-page .av-composer {background:#fff!important}
+  .app-shell.brand-surface .aj-page.is-started .av-title {left:calc(50% - 38px)}
+  .app-shell.brand-surface .aj-page.is-started .av-title h1 {font-size:clamp(1rem,5vw,1.35rem)}
+  .app-shell.brand-surface .aj-page .aj-reset {padding-inline:9px}
+}
+
+/* Bible uses amber around the reading, leaving verse size under Aa control. */
+.app-shell.brand-surface .br-page {
+  --bv-navy:#081f40;--bv-blue:#864200;--bv-gold:#a25800;
+}
+.app-shell.brand-surface .br-page :is(.br-shell,.bv-layout) {background:transparent!important}
+.app-shell.brand-surface .br-page .br-topbar.page-bar .br-top-title {
+  color:#824600;align-items:center;gap:6px;
+}
+.app-shell.brand-surface .br-page .br-topbar .br-top-title .br-brand-title {font-size:1.4rem}
+.app-shell.brand-surface .br-topbar.page-bar > .br-size {bottom:14px}
+.app-shell.brand-surface .br-topbar.page-bar > .page-tip-q {bottom:21px}
+@media(max-width:390px){
+  .app-shell.brand-surface .br-topbar.page-bar > :is(.br-top-title,.page-tip-q,.br-size) {
+    translate:calc((100vw - 390px) * .5) 0;
+  }
+}
+.app-shell.brand-surface .br-page .bv-heading {margin-top:18px}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title {font-weight:700;color:var(--ink)}
+.app-shell.brand-surface .br-page .bv-heading::after {
+  width:104px;background:linear-gradient(90deg,transparent,#ffbb23,#d26b00,transparent);
+}
+.app-shell.brand-surface .br-page .rd-entry {
+  background:linear-gradient(138deg,#b96900,#784000 78%)!important;
+  color:white;border:1px solid #f2b434;box-shadow:var(--lift);
+}
+.app-shell.brand-surface .br-page .rd-entry :is(strong,.rd-entry-streak,.rd-entry-go) {color:white}
+.app-shell.brand-surface .br-page .rd-entry-bar {background:#ffffff50}
+.app-shell.brand-surface .br-page :is(.rd-entry-bar,.rt-bar-track) i {background:#ffd151}
+.app-shell.brand-surface .br-page .br-scripture {
+  background:#fffefa;box-shadow:var(--lift);border-color:#e9dec8;
+}
+.app-shell.brand-surface .br-page .br-scripture p {color:#13233b}
+.app-shell.brand-surface .br-page .br-scripture p.is-highlighted {background:#ffdf78}
+.app-shell.brand-surface .br-page .br-scripture sup {color:#914603}
+.app-shell.brand-surface .br-page :is(.br-chapter-nav button:not(:disabled),.rd-btn:not(.is-quiet)) {
+  background:#fff;color:#7d4100;border:1px solid #d9a444;box-shadow:var(--lift);
+}
+.app-shell.brand-surface .br-page .rt-hero {background:linear-gradient(145deg,#a95e00,#633000)}
+.app-shell.brand-surface .br-page .rt-back {color:#7d4100}
+
+/* Account entry and family picker. */
+main.jf .jf-brand {color:var(--ink);font-size:clamp(2.1rem,9vw,2.6rem);gap:12px}
+main.jf .jf-brand .brand-flame {width:35px;height:52px}
+main.jf .jf-brand .brand-flame img {width:100%;height:100%;transform:scale(1.85)}
+main.jf .jf-card {border-radius:20px;box-shadow:var(--lift)}
+main.jf .jf-card::before {background:var(--signature);width:52%;height:4px}
+main.jf .jf-hot {
+  background:var(--glow);color:white;border:1px solid var(--rim);
+  box-shadow:0 4px 9px #00153725;
+}
+main.jf .jf-line {color:var(--ink);background:white;border-color:#bdc9d9}
+main.jf .jf-grid button {box-shadow:var(--lift)}
+
+/* Only generic lessons opt in. Exclude every OG.1 revision and its classic flow. */
+:is(.tl-page,.cl-page,.jc-page)[data-standard]:not([data-standard="OG.1"],[data-standard^="OG.1."],.tl-og1-flow) {
+  --lesson-blue:linear-gradient(150deg,#006bc2,#03234b);
+  color:#081f40;background:linear-gradient(165deg,#fffaf1,#fff 42%,#edf3fb);
+  & :is(.cl-topbar,.tl-header,.jc-classroom-bar) {
+    background:var(--lesson-blue);color:white;border-bottom:2px solid #eab53f;
+  }
+  & :is(.cl-topbar,.tl-header,.jc-classroom-bar) :is(button,small,.cl-percent) {color:white}
+  & :is(.tl-main,.cl-shell,.jc-shell) h1 {font-family:Georgia,serif;font-weight:700;color:#081f40}
+  & :is(.tl-progress,.cl-progress) span {background:linear-gradient(90deg,#ffb400,#f86600,#bd1c22)}
+  & :is(.cl-target,.tl-scripture) {
+    background:#fff;border:1px solid #dbe1e9;border-left:4px solid #eab53f;
+    box-shadow:0 4px 14px #0822470d;border-radius:14px;
+  }
+  & :is(.tl-primary,.ld-primary,.jc-primary):not(:disabled) {
+    background:var(--lesson-blue);color:white;border:1px solid #0066ad;border-radius:12px;
+  }
+}

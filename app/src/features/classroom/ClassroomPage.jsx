@@ -1689,7 +1689,7 @@ export default function ClassroomPage({ onNavigate }) {
   }
 
   return (
-    <div className={"jc-page stage-" + currentMove.stageId}>
+    <div className={"jc-page stage-" + currentMove.stageId} data-standard={content.standardId}>
       <div className="jc-atmosphere" aria-hidden="true">
         <span className="jc-ambient jc-ambient-warm" />
         <span className="jc-ambient jc-ambient-cool" />

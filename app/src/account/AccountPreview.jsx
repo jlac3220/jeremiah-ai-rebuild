@@ -1,3 +1,4 @@
+import { BrandFlame } from '../shared/brand/BrandLogo.jsx';
 import {useEffect,useState,useRef} from 'react';
 import {db,remember,logout,result,family,saveAccount,saveProfile,learning,writeProgress} from './client';
 import {openProfile,closeProfile} from './learnerStorage';
@@ -6,7 +7,7 @@ import {Portrait,ageText,portraitFile} from './Portrait';
 import './account.css';
 
 function Brand(){
- return <div className="jf-brand"><svg width="41" height="52" viewBox="0 0 42 54" aria-hidden="true"><defs><linearGradient id="jf-fire" x1="0" y1="1" x2=".65" y2=".1"><stop stopColor="#ffc622"/><stop offset=".6" stopColor="#ff8325"/><stop offset="1" stopColor="#ff482b"/></linearGradient></defs><path fill="url(#jf-fire)" d="M19 52C7 50 1 41 4 30C7 19 22 15 19 1C28 7 34 17 29 27Q35 24 35 18C46 36 37 49 24 52Z"/><path fill="#084ca9" d="M21 53C10 49 11 41 17 34Q22 29 21 24C30 34 34 46 21 53Z"/></svg>Jeremiah</div>;
+ return <div className="jf-brand"><BrandFlame />Jeremiah</div>;
 }
 function Login({busy,run,guest,clear}){
  const [create,setCreate]=useState(false);

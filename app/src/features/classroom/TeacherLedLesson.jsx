@@ -195,7 +195,7 @@ export default function TeacherLedLesson({ content, state, onStateChange, onNavi
   onStateChange(current=>restartTeaching(content,current));
  }
 
- return <div className={isOG1?"tl-page tl-og1-flow":"tl-page"}>
+ return <div className={isOG1?"tl-page tl-og1-flow":"tl-page"} data-standard={content.standardId}>
   <header className="tl-header"><button type="button" aria-label="Leave lesson" onClick={()=>onNavigate(ROUTES.CLASSROOM_STUDY)}>←</button><span>JEREMIAH <small>{content.studyTitle}</small></span><div className="tl-header-actions"><button type="button" onClick={showNotes}>Lesson notes</button><button type="button" aria-expanded={showRestart} onClick={()=>setShowRestart(value=>!value)}>Start from the beginning</button></div></header>
   <div className="tl-progress" role="progressbar" aria-label="Lesson progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{width:`${percent}%`}}/></div>
   <main className="tl-main">

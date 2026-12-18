@@ -1,3 +1,4 @@
+import SectionMark from '../../shared/layout/SectionMark.jsx';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { CURRICULUM_STUDIES } from '../../core/classroom/content/curriculumContent';
@@ -139,6 +140,7 @@ export default function ClassroomEntrance({ onNavigate }) {
     <section className="pf-section" aria-labelledby="ln-courses-title">
       <h2 id="ln-courses-title" className="pf-h">Choose a course</h2>
       {courses.map(({study,lessons,mastered,started})=><button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
+        <SectionMark kind="lesson" />
         <span className="pf-row-text"><strong>{study.title}</strong>
           <small>{lessons} {lessons===1?'lesson':'lessons'}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small></span>
         <span className="pf-go" aria-hidden="true">›</span>
