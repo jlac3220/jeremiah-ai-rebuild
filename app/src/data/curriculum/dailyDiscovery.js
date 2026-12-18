@@ -20,7 +20,7 @@ const original=[
   'What did Philip explain on the road?',
   'What happened when they came to water?'
  ],'NB.5.6.18','Water baptism in Acts'],
- [GALLERY_ART.moses,[
+ [{...GALLERY_ART.moses,reference:'Deuteronomy 6:4–9',practice:'Deuteronomy 6:4'},[
   'Why did Moses tell Israel to listen?',
   'What does it mean that the LORD is one?',
   'Why is the Shema central to Israel’s faith?'
@@ -30,7 +30,7 @@ const original=[
   'How did Jesus grow in wisdom?',
   'What does Jesus’ childhood reveal about His humanity?'
  ],'OG.10.1.18','The deity and humanity of Jesus'],
- [scene('rainbow','Genesis 9:13','A rainbow over the mountains after the flood'),[
+ [scene('rainbow','Genesis 9:12–17','A rainbow over the mountains after the flood',null,'Genesis 9:13'),[
   'What promise did the rainbow represent?',
   'Why did God give Noah a sign?',
   'What is a covenant?'
@@ -50,7 +50,7 @@ const original=[
   'What did the angel tell the women at the tomb?',
   'Why is the resurrection central to the gospel?'
  ],'NB.3.1.18','The death, burial, and resurrection of Jesus'],
- [GALLERY_ART.jesus,[
+ [{...GALLERY_ART.jesus,reference:'Mark 12:28–34',practice:'Mark 12:29'},[
   'Why did Jesus quote Moses to the scribe?',
   'How did Jesus answer the scribe’s question?',
   'What did Jesus teach about the one God?'
@@ -84,15 +84,15 @@ const more=[
   'Why did Philip ask to see the Father?','What did Jesus say Philip had already seen?','What did Jesus say His works revealed?'],jesus),
  feature('haran','NB.2.1','Genesis 12:1–5',3,'Abram and his household leave Haran',[
   'Why did Abram leave home at seventy-five?','What did God promise Abram?','How would Abram’s calling reach other families?'],CHARACTER_ART.abram),
- feature('jailer','NB.5.6','Acts 16:25–34',33,'The Philippian jailer holds a lamp by the open prison doors',[
-  'Why was the jailer baptized that very night?','What did the jailer ask Paul and Silas?','What did the jailer do for the men in his care?']),
+ feature('jailer','NB.5.6','Acts 16:25–34',33,'The jailer finds Paul and Silas still inside the open prison',[
+  'Why was the jailer baptized that very night?','What did the jailer ask Paul and Silas?','What did the jailer do for the men in his care?'],paul),
  feature('heavens','OG.3.5','Psalms 19:1–6',1,'Stars over desert cliffs',[
   'What can the night sky tell us about God?','How can the heavens speak without words?','Who can see the testimony of creation?']),
  feature('garden','OG.10.3','Matthew 26:36–46',39,'Jesus prays at night among olive trees in Gethsemane',[
   'Why did Jesus pray in Gethsemane?','What did Jesus ask His disciples to do?','What does the prayer about the cup reveal?'],jesus),
  feature('bread','NB.13.1','Acts 2:41–47',42,'Believers break bread in a Jerusalem home',[
   'What did the first church look like?','What did believers keep doing after baptism?','How did the first believers care for one another?']),
- feature('tabernacle','OG.4.2','Exodus 40:33–38',35,'Clouds gather over the tabernacle in Israel’s camp',[
+ feature('tabernacle','OG.4.2','Exodus 40:33–38',35,'A cloud covers the tabernacle in Israel’s camp',[
   'Why couldn’t Moses enter the tabernacle?','What filled the tent when Moses finished the work?','How did Israel know when to move camp?']),
  feature('ephesus','NB.8.3','Acts 19:1–7',5,'Paul speaks with disciples in Ephesus',[
   'Why were these disciples baptized again?','What did Paul ask when he arrived in Ephesus?','What happened when Paul laid hands on them?'],paul),
@@ -166,7 +166,7 @@ const more=[
   'Why did Peter remember the beginning?','What promise came to Peter’s mind?','How did the believers respond to Peter’s report?'],CHARACTER_ART.peterCaesarea),
  feature('mount','NB.15.1','Matthew 7:21–27',21,'Jesus teaches on a hillside in Galilee',[
   'Why isn’t calling Jesus Lord enough?','What made one builder wise?','What did both builders hear before the storm came?'],jesus),
- feature('cross','NB.3.1','Matthew 27:45–54',54,'Three crosses silhouetted against a dark midday sky',[
+ feature('cross','NB.3.1','Matthew 27:45–54',54,'Three distant crosses on Calvary as darkness covers the land',[
   'What did the centurion say when Jesus died?','What happened to the temple veil?','When did darkness fall over the land?']),
  feature('caesarea','NB.13.1','Matthew 16:13–18',18,'Jesus questions His disciples near Caesarea Philippi',[
   'Who did Peter say Jesus was?','Why did Jesus ask the disciples for their own answer?','What did Jesus promise to build?'],jesus),

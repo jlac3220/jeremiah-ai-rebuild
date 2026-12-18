@@ -1,3 +1,4 @@
+import {CHARACTER_ART} from '../src/data/curriculum/characterArt.js';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {discoveryForDay} from '../src/data/curriculum/dailyDiscovery.js';
@@ -23,3 +24,31 @@ for(const [i,{id,question,art,passage}] of rows.entries()){
  assert.ok(practice.from>=read.verse&&practice.to<=read.endVerse&&practice.from===practice.to,passage);
 }
 console.log('All 180 questions, 60 scenes, classroom links and verse ranges passed.');
+
+// The stage determines the portrait. A repeated name alone is insufficient.
+const byScene = new Map(rows.map(({art}) => [art.src.split('/').pop(), art]));
+const stages = {
+  jesusTemple: ['temple'],
+  jesusMinistry: ['og1-jesus-scribe','well','nicodemus','philip-father','garden','porch',
+    'galilee','cup','thirsty','olives','risen','prayer','mount','caesarea','truth'],
+  saul: ['saul'],
+  paul: ['og1-paul-writing','ephesus','athens','agrippa','miletus','jailer'],
+  mosesHoreb: ['bush'],
+  moses: ['og1-moses-shema'],
+  peter: ['pentecost','gate','council','samaria'],
+  peterCaesarea: ['cornelius','report'],
+  abram: ['haran','abram'],
+  isaiah: ['og1-isaiah-declaration'],
+};
+for (const [stage, names] of Object.entries(stages)) {
+  const model = CHARACTER_ART[stage];
+  assert.ok(model && existsSync('public' + model.referenceImage), stage);
+  for (const name of names) {
+    assert.equal(byScene.get(name + '.webp')?.portrait, model, name + ' should use ' + stage);
+  }
+}
+assert.equal(byScene.get('craftsman.webp').portrait, null);
+assert.equal(CHARACTER_ART.jesusTemple.lifeStage, 'child');
+assert.equal(CHARACTER_ART.jesusMinistry.lifeStage, 'adult');
+assert.notEqual(CHARACTER_ART.saul.referenceImage, CHARACTER_ART.paul.referenceImage);
+console.log('Character references match the expected life stages.');
