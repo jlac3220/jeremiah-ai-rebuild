@@ -1,6 +1,8 @@
 /* Practice with Jeremiah: Jeremiah app brand (navy gradient, flame accent,
    Inter display type) from src/theme/jeremiahAppBrand.css. Presentation only. */
-.pwj{--pwj-bg:var(--brand-page-gradient,#f4f7fc);--pwj-card:#fff;--pwj-ink:var(--j-ink,#142b50);--pwj-muted:#5b6b84;
+/* The lesson entrance also uses .pwj for its card. Only the Practice
+   page should fill the viewport and reserve space for navigation. */
+main.pwj{--pwj-bg:var(--brand-page-gradient,#f4f7fc);--pwj-card:#fff;--pwj-ink:var(--j-ink,#142b50);--pwj-muted:#5b6b84;
  --pwj-accent:var(--j-blue,#0051C1);--pwj-accent-soft:#edf3ff;--pwj-line:var(--j-line,#dfe7f2);--pwj-stop:#b3261e;--pwj-warm:#ff6a00;
  --pwj-shadow:0 12px 34px #142b500f;--pwj-scripture:Georgia,"Iowan Old Style","Times New Roman",serif;
  min-height:100vh;background:var(--pwj-bg);color:var(--pwj-ink);font:1.06rem/1.55 var(--font-body,Inter,system-ui,sans-serif);padding-bottom:40px}
