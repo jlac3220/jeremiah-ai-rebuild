@@ -224,3 +224,22 @@ html body :is(.ln-page,main.pwj,.aj-page,.br-page) button:focus-visible{outline:
 .fire-home .hm-close .brand-flame{width:30px;height:30px;margin-top:6px}
 .fire-home .hm-close strong{margin-top:4px}
 @media(max-width:480px){.fire-home .fire-tile{flex-direction:column;align-items:flex-start;gap:6px;padding:13px 8%}.fire-home .fire-tile svg{width:28px}.fire-home .fire-cover{border-radius:0 0 19px 19px}}
+
+/* Dark flame concept preview */
+html body .fire-home{background:radial-gradient(ellipse at 85% 85%,#124b83 0%,#09294d 30%,#06172c 72%);color:white;min-height:100%}
+.fire-home .fire-hero{background:transparent}
+.fire-home .fire-cover{background:transparent;box-shadow:none}
+.fire-home .daily-scene{border:2px solid #e9b54b;box-shadow:0 0 12px #e9b54b25}
+.fire-home .fire-banner{background:linear-gradient(110deg,#102c50,#164b83,#0b2444)!important;border:1px solid #79b9ec;color:white;box-shadow:0 0 12px #368bd329!important}
+.fire-home .fire-banner .fire-invite strong,.fire-home .fire-banner .fire-invite span{color:white!important}
+.fire-home .fire-banner .fire-resume-icon{color:#ffd16b}
+.fire-home .fire-tile{min-height:125px;border:1px solid var(--flare);background:radial-gradient(ellipse at 10% 0%,var(--flare),transparent 65%),linear-gradient(135deg,var(--lit),var(--base));box-shadow:inset 0 -2px 0 var(--flare),0 4px 12px #0004}
+.fire-home .fire-tile .fire-tile-copy strong{font-family:Georgia,serif!important;font-weight:700;font-size:clamp(19px,4vw,29px)}
+.fire-home .fire-tile .fire-tile-copy>span{font-weight:500}
+.fire-home .ft-ask{--lit:#c95409;--base:#782b08;--flare:#ed861b}
+.fire-home .ft-lesson{--lit:#1265b7;--base:#092e62;--flare:#319de8}
+.fire-home .ft-heart{--lit:#bc2934;--base:#701322;--flare:#e24b38}
+.fire-home .ft-bible{--lit:#c58b12;--base:#795006;--flare:#efb92b}
+.fire-home .hm-close strong{color:#fff!important}
+.fire-home .hm-close-sub{color:#ffd16b!important}
+.fire-home .fire-last{color:#fff}
