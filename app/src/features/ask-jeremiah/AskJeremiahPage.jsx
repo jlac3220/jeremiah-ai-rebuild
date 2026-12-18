@@ -138,7 +138,7 @@ export default function AskJeremiahPage({onNavigate}){
     <div className="aj-composer av-composer">
      <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
       <label htmlFor="aj-question" className="aj-visually-hidden">Your question about the standards</label>
-      <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask Jeremiah about Scripture…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
+      <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask about Scripture…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
       <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
      </form>
      <p>Scripture-grounded · Within Jeremiah’s current teaching</p>

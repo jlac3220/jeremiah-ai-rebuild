@@ -59,15 +59,10 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
 .app-shell.brand-surface .ln-card .pm-focus {
   --scene:clamp(125px,34vw,220px);
   padding-top:var(--scene);
-  background:linear-gradient(180deg,transparent 15%,#04224999 67%,#042249 100%) top/100% calc(var(--scene) + 46px) no-repeat,
-    url(/brand/sinai-dawn.webp) center 38%/cover no-repeat;
-  background-size:100% calc(var(--scene) + 46px),100% auto;
-  background-position:center top;
-  background-color:#042249;
-}
-.app-shell.brand-surface .ln-card .pm-focus::before {
-  content:"";position:absolute;inset:calc(var(--scene) + 45px) 0 0;z-index:-1;
-  background:linear-gradient(#042249,#031b38);
+  background:
+    linear-gradient(to bottom,transparent calc(var(--scene) * .32),#042249eb calc(var(--scene) + 4px),#042249 calc(var(--scene) + 50px),#031b38),
+    #042249 url(/brand/sinai-dawn.webp) center top/100% auto no-repeat !important;
+  text-shadow:0 1px 4px #00173580;
 }
 .app-shell.brand-surface :is(.pm-focus h2,.ml-ref,.pf-hero h2,.rt-hero h2,.ask-open-msg h2) {
   color:white;font:700 clamp(1.65rem,6vw,2.2rem)/1.1 var(--serif);
@@ -109,6 +104,13 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
 .section-mark svg {width:25px;height:25px}
 .app-shell.brand-surface .is-done .ln-num {background:#082544;color:#ffda70;border-color:var(--rim)}
 
+.app-shell.brand-surface .pf-stats .is-text dd {
+  white-space:normal;overflow-wrap:anywhere;font-size:1rem;line-height:1.2;
+}
+.app-shell.brand-surface :is(.pm-focus,.ml-hero) {
+  box-shadow:inset 0 1px 1px #fff3,0 5px 14px #04152c29!important;
+}
+
 /* Scripture memory. Preserve the hidden words and recording states. */
 .app-shell.brand-surface main.pwj {
   --pwj-ink:#081f40;--pwj-card:#fff;--pwj-muted:#47576b;--pwj-line:#dce1e8;
@@ -119,7 +121,13 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   background:var(--glow)!important;color:white!important;border:1px solid #a4272b;
   box-shadow:0 3px 7px #64041829!important;
 }
-.app-shell.brand-surface main.pwj .pm-link {border-inline-start:4px solid #a41423}
+.app-shell.brand-surface main.pwj :is(.pm-focus,.ml-hero,.sp-chips button) {background:var(--glow)!important}
+.app-shell.brand-surface main.pwj .pwj-body {padding-top:0}
+.app-shell.brand-surface main.pwj .pm-link {
+  border-inline-start:4px solid #a41423!important;box-shadow:var(--lift)!important;
+}
+.app-shell.brand-surface main.pwj .sp-h {font-family:var(--serif)}
+.app-shell.brand-surface main.pwj :is(.pm-crumb,.ml-note) {color:#8c1124}
 .app-shell.brand-surface main.pwj :is(.pwj-card h2,.pwj-path h2,.pwj-result h2){font-family:var(--serif)}
 .app-shell.brand-surface main.pwj :is(.ml-coach-who,.pwj-link,.ml-quiet:not([aria-pressed=true])) {color:#8c1124}
 .app-shell.brand-surface .ml-steps .is-now span {background:#ffcf58;color:#290717;border-color:#ffdd86;box-shadow:none}
@@ -144,7 +152,8 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   width:58px;height:58px;border-radius:50%;border:2px solid #ffcf57;
 }
 .app-shell.brand-surface .ask-open-msg .brand-flame,
-.app-shell.brand-surface .ask-open-msg .brand-flame img {width:62px;height:62px}
+.app-shell.brand-surface .ask-open-msg .brand-flame img {width:54px;height:54px}
+.app-shell.brand-surface .ask-open-msg .brand-flame img {transform:scale(1.12)}
 .app-shell.brand-surface .aj-page .ask-open-msg .aj-message-body {
   background:none!important;box-shadow:none!important;padding:0;max-width:100%;text-align:center;
 }
@@ -167,10 +176,14 @@ html body .app-shell.brand-surface .av-composer form button {
 .app-shell.brand-surface .aj-page .av-composer form {
   background:#fff;box-shadow:var(--lift);border-color:#bd8d5e
 }
+.app-shell.brand-surface .aj-page .av-composer textarea::placeholder {color:#586479}
 .app-shell.brand-surface .aj-page .av-composer form:focus-within {outline:2px solid #bb4600}
 .app-shell.brand-surface .aj-page .aj-voice-note {color:#694026}
 @media(max-width:720px){
   .app-shell.brand-surface .aj-page .av-composer {background:#fff!important}
+  .app-shell.brand-surface .aj-page .av-composer textarea:placeholder-shown {
+    height:44px;min-height:44px;line-height:24px;overflow:hidden;
+  }
   .app-shell.brand-surface .aj-page.is-started .av-title {left:calc(50% - 38px)}
   .app-shell.brand-surface .aj-page.is-started .av-title h1 {font-size:clamp(1rem,5vw,1.35rem)}
   .app-shell.brand-surface .aj-page .aj-reset {padding-inline:9px}
@@ -202,6 +215,7 @@ html body .app-shell.brand-surface .av-composer form button {
   color:white;border:1px solid #f2b434;box-shadow:var(--lift);
 }
 .app-shell.brand-surface .br-page .rd-entry :is(strong,.rd-entry-streak,.rd-entry-go) {color:white}
+.app-shell.brand-surface .br-page .rd-entry .rd-entry-go {color:#783c00;background:#fff9e4}
 .app-shell.brand-surface .br-page .rd-entry-bar {background:#ffffff50}
 .app-shell.brand-surface .br-page :is(.rd-entry-bar,.rt-bar-track) i {background:#ffd151}
 .app-shell.brand-surface .br-page .br-scripture {
@@ -232,7 +246,17 @@ main.jf .jf-grid button {box-shadow:var(--lift)}
 /* Only generic lessons opt in. Exclude every OG.1 revision and its classic flow. */
 :is(.tl-page,.cl-page,.jc-page)[data-standard]:not([data-standard="OG.1"],[data-standard^="OG.1."],.tl-og1-flow) {
   --lesson-blue:linear-gradient(150deg,#006bc2,#03234b);
-  color:#081f40;background:linear-gradient(165deg,#fffaf1,#fff 42%,#edf3fb);
+  color:#081f40;background:linear-gradient(165deg,#fffaf1,#fff 42%,#edf3fb)!important;
+  & .tl-header-actions button {font-size:.84rem}
+  & .tl-teacher-mark {
+    background:#08264b url(/brand/jeremiah-flame.png) center/100% no-repeat;
+    color:transparent;border:1px solid #f8c74c;
+  }
+  @media(max-width:600px) {
+    & .tl-header {height:auto;min-height:72px;gap:6px}
+    & .tl-header-actions {gap:0}
+    & .tl-header-actions button {font-size:.74rem;min-height:36px;padding:5px 6px}
+  }
   & :is(.cl-topbar,.tl-header,.jc-classroom-bar) {
     background:var(--lesson-blue);color:white;border-bottom:2px solid #eab53f;
   }
@@ -244,6 +268,6 @@ main.jf .jf-grid button {box-shadow:var(--lift)}
     box-shadow:0 4px 14px #0822470d;border-radius:14px;
   }
   & :is(.tl-primary,.ld-primary,.jc-primary):not(:disabled) {
-    background:var(--lesson-blue);color:white;border:1px solid #0066ad;border-radius:12px;
+    background:var(--lesson-blue)!important;color:white;border:1px solid #0066ad;border-radius:12px;
   }
 }
