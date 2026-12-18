@@ -51,7 +51,7 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
 }
 
 /* Shared feature panels. The lesson entrance shows Sinai above the reading. */
-.app-shell.brand-surface :is(.pm-focus,.ml-hero,.pf-hero,.ask-open-msg,.rt-hero) {
+.app-shell.brand-surface :is(.pm-focus,.ml-hero,.pf-hero,.rt-hero) {
   background:var(--glow);
   border:2px solid var(--rim);border-radius:18px;
   color:white;box-shadow:inset 0 1px 1px #fff3,0 5px 14px #04152c29!important;
@@ -68,7 +68,7 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   /* Keep the mountain in view as the picture widens. */
   .app-shell.brand-surface .ln-card .pm-focus {background-position:center top,center -78px!important}
 }
-.app-shell.brand-surface :is(.pm-focus h2,.ml-ref,.pf-hero h2,.rt-hero h2,.ask-open-msg h2) {
+.app-shell.brand-surface :is(.pm-focus h2,.ml-ref,.pf-hero h2,.rt-hero h2) {
   color:white;font:700 clamp(1.65rem,6vw,2.2rem)/1.1 var(--serif);
   letter-spacing:-.025em;text-wrap:balance;
 }
@@ -156,7 +156,7 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
 .app-shell.brand-surface main.pwj :is(.ml-coach-who,.pwj-link,.ml-quiet:not([aria-pressed=true])) {color:#8c1124}
 .app-shell.brand-surface .ml-steps .is-now span {background:#ffcf58;color:#290717;border-color:#ffdd86;box-shadow:none}
 
-/* Ask Jeremiah keeps the thread, topic disclosure and composer in place. */
+/* Ask Jeremiah keeps the thread and composer in place. */
 .app-shell.brand-surface .aj-page :is(.av-frame,.av-chat,.aj-thread,.av-composer) {
   background:transparent!important;color:var(--ink);
 }
@@ -164,56 +164,79 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:64px;z-index:2;
 }
 .app-shell.brand-surface .aj-page .av-identity {margin:0}
-/* Keep the lamp on the right while the introduction wraps on the left. */
-.app-shell.brand-surface .aj-page .ask-open-msg {
-  display:flex;align-items:center;
-  margin:0;width:100%;max-width:none;padding:22px 5%;min-height:190px;
-  background:
-    linear-gradient(90deg,#752300ad,#5a1b0080 43%,transparent 68%),
-    #742300 url(/brand/ask-lamp.webp) 79% center/cover no-repeat;
-  text-shadow:0 2px 5px #3310009c;
+/* The first question and subsequent replies share one composer. */
+.app-shell.brand-surface .aj-page .aj-thread[hidden] {display:none}
+.app-shell.brand-surface .aj-page:not(.is-started) .av-chat {
+  height:auto;max-height:none;box-shadow:none;border:0;border-radius:0;overflow:visible;
 }
-.app-shell.brand-surface .aj-page .ask-open-msg .aj-message-body {
-  width:59%;text-align:left;padding:0;border:0;
-  background:none!important;box-shadow:none!important;
+.ask-start {
+  width:min(100% - 36px,560px);margin:auto;display:flex;flex-direction:column;align-items:center;
+  padding:clamp(22px,5svh,60px) 0 32px;
 }
-.app-shell.brand-surface .aj-page .ask-open-msg h2 {
-  margin:0 0 10px;font-size:clamp(1.55rem,4vw,1.94rem);text-wrap:balance;
+.ask-start .brand-flame {
+  width:clamp(64px,11svh,92px);height:auto;aspect-ratio:1;
+  filter:drop-shadow(0 5px 7px #e5680624);
 }
-.app-shell.brand-surface .aj-page .ask-open-msg p {
-  color:#fff4dd;font-size:.93rem;line-height:1.4;max-width:30ch;margin:0;
+.ask-start h2 {
+  margin:9px 0 21px;letter-spacing:-.035em;text-align:center;text-wrap:balance;
+  font:700 clamp(1.55rem,7.2vw,2.25rem)/1.14 var(--serif);
 }
-@media(max-width:540px) {
-  .app-shell.brand-surface .aj-page .ask-open-msg {
-    padding-block:18px;min-height:165px;
-    background:
-      linear-gradient(to bottom,transparent min(20vw,90px),#722100 min(36vw,165px)),
-      linear-gradient(90deg,#5e1d00c9,#5e1d0085 44%,transparent 70%),
-      #722100 url(/brand/ask-lamp.webp) 82% top/auto min(36vw,165px) no-repeat;
-  }
-  .app-shell.brand-surface .aj-page .ask-open-msg .aj-message-body {width:100%}
-  .app-shell.brand-surface .aj-page .ask-open-msg h2 {max-width:60%;font-size:clamp(1.32rem,6.1vw,1.6rem)}
-  .app-shell.brand-surface .aj-page .ask-open-msg p {max-width:100%;font-size:.88rem}
+html body .app-shell.brand-surface .ask-start .av-composer.aj-composer {
+  position:static;width:100%;padding:0;backdrop-filter:none;border:0;background:transparent!important;
 }
-.app-shell.brand-surface .aj-page .ask-topics-h {
-  margin:0;min-height:44px;justify-content:center;color:#8c2900;
-  letter-spacing:0;text-transform:none;font:700 1.12rem var(--serif);
-}
-.app-shell.brand-surface .aj-page .ask-topics {margin:6px 0 14px;justify-content:center}
-.app-shell.brand-surface .ask-topics .ask-topic {
-  background:white;color:#802a02;border-color:#ceaa81;box-shadow:var(--lift);min-height:42px;
-}
-.app-shell.brand-surface .aj-page .aj-message--user .aj-message-body,
-html body .app-shell.brand-surface .av-composer form button {
-  background:linear-gradient(150deg,#c44900,#8c2900)!important;color:white;
-  box-shadow:0 3px 8px #60290021!important;
-}
+.app-shell.brand-surface .ask-start .av-composer.aj-composer::after {display:none}
 .app-shell.brand-surface .aj-page .av-composer form {
-  background:#fff;box-shadow:var(--lift);border-color:#bd8d5e
+  padding:6px 7px 6px 18px;gap:8px;align-items:center;
+  border:1.5px solid #d1ac86;border-radius:29px;background:white;
+  box-shadow:0 4px 14px #4124080c,0 2px 4px #41240808;
 }
-.app-shell.brand-surface .aj-page .av-composer textarea::placeholder {color:#586479}
-.app-shell.brand-surface .aj-page .av-composer form:focus-within {outline:2px solid #bb4600}
-.app-shell.brand-surface .aj-page .aj-voice-note {color:#694026}
+.app-shell.brand-surface .ask-start .av-composer form {
+  padding-block:8px;border-radius:25px;border-color:#df873a;
+  box-shadow:0 7px 22px #9d450014,0 2px 4px #9d450009;
+}
+.app-shell.brand-surface .aj-page .av-composer form:focus-within {
+  outline:2px solid #c54c00;outline-offset:1px;
+}
+.app-shell.brand-surface .aj-page .av-composer textarea {
+  min-height:44px;max-height:124px;line-height:24px;padding:10px 0;color:var(--ink);
+  font-size:1rem;scroll-margin-block:88px 112px;
+}
+.app-shell.brand-surface .aj-page .av-composer textarea::placeholder {color:#516177;opacity:1}
+html body .app-shell.brand-surface .aj-page .av-composer form button {
+  width:44px;height:44px;border-radius:50%;color:#fff;
+  background:linear-gradient(150deg,#ed7200,#b73500 85%)!important;
+  box-shadow:inset 0 1px 1px #ffe8b45c,0 2px 4px #8f30001f!important;
+}
+html body .app-shell.brand-surface .aj-page .av-composer form button:disabled {filter:none;opacity:.67}
+.ask-examples {width:100%;margin-top:clamp(19px,4svh,36px)}
+.ask-example-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ask-example-head h3 {
+  margin:0;font:700 1.15rem/1.15 var(--serif);color:var(--ink);letter-spacing:-.015em;
+}
+.ask-start .ask-examples button {
+  display:flex;align-items:center;gap:12px;background:none;border:0;box-shadow:none;
+  cursor:pointer;text-align:left;min-height:44px;padding:0;
+}
+.ask-start .ask-example-head button {
+  color:#a23a00;font:700 .88rem/1.2 var(--font-body);gap:6px;padding-inline:6px;
+}
+.ask-start .ask-examples-list button {
+  width:100%;min-height:55px;justify-content:space-between;gap:16px;padding:13px 4px 13px 0;
+  border-top:1px solid #dbdfe4;border-radius:0;color:#132e50;
+  font:500 1rem/1.4 var(--font-body);
+}
+.ask-start .ask-examples-list svg {flex:none;color:#b34300}
+.ask-start .ask-examples button:is(:hover,:focus-visible) {color:#9c3100}
+.app-shell.brand-surface .aj-page .aj-message--user .aj-message-body {
+  background:linear-gradient(150deg,#bc4400,#8c2900)!important;color:white;
+}
+@media(max-height:650px) {
+  .ask-start {padding-block:16px 12px}
+  .ask-start .brand-flame {width:55px}
+  .ask-start h2 {margin:6px 0 14px}
+  .ask-examples {margin-top:12px}
+  .ask-start .ask-examples-list button {min-height:48px;padding-block:10px}
+}
 @media(max-width:720px){
   .app-shell.brand-surface .aj-page .av-composer {background:#fff!important}
   .app-shell.brand-surface .aj-page .av-composer textarea:placeholder-shown {
@@ -240,49 +263,68 @@ html body .app-shell.brand-surface .av-composer form button {
     translate:min(0px,calc((100vw - 390px) * .68)) 0;
   }
 }
-/* A shallow landscape frames the chapter picker. Keep the
-   reading and tracker on plain paper. */
+/* The chapter picker is a book cover in every book and translation. */
+.app-shell.brand-surface .br-page .br-topbar.page-bar {margin-bottom:0!important}
+.app-shell.brand-surface .br-page .bv-layout .br-shell {
+  max-width:46rem!important;min-width:0;margin-inline:auto;padding-top:16px;
+}
 .app-shell.brand-surface .br-page .bv-heading {
-  margin:0 0 14px;padding:22px 4.5%;min-height:clamp(120px,19vw,166px);
-  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
-  text-align:left;border:1px solid var(--rim);border-radius:18px;
-  background:linear-gradient(90deg,#341900d9,#44210087 46%,transparent 78%),
-    #714012 url(/brand/bible-valley.webp) 68% 33%/cover no-repeat;
-  box-shadow:var(--lift);text-shadow:0 2px 5px #331900b0;
+  margin:0;padding:0;text-align:left;position:relative;
 }
 .app-shell.brand-surface .br-page .bv-heading::after {display:none}
-.app-shell.brand-surface .br-page .bv-heading>span {color:#ffe4a0;letter-spacing:.16em}
-.app-shell.brand-surface .br-page .bv-heading h1 {width:100%;margin:5px 0 0}
+.app-shell.brand-surface .br-page .bv-heading h1 {width:100%;margin:0}
 .app-shell.brand-surface .br-page .bv-heading h1 .bv-title {
-  font:700 clamp(1.55rem,6.8vw,2.9rem)/1.08 var(--serif);letter-spacing:-.025em;
-  text-align:left;color:#fff;width:max-content;max-width:100%;min-height:44px;align-items:center;
-  padding:3px 6px;margin-left:-6px;overflow-wrap:break-word;text-shadow:inherit;
+  position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  overflow:hidden;gap:8px;width:100%;min-height:clamp(102px,16vw,128px);padding:19px 82px 19px 26px;
+  border-radius:9px 16px 16px 9px;border:1px solid #07213f;
+  color:white;text-align:left;font:700 clamp(1.68rem,7vw,2.25rem)/1.12 var(--serif);letter-spacing:-.025em;
+  background:linear-gradient(90deg,#01132888,transparent 6px,#ffffff14 9px,#0004 11px,transparent 14px),
+    linear-gradient(112deg,#13395e,#061f3d 75%);
+  box-shadow:inset 0 1px 1px #ffffff33,0 2px 0 #d8a14b,0 5px 10px #091e381c;
 }
-.app-shell.brand-surface .br-page .bv-heading h1 .bv-title em {flex:none;color:#ffda80}
-.app-shell.brand-surface .br-page .bv-heading h1 .bv-title i {
-  display:grid;place-items:center;flex:none;border-radius:50%;height:27px;width:27px;
-  background:#25110080;border:1px solid #ffe8acb3;color:#ffe8ac;transform:none;
-  font-size:1.1rem;padding-bottom:6px;
+.app-shell.brand-surface .br-page .bv-heading .bv-title:hover {background-color:#13395e}
+.bv-title .bv-cover-type {
+  color:#ffcf68;text-transform:uppercase;letter-spacing:.16em;font:750 .69rem/1.2 var(--font-body);
 }
-.app-shell.brand-surface .br-page .bv-heading h1 .bv-title:hover {background:#27100154}
-.app-shell.brand-surface .br-page .bv-heading h1 .bv-title:focus-visible {outline-color:#fff}
-@media(max-width:680px) {
- .app-shell.brand-surface .br-page .bv-heading {margin-inline:12px;padding-block:14px}
+.bv-title .bv-cover-title {display:flex;gap:10px;max-width:100%;align-items:center;overflow-wrap:anywhere}
+.app-shell.brand-surface .br-page .bv-heading .bv-title em {color:#ffcf68;font-style:normal}
+.bv-cover-title svg {color:#ffcf68;flex:none}
+.bv-title .bv-ribbon {
+  position:absolute;top:0;right:6.5%;display:grid;place-items:center;
+  width:clamp(42px,11vw,54px);height:76%;padding-bottom:12px;
+  background:linear-gradient(95deg,#ed9d18,#ffdb75 43%,#f9b832 94%,#e69515);color:#142d47;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%);
 }
-.app-shell.brand-surface .br-page .rd-entry {
-  background:linear-gradient(138deg,#b96900,#784000 78%)!important;
-  color:white;border:1px solid #f2b434;box-shadow:var(--lift);
+.app-shell.brand-surface .br-page .rd-entry.is-slim {
+  display:flex;align-items:center;gap:10px;width:100%;margin:4px auto 0;padding:10px 5px;
+  min-height:48px;background:transparent!important;color:#703b00;
+  box-shadow:none;border:0;border-bottom:1px solid #d9c8ab;border-radius:0;
 }
-.app-shell.brand-surface .br-page .rd-entry :is(strong,.rd-entry-streak) {color:white}
-.app-shell.brand-surface .br-page .rd-entry .rd-entry-go {color:#783c00;background:#fff9e4}
-.app-shell.brand-surface .br-page .rd-entry-bar {background:#ffffff50}
-.app-shell.brand-surface .br-page :is(.rd-entry-bar,.rt-bar-track) i {background:#ffd151}
+.app-shell.brand-surface .br-page .rd-entry.is-slim :is(strong,.rd-entry-streak,.rd-entry-go) {
+  color:#763c00;font-weight:650;
+}
+.app-shell.brand-surface .br-page .rd-entry.is-slim strong {font-size:.92rem}
+.app-shell.brand-surface .br-page .rd-entry.is-slim .rd-entry-go {background:transparent;font-size:1.25rem}
+.rd-entry.is-slim .rd-entry-icon {color:#9b5500;flex:none}
+.app-shell.brand-surface .br-page .rd-entry-bar {background:#efdfc0}
+.app-shell.brand-surface .br-page .rd-entry-bar i {background:#ae5c00}
+.app-shell.brand-surface .br-page .rt-bar-track i {background:#ffd151}
 .app-shell.brand-surface .br-page .br-scripture {
-  background:#fffefa;box-shadow:var(--lift);border-color:#e9dec8;
+  margin-top:0;background:transparent;box-shadow:none;border:0;padding:18px 5px 26px;
 }
-.app-shell.brand-surface .br-page .br-scripture p {color:#13233b}
+.app-shell.brand-surface .br-page .br-scripture p {
+  color:#102441;line-height:1.75;scroll-margin-top:84px;
+}
 .app-shell.brand-surface .br-page .br-scripture p.is-highlighted {background:#ffdf78}
-.app-shell.brand-surface .br-page .br-scripture sup {color:#914603}
+.app-shell.brand-surface .br-page .br-scripture sup {
+  color:#914603;font-size:.64em;vertical-align:baseline;top:-.52em;
+}
+@media(max-width:680px) {
+  .app-shell.brand-surface .br-page .bv-layout .br-shell {padding-top:13px}
+  .app-shell.brand-surface .br-page .bv-heading {margin-inline:13px}
+  .app-shell.brand-surface .br-page .rd-entry.is-slim {width:calc(100% - 28px)}
+  .app-shell.brand-surface .br-page .br-scripture {padding-inline:19px}
+}
 .app-shell.brand-surface .br-page :is(.br-chapter-nav button:not(:disabled),.rd-btn:not(.is-quiet)) {
   background:#fff;color:#7d4100;border:1px solid #d9a444;box-shadow:var(--lift);
 }
@@ -350,37 +392,3 @@ main.jf .jf-grid button {box-shadow:var(--lift)}
   .ln-page .ln-courses,.app-shell.brand-surface main.pwj .pm-browse {grid-template-columns:repeat(2,minmax(0,1fr))}
   .app-shell.brand-surface .ln-page .ln-card .pm-focus {--scene:clamp(148px,18vw,188px)}
 }
-.app-shell.brand-surface .aj-page .ask-open {gap:14px;padding-block:0}
-.ask-starters {display:grid;gap:9px}
-.ask-starters button {
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:12px 16px;text-align:left;min-height:50px;
-  background:white;border:1px solid #e4d8ca;border-radius:14px;
-  color:var(--ink);font:600 1rem/1.35 var(--font-body,system-ui);cursor:pointer;
-  box-shadow:0 2px 5px #09284c09;
-}
-.ask-starters button span {color:#a93d00;font-size:1.2em}
-.ask-starters button:hover,.app-shell.brand-surface .ask-topics .ask-topic:hover {background:#fff8ee;border-color:#c46a2f}
-.app-shell.brand-surface .aj-page:not(.is-started) .aj-thread {display:flex;flex-direction:column;padding-block:14px}
-.app-shell.brand-surface .aj-page:not(.is-started) .ask-open {flex:none;width:100%;margin-block:0}
-.app-shell.brand-surface .aj-page .av-composer form {max-width:560px;margin-inline:auto}
-@media(min-width:721px) {
-  .app-shell.brand-surface .aj-page:not(.is-started) .av-chat {height:auto;min-height:0;max-height:calc(100dvh - 134px)}
-  .app-shell.brand-surface .aj-page:not(.is-started) .aj-thread {flex:1 1 auto}
-}
-@media(max-height:650px) and (min-width:721px) {
-  .app-shell.brand-surface .aj-page:not(.is-started) .av-chat {max-height:none}
-}
-/* Keep the reading width consistent when the chapter rail disappears.
-   Aa remains the source of the verse size. */
-.app-shell.brand-surface .br-page .bv-layout .br-shell {max-width:46rem!important;min-width:0;margin-inline:auto}
-.app-shell.brand-surface .br-page .rd-entry.is-slim {margin-top:12px}
-.app-shell.brand-surface .br-page .br-scripture {margin-top:16px}
-.app-shell.brand-surface .br-page .br-scripture p {line-height:1.85;scroll-margin-top:84px}
-.app-shell.brand-surface .br-page .br-scripture sup {font-size:.68em}
-.app-shell.brand-surface .br-page .rd-entry.is-slim {
-  background:#fff6e2!important;color:#643607;box-shadow:none;border-color:#eacb93;
-}
-.app-shell.brand-surface .br-page .rd-entry.is-slim :is(strong,.rd-entry-streak,.rd-entry-go) {color:#643607}
-.app-shell.brand-surface .br-page .rd-entry.is-slim .rd-entry-bar {background:#efdfc0}
-.app-shell.brand-surface .br-page .rd-entry.is-slim .rd-entry-bar i {background:#ae5c00}

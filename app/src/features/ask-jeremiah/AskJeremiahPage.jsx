@@ -1,7 +1,6 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
-import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import './AskJeremiahPage.css';
 import {noteActivity,takeDiscovery} from '../../core/lastActivity';
@@ -75,10 +74,25 @@ export default function AskJeremiahPage({onNavigate}){
  }
  function clearConversation(){
   controller.current?.abort();controller.current=null;
-  setBusy(false);setMessages([]);setError('');setDraft('');input.current?.focus();
+  setBusy(false);setMessages([]);setError('');setDraft('');
+  requestAnimationFrame(()=>input.current?.focus());
  }
  const lastQuestion=[...messages].reverse().find(m=>m.role==='user')?.text;
  const started=messages.length>0;
+ const [firstTopic,setFirstTopic]=useState(0);
+ useLayoutEffect(()=>{
+  const field=input.current;
+  if(!field)return;
+  field.style.height='auto';
+  field.style.height=field.scrollHeight+'px';
+ },[draft,started]);
+ const composer=(<div className="aj-composer av-composer">
+     <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
+      <label htmlFor="aj-question" className="aj-visually-hidden">Your Bible question</label>
+      <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask a Bible question…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
+      <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
+     </form>
+    </div>);
  return <div className={'aj-page av-page'+(started?' is-started':'')}>
   <div className="av-frame">
    <details className="av-drawer" open={drawerOpen} onToggle={e=>setDrawerOpen(e.currentTarget.open)}>
@@ -106,28 +120,31 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </div>
     </header>
-    <div ref={thread} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
-     {/* Conversation-first welcome (owner, Dec 14 2026: Ask "kind of generic",
-         "don't copy the home page"): Jeremiah opens the conversation and the
-         starters are questions you can tap to ask. */}
-     {!started&&<div className="aj-welcome av-welcome ask-open">
-      <article className="aj-message aj-message--assistant ask-open-msg">
-       <div className="aj-message-body">
-        <h2>What’s on your mind about Scripture?</h2>
-        <p>Ask in your own words, or choose a question below.</p>
-       </div>
-      </article>
-      <div className="ask-starters" role="group" aria-label="Suggested questions">
-       {TOPICS.slice(0,3).map(({question})=><button key={question} type="button"
+    {!started&&<section className="ask-start" aria-labelledby="ask-prompt">
+     <BrandFlame/>
+     <h2 id="ask-prompt">What’s on your mind?</h2>
+     {composer}
+     <div className="ask-examples">
+      <div className="ask-example-head">
+       <h3>Suggested questions</h3>
+       <button type="button" onClick={()=>setFirstTopic(i=>(i+3)%TOPICS.length)} aria-label="Show more suggested questions">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+         <path d="M20 10a8.2 8.2 0 0 0-14-4L3 9m0-6v6h6M4 14a8.2 8.2 0 0 0 14 4l3-3m0 6v-6h-6"/>
+        </svg>More
+       </button>
+      </div>
+      <div className="ask-examples-list" aria-live="polite">
+       {TOPICS.slice(firstTopic,firstTopic+3).map(({question})=><button key={question} type="button"
         onClick={()=>{setDraft(question);input.current?.focus()}}>
-        {question}<span aria-hidden="true">↗</span>
+        {question}
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+         <path d="M19 19 5 5m0 11V5h11"/>
+        </svg>
        </button>)}
       </div>
-      <details className="ask-topics-box">
-       <summary className="ask-topics-h">More topics</summary>
-       <div className="ask-topics" aria-label="Topics">{TOPICS.slice(3).map(t=><button type="button" key={t.label} className="ask-topic" onClick={()=>{setDraft(t.question);input.current?.focus()}} disabled={busy}>{t.label}</button>)}</div>
-      </details>
-     </div>}
+     </div>
+    </section>}
+    <div ref={thread} hidden={!started} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
       <div className="aj-message-body">
@@ -139,14 +156,7 @@ export default function AskJeremiahPage({onNavigate}){
      {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is considering your question<span className="aj-typing-dots">···</span></span></div>}
      {error&&<div className="aj-error" role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={()=>{setMessages(prev=>prev.slice(0,-1));send(lastQuestion)}}>Try again</button></div>}
     </div>
-    <div className="aj-composer av-composer">
-     <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
-      <label htmlFor="aj-question" className="aj-visually-hidden">Your question about the standards</label>
-      <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask about Scripture…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
-      <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
-     </form>
-     <p className="aj-voice-note" data-voice={LIVE_MOCK_PREVIEW_BUILD?'owner-preview':'unavailable'}>{LIVE_MOCK_PREVIEW_BUILD?'Voice is in owner preview. You can always type.':'Voice conversation is not available yet. Please type your question.'}</p>
-    </div>
+    {started&&composer}
    </section>
   </div>
  </div>;

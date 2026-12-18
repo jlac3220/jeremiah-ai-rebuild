@@ -413,7 +413,6 @@ export default function BibleSupportPage({ onNavigate }) {
         {/* One place to change where you are (owner, Dec 15 2026: "pretty busy"):
             the title is the picker, and KJV is named once, in the top bar. */}
         <section className="br-heading bv-heading">
-          <span>{currentBook.testament === "OT" ? "Old Testament" : "New Testament"}</span>
           <h1>
             <button
               type="button"
@@ -421,8 +420,16 @@ export default function BibleSupportPage({ onNavigate }) {
               onClick={() => setShowBookPicker(true)}
               aria-label={`${currentBook.name} ${chapter}. Change book or chapter`}
             >
-              {currentBook.name} <em>{chapter}</em>
-              <i aria-hidden="true">⌄</i>
+              <span className="bv-cover-type">{currentBook.testament === "OT" ? "Old Testament" : "New Testament"}</span>
+              <span className="bv-cover-title">
+                <span>{currentBook.name} <em>{chapter}</em></span>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+              <span className="bv-ribbon" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M16 9C13 6 7 6 3 7v17c4-1 10-1 13 2 3-3 9-3 13-2V7c-4-1-10-1-13 2v17"/>
+                </svg>
+              </span>
             </button>
           </h1>
         </section>
@@ -651,7 +658,6 @@ export default function BibleSupportPage({ onNavigate }) {
 
 // Way into the tracker from the reader: progress so far, or today's plan.
 function ReadingEntry({ reading, onOpen }) {
-  // Navy card so it stands out above the text (owner, Dec 15 2026: "not very noticeable").
   const t = totals(reading, BIBLE_BOOKS);
   const plan = planToday(reading, BIBLE_BOOKS);
   const days = streak(reading);
@@ -660,20 +666,22 @@ function ReadingEntry({ reading, onOpen }) {
   const fmt = (n) => n.toLocaleString("en-US");
   const title = active
     ? (left.length ? `Today: ${left.map((c) => `${c.book} ${c.chapter}`).join(", ")}` : "Today's reading is done ✓")
-    : t.read ? `${fmt(t.read)} of ${fmt(t.total)} chapters read` : "Track your Bible reading";
+    : t.read ? `${fmt(t.read)} of ${fmt(t.total)} chapters read` : "Reading tracker";
   const sub = active
     ? `${plan.plan.title} · Day ${plan.day} of ${plan.plan.days}${days ? ` · ${days}-day streak` : ""}`
     : t.read ? `${days ? `${days}-day streak · ` : ""}Pick a reading plan` : "Mark chapters as you read, keep a streak, follow a plan";
   const share = active ? plan.done / plan.total : t.read / t.total;
-  // One slim navy line (owner, Dec 15 2026: "pretty busy"), still easy to spot.
   return (
     <button type="button" className="rd-entry is-slim" onClick={onOpen} aria-label={`Reading tracker. ${title}. ${sub}`}>
+      <svg className="rd-entry-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5 5-5"/>
+      </svg>
       <span className="rd-entry-text">
         <strong>{title}</strong>
         {days ? <b className="rd-entry-streak">{days}-day streak</b> : null}
       </span>
       <span className="rd-entry-go" aria-hidden="true">›</span>
-      <span className="rd-entry-bar"><i style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} /></span>
+      {share>0 && <span className="rd-entry-bar"><i style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} /></span>}
     </button>
   );
 }
