@@ -243,3 +243,15 @@ html body .fire-home{background:radial-gradient(ellipse at 85% 85%,#124b83 0%,#0
 .fire-home .hm-close strong{color:#fff!important}
 .fire-home .hm-close-sub{color:#ffd16b!important}
 .fire-home .fire-last{color:#fff}
+
+/* Cloud-free light home concept. */
+html body .fire-home{background:linear-gradient(180deg,#fff 0%,#f8f7f4 42%,#e8e9eb 100%);color:#10243d}
+.fire-home .fire-hero{background:transparent;color:#10243d}
+.fire-home .fire-hero h1,.fire-home .fire-hero p{color:#10243d!important}
+.fire-home .daily-scene{border:1px solid #b99a59;box-shadow:0 5px 15px #10243d18}
+.fire-home .fire-banner{background:#fff!important;border:1px solid #d3c8b3;box-shadow:0 3px 10px #10243d12!important;color:#10243d}
+.fire-home .fire-banner .fire-invite strong,.fire-home .fire-banner .fire-invite span{color:#10243d!important}
+.fire-home .fire-banner .fire-resume-icon{color:#a87513}
+.fire-home .fire-tile{background:linear-gradient(135deg,var(--lit),var(--base));border:1px solid #0002;box-shadow:0 3px 8px #10243d20;min-height:125px}
+.fire-home .hm-close strong,.fire-home .fire-last{color:#10243d!important}
+.fire-home .hm-close-sub{color:#92651b!important}
