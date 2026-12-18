@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
@@ -13,15 +14,24 @@ const SESSION_KEY='jeremiah.ask.messages.v1';
 // are more general .. one god / born again / tongues / etc"). Each suggests a
 // plain question; Jeremiah answers from the standards as always.
 const TOPICS=[
- {label:'One God',question:'Why did Jesus say the Lord is one?'},
- {label:'Born again',question:'What does it mean to be born again?'},
- {label:'Repentance',question:'How can I tell if I’ve really repented?'},
- {label:'Baptism',question:'What does the Bible teach about baptism in Jesus’ name?'},
- {label:'The Holy Ghost',question:'What does the Bible teach about receiving the Holy Ghost?'},
- {label:'Tongues',question:'What does the Bible say about speaking in tongues?'},
- {label:'The name of Jesus',question:'Why is the name of Jesus important?'},
- {label:'Pentecost',question:'What happened on the day of Pentecost?'},
- {label:'The Shema',question:'What is the Shema in Deuteronomy 6:4?'},
+ {label:'One God',question:'Why did Jesus say the Lord is one?',
+  reference:'Mark 12:29',words:'Hear, O Israel; The Lord our God is one Lord:',follow:'Why did Jesus quote Deuteronomy here?'},
+ {label:'Born again',question:'What does it mean to be born again?',
+  reference:'John 3:5',words:'Except a man be born of water and of the Spirit, he cannot enter into the kingdom of God.',follow:'What did Jesus mean by water and the Spirit?'},
+ {label:'Repentance',question:'How can I tell if I’ve really repented?',
+  reference:'Acts 2:38',words:'Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,',follow:'What changes when someone repents?'},
+ {label:'Baptism',question:'What does the Bible teach about baptism in Jesus’ name?',
+  reference:'Acts 8:16',words:'only they were baptized in the name of the Lord Jesus.',follow:'Why did Philip baptize the Samaritans?'},
+ {label:'The Holy Ghost',question:'What does the Bible teach about receiving the Holy Ghost?',
+  reference:'Acts 2:38',words:'and ye shall receive the gift of the Holy Ghost.',follow:'Who was Peter talking to when he made that promise?'},
+ {label:'Tongues',question:'What does the Bible say about speaking in tongues?',
+  reference:'Acts 10:46',words:'For they heard them speak with tongues, and magnify God.',follow:'How did Peter know that Cornelius and his household had received the Holy Ghost?'},
+ {label:'The name of Jesus',question:'Why is the name of Jesus important?',
+  reference:'Acts 4:12',words:'Neither is there salvation in any other: for there is none other name under heaven given among men, whereby we must be saved.',follow:'What had just happened when Peter said this?'},
+ {label:'Pentecost',question:'What happened on the day of Pentecost?',
+  reference:'Acts 2:4',words:'And they were all filled with the Holy Ghost, and began to speak with other tongues, as the Spirit gave them utterance.',follow:'Why were people from so many nations in Jerusalem?'},
+ {label:'The Shema',question:'What is the Shema in Deuteronomy 6:4?',
+  reference:'Deuteronomy 6:4',words:'Hear, O Israel: The LORD our God is one LORD:',follow:'How did Jesus connect this verse to loving God?'},
 ];
 function restoreConversation(){
  try{
@@ -32,15 +42,24 @@ function restoreConversation(){
 export default function AskJeremiahPage({onNavigate}){
  const [messages,setMessages]=useState(restoreConversation);
  const [draft,setDraft]=useState('');
+ const [passage,setPassage]=useState(null);
  useEffect(()=>{
-  const question=takeDiscovery('ask');
-  if(question)setDraft(question);
+  const choice=takeDiscovery('ask');
+  if(typeof choice==='string')setDraft(choice);
+  else if(choice?.reference){
+   setPassage(choice);
+   setDraft('What does '+choice.reference+' mean in context?');
+  }
  },[]);
+ function readPassage(reference,translation='kjv'){
+  setBibleReaderIntent(reference,{translation,returnRoute:ROUTES.ASK_JEREMIAH,source:'ask'});
+  onNavigate(ROUTES.BIBLE_SUPPORT);
+ }
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
- // Standards drawer: open beside the chat on desktop, collapsed elsewhere.
- const [drawerOpen,setDrawerOpen]=useState(()=>{try{return window.matchMedia('(min-width: 1100px)').matches;}catch{return false;}});
- const controller=useRef(null);
+ // Keep the conversation central even on large screens.
+ const [drawerOpen,setDrawerOpen]=useState(false);
+  const controller=useRef(null);
  const thread=useRef(null);
  const input=useRef(null);
  useEffect(()=>{try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(messages.slice(-30)));}catch{/* session storage optional */}},[messages]);
@@ -53,9 +72,10 @@ export default function AskJeremiahPage({onNavigate}){
  },[messages,busy,error]);
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function send(text){
-  if(String(text||'').trim())noteActivity({kind:'ask',label:String(text).trim().replace(/\s+/g,' ').slice(0,70)});
   const question=String(text||'').trim();
   if(!question||busy)return;
+  noteActivity({kind:'ask',label:question.replace(/\s+/g,' ').slice(0,70)});
+  setPassage(null);
   const history=messages.slice(-6).map(m=>({role:m.role,text:m.text}));
   setMessages(prev=>[...prev,{id:Date.now()+'-u',role:'user',text:question}]);
   setDraft('');setError('');setBusy(true);
@@ -74,12 +94,18 @@ export default function AskJeremiahPage({onNavigate}){
  }
  function clearConversation(){
   controller.current?.abort();controller.current=null;
-  setBusy(false);setMessages([]);setError('');setDraft('');
+  setPassage(null);setBusy(false);setMessages([]);setError('');setDraft('');
   requestAnimationFrame(()=>input.current?.focus());
  }
  const lastQuestion=[...messages].reverse().find(m=>m.role==='user')?.text;
  const started=messages.length>0;
- const [firstTopic,setFirstTopic]=useState(0);
+ const [topic,setTopic]=useState(TOPICS[0]);
+ const [expanded,setExpanded]=useState(false);
+ const visibleTopics=expanded?TOPICS:TOPICS.slice(0,3);
+ function suggest(question){
+  setDraft(question);
+  input.current?.focus();
+ }
  useLayoutEffect(()=>{
   const field=input.current;
   if(!field)return;
@@ -87,6 +113,11 @@ export default function AskJeremiahPage({onNavigate}){
   field.style.height=field.scrollHeight+'px';
  },[draft,started]);
  const composer=(<div className="aj-composer av-composer">
+     {passage&&<div className="ask-attached">
+      <button type="button" onClick={()=>readPassage(passage.reference,passage.translation)}>{passage.reference} · {passage.translation.toUpperCase()} ↗</button>
+      <button type="button" aria-label="Dismiss passage" onClick={()=>{setPassage(null);if(draft==='What does '+passage.reference+' mean in context?')setDraft('')}}>×</button>
+      <p>{passage.text}</p>
+     </div>}
      <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
       <label htmlFor="aj-question" className="aj-visually-hidden">Your Bible question</label>
       <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask a Bible question…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
@@ -120,29 +151,33 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </div>
     </header>
-    {!started&&<section className="ask-start" aria-labelledby="ask-prompt">
-     <BrandFlame/>
-     <h2 id="ask-prompt">What’s on your mind?</h2>
-     {composer}
-     <div className="ask-examples">
-      <div className="ask-example-head">
-       <h3>Suggested questions</h3>
-       <button type="button" onClick={()=>setFirstTopic(i=>(i+3)%TOPICS.length)} aria-label="Show more suggested questions">
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-         <path d="M20 10a8.2 8.2 0 0 0-14-4L3 9m0-6v6h6M4 14a8.2 8.2 0 0 0 14 4l3-3m0 6v-6h-6"/>
-        </svg>More
-       </button>
+    {!started&&<section className={'ask-start'+(passage?' with-passage':'')} aria-labelledby="ask-prompt">
+     <div className="ask-hearth">
+      <div className="ask-emblem" aria-hidden="true">
+       <svg viewBox="0 0 400 94" preserveAspectRatio="none" fill="none">
+        {Array.from({length:8},(_,i)=><path key={i} d={`M-5 ${30+i*7} C78 ${108-i*10} 112 ${4+i*9} 200 61 S320 ${-15+i*15} 405 ${36+i*6}`} stroke="currentColor" strokeWidth=".85" opacity={.58-i*.055}/>)}
+       </svg>
+       <BrandFlame/>
       </div>
-      <div className="ask-examples-list" aria-live="polite">
-       {TOPICS.slice(firstTopic,firstTopic+3).map(({question})=><button key={question} type="button"
-        onClick={()=>{setDraft(question);input.current?.focus()}}>
-        {question}
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-         <path d="M19 19 5 5m0 11V5h11"/>
-        </svg>
+      <h2 id="ask-prompt">{passage?'Let’s look at this verse.':'What’s on your mind?'}</h2>
+     </div>
+     {composer}
+     {!passage&&!draft.trim()&&<section className="ask-topics-panel" aria-label="Conversation starters">
+      <div className="ask-topic-strip">
+       {visibleTopics.map(t=><button type="button" key={t.label} aria-pressed={topic===t} onClick={()=>setTopic(t)}>{t.label}</button>)}
+       <button type="button" aria-expanded={expanded} onClick={()=>{if(expanded&&!TOPICS.slice(0,3).includes(topic))setTopic(TOPICS[0]);setExpanded(!expanded)}}>{expanded?'Less':'More'} <span aria-hidden="true">{expanded?'−':'+'}</span></button>
+      </div>
+      <div className="ask-passage" key={topic.reference+topic.label} aria-live="polite">
+       <button type="button" className="ask-read" onClick={()=>readPassage(topic.reference)} aria-label={'Read '+topic.reference+' in the Bible'}>
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
+        {topic.reference} <small>KJV</small> <span aria-hidden="true">↗</span>
+       </button>
+       <blockquote>“{topic.words}”</blockquote>
+       {[topic.question,topic.follow].map(q=><button type="button" className="ask-angle" key={q} onClick={()=>suggest(q+' ('+topic.reference+')')}>
+        {q}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 19 5 5m0 11V5h11"/></svg>
        </button>)}
       </div>
-     </div>
+     </section>}
     </section>}
     <div ref={thread} hidden={!started} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>

@@ -12,8 +12,8 @@ import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practice
 import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceLines.js';
 import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
+import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
 import MemoryLesson from './MemoryLesson.jsx';
-import OG_1_LESSON from '../../core/classroom/content/OG_1_LESSON.js';
 import PassagePicker from './PassagePicker.jsx';
 import StandardsPicker from './StandardsPicker.jsx';
 import {STANDARD_TOPICS,TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
@@ -515,6 +515,7 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  const copy=focusCopy(focus);
+ const art=practiceArt(focus?.item.reference);
  const fPhrases=focus?focus.item.phrases?.length||1:0;
  const fKnown=focus?.status==='due'||focus?.status==='waiting'?fPhrases:Math.min(fPhrases,focus?.phrasesKnown||0);
  const fListAt=focus?TODAY_POOL.findIndex(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText):-1;
@@ -523,20 +524,25 @@ export default function PracticeWithJeremiah(){
  const fTopic=focus&&topicOfItem(OG1_PRACTICE_ITEMS.find(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText)||focus.item);
  return <Shell landing>
   {results}
-  <article className="pm-focus" aria-labelledby="pm-focus-ref">
-   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse · ${fListAt+1} of ${TODAY_POOL.length}`:fSource?.search?`Search · ${fSource.search}`:fSource?.topic?`By topic · ${fSource.topic}`:fSource?.standards?.length?`What you believe · ${fSource.standards[0]}`:fSource?.any?'Your verse':`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
-   {focus?<>
-    <h2 id="pm-focus-ref">{focus.item.reference}</h2>
-    {fListAt>=0?<p className="pm-topic">OG.1 · {OG_1_LESSON.standardTitle}</p>:fSourceLine?<p className="pm-topic">{fSourceLine}</p>:fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
-    {!copy.hideText&&<blockquote className="pm-verse">{focus.item.kjvText}</blockquote>}
-    <div className="pm-progress" aria-label={`${fKnown} of ${fPhrases} phrases`}>
-     {Array.from({length:fPhrases},(_,i)=><i key={i} className={i<fKnown?'is-on':''}/>)}
-     <span>{focus.status==='due'||focus.status==='waiting'?'Learned':fKnown?`${fKnown} of ${fPhrases} phrases`:'Not started'}</span>
+  {focus?<article className="practice-recall" aria-labelledby="pm-focus-ref">
+   <div className="practice-scene">
+    {!copy.hideText&&art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal||'50% 36%'}}/>}
+    <div>
+     <p className="pm-eyebrow">{fListAt>=0?`OG.1 · Verse ${fListAt+1} of ${TODAY_POOL.length}`:'Scripture memory'} · KJV</p>
+     <h2 id="pm-focus-ref">{focus.item.reference}</h2>
     </div>
-    <p className="pm-line">{copy.line}</p>
-    <button type="button" className="pm-go" onClick={()=>openLesson(focus.item,{review:Boolean(copy.review)})}>{copy.action}</button>
-   </>:<><h2 id="pm-focus-ref">{copy.title}</h2><p className="pm-line">{copy.line}</p></>}
-  </article>
+   </div>
+   {fListAt<0&&(fSourceLine||fTopic)&&<p className="practice-origin">{fSourceLine||fTopic?.topic.title}</p>}
+   {!copy.hideText&&<Warmup key={focus.item.reference} text={focus.item.kjvText}/>}
+   {fKnown>0&&<div className="practice-known">
+    <progress max={fPhrases} value={fKnown} aria-label="Phrases learned"/>
+    <span>{focus.status==='due'||focus.status==='waiting'?'Learned':`${fKnown} of ${fPhrases} phrases`}</span>
+   </div>}
+   {focus.status!=='new'&&<p className="practice-invite">{copy.line}</p>}
+   <button type="button" className="practice-begin" onClick={()=>openLesson(focus.item,{review:Boolean(copy.review)})}>
+    {copy.action} <span aria-hidden="true">→</span>
+   </button>
+  </article>:<h2>{copy.title}</h2>}
 
   {otherFocus&&(()=>{const c=focusCopy(otherFocus);const src=otherFocus.item.source;
    const from=src?.search?`Search · ${src.search}`:src?.topic?`By topic · ${src.topic}`:src?.standards?.length?`${src.standards[0]} · ${standardTitleOf(src.standards[0])}`:src?.any?'Your verse':'Your verse';
@@ -669,6 +675,30 @@ const ICONS={
 };
 function Icon({name}){
  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d={ICONS[name]}/></svg>;
+}
+
+// A self-check only. The scored lesson and spaced review still require unaided recall.
+function Warmup({text}){
+ const [mode,setMode]=useState(0);
+ const [revealed,setRevealed]=useState([]);
+ const words=text.split(/\s+/);
+ function toggle(i){
+  setRevealed(prev=>prev.includes(i)?prev.filter(n=>n!==i):[...prev,i]);
+ }
+ return <div className="warmup">
+  <div className="warmup-options" role="group" aria-label="Memory cues">
+   {['Read','First letters','Hide words'].map((label,i)=><button type="button" key={label}
+    aria-pressed={mode===i} onClick={()=>{setRevealed([]);setMode(i)}}>{label}</button>)}
+  </div>
+  <blockquote className="warmup-words">{mode===0?text:words.map((word,i)=>{
+   const shown=revealed.includes(i);
+   const hint=mode===1?word.replace(/[A-Za-z’']+/g,w=>w[0]):'';
+   return <button type="button" key={i} aria-pressed={shown}
+     aria-label={shown?word+' · Hide word':'Reveal word '+(i+1)+(hint?' · '+hint:'')}
+     style={{minWidth:Math.max(2,word.length*.53+.4)+'em'}} onClick={()=>toggle(i)}>{shown?word:hint}</button>;
+  })}</blockquote>
+  {mode!==0&&<p>Tap a word to {revealed.length===words.length?'hide':'reveal'} it.</p>}
+ </div>;
 }
 
 function Shell({children,compact=false,landing=false}){

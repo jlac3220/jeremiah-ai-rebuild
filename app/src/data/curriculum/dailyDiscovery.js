@@ -183,3 +183,9 @@ export function discoveryForDay(day){
  const round=Math.floor(index/topics.length);
  return {art,question:questions[((round%3)+3)%3],id,title,passage:art.practice||art.reference};
 }
+
+// Only reuse art for the verse it accompanies, or a reviewed parallel account.
+export function practiceArt(reference){
+ const target=reference==='Luke 22:42'?'Matthew 26:39':reference;
+ return topics.find(([art])=>(art.practice||art.reference)===target)?.[0]||null;
+}

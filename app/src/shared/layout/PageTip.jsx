@@ -4,10 +4,10 @@ import { tipFor, tipSeen, markTipSeen } from '../../core/pageTips';
 import './PageTip.css';
 
 // A "?" beside the page title. The first time the page is opened the tip
-// shows by itself; after "Got it" it only opens from the "?".
+// opens automatically except in reading, chat and practice, where it would obscure the controls.
 export default function PageTip({ page }) {
   const tip = tipFor(page);
-  const [open, setOpen] = useState(() => !!tip && !tipSeen(page));
+  const [open, setOpen] = useState(() => !!tip && !['ask','bible','practice'].includes(page) && !tipSeen(page));
   const btn = useRef(null);
   const [pos, setPos] = useState(null);
 

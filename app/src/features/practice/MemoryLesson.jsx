@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
 import {buildView,coachLine,phrasesFor,reduceLesson,startLesson} from '../../core/practice/memoryLesson.js';
 import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
 
@@ -17,6 +18,7 @@ export default function MemoryLesson({item,review=false,phrasesKnown=0,clipUrl=n
  const audioRef=useRef(null);
  const [playing,setPlaying]=useState(false);
  const phrases=phrasesFor(item);
+ const art=state.stage==='see'&&practiceArt(item.reference);
  const stepIndex=STEPS.findIndex(([id])=>id===state.stage);
 
  useEffect(()=>{let live=true;practiceSpeechMode().then(m=>{if(live)setMode(m);}).catch(()=>{if(live)setMode('typing');});return ()=>{live=false;};},[]);
@@ -65,7 +67,8 @@ export default function MemoryLesson({item,review=false,phrasesKnown=0,clipUrl=n
  </div>;
 
  return <section className="ml" aria-label={`Memorize ${item.reference}`}>
-  <div className="ml-hero">
+  <div className={'ml-hero'+(art?' with-art':'')}>
+   {art&&<img className="memory-art" src={art.src} style={{objectPosition:art.focal||'50% 36%'}} alt={art.alt}/>}
    <div className="ml-hero-top">
     <button type="button" className="ml-close" onClick={()=>onExit?.(state)} aria-label="Back to Practice home">←</button>
     <span className="ml-eyebrow">{review?'Review from memory':'Scripture memory'}</span>

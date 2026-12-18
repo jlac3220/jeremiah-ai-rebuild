@@ -18,7 +18,11 @@ import {
   getBibleReaderIntent,
 } from "../../core/bible/bibleReaderIntent";
 import "./BibleSupportPage.css";
-import { noteActivity } from "../../core/lastActivity";
+import { PRACTICE_NAV_ID, PRACTICE_ICON } from "../../shared/layout/navItems";
+import { practiceEnabled } from "../practice/practiceRoute";
+import { buildPassageItem, PASSAGE_ERROR } from "../../core/practice/passageSource";
+import { parseStandardReference, verifiedItemFor } from "../../core/practice/standardsPractice";
+import { chooseDiscovery, noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
 import ReadingTracker from "./ReadingTracker.jsx";
 import {
@@ -41,8 +45,8 @@ function readSavedLocation() {
 
 function saveLocation(location) {
   if (typeof window === "undefined") return;
-  learnerStorage().setItem(LAST_LOCATION_KEY, JSON.stringify(location));
-  noteActivity({ kind: "bible", label: `${location.book} ${location.chapter}` });
+  try { learnerStorage().setItem(LAST_LOCATION_KEY, JSON.stringify(location)); } catch { /* Storage optional */ }
+
 }
 
 export default function BibleSupportPage({ onNavigate }) {
@@ -65,9 +69,12 @@ export default function BibleSupportPage({ onNavigate }) {
     const requested = Number(initialIntent?.chapter || savedLocation?.chapter || 1);
     return Math.min(Math.max(requested || 1, 1), requestedBook.chapters);
   });
-  const [highlightVerse, setHighlightVerse] = useState(
-    initialIntent?.verse ? Number(initialIntent.verse) : null
+  const [highlightVerse, setHighlightVerse] = useState(() =>
+    Number(initialIntent ? initialIntent.verse : savedLocation?.verse) || null
   );
+  const [focusVerse, setFocusVerse] = useState(false);
+  const [practiceError, setPracticeError] = useState("");
+  const readerTop = useRef(null);
   const [highlightEnd, setHighlightEnd] = useState(initialIntent?.endVerse || null);
   const [fontSize, setFontSize] = useState(1.08);
   const [showSize, setShowSize] = useState(false);
@@ -103,6 +110,8 @@ export default function BibleSupportPage({ onNavigate }) {
     function openIntent() {
       const intent = getBibleReaderIntent();
       if (!intent?.book) return;
+      setFocusVerse(false);
+      setView("read");
       const book = findBibleBook(intent.book);
       setBookIndex(Math.max(0, BIBLE_BOOKS.findIndex((b) => b.bookId === book.bookId)));
       setChapter(Math.min(Math.max(Number(intent.chapter) || 1, 1), book.chapters));
@@ -143,16 +152,26 @@ export default function BibleSupportPage({ onNavigate }) {
     };
   }, [translationId, currentBook.osis, chapter, reloadKey]);
 
+  // Preserve the exact place, including a verse selected for discussion or recall.
   useEffect(() => {
-    saveLocation({
-      translation: translationId,
-      book: currentBook.name,
-      chapter,
-    });
-  }, [translationId, currentBook.name, chapter]);
+    if (!bookData || bookData.book !== currentBook.osis || bookData.chapter !== chapter ||
+        bookData.translation !== translationId || view !== "read") return;
+    saveLocation({ translation: translationId, book: currentBook.name, chapter, verse: highlightVerse });
+  }, [translationId, currentBook, chapter, bookData, highlightVerse, view]);
+
+  function readingAt(verse) {
+    const label = currentBook.name + " " + chapter + (verse ? ":" + verse : "");
+    noteActivity({ kind: "bible", label });
+  }
+  useEffect(() => {
+    if (!bookData || view !== "read") return;
+    const record = () => readingAt(highlightVerse);
+    window.addEventListener("scroll", record, { once:true, passive:true });
+    return () => window.removeEventListener("scroll", record);
+  }, [bookData, view, highlightVerse]);
 
   useEffect(() => {
-    if (!highlightVerse || !bookData) return;
+    if (focusVerse || view !== "read" || !highlightVerse || !bookData) return;
     const timer = window.setTimeout(() => {
       verseRefs.current[highlightVerse]?.scrollIntoView({
         behavior: "smooth",
@@ -161,7 +180,7 @@ export default function BibleSupportPage({ onNavigate }) {
     }, 120);
 
     return () => window.clearTimeout(timer);
-  }, [bookData, chapter, highlightVerse]);
+  }, [bookData, chapter, highlightVerse, focusVerse, view]);
 
   useEffect(() => {
     function handleScroll() {
@@ -176,10 +195,10 @@ export default function BibleSupportPage({ onNavigate }) {
   }, []);
 
   useEffect(() => {
-    if (view !== "read" || !bookData || chapterRead || !nearEnd) return;
+    if (focusVerse || view !== "read" || !bookData || chapterRead || !nearEnd) return;
     if (reading.pending?.book === currentBook.name && reading.pending?.chapter === chapter) return;
     setReading(setPending(reading, currentBook.name, chapter));
-  }, [nearEnd, bookData, chapterRead, view]);
+  }, [nearEnd, bookData, chapterRead, view, focusVerse]);
 
   useEffect(() => { setAskNext(false); }, [currentBook.name, chapter]);
 
@@ -187,6 +206,37 @@ export default function BibleSupportPage({ onNavigate }) {
     () => getChapterVerses(bookData),
     [bookData, chapter]
   );
+
+  const verseIndex = Math.max(0, chapterVerses.findIndex(v => v.verse === highlightVerse));
+  const selected = chapterVerses[verseIndex];
+  const reference = currentBook.name + " " + chapter + ":" + selected?.verse;
+  function focusOn(item) {
+    if (!item) return;
+    setPracticeError("");
+    setHighlightEnd(null);
+    setHighlightVerse(item.verse);
+    setFocusVerse(true);
+    readingAt(item.verse);
+    window.scrollTo({ top:0, behavior:"instant" });
+    readerTop.current?.focus({preventScroll:true});
+  }
+  function askAboutVerse() {
+    chooseDiscovery("ask", { reference, translation:translationId, text:selected.text });
+    onNavigate(ROUTES.ASK_JEREMIAH);
+  }
+  function practiceVerse() {
+    const passage = parseStandardReference(reference);
+    const known = verifiedItemFor(passage);
+    const result = known ? {item:known} : buildPassageItem({
+      book:currentBook, chapter, from:selected.verse, verses:chapterVerses
+    });
+    if (!result.item) {
+      setPracticeError(PASSAGE_ERROR[result.error] || "This verse is unavailable for practice.");
+      return;
+    }
+    chooseDiscovery("practice", result.item);
+    onNavigate(PRACTICE_NAV_ID);
+  }
 
   const filteredBooks = useMemo(() => {
     const query = normalizeBibleBookName(bookQuery);
@@ -212,6 +262,7 @@ export default function BibleSupportPage({ onNavigate }) {
   }
 
   function selectTranslation(nextId) {
+    setPracticeError("");
     setTranslationId(nextId);
     setShowTranslationPicker(false);
   }
@@ -223,6 +274,7 @@ export default function BibleSupportPage({ onNavigate }) {
     setChapter(1);
     setHighlightEnd(null);
     setHighlightVerse(null);
+    setFocusVerse(false);
     setShowBookPicker(false);
     setBookQuery("");
     if (book.chapters > 1) setShowChapterPicker(true);
@@ -231,8 +283,10 @@ export default function BibleSupportPage({ onNavigate }) {
 
   function selectChapter(nextChapter) {
     setChapter(nextChapter);
+    noteActivity({kind:"bible",label:currentBook.name+" "+nextChapter});
     setHighlightEnd(null);
     setHighlightVerse(null);
+    setFocusVerse(false);
     setShowChapterPicker(false);
     window.scrollTo({ top: 0, behavior: "auto" });
   }
@@ -241,6 +295,7 @@ export default function BibleSupportPage({ onNavigate }) {
     if (!canGoPrev) return;
     setHighlightEnd(null);
     setHighlightVerse(null);
+    setFocusVerse(false);
 
     if (chapter > 1) {
       setChapter((value) => value - 1);
@@ -264,6 +319,7 @@ export default function BibleSupportPage({ onNavigate }) {
     setChapter(ch);
     setHighlightEnd(null);
     setHighlightVerse(null);
+    setFocusVerse(false);
     setView("read");
     window.scrollTo({ top: 0, behavior: "auto" });
   }
@@ -284,6 +340,7 @@ export default function BibleSupportPage({ onNavigate }) {
     if (!canGoNext) return;
     setHighlightEnd(null);
     setHighlightVerse(null);
+    setFocusVerse(false);
 
     if (chapter < currentBook.chapters) {
       setChapter((value) => value + 1);
@@ -306,7 +363,7 @@ export default function BibleSupportPage({ onNavigate }) {
 
   return (
     <div className="br-page">
-      <div className="br-read-progress" style={{ width: `${readingProgress}%` }} />
+      <div hidden={focusVerse} className="br-read-progress" style={{ width: `${readingProgress}%` }} />
 
       <header className="br-topbar page-bar">
         <button
@@ -412,7 +469,15 @@ export default function BibleSupportPage({ onNavigate }) {
         ) : (<>
         {/* One place to change where you are (owner, Dec 15 2026: "pretty busy"):
             the title is the picker, and KJV is named once, in the top bar. */}
+        <div className="jr-tools">
+          <div className="jr-switch" role="group" aria-label="Reading mode">
+            <button type="button" aria-pressed={!focusVerse} onClick={()=>setFocusVerse(false)}>Chapter</button>
+            <button type="button" aria-pressed={focusVerse} disabled={!selected || !!error || loadingBook} onClick={()=>focusOn(selected)}>Verse</button>
+          </div>
+          <ReadingEntry reading={reading} onOpen={openTracker} />
+        </div>
         <section className="br-heading bv-heading">
+
           <h1>
             <button
               type="button"
@@ -425,17 +490,12 @@ export default function BibleSupportPage({ onNavigate }) {
                 <span>{currentBook.name} <em>{chapter}</em></span>
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </span>
-              <span className="bv-ribbon" aria-hidden="true">
-                <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M16 9C13 6 7 6 3 7v17c4-1 10-1 13 2 3-3 9-3 13-2V7c-4-1-10-1-13 2v17"/>
-                </svg>
-              </span>
             </button>
           </h1>
         </section>
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}
-        {reading.pending && !(reading.pending.book === currentBook.name && reading.pending.chapter === chapter) && (
+        {!focusVerse && reading.pending && !(reading.pending.book === currentBook.name && reading.pending.chapter === chapter) && (
           <div className="rd-ask" role="note">
             <p>Did you finish {reading.pending.book} {reading.pending.chapter}?</p>
             <div>
@@ -444,8 +504,6 @@ export default function BibleSupportPage({ onNavigate }) {
             </div>
           </div>
         )}
-
-        <ReadingEntry reading={reading} onOpen={openTracker} />
 
         {error && (
           <div className="br-error bv-error" role="alert">
@@ -463,6 +521,26 @@ export default function BibleSupportPage({ onNavigate }) {
             <span />
             Loading {activeTranslation.shortName}…
           </div>
+        ) : !error && focusVerse && selected ? (
+          <section className="jr-focus" style={{ "--reader-font-size": `${fontSize}rem` }} aria-label="Verse by verse">
+            <div aria-live="polite" aria-atomic="true">
+              <h2 ref={readerTop} tabIndex={-1}>Verse {selected.verse}</h2>
+              <blockquote>{selected.text}</blockquote>
+            </div>
+            <div className="jr-turn">
+              <button type="button" disabled={!verseIndex} onClick={()=>focusOn(chapterVerses[verseIndex-1])} aria-label="Previous verse">←</button>
+              <span>{verseIndex+1} of {chapterVerses.length}</span>
+              <button type="button" disabled={verseIndex+1===chapterVerses.length} onClick={()=>focusOn(chapterVerses[verseIndex+1])} aria-label="Next verse">→</button>
+            </div>
+            <div className="jr-actions">
+              <button type="button" onClick={askAboutVerse}><BrandFlame/>Ask Jeremiah</button>
+              {practiceEnabled() && translationId==="kjv" && <button type="button" onClick={practiceVerse}>
+                <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={PRACTICE_ICON}/></svg>Practice
+              </button>}
+            </div>
+            {practiceError && <p role="alert">{practiceError}</p>}
+            <button type="button" className="jr-context" onClick={()=>setFocusVerse(false)}>Read in context</button>
+          </section>
         ) : !error ? (
           <article
             className="br-scripture"
@@ -479,9 +557,10 @@ export default function BibleSupportPage({ onNavigate }) {
                     verseRefs.current[item.verse] = element;
                   }}
                   className={highlighted ? "is-highlighted" : ""}
-                  onClick={() => {
-                    setHighlightEnd(null);
-                    setHighlightVerse(highlighted ? null : item.verse);
+                  role="button" tabIndex={0}
+                  onClick={() => { if (!window.getSelection()?.toString()) focusOn(item); }}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); focusOn(item); }
                   }}
                 >
                   <sup>{item.verse}</sup>
@@ -492,7 +571,7 @@ export default function BibleSupportPage({ onNavigate }) {
           </article>
         ) : null}
 
-        {!error && bookData && (
+        {!focusVerse && !error && bookData && (
           <div className={`rd-mark${chapterRead ? " is-read" : nearEnd ? " is-near" : ""}`}>
             {chapterRead ? <>
               <p>✓ {currentBook.name} {chapter} read<small>It counts toward your reading tracker.</small></p>
@@ -504,7 +583,7 @@ export default function BibleSupportPage({ onNavigate }) {
           </div>
         )}
 
-        {askNext ? (
+        {focusVerse ? null : askNext ? (
           <div className="rd-ask" role="alertdialog" aria-label="Mark this chapter as read?">
             <p>Mark {currentBook.name} {chapter} as read before moving on?</p>
             <div>
@@ -677,7 +756,7 @@ function ReadingEntry({ reading, onOpen }) {
         <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5 5-5"/>
       </svg>
       <span className="rd-entry-text">
-        <strong>{title}</strong>
+        <strong>{active ? title : "Reading tracker"}</strong>
         {days ? <b className="rd-entry-streak">{days}-day streak</b> : null}
       </span>
       <span className="rd-entry-go" aria-hidden="true">›</span>
