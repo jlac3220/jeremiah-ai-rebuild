@@ -112,9 +112,7 @@ export default function AskJeremiahPage({onNavigate}){
          starters are questions you can tap to ask. */}
      {!started&&<div className="aj-welcome av-welcome ask-open">
       <article className="aj-message aj-message--assistant ask-open-msg">
-       <span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>
        <div className="aj-message-body">
-        <div className="aj-message-byline">JEREMIAH</div>
         <h2>What’s on your mind about Scripture?</h2>
         <p>Ask in your own words, or choose a question below.</p>
        </div>

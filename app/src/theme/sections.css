@@ -122,7 +122,30 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   background:var(--glow)!important;color:white!important;border:1px solid #a4272b;
   box-shadow:0 3px 7px #64041829!important;
 }
-.app-shell.brand-surface main.pwj :is(.pm-focus,.ml-hero,.sp-chips button) {background:var(--glow)!important}
+.app-shell.brand-surface main.pwj :is(.ml-hero,.sp-chips button) {background:var(--glow)!important}
+/* Only the verse picker gets the study table. A long verse can extend
+   below the image without enlarging the book or hiding the controls. */
+.app-shell.brand-surface main.pwj .pm-focus {
+  background:linear-gradient(135deg,#b4151e,#6b031a 76%)!important;
+  text-shadow:0 1px 4px #42031166;
+  padding-right:44%;
+}
+.app-shell.brand-surface main.pwj .pm-focus::before {
+  content:"";position:absolute;inset:0 0 auto auto;z-index:-1;pointer-events:none;
+  width:83%;aspect-ratio:3;
+  background:
+    linear-gradient(0deg,#6b031a,transparent 22%),
+    linear-gradient(90deg,#a10e1c 0%,#8b081af5 30%,transparent 60%),
+    url(/brand/practice-memory.webp) right top/100% auto no-repeat;
+  mask-image:linear-gradient(to right,transparent,black 45%),linear-gradient(black 68%,transparent);mask-composite:intersect;
+}
+@media(max-width:760px) {
+  .app-shell.brand-surface main.pwj .pm-focus {padding-right:20px;padding-top:clamp(94px,27vw,168px)}
+  .app-shell.brand-surface main.pwj .pm-focus::before {
+    width:100%;aspect-ratio:3;mask-image:linear-gradient(black 65%,transparent);
+    background:url(/brand/practice-memory.webp) right top/cover no-repeat;
+  }
+}
 .app-shell.brand-surface main.pwj .pwj-body {padding-top:0}
 .app-shell.brand-surface main.pwj .pm-link {
   border-inline-start:4px solid #a41423!important;box-shadow:var(--lift)!important;
@@ -141,26 +164,37 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:64px;z-index:2;
 }
 .app-shell.brand-surface .aj-page .av-identity {margin:0}
+/* Keep the lamp on the right while the introduction wraps on the left. */
 .app-shell.brand-surface .aj-page .ask-open-msg {
-  display:flex;flex-direction:column;align-items:center;gap:12px;
-  margin:0;width:100%;max-width:none;padding:clamp(20px,4.5vh,44px) 18px;
-  background:radial-gradient(ellipse at 10% -55%,var(--flare),transparent 63%),
-    linear-gradient(145deg,#c64d00,#892700 83%);
-  text-align:center;
+  display:flex;align-items:center;
+  margin:0;width:100%;max-width:none;padding:22px 5%;min-height:190px;
+  background:
+    linear-gradient(90deg,#752300ad,#5a1b0080 43%,transparent 68%),
+    #742300 url(/brand/ask-lamp.webp) 79% center/cover no-repeat;
+  text-shadow:0 2px 5px #3310009c;
 }
-.app-shell.brand-surface .ask-open-msg .aj-message-mark {
-  display:grid;place-items:center;background:#07274f;
-  width:58px;height:58px;border-radius:50%;border:2px solid #ffcf57;
-}
-.app-shell.brand-surface .ask-open-msg .brand-flame,
-.app-shell.brand-surface .ask-open-msg .brand-flame img {width:54px;height:54px}
-.app-shell.brand-surface .ask-open-msg .brand-flame img {transform:scale(1.12)}
 .app-shell.brand-surface .aj-page .ask-open-msg .aj-message-body {
-  background:none!important;box-shadow:none!important;padding:0;max-width:100%;text-align:center;
+  width:59%;text-align:left;padding:0;border:0;
+  background:none!important;box-shadow:none!important;
 }
-.app-shell.brand-surface .aj-page .ask-open-msg .aj-message-byline {color:#ffe095}
-.app-shell.brand-surface .ask-open-msg h2 {margin:5px auto 10px;max-width:23ch}
-.app-shell.brand-surface .aj-page .ask-open-msg p {color:white}
+.app-shell.brand-surface .aj-page .ask-open-msg h2 {
+  margin:0 0 10px;font-size:clamp(1.55rem,4vw,1.94rem);text-wrap:balance;
+}
+.app-shell.brand-surface .aj-page .ask-open-msg p {
+  color:#fff4dd;font-size:.93rem;line-height:1.4;max-width:30ch;margin:0;
+}
+@media(max-width:540px) {
+  .app-shell.brand-surface .aj-page .ask-open-msg {
+    padding-block:18px;min-height:165px;
+    background:
+      linear-gradient(to bottom,transparent min(20vw,90px),#722100 min(36vw,165px)),
+      linear-gradient(90deg,#5e1d00c9,#5e1d0085 44%,transparent 70%),
+      #722100 url(/brand/ask-lamp.webp) 82% top/auto min(36vw,165px) no-repeat;
+  }
+  .app-shell.brand-surface .aj-page .ask-open-msg .aj-message-body {width:100%}
+  .app-shell.brand-surface .aj-page .ask-open-msg h2 {max-width:60%;font-size:clamp(1.32rem,6.1vw,1.6rem)}
+  .app-shell.brand-surface .aj-page .ask-open-msg p {max-width:100%;font-size:.88rem}
+}
 .app-shell.brand-surface .aj-page .ask-topics-h {
   margin:0;min-height:44px;justify-content:center;color:#8c2900;
   letter-spacing:0;text-transform:none;font:700 1.12rem var(--serif);
@@ -206,10 +240,34 @@ html body .app-shell.brand-surface .av-composer form button {
     translate:calc((100vw - 390px) * .5) 0;
   }
 }
-.app-shell.brand-surface .br-page .bv-heading {margin-top:18px}
-.app-shell.brand-surface .br-page .bv-heading h1 .bv-title {font-weight:700;color:var(--ink)}
-.app-shell.brand-surface .br-page .bv-heading::after {
-  width:104px;background:linear-gradient(90deg,transparent,#ffbb23,#d26b00,transparent);
+/* A shallow landscape frames the chapter picker. Keep the
+   reading and tracker on plain paper. */
+.app-shell.brand-surface .br-page .bv-heading {
+  margin:0 0 14px;padding:22px 4.5%;min-height:clamp(120px,19vw,166px);
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  text-align:left;border:1px solid var(--rim);border-radius:18px;
+  background:linear-gradient(90deg,#341900d9,#44210087 46%,transparent 78%),
+    #714012 url(/brand/bible-valley.webp) 68% 33%/cover no-repeat;
+  box-shadow:var(--lift);text-shadow:0 2px 5px #331900b0;
+}
+.app-shell.brand-surface .br-page .bv-heading::after {display:none}
+.app-shell.brand-surface .br-page .bv-heading>span {color:#ffe4a0;letter-spacing:.16em}
+.app-shell.brand-surface .br-page .bv-heading h1 {max-width:100%;margin:5px 0 0}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title {
+  font:700 clamp(1.55rem,6.8vw,2.9rem)/1.08 var(--serif);letter-spacing:-.025em;
+  text-align:left;color:#fff;max-width:100%;min-height:44px;align-items:center;
+  padding:3px 6px;margin-left:-6px;overflow-wrap:anywhere;text-shadow:inherit;
+}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title em {color:#ffda80}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title i {
+  display:grid;place-items:center;flex:none;border-radius:50%;height:27px;width:27px;
+  background:#25110080;border:1px solid #ffe8acb3;color:#ffe8ac;transform:none;
+  font-size:1.1rem;padding-bottom:6px;
+}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title:hover {background:#27100154}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title:focus-visible {outline-color:#fff}
+@media(max-width:680px) {
+ .app-shell.brand-surface .br-page .bv-heading {margin-inline:12px;padding-block:14px}
 }
 .app-shell.brand-surface .br-page .rd-entry {
   background:linear-gradient(138deg,#b96900,#784000 78%)!important;
@@ -293,9 +351,6 @@ main.jf .jf-grid button {box-shadow:var(--lift)}
   .app-shell.brand-surface .ln-page .ln-card .pm-focus {--scene:clamp(148px,18vw,188px)}
 }
 .app-shell.brand-surface .aj-page .ask-open {gap:14px;padding-block:0}
-.app-shell.brand-surface .aj-page .ask-open-msg {padding:clamp(16px,2.7vh,28px) 16px;gap:6px}
-.app-shell.brand-surface .ask-open-msg h2 {font-size:clamp(1.5rem,4vw,2rem);max-width:21ch}
-.app-shell.brand-surface .ask-open-msg .aj-message-byline {display:none}
 .ask-starters {display:grid;gap:9px}
 .ask-starters button {
   display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -319,7 +374,7 @@ main.jf .jf-grid button {box-shadow:var(--lift)}
 /* Keep the reading width consistent when the chapter rail disappears.
    Aa remains the source of the verse size. */
 .app-shell.brand-surface .br-page .bv-layout .br-shell {max-width:46rem!important;min-width:0;margin-inline:auto}
-.app-shell.brand-surface .br-page .bv-heading {margin-top:6px;margin-bottom:14px}
+.app-shell.brand-surface .br-page .rd-entry.is-slim {margin-top:12px}
 .app-shell.brand-surface .br-page .br-scripture {margin-top:16px}
 .app-shell.brand-surface .br-page .br-scripture p {line-height:1.85;scroll-margin-top:84px}
 .app-shell.brand-surface .br-page .br-scripture sup {font-size:.68em}
