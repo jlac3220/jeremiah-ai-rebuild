@@ -8,16 +8,16 @@ import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
 import ProfileMark from '../../account/ProfileMark.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
-import { BrandFlame } from '../../shared/brand/BrandLogo';
+import { loadLessonStore } from '../../core/practice/memoryLesson.js';
 import { ROUTES } from '../../app/routes';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { loadProgress } from '../../core/practice/spacedRepetition';
 import { summarize, practiceStreak } from '../../core/practice/practiceHome';
-import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
+import { PRACTICE_NAV_ID, LESSON_ICON, PRACTICE_ICON } from '../../shared/layout/navItems';
 import { practiceEnabled } from '../practice/practiceRoute';
-import { readActivity, askResume, chooseDiscovery } from '../../core/lastActivity';
+import { readActivity, askResume, chooseDiscovery, LAST_ACTIVITY_MAX_AGE_MS } from '../../core/lastActivity';
 const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
 const store = () => { try { return learnerStorage(); } catch { return null; } };
 
@@ -32,7 +32,7 @@ export default function HomePage({onNavigate}) {
  const streak=withPractice?practiceStreak(store()):0;
  const lastRead=readJson(BIBLE_LAST_KEY);
  const last=readActivity();
- const choices=useRef(null);
+
 
  function openLesson(active=data.active) {
   if (!active) {onNavigate(ROUTES.CLASSROOM);return;}
@@ -56,31 +56,35 @@ export default function HomePage({onNavigate}) {
  const chapter=active?.content.lessonChapters?.find(c=>c.standardId===active.move?.standardIds?.[0]);
  const title=shema?(chapter?.title||'The Shema'):active?.content.standardTitle||'Choose a lesson';
  const percent=active?.percent||0;
- const recent=['lesson','ask','bible',...(withPractice?['practice']:[])].includes(last?.kind)?last:null;
- const resume=recent||(active?.started?{kind:'lesson'}:lastRead?.book?{kind:'bible'}:null);
+ // A stale activity pointer must never produce a button to an empty screen.
+ const verseStore=withPractice?loadLessonStore(store()):null;
+ const verseKey=last?.kind==='practice'?last.key:verseStore?.current;
+ const verse=verseStore?.items?.[verseKey];
+ const bible=lastRead?.book?{kind:'bible'}:null;
+ const lesson=active?.started&&!active.mastered?{kind:'lesson'}:null;
+ const memory=verse?.item?.reference&&Date.now()-verse.updatedAt<=LAST_ACTIVITY_MAX_AGE_MS?{kind:'practice',key:verseKey,label:verse.item.reference}:null;
+ const candidates={bible,lesson,practice:memory,ask:last?.kind==='ask'&&hasConversation()?last:null};
+ const recent=last&&Object.hasOwn(candidates,last.kind)?candidates[last.kind]:null;
+ const resume=recent||lesson||bible||(!last&&memory);
  const detail={
   lesson:'Lessons: '+title+' · '+percent+'%',
   ask:'Ask Jeremiah: '+(recent?.kind==='ask'&&recent.label?recent.label:'Previous conversation'),
-  practice:'Practice: '+(recent?.kind==='practice'&&recent.label?recent.label:'Scripture memory'),
-  bible:'Bible: '+(recent?.kind==='bible'&&recent.label?recent.label:lastRead?.book?lastRead.book+' '+(lastRead.chapter||1):'Continue reading')
+  practice:'Practice: '+memory?.label,
+  bible:'Bible: '+(last?.kind==='bible'&&last.label?last.label:lastRead?.book+' '+(lastRead?.chapter||1))
  };
- function begin(){
-  if(resume)return openLast(resume);
-  choices.current?.focus({preventScroll:true});
-  choices.current?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
- }
  const tiles=[
   ['ask','Ask Jeremiah','Talk through a Bible question.',ROUTES.ASK_JEREMIAH],
   ['lesson','Lessons','Learn what you believe and why.',ROUTES.CLASSROOM],
-  ...(withPractice?[['heart','Practice','Recite Scripture from memory.',PRACTICE_NAV_ID]]:[]),
+  ...(withPractice?[['practice','Practice','Recite Scripture from memory.',PRACTICE_NAV_ID]]:[]),
   ['bible','Bible','Read a passage in context.',ROUTES.BIBLE_SUPPORT]
  ];
  return <div className="fire-home">
   <div className="fire-layout">
    <section className="fire-cover" aria-label="Jeremiah">
     <header className="fire-hero">
-     <div><h1><BrandFlame/>Jeremiah</h1>
-      {name&&<p>{greeting}, {name}</p>}
+     <HomeFlame/>
+     <div className="fire-wordmark"><h1>Jeremiah</h1>
+      <p>{greeting}{name && ", " + name}</p>
      </div>
      <button type="button" className="hm-profile" aria-label="Open profile" onClick={()=>onNavigate(ROUTES.PROFILE)}><ProfileMark/></button>
     </header>
@@ -88,8 +92,10 @@ export default function HomePage({onNavigate}) {
      standards={data.standards} openLesson={openLesson}/>
    </section>
    <div className="fire-today">
-    {resume&&<button type="button" className="fire-banner" data-resume-area={resume?.kind} onClick={begin}>
-     <svg className="fire-resume-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[resume?.kind==='practice'?'heart':resume?.kind]||ICONS.bible}/></svg>
+    {resume&&<button type="button" className="fire-banner" data-resume-area={resume?.kind} onClick={()=>openLast(resume)}>
+     {['lesson','bible'].includes(resume.kind)
+      ? <img className="fire-resume-icon" src="/brand/resume-book.svg" alt=""/>
+      : <DestinationIcon kind={resume.kind} className="fire-resume-icon"/>}
      <span className="fire-invite">
       <strong>Continue Where You Left Off</strong>
       <span>{detail[resume.kind]}</span>
@@ -98,9 +104,9 @@ export default function HomePage({onNavigate}) {
       <path d="M4 12h16m-7-7 7 7-7 7"/>
      </svg>
     </button>}
-    <section ref={choices} tabIndex={-1} className="fire-tiles" aria-label="Explore Jeremiah">
+    <section className="fire-tiles" aria-label="Explore Jeremiah">
      {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
-       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>
+       <DestinationIcon kind={kind}/>
        <span className="fire-tile-copy"><strong>{label}</strong><span>{detail}</span></span>
      </button>)}
     </section>
@@ -109,15 +115,28 @@ export default function HomePage({onNavigate}) {
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
     {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
-    <footer className="hm-close"><BrandFlame/><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></footer>
+    <footer className="hm-close"><HomeFlame/><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></footer>
    </div>
   </div>
  </div>;
 }
 
+function hasConversation(){
+ try{
+  const messages=JSON.parse(sessionStorage.getItem('jeremiah.ask.messages.v1')||'[]');
+  return Array.isArray(messages)&&messages.some(m=>m?.role==='user'&&m.text?.trim());
+ }catch{return false;}
+}
+function HomeFlame(){
+ return <img className="home-flame" src="/brand/home-flame.svg" alt=""/>;
+}
+function DestinationIcon({kind,className}){
+ return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>;
+}
 const ICONS=Object.freeze({
- lesson:'M5 2h14a3 3 0 0 1 3 3v2h-4V5a3 3 0 0 1 1-2M18 7v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-2h12v2a3 3 0 0 0 1 3M5 17V5a3 3 0 0 1 3-3M8 7h7M8 10h7M8 13h5',
- heart:'M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.56Z',
+ lesson:LESSON_ICON,
+ practice:PRACTICE_ICON,
  bible:'M12 5v16M3 4c3-1 6-1 9 1 3-2 6-2 9-1v16c-3-1-6-1-9 1-3-2-6-2-9-1Z',
  ask:'M21 11.5c0 4.7-4 8.5-9 8.5-1.3 0-2.7-.3-3.8-.8L3 21l1.7-4.7A8.2 8.2 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5Z',
 });
@@ -257,7 +276,7 @@ function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
     ...(lesson?[['lesson','Lessons',title]]:[]),
     ...(withPractice?[['practice','Practice',loading?'Opening verse…':'Memorize '+passage]]:[]),
     ['bible','Bible','Read '+art.reference+' in context']
-   ].map(([kind,label,description])=><button type="button" disabled={loading&&kind==='practice'} key={kind} className={'daily-path ft-'+(kind==='practice'?'heart':kind)} onClick={()=>explore(kind)}>
+   ].map(([kind,label,description])=><button type="button" disabled={loading&&kind==='practice'} key={kind} className={'daily-path ft-'+kind} onClick={()=>explore(kind)}>
     <strong>{label}</strong><span>{description}</span>
    </button>)}
   {error&&<p role="alert">{error}</p>}
