@@ -1,7 +1,7 @@
 import {CHARACTER_ART} from '../src/data/curriculum/characterArt.js';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {discoveryForDay} from '../src/data/curriculum/dailyDiscovery.js';
+import {discoveryForDay,practiceArt} from '../src/data/curriculum/dailyDiscovery.js';
 import {classroomContentRegistry as registry} from '../src/core/classroom/content/classroomContentRegistry.js';
 import {parseStandardReference} from '../src/core/practice/standardsPractice.js';
 import {parseBibleReference} from '../src/core/bible/bibleReaderIntent.js';
@@ -17,6 +17,7 @@ for(const [i,{id,question,art,passage}] of rows.entries()){
  assert.ok(registry[id]&&!grouped.includes(id),id);
  assert.ok(art.alt&&question.includes('?')&&existsSync('public'+art.src),art.src);
  assert.equal(art.src,rows[i%60].art.src);
+ assert.equal(practiceArt(passage)?.src,art.src,passage);
  const read=parseBibleReference(art.reference),practice=parseStandardReference(passage);
  assert.ok(read&&practice,passage);
  assert.equal(findBibleBook(read.book).osis,practice.book.osis);
@@ -52,3 +53,8 @@ assert.equal(CHARACTER_ART.jesusTemple.lifeStage, 'child');
 assert.equal(CHARACTER_ART.jesusMinistry.lifeStage, 'adult');
 assert.notEqual(CHARACTER_ART.saul.referenceImage, CHARACTER_ART.paul.referenceImage);
 console.log('Character references match the expected life stages.');
+
+assert.equal(practiceArt('Luke 22:42').src,practiceArt('Matthew 26:39').src);
+assert.equal(practiceArt('Romans 8:1'),null);
+assert.equal(practiceArt('John 3:15'),null);
+console.log('Practice scenes match their selected passages, with a text-only fallback.');
