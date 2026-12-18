@@ -1,8 +1,7 @@
-import {CHARACTER_ART} from '../../data/curriculum/characterArt.js';
+import {discoveryForDay} from '../../data/curriculum/dailyDiscovery.js';
 import {parseStandardReference,verifiedItemFor} from '../../core/practice/standardsPractice.js';
 import {loadKjvChapter,buildPassageItem} from '../../core/practice/passageSource.js';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
-import {GALLERY_ART} from '../../data/curriculum/visualCatalog.js';
 import {useContext,useRef,useEffect,useState} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
@@ -12,7 +11,7 @@ import {learnerStorage} from '../../account/learnerStorage.js';
 import { loadLessonStore } from '../../core/practice/memoryLesson.js';
 import { ROUTES } from '../../app/routes';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
-import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
+import { setActiveClassroomStudyId, setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { loadProgress } from '../../core/practice/spacedRepetition';
 import { summarize, practiceStreak } from '../../core/practice/practiceHome';
@@ -38,6 +37,7 @@ export default function HomePage({onNavigate}) {
  function openLesson(active=data.active) {
   if (!active) {onNavigate(ROUTES.CLASSROOM);return;}
   setClassroomEntryIntent(active.started?CLASSROOM_ENTRY_INTENTS.RESUME:CLASSROOM_ENTRY_INTENTS.DIRECT);
+  setActiveClassroomStudyId(active.content.studyId);
   setActiveClassroomStandardId(active.content.standardId);
   setActiveClassroomSessionPreset(active.preset);
   onNavigate(ROUTES.CLASSROOM_LESSON);
@@ -146,73 +146,6 @@ const ICONS=Object.freeze({
 });
 
 
-// Each scene is paired with a standards passage and a related classroom entry.
-function scene(name,reference,alt,portrait){
- return {src:'/images/discovery/'+name+'.webp',reference,alt,portrait};
-}
-const topics=[
- [scene('well','John 4:24','Jesus and the Samaritan woman at the well',CHARACTER_ART.jesusMinistry),[
-  'What does it mean to worship in spirit and in truth?',
-  'Why did Jesus say God is a Spirit?',
-  'Does worship depend on where you are?'
- ],'OG.2.1.18','God as Spirit'],
- [scene('passover','Exodus 12:13','A marked doorway on the night of Passover'),[
-  'Why was the doorway marked at Passover?',
-  'What did the blood on the doorposts signify?',
-  'What did God promise the families inside?'
- ],'NB.2.2.18','Sacrifice, blood, and cleansing'],
- [scene('philip','Acts 8:36','Philip and the Ethiopian official read a scroll together'),[
-  'Why did the Ethiopian official ask to be baptized?',
-  'What did Philip explain on the road?',
-  'What happened when they came to water?'
- ],'NB.5.6.18','Water baptism in Acts'],
- [GALLERY_ART.moses,[
-  'Why did Moses tell Israel to listen?',
-  'What does it mean that the LORD is one?',
-  'Why is the Shema central to Israel’s faith?'
- ]],
- [scene('temple','Luke 2:52','Jesus as a boy among teachers in the temple',CHARACTER_ART.jesusTemple),[
-  'What does Luke tell us about Jesus growing up?',
-  'How did Jesus grow in wisdom?',
-  'What does Jesus’ childhood reveal about His humanity?'
- ],'OG.10.1.18','The deity and humanity of Jesus'],
- [scene('rainbow','Genesis 9:13','A rainbow over the mountains after the flood'),[
-  'What promise did the rainbow represent?',
-  'Why did God give Noah a sign?',
-  'What is a covenant?'
- ],'OG.3.3.18','God’s covenant promises'],
- [GALLERY_ART.prophets,[
-  'Why does God call Himself the first and the last?',
-  'What makes God different from an idol?',
-  'How did Isaiah describe the one God?'
- ]],
- [scene('nicodemus','John 3:5','Jesus speaking with Nicodemus at night',CHARACTER_ART.jesusMinistry),[
-  'What did Jesus mean by being born again?',
-  'Why did Jesus speak of water and the Spirit?',
-  'What did Jesus tell Nicodemus about entering God’s kingdom?'
- ],'NB.6.1.18','The necessity of spiritual birth'],
- [scene('tomb','Matthew 28:6','The empty tomb at dawn with the stone rolled aside'),[
-  'Why was the tomb empty?',
-  'What did the angel tell the women at the tomb?',
-  'Why is the resurrection central to the gospel?'
- ],'NB.3.1.18','The death, burial, and resurrection of Jesus'],
- [GALLERY_ART.jesus,[
-  'Why did Jesus quote Moses to the scribe?',
-  'How did Jesus answer the scribe’s question?',
-  'What did Jesus teach about the one God?'
- ]],
- [scene('scrolls','Acts 17:11','Scripture scrolls open for study in Berea'),[
-  'How did the Bereans test what they heard?',
-  'Why did the Bereans search the Scriptures daily?',
-  'How can we check a teaching against Scripture?'
- ],'OG.15.3.18','Discernment and doctrinal maturity'],
- [GALLERY_ART.apostles,[
-  'Why did Paul talk about idols in a letter about food?',
-  'What did Paul teach Corinth about the one God?',
-  'How did Paul explain the difference between God and idols?'
- ]]
-];
-
 function localDay(){
  const now=new Date();
  return Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
@@ -232,13 +165,11 @@ function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
   document.addEventListener('visibilitychange',refresh);
   return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',refresh);};
  },[]);
- const [art,questions,id='OG.1.LESSON.18',title='One God · The confession through Scripture']=topics[day%topics.length];
+ const {art,question,id,title,passage}=discoveryForDay(day);
  const lesson=standards.find(s=>s.content.standardId===id);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState('');
  const request=useRef(0);
- const question=questions[Math.floor(day/topics.length)%questions.length];
- const passage=art===GALLERY_ART.apostles?'1 Corinthians 8:4-6':art.reference;
  async function explore(kind){
   if(kind==='practice'){
    const token=++request.current;
@@ -267,7 +198,7 @@ function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
  }
  return <>
   <button type="button" className="daily-scene" aria-haspopup="dialog" onClick={()=>dialog.current.showModal()}>
-   <img src={art.src} alt={art.alt} fetchPriority="high"/>
+   <img src={art.src} style={{objectPosition:art.focal}} alt={art.alt} fetchPriority="high"/>
    <span className="daily-question">{question}</span>
    <span className="daily-link">{art.reference} <i aria-hidden="true"/> Explore →</span>
   </button>
@@ -277,7 +208,7 @@ function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
    <h2 id="daily-heading">{question}</h2>
    {[
     ['ask','Ask Jeremiah','Review the question before sending'],
-    ...(lesson?[['lesson','Lessons',title]]:[]),
+    ...(lesson?[['lesson','Lessons',title||lesson.content.standardTitle]]:[]),
     ...(withPractice?[['practice','Practice',loading?'Opening verse…':'Memorize '+passage]]:[]),
     ['bible','Bible','Read '+art.reference+' in context']
    ].map(([kind,label,description])=><button type="button" disabled={loading&&kind==='practice'} key={kind} className={'daily-path ft-'+kind} onClick={()=>explore(kind)}>

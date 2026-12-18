@@ -272,3 +272,60 @@ main.jf .jf-grid button {box-shadow:var(--lift)}
     background:var(--lesson-blue)!important;color:white;border:1px solid #0066ad;border-radius:12px;
   }
 }
+
+/* Section entrances share the Home palette. Keep the active lesson and
+   memory drill out of these layout rules. */
+.app-shell.brand-surface .ln-page.ld-page {padding-top:0}
+.app-shell.brand-surface .ln-page .ld-header.page-bar {margin-top:0!important}
+.app-shell.brand-surface .ln-page .ln-card {padding:0;margin:0;min-height:0}
+.ln-page .ln-heading {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin:22px 0 10px}
+.ln-page .ln-heading :is(.pf-h,.ln-summary) {margin:0}
+.ln-page .ln-heading .ln-summary {font-size:.88rem}
+.ln-page .ln-courses {display:grid;gap:12px}
+.ln-page .ln-courses .pf-row {height:100%;margin:0}
+.app-shell.brand-surface .pm-browse-title {margin:24px 0 0;color:var(--ink);font:700 1.4rem/1.2 var(--serif)}
+.app-shell.brand-surface main.pwj .pm-browse {margin-top:12px;gap:12px}
+.app-shell.brand-surface main.pwj .pm-browse .pm-link {height:100%}
+.app-shell.brand-surface main.pwj .pm-browse .pm-quiz {grid-column:1/-1}
+.app-shell.brand-surface main.pwj .pm-quiz .pm-link {background:#fff7ee;border-color:#ecc8a1;border-left-color:#931126}
+@media(min-width:700px) {
+  .ln-page .ln-courses,.app-shell.brand-surface main.pwj .pm-browse {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-shell.brand-surface .ln-page .ln-card .pm-focus {--scene:clamp(148px,18vw,188px)}
+}
+.app-shell.brand-surface .aj-page .ask-open {gap:14px;padding-block:0}
+.app-shell.brand-surface .aj-page .ask-open-msg {padding:clamp(16px,2.7vh,28px) 16px;gap:6px}
+.app-shell.brand-surface .ask-open-msg h2 {font-size:clamp(1.5rem,4vw,2rem);max-width:21ch}
+.app-shell.brand-surface .ask-open-msg .aj-message-byline {display:none}
+.ask-starters {display:grid;gap:9px}
+.ask-starters button {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 16px;text-align:left;min-height:50px;
+  background:white;border:1px solid #e4d8ca;border-radius:14px;
+  color:var(--ink);font:600 1rem/1.35 var(--font-body,system-ui);cursor:pointer;
+  box-shadow:0 2px 5px #09284c09;
+}
+.ask-starters button span {color:#a93d00;font-size:1.2em}
+.ask-starters button:hover,.app-shell.brand-surface .ask-topics .ask-topic:hover {background:#fff8ee;border-color:#c46a2f}
+.app-shell.brand-surface .aj-page:not(.is-started) .aj-thread {display:flex;flex-direction:column;padding-block:14px}
+.app-shell.brand-surface .aj-page:not(.is-started) .ask-open {flex:none;width:100%;margin-block:auto}
+.app-shell.brand-surface .aj-page .av-composer form {max-width:560px;margin-inline:auto}
+@media(min-width:721px) {
+  .app-shell.brand-surface .aj-page:not(.is-started) .av-chat {height:auto;min-height:0;max-height:calc(100dvh - 134px)}
+  .app-shell.brand-surface .aj-page:not(.is-started) .aj-thread {flex:1 1 auto}
+}
+@media(max-height:650px) and (min-width:721px) {
+  .app-shell.brand-surface .aj-page:not(.is-started) .av-chat {max-height:none}
+}
+/* Keep the reading width consistent when the chapter rail disappears.
+   Aa remains the source of the verse size. */
+.app-shell.brand-surface .br-page .bv-layout .br-shell {max-width:46rem!important;min-width:0;margin-inline:auto}
+.app-shell.brand-surface .br-page .bv-heading {margin-top:6px;margin-bottom:14px}
+.app-shell.brand-surface .br-page .br-scripture {margin-top:16px}
+.app-shell.brand-surface .br-page .br-scripture p {line-height:1.85;scroll-margin-top:84px}
+.app-shell.brand-surface .br-page .br-scripture sup {font-size:.68em}
+.app-shell.brand-surface .br-page .rd-entry.is-slim {
+  background:#fff6e2!important;color:#643607;box-shadow:none;border-color:#eacb93;
+}
+.app-shell.brand-surface .br-page .rd-entry.is-slim :is(strong,.rd-entry-streak,.rd-entry-go) {color:#643607}
+.app-shell.brand-surface .br-page .rd-entry.is-slim .rd-entry-bar {background:#efdfc0}
+.app-shell.brand-surface .br-page .rd-entry.is-slim .rd-entry-bar i {background:#ae5c00}

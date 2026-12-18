@@ -6,6 +6,16 @@ function portrayal(subject,lifeStage,period,referenceImage,appearance,references
   references:Object.freeze(references)});
 }
 export const CHARACTER_ART=Object.freeze({
+ mosesHoreb:portrayal('Moses','adult','Horeb before the exodus',
+  '/images/discovery/bush.webp','Weathered shepherd, gray hair and striped mantle',['Exodus 3:1–15']),
+ peter:portrayal('Peter','adult','Early Jerusalem ministry',
+  '/images/discovery/pentecost.webp','Short dark curls and beard, ochre mantle',['Acts 2:32–41','Acts 3:1–16','Acts 4:7–12','Acts 8:12–17']),
+ peterCaesarea:portrayal('Peter','adult','Visit to Cornelius and report in Jerusalem',
+  '/images/discovery/cornelius.webp','Same curls and ochre mantle, beard beginning to gray',['Acts 10:44–48','Acts 11:12–18']),
+ abram:portrayal('Abram','elder','Departure from Haran and promise of descendants',
+  '/images/discovery/abram.webp','Silver hair, full beard and woven mantle',['Genesis 12:1–5','Genesis 15:1–6']),
+ saul:portrayal('Paul','young adult','Saul in Damascus',
+  '/images/discovery/saul.webp','Dark curls and beard before the later missionary journeys',['Acts 9:10–19']),
  moses:portrayal('Moses','elder','Address to Israel in Moab',
   '/images/og1/og1-moses-shema.webp','Long gray hair and beard, weathered face, striped mantle and staff',['Deuteronomy 6:4']),
  isaiah:portrayal('Isaiah','adult','Prophetic ministry in Judah',

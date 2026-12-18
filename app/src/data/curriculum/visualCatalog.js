@@ -15,7 +15,7 @@ const PAUL='“There is none other God but one.”';
 export const GALLERY_ART = Object.freeze({
  shema: illustrated(CHARACTER_ART.moses,"Elderly Moses addresses Israel beneath heavy clouds on the plains of Moab","Jeremiah · AI-generated illustration","","Deuteronomy 6:4",SHEMA,"50% 38%"),
  moses: illustrated(CHARACTER_ART.moses,"Moses delivers the confession to Israel in the wilderness","Jeremiah · AI-generated illustration","","Deuteronomy 6:4",SHEMA,"50% 38%"),
- prophets: illustrated(CHARACTER_ART.isaiah,"Isaiah speaks to a woodcarver beside a carved idol in a dim workshop","Jeremiah · AI-generated illustration","","Isaiah 44:6",ISAIAH,"50% 35%"),
+ prophets: illustrated(CHARACTER_ART.isaiah,"Isaiah proclaims the word of the LORD in Judah","Jeremiah · AI-generated illustration","","Isaiah 44:6",ISAIAH,"50% 35%"),
  jesus: illustrated(CHARACTER_ART.jesusMinistry,"Jesus answers a scribe about the greatest commandment in a shaded portico","Jeremiah · AI-generated illustration","","Mark 12:29",JESUS,"50% 38%"),
  apostles: illustrated(CHARACTER_ART.paul,"Paul writes to the Corinthian believers by lamplight","Jeremiah · AI-generated illustration","","1 Corinthians 8:4",PAUL,"50% 40%"),
 });

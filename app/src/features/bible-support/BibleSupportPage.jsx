@@ -68,6 +68,7 @@ export default function BibleSupportPage({ onNavigate }) {
   const [highlightVerse, setHighlightVerse] = useState(
     initialIntent?.verse ? Number(initialIntent.verse) : null
   );
+  const [highlightEnd, setHighlightEnd] = useState(initialIntent?.endVerse || null);
   const [fontSize, setFontSize] = useState(1.08);
   const [showSize, setShowSize] = useState(false);
   const [sizeAt, setSizeAt] = useState({ top: 90, right: 16 });
@@ -105,6 +106,7 @@ export default function BibleSupportPage({ onNavigate }) {
       const book = findBibleBook(intent.book);
       setBookIndex(Math.max(0, BIBLE_BOOKS.findIndex((b) => b.bookId === book.bookId)));
       setChapter(Math.min(Math.max(Number(intent.chapter) || 1, 1), book.chapters));
+      setHighlightEnd(intent.endVerse || null);
       setHighlightVerse(intent.verse ? Number(intent.verse) : null);
     }
     window.addEventListener("jeremiah:bible-intent", openIntent);
@@ -219,6 +221,7 @@ export default function BibleSupportPage({ onNavigate }) {
     if (!book) return;
     setBookIndex(index);
     setChapter(1);
+    setHighlightEnd(null);
     setHighlightVerse(null);
     setShowBookPicker(false);
     setBookQuery("");
@@ -228,6 +231,7 @@ export default function BibleSupportPage({ onNavigate }) {
 
   function selectChapter(nextChapter) {
     setChapter(nextChapter);
+    setHighlightEnd(null);
     setHighlightVerse(null);
     setShowChapterPicker(false);
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -235,6 +239,7 @@ export default function BibleSupportPage({ onNavigate }) {
 
   function goPrevious() {
     if (!canGoPrev) return;
+    setHighlightEnd(null);
     setHighlightVerse(null);
 
     if (chapter > 1) {
@@ -257,6 +262,7 @@ export default function BibleSupportPage({ onNavigate }) {
     if (index < 0) return;
     setBookIndex(index);
     setChapter(ch);
+    setHighlightEnd(null);
     setHighlightVerse(null);
     setView("read");
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -276,6 +282,7 @@ export default function BibleSupportPage({ onNavigate }) {
   function goNext() {
     setAskNext(false);
     if (!canGoNext) return;
+    setHighlightEnd(null);
     setHighlightVerse(null);
 
     if (chapter < currentBook.chapters) {
@@ -456,7 +463,7 @@ export default function BibleSupportPage({ onNavigate }) {
             aria-label={`${currentBook.name} chapter ${chapter}, ${activeTranslation.name}`}
           >
             {chapterVerses.map((item) => {
-              const highlighted = item.verse === highlightVerse;
+              const highlighted = highlightVerse != null && item.verse >= highlightVerse && item.verse <= (highlightEnd || highlightVerse);
 
               return (
                 <p
@@ -465,11 +472,10 @@ export default function BibleSupportPage({ onNavigate }) {
                     verseRefs.current[item.verse] = element;
                   }}
                   className={highlighted ? "is-highlighted" : ""}
-                  onClick={() =>
-                    setHighlightVerse((current) =>
-                      current === item.verse ? null : item.verse
-                    )
-                  }
+                  onClick={() => {
+                    setHighlightEnd(null);
+                    setHighlightVerse(highlighted ? null : item.verse);
+                  }}
                 >
                   <sup>{item.verse}</sup>
                   <span>{item.text}</span>

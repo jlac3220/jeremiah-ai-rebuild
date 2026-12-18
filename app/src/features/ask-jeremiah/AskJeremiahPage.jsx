@@ -11,12 +11,12 @@ import PageTip from '../../shared/layout/PageTip.jsx';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
 // General topics to start from (owner, Dec 14 2026: "think about topics that
-// are more general .. one god / born again / tongues / etc"). Each sends a
+// are more general .. one god / born again / tongues / etc"). Each suggests a
 // plain question; Jeremiah answers from the standards as always.
 const TOPICS=[
- {label:'One God',question:'What does the Bible teach about the one God?'},
+ {label:'One God',question:'Why did Jesus say the Lord is one?'},
  {label:'Born again',question:'What does it mean to be born again?'},
- {label:'Repentance',question:'What does the Bible teach about repentance?'},
+ {label:'Repentance',question:'How can I tell if I’ve really repented?'},
  {label:'Baptism',question:'What does the Bible teach about baptism in Jesus’ name?'},
  {label:'The Holy Ghost',question:'What does the Bible teach about receiving the Holy Ghost?'},
  {label:'Tongues',question:'What does the Bible say about speaking in tongues?'},
@@ -115,13 +115,19 @@ export default function AskJeremiahPage({onNavigate}){
        <span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>
        <div className="aj-message-body">
         <div className="aj-message-byline">JEREMIAH</div>
-        <h2>What would you like to understand?</h2>
-        <p>Ask anything in your own words below.</p>
+        <h2>What’s on your mind about Scripture?</h2>
+        <p>Ask in your own words, or choose a question below.</p>
        </div>
       </article>
+      <div className="ask-starters" role="group" aria-label="Suggested questions">
+       {TOPICS.slice(0,3).map(({question})=><button key={question} type="button"
+        onClick={()=>{setDraft(question);input.current?.focus()}}>
+        {question}<span aria-hidden="true">↗</span>
+       </button>)}
+      </div>
       <details className="ask-topics-box">
-       <summary className="ask-topics-h">Or start with a topic</summary>
-       <div className="ask-topics" aria-label="Topics">{TOPICS.map(t=><button type="button" key={t.label} className="ask-topic" onClick={()=>send(t.question)} disabled={busy}>{t.label}</button>)}</div>
+       <summary className="ask-topics-h">More topics</summary>
+       <div className="ask-topics" aria-label="Topics">{TOPICS.slice(3).map(t=><button type="button" key={t.label} className="ask-topic" onClick={()=>{setDraft(t.question);input.current?.focus()}} disabled={busy}>{t.label}</button>)}</div>
       </details>
      </div>}
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
@@ -141,8 +147,7 @@ export default function AskJeremiahPage({onNavigate}){
       <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask about Scripture…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
       <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
      </form>
-     <p>Scripture-grounded · Within Jeremiah’s current teaching</p>
-     <p className="aj-voice-note" data-voice={LIVE_MOCK_PREVIEW_BUILD?'owner-preview':'unavailable'}>{LIVE_MOCK_PREVIEW_BUILD?'Voice is an owner-only preview and may be off. Typing always works.':'Voice conversation is not available yet. Please type your question.'}</p>
+     <p className="aj-voice-note" data-voice={LIVE_MOCK_PREVIEW_BUILD?'owner-preview':'unavailable'}>{LIVE_MOCK_PREVIEW_BUILD?'Voice is in owner preview. You can always type.':'Voice conversation is not available yet. Please type your question.'}</p>
     </div>
    </section>
   </div>

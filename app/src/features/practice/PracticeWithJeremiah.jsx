@@ -524,7 +524,7 @@ export default function PracticeWithJeremiah(){
  return <Shell landing>
   {results}
   <article className="pm-focus" aria-labelledby="pm-focus-ref">
-   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse list · ${fListAt+1} of ${TODAY_POOL.length}`:fSource?.search?`Search · ${fSource.search}`:fSource?.topic?`By topic · ${fSource.topic}`:fSource?.standards?.length?`What you believe · ${fSource.standards[0]}`:fSource?.any?'Your verse':`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
+   <p className="pm-eyebrow">{fListAt>=0?`Lesson verse · ${fListAt+1} of ${TODAY_POOL.length}`:fSource?.search?`Search · ${fSource.search}`:fSource?.topic?`By topic · ${fSource.topic}`:fSource?.standards?.length?`What you believe · ${fSource.standards[0]}`:fSource?.any?'Your verse':`Scripture memory${fTopic?` · ${fTopic.topic.id}`:''}`}</p>
    {focus?<>
     <h2 id="pm-focus-ref">{focus.item.reference}</h2>
     {fListAt>=0?<p className="pm-topic">OG.1 · {OG_1_LESSON.standardTitle}</p>:fSourceLine?<p className="pm-topic">{fSourceLine}</p>:fTopic&&<p className="pm-topic">{fTopic.topic.title}</p>}
@@ -545,10 +545,11 @@ export default function PracticeWithJeremiah(){
     <span className="pm-link-sub">{from} · {c.line}</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button>;})()}
-  <ul className="pm-links" aria-label="More practice">
+  <h2 className="pm-browse-title">Choose another verse</h2>
+  <ul className="pm-links pm-browse" aria-label="More practice">
    <li><button type="button" className="pm-link" onClick={()=>setScreen('believe')}>
-    <span className="pm-link-title">What you believe</span>
-    <span className="pm-link-sub">Study by study: One True God, New Birth</span>
+    <span className="pm-link-title">By course</span>
+    <span className="pm-link-sub">The One True God or New Birth</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button></li>
    <li><button type="button" className="pm-link" onClick={()=>setScreen('topics')}>
@@ -558,15 +559,15 @@ export default function PracticeWithJeremiah(){
    </button></li>
    <li><button type="button" className="pm-link" onClick={()=>setScreen('search')}>
     <span className="pm-link-title">Search by word</span>
-    <span className="pm-link-sub">Any verse in the Bible, by standard and topic</span>
+    <span className="pm-link-sub">Find a word or phrase in Scripture</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button></li>
    <li><button type="button" className="pm-link" onClick={()=>setScreen('picker')}>
-    <span className="pm-link-title">Any verse</span>
-    <span className="pm-link-sub">Choose any book, chapter and verses</span>
+    <span className="pm-link-title">By reference</span>
+    <span className="pm-link-sub">Pick a book, chapter and verses</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button></li>
-   <li><button type="button" className="pm-link" onClick={()=>setScreen('quiz')}>
+   <li className="pm-quiz"><button type="button" className="pm-link" onClick={()=>setScreen('quiz')}>
     <span className="pm-link-title">Pop Quiz</span>
     <span className="pm-link-sub">{learned?`A random verse you’ve learned (${learned})`:'Unlocks once you’ve learned a verse'}</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>

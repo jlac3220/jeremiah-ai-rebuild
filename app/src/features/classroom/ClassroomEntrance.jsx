@@ -22,7 +22,7 @@ export function LessonCard({ study, lesson, eyebrow, onGo }) {
   const pct=lesson.mastered?100:Math.max(0,Math.min(100,Math.round(lesson.percent||0)));
   const lit=Math.round(pct/20);
   const status=lesson.mastered?'Mastered':lesson.started?`${pct}% done`:'Not started';
-  const line=lesson.mastered?'Come back to it any time to keep it fresh.':lesson.started?'Your place is saved. Pick up where you left off.':'Read the Scripture. Build understanding. Learn to explain the truth.';
+  const line=lesson.mastered?'Come back to it any time to keep it fresh.':lesson.started?'Your place is saved. Pick up where you left off.':null;
   const action=lesson.mastered?'Revisit lesson':lesson.started?'Continue your lesson':'Begin your lesson';
   return <div className="pwj ln-card"><article className="pm-focus" aria-labelledby="ln-card-title">
     <p className="pm-eyebrow">{eyebrow}{domain?` · Lesson ${domain.number} of ${study.domains.length}`:''}</p>
@@ -30,7 +30,7 @@ export function LessonCard({ study, lesson, eyebrow, onGo }) {
     <p className="pm-topic">{domain?.id} · {study.title}</p>
     {verse&&<><blockquote className="pm-verse">{verse.text}</blockquote><p className="ln-ref">{verse.ref}</p></>}
     <div className="pm-progress" aria-label={status}>{[0,1,2,3,4].map((i)=><i key={i} className={i<lit?'is-on':''}/>)}<span>{status}</span></div>
-    <p className="pm-line">{line}</p>
+    {line&&<p className="pm-line">{line}</p>}
     <button type="button" className="pm-go" onClick={onGo}>{action}</button>
   </article></div>;
 }
@@ -136,15 +136,19 @@ export default function ClassroomEntrance({ onNavigate }) {
   return <div className="ld-page ld-nav-page pf-page ln-page"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">Lessons<PageTip page="lessons"/></h1></header>
     {current&&currentStudy&&<LessonCard study={currentStudy} lesson={current} eyebrow={current.started?'Continue':'Begin here'} onGo={enterCurrent}/>}
-    <p className="ln-summary">{total} lessons · {done} mastered</p>
     <section className="pf-section" aria-labelledby="ln-courses-title">
-      <h2 id="ln-courses-title" className="pf-h">Choose a course</h2>
+      <div className="ln-heading">
+        <h2 id="ln-courses-title" className="pf-h">Choose a course</h2>
+        <span className="ln-summary">{done} of {total} mastered</span>
+      </div>
+      <div className="ln-courses">
       {courses.map(({study,lessons,mastered,started})=><button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
         <SectionMark kind="lesson" />
         <span className="pf-row-text"><strong>{study.title}</strong>
           <small>{lessons} {lessons===1?'lesson':'lessons'}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small></span>
         <span className="pf-go" aria-hidden="true">›</span>
       </button>)}
+      </div>
     </section>
   </div></div>;
 }
