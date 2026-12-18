@@ -54,7 +54,7 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
 .app-shell.brand-surface :is(.pm-focus,.ml-hero,.pf-hero,.ask-open-msg,.rt-hero) {
   background:var(--glow);
   border:2px solid var(--rim);border-radius:18px;
-  color:white;box-shadow:inset 0 1px 1px #fff3,0 5px 14px #04152c29;
+  color:white;box-shadow:inset 0 1px 1px #fff3,0 5px 14px #04152c29!important;
 }
 .app-shell.brand-surface .ln-card .pm-focus {
   --scene:clamp(125px,34vw,220px);
@@ -63,6 +63,10 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
     linear-gradient(to bottom,transparent calc(var(--scene) * .32),#042249eb calc(var(--scene) + 4px),#042249 calc(var(--scene) + 50px),#031b38),
     #042249 url(/brand/sinai-dawn.webp) center top/100% auto no-repeat !important;
   text-shadow:0 1px 4px #00173580;
+}
+@media(min-width:900px){
+  /* Keep the mountain in view as the picture widens. */
+  .app-shell.brand-surface .ln-card .pm-focus {background-position:center top,center -78px!important}
 }
 .app-shell.brand-surface :is(.pm-focus h2,.ml-ref,.pf-hero h2,.rt-hero h2,.ask-open-msg h2) {
   color:white;font:700 clamp(1.65rem,6vw,2.2rem)/1.1 var(--serif);
@@ -106,9 +110,6 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
 
 .app-shell.brand-surface .pf-stats .is-text dd {
   white-space:normal;overflow-wrap:anywhere;font-size:1rem;line-height:1.2;
-}
-.app-shell.brand-surface :is(.pm-focus,.ml-hero) {
-  box-shadow:inset 0 1px 1px #fff3,0 5px 14px #04152c29!important;
 }
 
 /* Scripture memory. Preserve the hidden words and recording states. */
@@ -214,7 +215,7 @@ html body .app-shell.brand-surface .av-composer form button {
   background:linear-gradient(138deg,#b96900,#784000 78%)!important;
   color:white;border:1px solid #f2b434;box-shadow:var(--lift);
 }
-.app-shell.brand-surface .br-page .rd-entry :is(strong,.rd-entry-streak,.rd-entry-go) {color:white}
+.app-shell.brand-surface .br-page .rd-entry :is(strong,.rd-entry-streak) {color:white}
 .app-shell.brand-surface .br-page .rd-entry .rd-entry-go {color:#783c00;background:#fff9e4}
 .app-shell.brand-surface .br-page .rd-entry-bar {background:#ffffff50}
 .app-shell.brand-surface .br-page :is(.rd-entry-bar,.rt-bar-track) i {background:#ffd151}
