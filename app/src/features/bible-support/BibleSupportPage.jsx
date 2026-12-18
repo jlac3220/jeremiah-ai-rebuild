@@ -672,7 +672,7 @@ function ReadingEntry({ reading, onOpen }) {
     : t.read ? `${days ? `${days}-day streak · ` : ""}Pick a reading plan` : "Mark chapters as you read, keep a streak, follow a plan";
   const share = active ? plan.done / plan.total : t.read / t.total;
   return (
-    <button type="button" className="rd-entry is-slim" onClick={onOpen} aria-label={`Reading tracker. ${title}. ${sub}`}>
+    <button type="button" className="rd-entry is-slim" onClick={onOpen} aria-label={active || t.read ? `Reading tracker. ${title}. ${sub}` : `${title}. ${sub}`}>
       <svg className="rd-entry-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5 5-5"/>
       </svg>
