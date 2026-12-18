@@ -88,16 +88,16 @@ export default function HomePage({onNavigate}) {
      standards={data.standards} openLesson={openLesson}/>
    </section>
    <div className="fire-today">
-    <button type="button" className="fire-banner" data-resume-area={resume?.kind} onClick={begin}>
-     <svg className="fire-resume-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[resume?.kind==='practice'?'heart':resume?.kind]||'M12 2v20M2 12h20'}/></svg>
+    {resume&&<button type="button" className="fire-banner" data-resume-area={resume?.kind} onClick={begin}>
+     <svg className="fire-resume-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[resume?.kind==='practice'?'heart':resume?.kind]||ICONS.bible}/></svg>
      <span className="fire-invite">
-      <strong>{resume?'Continue Where You Left Off':'Get Started'}</strong>
-      <span>{resume?detail[resume.kind]:'Choose a starting point below'}</span>
+      <strong>Continue Where You Left Off</strong>
+      <span>{detail[resume.kind]}</span>
      </span>
      <svg className="fire-resume-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d={resume?'M4 12h16m-7-7 7 7-7 7':'M12 4v16m-7-7 7 7 7-7'}/>
+      <path d="M4 12h16m-7-7 7 7-7 7"/>
      </svg>
-    </button>
+    </button>}
     <section ref={choices} tabIndex={-1} className="fire-tiles" aria-label="Explore Jeremiah">
      {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[kind]}/></svg>
