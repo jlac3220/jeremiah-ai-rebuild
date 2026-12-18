@@ -230,28 +230,31 @@ html body .app-shell.brand-surface .ask-start .av-composer.aj-composer {
 }
 .app-shell.brand-surface .ask-start .av-composer.aj-composer::after {display:none}
 @media(min-width:760px){.ask-hearth {border-radius:0 0 24px 24px}}
-.ask-topics-panel {width:min(100% - 36px,560px);margin:22px auto 0}
+.ask-topics-panel {width:min(100% - 36px,560px);margin:18px auto 0}
 .ask-topic-strip {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .ask-topic-strip button {
   flex:auto;background:white;border:1px solid #d2d7de;border-radius:24px;
   padding:0 10px;min-height:40px;font:650 .89rem/1.25 var(--font-body);color:#102745;cursor:pointer;
 }
+.ask-topic-strip:not(:has([aria-expanded=true])) {flex-wrap:nowrap}
+.ask-topic-strip button {white-space:nowrap}
+.ask-topic-strip:has([aria-expanded=false]) {overflow-x:auto;scrollbar-width:none}
 .ask-topic-strip button:last-child {flex:0 0 auto;background:transparent;border:0;color:#954211;padding:0 3px}
 .ask-topic-strip button[aria-pressed=true] {background:#a73805;color:white;border-color:#a73805}
-.ask-passage {padding:14px 0}
+.ask-passage {padding:9px 0}
 .ask-passage button,.ask-attached button {
   background:none;border:none;display:flex;align-items:center;gap:8px;min-height:44px;
   color:#a13500;font:700 .96rem/1.4 var(--font-body);padding:0;cursor:pointer;
 }
 .ask-passage .ask-read small {font:700 .7rem var(--font-body);letter-spacing:.1em}
 .ask-passage blockquote {
-  margin:2px 0 20px;padding:0 0 0 15px;border-left:3px solid #e47c17;
+  margin:2px 0 16px;padding:0 0 0 15px;border-left:3px solid #e47c17;
   font:400 clamp(1.22rem,5.1vw,1.55rem)/1.36 var(--serif);color:var(--ink);text-wrap:pretty;
 }
 .ask-passage .ask-angle {
   color:var(--ink);justify-content:space-between;width:100%;text-align:left;
   border-radius:0;border-top:1px solid #d5dce4;font-weight:600;font-size:1rem;
-  padding:14px 0;gap:20px;
+  padding:12px 0;gap:16px;
 }
 .ask-passage .ask-angle svg {flex:none;color:#b64100}
 .ask-passage button:hover {color:#a23700}
@@ -260,11 +263,17 @@ html body .app-shell.brand-surface .ask-start .av-composer.aj-composer {
   margin:0 auto 12px;padding:8px 6px 16px 18px;width:100%;max-width:600px;
   border:1px solid #d6c8b2;background:#fffdfa;border-radius:18px;box-shadow:var(--lift);
 }
+.av-composer .ask-attached button {width:auto;height:auto;border-radius:6px;text-align:left}
 .ask-attached button+button {justify-content:center;font-size:1.42rem}
 .ask-attached p {grid-column:1/-1;margin:0 14px 0 0;font:1.16rem/1.45 var(--serif);color:var(--ink)}
-@media(max-width:380px){
+@media(max-width:460px){
   .ask-topic-strip {gap:5px}
-  .ask-topic-strip button {font-size:.81rem;padding:0 7px}
+  .ask-topic-strip button {font-size:.84rem;padding:0 8px}
+  .ask-topic-strip button:last-child {padding-inline:2px}
+}
+@media(max-width:369px){
+  .ask-topic-strip:has([aria-expanded=false]) button:nth-child(3) {display:none}
+  .ask-topic-strip button {font-size:.84rem}
 }
 @media(max-height:660px){
   .ask-hearth {padding:10px 0 46px}
@@ -357,12 +366,12 @@ html body .app-shell.brand-surface .aj-page .av-composer form button:disabled {f
 .app-shell.brand-surface .br-page .rd-entry-bar i {background:#ae5c00}
 .app-shell.brand-surface .br-page .rt-bar-track i {background:#ffd151}
 .app-shell.brand-surface .br-page .bv-heading {
-  margin:clamp(20px,4.3svh,44px) auto 0;padding:0 12px;text-align:center;
+  margin:clamp(14px,2.8svh,32px) auto 0;padding:0 12px;text-align:center;
 }
 .app-shell.brand-surface .br-page .bv-heading::after {
   display:block;width:64px;height:2px;background:#c88b24;margin:17px auto 0;
 }
-.app-shell.brand-surface .br-page .bv-heading h1 {margin:0}
+.app-shell.brand-surface .br-page .bv-heading h1 {display:block;margin:0;line-height:1}
 .app-shell.brand-surface .br-page .bv-heading h1 .bv-title {
   display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
   gap:6px;max-width:100%;padding:0 6px;border:0;background:none;box-shadow:none;
@@ -386,7 +395,16 @@ html body .app-shell.brand-surface .aj-page .av-composer form button:disabled {f
 .app-shell.brand-surface .br-page .br-scripture sup {
   color:#914603;font-size:.62em;vertical-align:baseline;top:-.52em;
 }
-.br-page .br-scripture p:first-child>span {display:contents}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title {vertical-align:middle}
+.app-shell.brand-surface .br-page .bv-heading h1 .bv-title::after {display:none}
+@media(max-height:680px) {
+  .jr-focus {padding-top:10px}
+  .jr-focus blockquote {margin:10px 0;font-size:calc(var(--reader-font-size) * 1.21)}
+  .jr-turn {margin:8px auto 12px}
+}
+html body .app-shell.brand-surface:has(.br-page) .app-home-corner {
+  position:fixed;top:calc(12px + env(safe-area-inset-top,0px));z-index:60;
+}
 .jr-focus {margin:auto;text-align:center;max-width:36rem;padding:18px 15px 48px}
 .jr-focus h2 {font:700 .84rem var(--font-body);color:#925006;letter-spacing:.06em;margin:0}
 .jr-focus h2:focus {outline:none}

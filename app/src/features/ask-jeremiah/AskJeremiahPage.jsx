@@ -15,11 +15,11 @@ const SESSION_KEY='jeremiah.ask.messages.v1';
 // plain question; Jeremiah answers from the standards as always.
 const TOPICS=[
  {label:'One God',question:'Why did Jesus say the Lord is one?',
-  reference:'Mark 12:29',words:'Hear, O Israel; The Lord our God is one Lord:',follow:'Why did Jesus quote Deuteronomy here?'},
+  reference:'Mark 12:29',words:'Hear, O Israel; The Lord our God is one Lord:',follow:'Why quote Deuteronomy here?'},
  {label:'Born again',question:'What does it mean to be born again?',
   reference:'John 3:5',words:'Except a man be born of water and of the Spirit, he cannot enter into the kingdom of God.',follow:'What did Jesus mean by water and the Spirit?'},
  {label:'Repentance',question:'How can I tell if I’ve really repented?',
-  reference:'Acts 2:38',words:'Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins,',follow:'What changes when someone repents?'},
+  reference:'Acts 2:38',words:'Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins',follow:'What changes when someone repents?'},
  {label:'Baptism',question:'What does the Bible teach about baptism in Jesus’ name?',
   reference:'Acts 8:16',words:'only they were baptized in the name of the Lord Jesus.',follow:'Why did Philip baptize the Samaritans?'},
  {label:'The Holy Ghost',question:'What does the Bible teach about receiving the Holy Ghost?',
@@ -101,7 +101,8 @@ export default function AskJeremiahPage({onNavigate}){
  const started=messages.length>0;
  const [topic,setTopic]=useState(TOPICS[0]);
  const [expanded,setExpanded]=useState(false);
- const visibleTopics=expanded?TOPICS:TOPICS.slice(0,3);
+ const visibleTopics=expanded?TOPICS:TOPICS.slice(0,2).includes(topic)
+  ? TOPICS.slice(0,3) : [TOPICS[0],topic,TOPICS.find(t=>t!==topic&&t!==TOPICS[0])];
  function suggest(question){
   setDraft(question);
   input.current?.focus();
@@ -165,7 +166,7 @@ export default function AskJeremiahPage({onNavigate}){
      {!passage&&!draft.trim()&&<section className="ask-topics-panel" aria-label="Conversation starters">
       <div className="ask-topic-strip">
        {visibleTopics.map(t=><button type="button" key={t.label} aria-pressed={topic===t} onClick={()=>setTopic(t)}>{t.label}</button>)}
-       <button type="button" aria-expanded={expanded} onClick={()=>{if(expanded&&!TOPICS.slice(0,3).includes(topic))setTopic(TOPICS[0]);setExpanded(!expanded)}}>{expanded?'Less':'More'} <span aria-hidden="true">{expanded?'−':'+'}</span></button>
+       <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>{expanded?'Less':'More'}</button>
       </div>
       <div className="ask-passage" key={topic.reference+topic.label} aria-live="polite">
        <button type="button" className="ask-read" onClick={()=>readPassage(topic.reference)} aria-label={'Read '+topic.reference+' in the Bible'}>

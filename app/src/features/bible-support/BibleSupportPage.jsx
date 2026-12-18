@@ -152,23 +152,29 @@ export default function BibleSupportPage({ onNavigate }) {
     };
   }, [translationId, currentBook.osis, chapter, reloadKey]);
 
-  // Preserve the exact place, including a verse selected for discussion or recall.
+  // Opening the Bible tab alone should not replace a learner's Continue action.
+  const initialPage = useRef({book:currentBook.osis, chapter, translationId});
+  const engaged = useRef(Boolean(initialIntent?.book));
+  function readingAt(verse) {
+    engaged.current = true;
+    const label = currentBook.name + " " + chapter + (verse ? ":" + verse : "");
+    saveLocation({translation:translationId, book:currentBook.name, chapter, verse});
+    noteActivity({ kind:"bible", label });
+  }
   useEffect(() => {
     if (!bookData || bookData.book !== currentBook.osis || bookData.chapter !== chapter ||
         bookData.translation !== translationId || view !== "read") return;
-    saveLocation({ translation: translationId, book: currentBook.name, chapter, verse: highlightVerse });
-  }, [translationId, currentBook, chapter, bookData, highlightVerse, view]);
-
-  function readingAt(verse) {
-    const label = currentBook.name + " " + chapter + (verse ? ":" + verse : "");
-    noteActivity({ kind: "bible", label });
-  }
-  useEffect(() => {
-    if (!bookData || view !== "read") return;
-    const record = () => readingAt(highlightVerse);
-    window.addEventListener("scroll", record, { once:true, passive:true });
+    const first=initialPage.current;
+    if (engaged.current || first.book!==currentBook.osis || first.chapter!==chapter ||
+        first.translationId!==translationId) readingAt(highlightVerse);
+    const record = () => {
+      if(window.scrollY<36)return;
+      readingAt(highlightVerse);
+      window.removeEventListener("scroll",record);
+    };
+    window.addEventListener("scroll", record, {passive:true});
     return () => window.removeEventListener("scroll", record);
-  }, [bookData, view, highlightVerse]);
+  }, [translationId, currentBook, chapter, bookData, view]);
 
   useEffect(() => {
     if (focusVerse || view !== "read" || !highlightVerse || !bookData) return;
@@ -283,7 +289,7 @@ export default function BibleSupportPage({ onNavigate }) {
 
   function selectChapter(nextChapter) {
     setChapter(nextChapter);
-    noteActivity({kind:"bible",label:currentBook.name+" "+nextChapter});
+    engaged.current = true;
     setHighlightEnd(null);
     setHighlightVerse(null);
     setFocusVerse(false);
@@ -309,6 +315,7 @@ export default function BibleSupportPage({ onNavigate }) {
   }
 
   function markChapter(book = currentBook.name, ch = chapter) {
+    if (book===currentBook.name && ch===chapter) readingAt(highlightVerse);
     setReading(markRead(reading, book, ch));
   }
 
@@ -370,7 +377,7 @@ export default function BibleSupportPage({ onNavigate }) {
           type="button"
           className="br-back"
           onClick={returnFromReader}
-          aria-label={intent?.returnRoute ? "Return to Classroom" : "Return home"}
+          aria-label={intent?.returnRoute===ROUTES.ASK_JEREMIAH ? "Return to Ask Jeremiah" : intent?.returnRoute ? "Return to Classroom" : "Return home"}
         >
           ←
         </button>

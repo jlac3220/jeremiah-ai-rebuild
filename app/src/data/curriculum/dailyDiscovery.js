@@ -187,5 +187,8 @@ export function discoveryForDay(day){
 // Only reuse art for the verse it accompanies, or a reviewed parallel account.
 export function practiceArt(reference){
  const target=reference==='Luke 22:42'?'Matthew 26:39':reference;
- return topics.find(([art])=>(art.practice||art.reference)===target)?.[0]||null;
+ const art=topics.find(([scene])=>(scene.practice||scene.reference)===target)?.[0];
+ if(!art)return null;
+ const focal={'Deuteronomy 6:4':'50% 0%','John 3:5':'50% 0%','Mark 12:29':'50% 3%'};
+ return {...art,focal:focal[target]||art.focal||'50% 26%'};
 }
