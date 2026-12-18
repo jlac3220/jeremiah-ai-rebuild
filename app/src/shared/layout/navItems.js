@@ -1,8 +1,9 @@
 import { ROUTES } from '../../app/routes';
 import { practiceEnabled } from '../../features/practice/practiceRoute';
 
-export const LESSON_ICON = 'M2 7 12 2l10 5-10 5ZM6 10l-4 2 10 5 10-5-4-2M6 15l-4 2 10 5 10-5-4-2';
-export const PRACTICE_ICON = 'M20.8 9a9.5 9.5 0 1 1-5.9-6M16.9 12a5.6 5.6 0 1 1-5.6-5.6M11.3 12l10-10M16.8 6.5V4l3-2.5v2.2l2.7.1-2.9 2.7Z M12.4 12a1.1 1.1 0 1 1-2.2 0 1.1 1.1 0 0 1 2.2 0Z';
+// Graduation cap and flashcards, shared by Home and the bottom menu.
+export const LESSON_ICON = 'M1.5 8.5 12 3.5l10.5 5L12 13.5Z M5.5 10.5v6.7Q12 22 18.5 17.2v-6.7 M22.5 8.5v8';
+export const PRACTICE_ICON = 'M7 7h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z M1.5 15V5a2 2 0 0 1 2-2H17 M9.5 14l2.7 2.7 5.4-5.4';
 
 // One visual vocabulary for every destination. The flame belongs in the
 // Jeremiah wordmark and teaching identity, not as a mismatched nav icon.

@@ -120,7 +120,6 @@ export default function HomePage({onNavigate}) {
     </button>}
     {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
     <footer className="hm-close">
-     <BrandFlame/>
      <strong>The Apostles’ Doctrine</strong>
      <span className="hm-close-sub">A Pentecostal Experience</span>
     </footer>

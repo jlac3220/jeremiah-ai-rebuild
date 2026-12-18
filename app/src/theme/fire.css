@@ -205,7 +205,12 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
   flex:none;width:clamp(27px,7.5cqw,41px);margin-left:auto;padding:4px;border-radius:50%;
   background:linear-gradient(#fff3a7,#ffb800);color:#031d39;box-shadow:0 2px 4px #0008;
 }
-.fire-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2cqw,14px) clamp(6px,1.6cqw,12px)}
+.fire-tiles{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-rows:1fr;
+  gap:clamp(8px,2cqw,14px) clamp(6px,1.6cqw,12px);
+}
 .fire-tile:last-child:nth-child(odd){grid-column:1/-1}
 .ft-ask{--lit:#ec6200;--base:#8c2900;--flare:#ffb729;--edge:#ffa525}
 .ft-lesson{--lit:#006bc2;--base:#03234b;--flare:#00a6ff;--edge:#4dc4ff}
@@ -229,8 +234,7 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
 .fire-tile-copy strong{font:700 clamp(15px,4.6cqw,31px)/1.04 Georgia,serif;letter-spacing:-.025em;padding-right:9px}
 .fire-tile-copy>span{font:500 clamp(11px,2.95cqw,17px)/1.23 var(--font-body);text-wrap:pretty}
 .fire-last{display:block;color:#14345b;font-weight:bold;background:#fff;border:1px solid #cddbee;border-radius:12px;width:100%;padding:12px;overflow-wrap:anywhere}
-.hm-close{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.hm-close .brand-flame{width:clamp(17px,5cqw,26px);margin-bottom:4px}
+.hm-close{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-top:clamp(6px,1.6cqw,14px)}
 .hm-close strong{display:flex;align-items:center;gap:clamp(10px,2.5cqw,20px);width:min(91%,660px);font:700 clamp(19px,5.45cqw,32px)/1.12 Georgia,serif;letter-spacing:-.015em}
 .hm-close strong:before,.hm-close strong:after{content:"";height:2px;flex:1;background:linear-gradient(90deg,transparent,#ffbc19 67%,#ed6a0a);border-radius:3px}
 .hm-close strong:after{transform:scaleX(-1)}
@@ -247,9 +251,11 @@ html body .app-shell:has(.fire-home) .app-nav .nf-off{
 .app-shell:has(.fire-home) .nf-off .jv-orb{box-shadow:none}
 .app-shell:has(.fire-home) .nf-off .jv-orb .brand-flame{width:75px;height:75px}
 html body .app-shell:has(.fire-home) .nf-label-off{font:700 clamp(11px,3.25vw,14px)/1 Georgia,serif;margin-top:5px}
+@media(max-width:520px){
+  .fire-home .fire-tile{gap:1.55cqw;padding-inline:5% 3.5%}
+  .fire-tile-copy strong{font-size:clamp(14px,4.18cqw,21px);padding-right:6px}
+}
 @media(max-width:369px){
-  .fire-home .fire-tile{gap:5px;padding-inline:5%}
-  .fire-tile-copy strong{font-size:14px}
   .fire-tile:after{right:5px;top:6px;width:8px}
 }
 @media(min-width:650px){
