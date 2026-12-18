@@ -108,6 +108,7 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
 .app-main.has-nav:has(.fire-home){padding-bottom:var(--home-nav)}
 .fire-home {
   --navy:#081f40;
+  --signature:linear-gradient(90deg,#ffb400,#ff6a00 36%,#e02121 61%,#002366 95%);
   --gap:clamp(10px,2.6vw,16px);
   color:var(--navy);
   font-family:Georgia,"Times New Roman",serif;
@@ -133,13 +134,20 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
   gap:clamp(7px,2cqw,14px);
   padding:calc(clamp(9px,2svh,20px) + env(safe-area-inset-top)) 2% clamp(11px,2svh,20px);
 }
-.home-flame{display:block;width:clamp(30px,8.8cqw,54px);filter:drop-shadow(2px 3px 2px #983a003d)}
+/* The shared square artwork includes clear space on both sides. */
+.fire-home .brand-flame {
+  width:clamp(34px,10cqw,55px);
+  height:auto;
+  aspect-ratio:2/3;
+  filter:drop-shadow(0 3px 3px #9438002b);
+}
+.fire-home .brand-flame img{transform:scale(1.85)}
 .fire-wordmark{flex:1;min-width:0}
 .fire-wordmark h1{font:700 clamp(29px,9cqw,51px)/.97 Georgia,serif;letter-spacing:-.035em}
 .fire-wordmark p{font:600 clamp(15px,4.1cqw,22px)/1.16 Georgia,serif;margin:2px 0 0 3px;overflow-wrap:anywhere}
 .fire-wordmark p:after{
   content:"";display:block;height:3px;margin-top:5px;width:min(76%,9em);border-radius:3px;
-  background:linear-gradient(90deg,#ba370a,#ffc324 42%,#ef9406 60%,#0b5398 62%,transparent);
+  background:var(--signature);
 }
 .fire-home .hm-profile {
   position:relative;display:grid;place-items:center;flex:none;aspect-ratio:1;width:clamp(44px,11.5cqw,57px);
@@ -189,7 +197,9 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
 }
 .fire-invite{min-width:0;display:grid;gap:4px}
 .fire-invite strong{font:700 clamp(14px,4.25cqw,27px)/1.08 Georgia,serif;letter-spacing:-.015em;text-wrap:balance}
-.fire-invite>span{font:500 clamp(12px,3.3cqw,18px)/1.22 var(--font-body);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fire-invite>span:first-of-type{font:500 clamp(12px,3.3cqw,18px)/1.22 var(--font-body);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fire-progress{height:4px;border-radius:4px;background:#ffffff35;overflow:hidden}
+.fire-progress span{display:block;height:100%;border-radius:inherit;background:var(--brand-flame-gradient)}
 .fire-resume-icon{width:clamp(32px,11cqw,68px);flex:none;color:#ffdf85;filter:drop-shadow(1px 2px 2px #0009)}
 .fire-resume-arrow{
   flex:none;width:clamp(27px,7.5cqw,41px);margin-left:auto;padding:4px;border-radius:50%;
@@ -220,18 +230,22 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
 .fire-tile-copy>span{font:500 clamp(11px,2.95cqw,17px)/1.23 var(--font-body);text-wrap:pretty}
 .fire-last{display:block;color:#14345b;font-weight:bold;background:#fff;border:1px solid #cddbee;border-radius:12px;width:100%;padding:12px;overflow-wrap:anywhere}
 .hm-close{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.hm-close .home-flame{width:clamp(18px,4.9cqw,30px);margin-bottom:3px}
-.hm-close strong{display:flex;align-items:center;gap:2%;width:91%;font:700 clamp(19px,5.45cqw,32px)/1.12 Georgia,serif;letter-spacing:-.015em}
-.hm-close strong:before,.hm-close strong:after{content:"";height:2px;flex:1;background:linear-gradient(90deg,transparent,#e8990a,#ffcc22);border-radius:3px}
+.hm-close .brand-flame{width:clamp(17px,5cqw,26px);margin-bottom:4px}
+.hm-close strong{display:flex;align-items:center;gap:clamp(10px,2.5cqw,20px);width:min(91%,660px);font:700 clamp(19px,5.45cqw,32px)/1.12 Georgia,serif;letter-spacing:-.015em}
+.hm-close strong:before,.hm-close strong:after{content:"";height:2px;flex:1;background:linear-gradient(90deg,transparent,#ffbc19 67%,#ed6a0a);border-radius:3px}
 .hm-close strong:after{transform:scaleX(-1)}
-.hm-close-sep{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.hm-close-sub{margin-top:5px;font:750 clamp(8px,2.25cqw,13px)/1.25 var(--font-body);text-transform:uppercase;letter-spacing:.21em}
+.hm-close-sub{margin-top:5px;font:750 clamp(9px,2.45cqw,13px)/1.25 var(--font-body);text-transform:uppercase;letter-spacing:.21em}
 
 html body .app-shell:has(.fire-home) .app-nav,
 html body .app-shell:has(.fire-home) .app-nav-rail{background:#032043!important}
-.app-shell:has(.fire-home) .app-nav .nf-off{background:radial-gradient(#5d3009,#071628 78%);border-color:#ffac0d;box-shadow:0 0 12px #ffa41869}
-.app-shell:has(.fire-home) .nf-off .jv-orb{background:none;box-shadow:none}
-.app-shell:has(.fire-home) .nf-off .brand-flame img{content:url(/brand/home-flame.svg)}
+/* Leave the live states and motion to VoicePresence. */
+html body .app-shell:has(.fire-home) .app-nav .nf-off{
+  background:var(--brand-gradient);
+  border-color:#ffcb49;
+  box-shadow:0 0 0 2px #fff9e9,0 4px 14px #011c4f47;
+}
+.app-shell:has(.fire-home) .nf-off .jv-orb{box-shadow:none}
+.app-shell:has(.fire-home) .nf-off .jv-orb .brand-flame{width:75px;height:75px}
 html body .app-shell:has(.fire-home) .nf-label-off{font:700 clamp(11px,3.25vw,14px)/1 Georgia,serif;margin-top:5px}
 @media(max-width:369px){
   .fire-home .fire-tile{gap:5px;padding-inline:5%}
@@ -241,5 +255,10 @@ html body .app-shell:has(.fire-home) .nf-label-off{font:700 clamp(11px,3.25vw,14
 @media(min-width:650px){
   .fire-cover,.fire-today{flex-grow:0}
   .fire-home .daily-scene{min-height:clamp(244px,34svh,348px)}
+  /* Allow room for the signature above the fixed menu when resuming. */
+  .fire-home:has(.fire-banner){--gap:clamp(10px,1.4svh,16px)}
+  .fire-layout:has(.fire-banner) .fire-hero{padding-block:clamp(9px,1.35svh,18px)}
+  .fire-layout:has(.fire-banner) .daily-scene{min-height:clamp(236px,31svh,348px);padding-block:clamp(76px,10svh,122px) 3%}
+  .fire-today:has(.fire-banner) .fire-tile{min-height:clamp(88px,10.5svh,115px);padding-block:12px}
   .fire-layout{padding-bottom:32px}
 }

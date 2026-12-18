@@ -6,6 +6,7 @@ import {GALLERY_ART} from '../../data/curriculum/visualCatalog.js';
 import {useContext,useRef,useEffect,useState} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
+import {BrandFlame} from '../../shared/brand/BrandLogo.jsx';
 import ProfileMark from '../../account/ProfileMark.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
 import { loadLessonStore } from '../../core/practice/memoryLesson.js';
@@ -82,7 +83,7 @@ export default function HomePage({onNavigate}) {
   <div className="fire-layout">
    <section className="fire-cover" aria-label="Jeremiah">
     <header className="fire-hero">
-     <HomeFlame/>
+     <BrandFlame/>
      <div className="fire-wordmark"><h1>Jeremiah</h1>
       <p>{greeting}{name && ", " + name}</p>
      </div>
@@ -99,6 +100,9 @@ export default function HomePage({onNavigate}) {
      <span className="fire-invite">
       <strong>Continue Where You Left Off</strong>
       <span>{detail[resume.kind]}</span>
+      {resume.kind==='lesson'&&percent>0&&<span className="fire-progress" aria-hidden="true">
+       <span style={{width:Math.min(100,percent)+'%'}}/>
+      </span>}
      </span>
      <svg className="fire-resume-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 12h16m-7-7 7 7-7 7"/>
@@ -115,7 +119,11 @@ export default function HomePage({onNavigate}) {
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
     {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
-    <footer className="hm-close"><HomeFlame/><strong>The Apostles’ Doctrine</strong><span className="hm-close-sep"> – </span><span className="hm-close-sub">A Pentecostal Experience</span></footer>
+    <footer className="hm-close">
+     <BrandFlame/>
+     <strong>The Apostles’ Doctrine</strong>
+     <span className="hm-close-sub">A Pentecostal Experience</span>
+    </footer>
    </div>
   </div>
  </div>;
@@ -126,9 +134,6 @@ function hasConversation(){
   const messages=JSON.parse(sessionStorage.getItem('jeremiah.ask.messages.v1')||'[]');
   return Array.isArray(messages)&&messages.some(m=>m?.role==='user'&&m.text?.trim());
  }catch{return false;}
-}
-function HomeFlame(){
- return <img className="home-flame" src="/brand/home-flame.svg" alt=""/>;
 }
 function DestinationIcon({kind,className}){
  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor"
