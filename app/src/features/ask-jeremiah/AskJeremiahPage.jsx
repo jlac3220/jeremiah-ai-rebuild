@@ -1,8 +1,10 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useSyncExternalStore,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
+import {getVoice,subscribeVoice,tapVoice} from '../live/liveVoiceStore.js';
+import {flameState} from '../live/liveFlameState.js';
 import './AskJeremiahPage.css';
 import {noteActivity,takeDiscovery} from '../../core/lastActivity';
 import './AskRedesign.css';
@@ -52,6 +54,7 @@ export default function AskJeremiahPage({onNavigate}){
   }
  },[]);
  function readPassage(reference,translation='kjv'){
+  sheet.current?.close();
   setBibleReaderIntent(reference,{translation,returnRoute:ROUTES.ASK_JEREMIAH,source:'ask'});
   onNavigate(ROUTES.BIBLE_SUPPORT);
  }
@@ -59,7 +62,12 @@ export default function AskJeremiahPage({onNavigate}){
  const [error,setError]=useState('');
  // Keep the conversation central even on large screens.
  const [drawerOpen,setDrawerOpen]=useState(false);
-  const controller=useRef(null);
+ const controller=useRef(null);
+ const sheet=useRef(null);
+ const voice=useSyncExternalStore(subscribeVoice,getVoice,getVoice);
+ const phase=flameState(voice.phase,voice.live);
+ const liveLabel=({connecting:'Connecting…',speaking:'Speaking',listening:'Listening',talking:'Listening',thinking:'Thinking…',error:'Try again'})[phase];
+ const canTalk=voice.enabled&&voice.ready;
  const thread=useRef(null);
  const input=useRef(null);
  useEffect(()=>{try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(messages.slice(-30)));}catch{/* session storage optional */}},[messages]);
@@ -72,8 +80,9 @@ export default function AskJeremiahPage({onNavigate}){
  },[messages,busy,error]);
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function send(text){
-  const question=String(text||'').trim();
+  let question=String(text||'').trim();
   if(!question||busy)return;
+  if(passage&&!question.includes(passage.reference))question=question+' ('+passage.reference+')';
   noteActivity({kind:'ask',label:question.replace(/\s+/g,' ').slice(0,70)});
   setPassage(null);
   const history=messages.slice(-6).map(m=>({role:m.role,text:m.text}));
@@ -104,6 +113,7 @@ export default function AskJeremiahPage({onNavigate}){
  const visibleTopics=expanded?TOPICS:TOPICS.slice(0,2).includes(topic)
   ? TOPICS.slice(0,3) : [TOPICS[0],topic,TOPICS.find(t=>t!==topic&&t!==TOPICS[0])];
  function suggest(question){
+  sheet.current?.close();
   setDraft(question);
   input.current?.focus();
  }
@@ -121,24 +131,12 @@ export default function AskJeremiahPage({onNavigate}){
      </div>}
      <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
       <label htmlFor="aj-question" className="aj-visually-hidden">Your Bible question</label>
-      <textarea id="aj-question" ref={input} rows={1} maxLength={1600} value={draft} placeholder="Ask a Bible question…" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
+      <textarea id="aj-question" ref={input} rows={1} maxLength={passage?1550:1600} value={draft} placeholder={started?"Reply to Jeremiah…":"Type your question…"} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
       <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
      </form>
     </div>);
- return <div className={'aj-page av-page'+(started?' is-started':'')}>
+ return <div className={'aj-page av-page ember'+(started?' is-started':'')}>
   <div className="av-frame">
-   <details className="av-drawer" open={drawerOpen} onToggle={e=>setDrawerOpen(e.currentTarget.open)}>
-    <summary><span className="av-drawer-icon" aria-hidden="true">≡</span><span>Teaching standards</span></summary>
-    <div className="av-drawer-body">
-     <span className="aj-overline">HOW JEREMIAH ANSWERS</span>
-     <p><strong>The Word comes first.</strong> Answers come from Jeremiah’s approved teaching material, with the King James Bible as the primary text.</p>
-     <ul className="av-standards">
-      <li><span>OG</span><div><strong>The One True God</strong><small>From Deuteronomy 6:4 to the apostles</small></div></li>
-      <li><span>NB</span><div><strong>The New Birth</strong><small>Repentance, baptism, the Holy Ghost</small></div></li>
-     </ul>
-     <p className="av-drawer-note">If a subject is not in the standards yet, Jeremiah says so instead of guessing.</p>
-    </div>
-   </details>
    <section className="aj-chat av-chat" aria-label="Ask Jeremiah conversation">
     <header className="av-header page-bar">
      <div className="av-topline">
@@ -152,18 +150,27 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </div>
     </header>
-    {!started&&<section className={'ask-start'+(passage?' with-passage':'')} aria-labelledby="ask-prompt">
-     <div className="ask-hearth">
-      <div className="ask-emblem" aria-hidden="true">
-       <svg viewBox="0 0 400 94" preserveAspectRatio="none" fill="none">
-        {Array.from({length:8},(_,i)=><path key={i} d={`M-5 ${30+i*7} C78 ${108-i*10} 112 ${4+i*9} 200 61 S320 ${-15+i*15} 405 ${36+i*6}`} stroke="currentColor" strokeWidth=".85" opacity={.58-i*.055}/>)}
-       </svg>
-       <BrandFlame/>
-      </div>
-      <h2 id="ask-prompt">{passage?'Let’s look at this verse.':'What’s on your mind?'}</h2>
+    {!started&&<section className={'ember-room'+(passage||draft.trim()?' has-subject':'')} aria-label="Start a conversation">
+     {!passage&&<button type="button" className={'ember-call '+(voice.live?'is-live':'')}
+       onClick={()=>canTalk?tapVoice():input.current?.focus()} disabled={phase==='connecting'}
+       aria-label={canTalk?(voice.live?'End voice conversation':'Start voice conversation'):'Type a question'}>
+       <img src="/brand/ask-glass.webp" alt="" fetchPriority="high" />
+       <span className="ember-invitation" aria-live="polite">{canTalk?(liveLabel||'Tap to talk'):'Ask a question'}</span>
+       {canTalk&&voice.live&&<small>Tap to end</small>}
+     </button>}
+     {passage&&<h2>Let’s talk about<br/>{passage.reference}</h2>}
+     <div className="ember-foot">
+      {!passage&&!draft.trim()&&!voice.live&&<button type="button" className="ember-browse" onClick={()=>sheet.current?.showModal()}>
+       <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6"/></svg>
+       Explore questions <span aria-hidden="true">›</span>
+      </button>}
+      {composer}
      </div>
-     {composer}
-     {!passage&&!draft.trim()&&<section className="ask-topics-panel" aria-label="Conversation starters">
+     <dialog className="jeremiah-sheet" ref={sheet} aria-labelledby="ember-name" onClick={e=>{if(e.target===sheet.current)sheet.current.close()}}>
+      <div className="ember-inside">
+       <div className="ember-line"><h2 id="ember-name">Explore questions</h2>
+        <button type="button" aria-label="Close questions" onClick={()=>sheet.current?.close()}>×</button></div>
+     <section className="ask-topics-panel" aria-label="Conversation starters">
       <div className="ask-topic-strip">
        {visibleTopics.map(t=><button type="button" key={t.label} aria-pressed={topic===t} onClick={()=>setTopic(t)}>{t.label}</button>)}
        <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>{expanded?'Less':'More'}</button>
@@ -178,7 +185,23 @@ export default function AskJeremiahPage({onNavigate}){
         {q}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 19 5 5m0 11V5h11"/></svg>
        </button>)}
       </div>
-     </section>}
+     </section>
+
+   <details className="av-drawer" open={drawerOpen} onToggle={e=>setDrawerOpen(e.currentTarget.open)}>
+    <summary><span className="av-drawer-icon" aria-hidden="true">≡</span><span>Teaching standards</span></summary>
+    <div className="av-drawer-body">
+     <span className="aj-overline">HOW JEREMIAH ANSWERS</span>
+     <p><strong>The Word comes first.</strong> Answers come from Jeremiah’s approved teaching material, with the King James Bible as the primary text.</p>
+     <ul className="av-standards">
+      <li><span>OG</span><div><strong>The One True God</strong><small>From Deuteronomy 6:4 to the apostles</small></div></li>
+      <li><span>NB</span><div><strong>The New Birth</strong><small>Repentance, baptism, the Holy Ghost</small></div></li>
+     </ul>
+     <p className="av-drawer-note">If a subject is not in the standards yet, Jeremiah says so instead of guessing.</p>
+    </div>
+   </details>
+
+      </div>
+     </dialog>
     </section>}
     <div ref={thread} hidden={!started} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>

@@ -24,10 +24,11 @@ import { buildPassageItem, PASSAGE_ERROR } from "../../core/practice/passageSour
 import { parseStandardReference, verifiedItemFor } from "../../core/practice/standardsPractice";
 import { chooseDiscovery, noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
+import ChapterPages from './ChapterPages.jsx';
 import ReadingTracker from "./ReadingTracker.jsx";
 import {
   loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
-  totals, planToday, streak, takeOpenTracker,
+  takeOpenTracker,
 } from "../../core/bible/bibleReading";
 import PageTip from "../../shared/layout/PageTip.jsx";
 
@@ -73,6 +74,16 @@ export default function BibleSupportPage({ onNavigate }) {
     Number(initialIntent ? initialIntent.verse : savedLocation?.verse) || null
   );
   const [focusVerse, setFocusVerse] = useState(false);
+  const [paged,setPaged]=useState(()=>{try{return localStorage.getItem('jeremiah.reader-mode')!=='scroll'}catch{return true}});
+  const engagedPage=useRef(false);
+  const [lastLeaf,setLastLeaf]=useState(false);
+  const pageStart=useRef(null);
+  function changeMode(){
+    if(paged&&pageStart.current){setHighlightVerse(pageStart.current);setHighlightEnd(null)}
+    try{localStorage.setItem('jeremiah.reader-mode',paged?'scroll':'pages')}catch{/* private mode */}
+    setPaged(!paged);
+    window.scrollTo(0,0);
+  }
   const [practiceError, setPracticeError] = useState("");
   const readerTop = useRef(null);
   const [highlightEnd, setHighlightEnd] = useState(initialIntent?.endVerse || null);
@@ -102,7 +113,7 @@ export default function BibleSupportPage({ onNavigate }) {
 
   const currentBook = BIBLE_BOOKS[bookIndex] || BIBLE_BOOKS[0];
   const chapterRead = isRead(reading, currentBook.name, chapter);
-  const nearEnd = readingProgress >= 90;
+  const nearEnd = paged ? lastLeaf && engagedPage.current : readingProgress >= 90;
 
   // Jeremiah's voice can open a chapter while this page is already showing
   // (features/live/liveNavigation.js openAppPlace).
@@ -127,6 +138,9 @@ export default function BibleSupportPage({ onNavigate }) {
     let cancelled = false;
 
     async function loadCurrentBook() {
+      pageStart.current=null;
+      engagedPage.current=false;
+      setLastLeaf(false);
       setLoadingBook(true);
       setError("");
       setBookData(null);
@@ -167,6 +181,7 @@ export default function BibleSupportPage({ onNavigate }) {
     const first=initialPage.current;
     if (engaged.current || first.book!==currentBook.osis || first.chapter!==chapter ||
         first.translationId!==translationId) readingAt(highlightVerse);
+    if(paged)return;
     const record = () => {
       if(window.scrollY<36)return;
       readingAt(highlightVerse);
@@ -174,10 +189,10 @@ export default function BibleSupportPage({ onNavigate }) {
     };
     window.addEventListener("scroll", record, {passive:true});
     return () => window.removeEventListener("scroll", record);
-  }, [translationId, currentBook, chapter, bookData, view]);
+  }, [translationId, currentBook, chapter, bookData, view,paged]);
 
   useEffect(() => {
-    if (focusVerse || view !== "read" || !highlightVerse || !bookData) return;
+    if (paged || focusVerse || view !== "read" || !highlightVerse || !bookData) return;
     const timer = window.setTimeout(() => {
       verseRefs.current[highlightVerse]?.scrollIntoView({
         behavior: "smooth",
@@ -186,7 +201,7 @@ export default function BibleSupportPage({ onNavigate }) {
     }, 120);
 
     return () => window.clearTimeout(timer);
-  }, [bookData, chapter, highlightVerse, focusVerse, view]);
+  }, [bookData, chapter, highlightVerse, focusVerse, view,paged]);
 
   useEffect(() => {
     function handleScroll() {
@@ -221,6 +236,7 @@ export default function BibleSupportPage({ onNavigate }) {
     setPracticeError("");
     setHighlightEnd(null);
     setHighlightVerse(item.verse);
+    pageStart.current=item.verse;
     setFocusVerse(true);
     readingAt(item.verse);
     window.scrollTo({ top:0, behavior:"instant" });
@@ -315,7 +331,7 @@ export default function BibleSupportPage({ onNavigate }) {
   }
 
   function markChapter(book = currentBook.name, ch = chapter) {
-    if (book===currentBook.name && ch===chapter) readingAt(highlightVerse);
+    if (book===currentBook.name && ch===chapter) readingAt(paged?pageStart.current||highlightVerse:highlightVerse);
     setReading(markRead(reading, book, ch));
   }
 
@@ -338,7 +354,11 @@ export default function BibleSupportPage({ onNavigate }) {
 
   // Moving on after reading most of a chapter: ask once whether to mark it.
   function tryNext() {
-    if (!chapterRead && readingProgress >= 50 && !error && bookData) { setAskNext(true); return; }
+    if (!chapterRead && (paged ? lastLeaf : readingProgress >= 50) && !error && bookData) {
+      setAskNext(true);
+      if(paged)requestAnimationFrame(()=>document.querySelector('.br-page .rd-ask[role=alertdialog]')?.scrollIntoView({block:'center'}));
+      return;
+    }
     goNext();
   }
 
@@ -369,8 +389,8 @@ export default function BibleSupportPage({ onNavigate }) {
     showTranslationPicker || showBookPicker || showChapterPicker;
 
   return (
-    <div className="br-page">
-      <div hidden={focusVerse} className="br-read-progress" style={{ width: `${readingProgress}%` }} />
+    <div className={"br-page edition"+(paged&&view==="read"&&!focusVerse?" is-paged":"")}>
+      <div hidden={focusVerse||paged} className="br-read-progress" style={{ width: `${readingProgress}%` }} />
 
       <header className="br-topbar page-bar">
         <button
@@ -474,32 +494,23 @@ export default function BibleSupportPage({ onNavigate }) {
             backLabel={`Back to ${currentBook.name} ${chapter}`}
           />
         ) : (<>
-        {/* One place to change where you are (owner, Dec 15 2026: "pretty busy"):
-            the title is the picker, and KJV is named once, in the top bar. */}
-        <div className="jr-tools">
-          <div className="jr-switch" role="group" aria-label="Reading mode">
-            <button type="button" aria-pressed={!focusVerse} onClick={()=>setFocusVerse(false)}>Chapter</button>
-            <button type="button" aria-pressed={focusVerse} disabled={!selected || !!error || loadingBook} onClick={()=>focusOn(selected)}>Verse</button>
-          </div>
-          <ReadingEntry reading={reading} onOpen={openTracker} />
+        <div className="edition-bar">
+          <button type="button" className="edition-view" onClick={focusVerse?()=>setFocusVerse(false):changeMode}>
+           <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d={paged&&!focusVerse?'M4 5h16M4 10h16M4 15h16M4 20h10':'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15'}/>
+           </svg>
+           {focusVerse?'Chapter':paged?'Scroll':'Pages'}
+          </button>
+          <h1><button type="button" className="bv-title" onClick={()=>setShowBookPicker(true)}
+           aria-label={`${currentBook.name} ${chapter}. Change book or chapter`}>
+            <span>{currentBook.name} <em>{chapter}</em></span>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m6 9 6 6 6-6"/></svg>
+          </button></h1>
+          <button type="button" className="edition-track" onClick={openTracker} aria-label="Reading tracker">
+           <svg aria-hidden="true" width="21" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d="M5 3h14v18l-7-5-7 5zM9 9l2 2 4-4"/></svg>
+           Tracker
+          </button>
         </div>
-        <section className="br-heading bv-heading">
-
-          <h1>
-            <button
-              type="button"
-              className="bv-title"
-              onClick={() => setShowBookPicker(true)}
-              aria-label={`${currentBook.name} ${chapter}. Change book or chapter`}
-            >
-              <span className="bv-cover-type">{currentBook.testament === "OT" ? "Old Testament" : "New Testament"}</span>
-              <span className="bv-cover-title">
-                <span>{currentBook.name} <em>{chapter}</em></span>
-                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-              </span>
-            </button>
-          </h1>
-        </section>
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}
         {!focusVerse && reading.pending && !(reading.pending.book === currentBook.name && reading.pending.chapter === chapter) && (
@@ -548,6 +559,13 @@ export default function BibleSupportPage({ onNavigate }) {
             {practiceError && <p role="alert">{practiceError}</p>}
             <button type="button" className="jr-context" onClick={()=>setFocusVerse(false)}>Read in context</button>
           </section>
+        ) : !error && paged && chapterVerses.length ? (
+          <ChapterPages key={currentBook.osis+chapter+translationId} verses={chapterVerses} fontSize={fontSize}
+           highlight={highlightVerse} end={highlightEnd} focus={focusOn}
+           label={`${currentBook.name} chapter ${chapter}, ${activeTranslation.name}`}
+           onTurn={verse=>{pageStart.current=verse;engagedPage.current=true;readingAt(verse)}}
+           onLast={setLastLeaf} previous={goPrevious} next={tryNext} canPrev={canGoPrev} canNext={canGoNext}
+           read={chapterRead} mark={()=>markChapter()} undo={()=>setReading(unmarkRead(reading,currentBook.name,chapter))}/>
         ) : !error ? (
           <article
             className="br-scripture"
@@ -578,7 +596,7 @@ export default function BibleSupportPage({ onNavigate }) {
           </article>
         ) : null}
 
-        {!focusVerse && !error && bookData && (
+        {!paged && !focusVerse && !error && bookData && (
           <div className={`rd-mark${chapterRead ? " is-read" : nearEnd ? " is-near" : ""}`}>
             {chapterRead ? <>
               <p>✓ {currentBook.name} {chapter} read<small>It counts toward your reading tracker.</small></p>
@@ -598,7 +616,7 @@ export default function BibleSupportPage({ onNavigate }) {
               <button type="button" className="rd-btn is-quiet" onClick={() => { setReading(clearPending(reading)); goNext(); }}>Next without marking</button>
             </div>
           </div>
-        ) : (
+        ) : paged ? null : (
         <nav className="br-chapter-nav" aria-label="Chapter navigation">
           <button type="button" onClick={goPrevious} disabled={!canGoPrev}>
             <span>←</span>
@@ -739,35 +757,5 @@ export default function BibleSupportPage({ onNavigate }) {
         </div>
       </aside>
     </div>
-  );
-}
-
-// Way into the tracker from the reader: progress so far, or today's plan.
-function ReadingEntry({ reading, onOpen }) {
-  const t = totals(reading, BIBLE_BOOKS);
-  const plan = planToday(reading, BIBLE_BOOKS);
-  const days = streak(reading);
-  const active = plan && !plan.finished;
-  const left = active ? plan.today.filter((c) => !c.read) : [];
-  const fmt = (n) => n.toLocaleString("en-US");
-  const title = active
-    ? (left.length ? `Today: ${left.map((c) => `${c.book} ${c.chapter}`).join(", ")}` : "Today's reading is done ✓")
-    : t.read ? `${fmt(t.read)} of ${fmt(t.total)} chapters read` : "Reading tracker";
-  const sub = active
-    ? `${plan.plan.title} · Day ${plan.day} of ${plan.plan.days}${days ? ` · ${days}-day streak` : ""}`
-    : t.read ? `${days ? `${days}-day streak · ` : ""}Pick a reading plan` : "Mark chapters as you read, keep a streak, follow a plan";
-  const share = active ? plan.done / plan.total : t.read / t.total;
-  return (
-    <button type="button" className="rd-entry is-slim" onClick={onOpen} aria-label={active || t.read ? `Reading tracker. ${title}. ${sub}` : `${title}. ${sub}`}>
-      <svg className="rd-entry-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5 5-5"/>
-      </svg>
-      <span className="rd-entry-text">
-        <strong>{active ? title : "Reading tracker"}</strong>
-        {days ? <b className="rd-entry-streak">{days}-day streak</b> : null}
-      </span>
-      <span className="rd-entry-go" aria-hidden="true">›</span>
-      {share>0 && <span className="rd-entry-bar"><i style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} /></span>}
-    </button>
   );
 }

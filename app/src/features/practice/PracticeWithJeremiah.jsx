@@ -13,6 +13,7 @@ import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceL
 import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
 import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
+import WordOrder from './WordOrder.jsx';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
 import StandardsPicker from './StandardsPicker.jsx';
@@ -156,6 +157,8 @@ export default function PracticeWithJeremiah(){
  const listenedRef=useRef(false);
  const round=useMemo(()=>selectRound(OG1_PRACTICE_ITEMS,progress,{limit:5}),[progress]);
  // 'home' | 'picker'. A chosen passage replaces the lesson round until changed.
+ const chooseVerse=useRef(null);
+ const readVerse=useRef(null);
  const [screen,setScreen]=useState('home');
  const [passage,setPassage]=useState(null);
  const [pickerState,setPickerState]=useState(null);
@@ -515,35 +518,38 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  const copy=focusCopy(focus);
- const art=practiceArt(focus?.item.reference);
- const fPhrases=focus?focus.item.phrases?.length||1:0;
- const fKnown=focus?.status==='due'||focus?.status==='waiting'?fPhrases:Math.min(fPhrases,focus?.phrasesKnown||0);
- const fListAt=focus?TODAY_POOL.findIndex(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText):-1;
- const fSource=focus?.item?.source||null;
- const fSourceLine=fSource?.standards?.length?fSource.standards.map(id=>`${id} · ${standardTitleOf(id)}`).join('  ·  '):fSource?.any?'Chosen from any book of the KJV':null;
- const fTopic=focus&&topicOfItem(OG1_PRACTICE_ITEMS.find(i=>i.reference===focus.item.reference&&i.kjvText===focus.item.kjvText)||focus.item);
- return <Shell landing>
+ const art=!copy.hideText&&practiceArt(focus?.item.reference);
+ const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review)});
+ return <Shell landing immersive={Boolean(focus)}>
   {results}
-  {focus?<article className="practice-recall" aria-labelledby="pm-focus-ref">
-   <div className="practice-scene">
-    {!copy.hideText&&art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal||'50% 36%'}}/>}
-    <div>
-     <p className="pm-eyebrow">{fListAt>=0?`OG.1 · Verse ${fListAt+1} of ${TODAY_POOL.length}`:'Scripture memory'} · KJV</p>
-     <h2 id="pm-focus-ref">{focus.item.reference}</h2>
+  {focus&&<div className="atelier">
+   <div className="atelier-top">
+    {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
+    <div className="atelier-caption">
+     <span>{copy.hideText?'Review':'Build the verse'} · KJV</span>
+     <h2>{focus.item.reference}</h2>
     </div>
    </div>
-   {fListAt<0&&(fSourceLine||fTopic)&&<p className="practice-origin">{fSourceLine||fTopic?.topic.title}</p>}
-   {!copy.hideText&&<Warmup key={focus.item.reference} text={focus.item.kjvText}/>}
-   {fKnown>0&&<div className="practice-known">
-    <progress max={fPhrases} value={fKnown} aria-label="Phrases learned"/>
-    <span>{focus.status==='due'||focus.status==='waiting'?'Learned':`${fKnown} of ${fPhrases} phrases`}</span>
-   </div>}
-   {focus.status!=='new'&&<p className="practice-invite">{copy.line}</p>}
-   <button type="button" className="practice-begin" onClick={()=>openLesson(focus.item,{review:Boolean(copy.review)})}>
-    {copy.action} <span aria-hidden="true">→</span>
+   {!copy.hideText?<WordOrder key={focus.item.reference} text={focus.item.kjvText}
+     onRead={()=>readVerse.current?.showModal()} onStart={beginFocus}
+     label={focus.phrasesKnown?'Continue memorizing':'Guided practice'}/>:
+     <div className="order-review"><p>{copy.line}</p>
+      <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
+   <button type="button" className="atelier-change" onClick={()=>chooseVerse.current?.showModal()}>
+    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.75" fill="none" aria-hidden="true"><path d="M5 4h16M5 12h16M5 20h16M1 4h1M1 12h1M1 20h1"/></svg>
+    Choose another verse
    </button>
-  </article>:<h2>{copy.title}</h2>}
-
+   {!copy.hideText&&<dialog className="jeremiah-sheet" ref={readVerse} aria-label="Read first"
+     onClick={e=>{if(e.target===readVerse.current)readVerse.current.close()}}>
+    <div className="ember-inside">
+     <div className="ember-line"><h2>{focus.item.reference}</h2>
+      <button type="button" aria-label="Close verse" onClick={()=>readVerse.current.close()}>×</button></div>
+     <Warmup text={focus.item.kjvText}/>
+     <button type="button" className="practice-begin" onClick={()=>readVerse.current.close()}>Back to the words</button>
+    </div>
+   </dialog>}
+  </div>}
+  <VerseOptions shown={!focus} chooser={chooseVerse}>
   {otherFocus&&(()=>{const c=focusCopy(otherFocus);const src=otherFocus.item.source;
    const from=src?.search?`Search · ${src.search}`:src?.topic?`By topic · ${src.topic}`:src?.standards?.length?`${src.standards[0]} · ${standardTitleOf(src.standards[0])}`:src?.any?'Your verse':'Your verse';
    return <button type="button" className="pm-link pm-other" onClick={()=>openLesson(otherFocus.item,{review:Boolean(c.review)})}>
@@ -551,7 +557,6 @@ export default function PracticeWithJeremiah(){
     <span className="pm-link-sub">{from} · {c.line}</span>
     <span className="pm-link-chev" aria-hidden="true">›</span>
    </button>;})()}
-  <h2 className="pm-browse-title">Choose another verse</h2>
   <ul className="pm-links pm-browse" aria-label="More practice">
    <li><button type="button" className="pm-link" onClick={()=>setScreen('believe')}>
     <span className="pm-link-title">By course</span>
@@ -580,7 +585,20 @@ export default function PracticeWithJeremiah(){
    </button></li>
   </ul>
   <button type="button" className="pwj-link pm-help" onClick={()=>setScreen('help')}>How it works</button>
+  </VerseOptions>
  </Shell>;
+}
+
+function VerseOptions({shown,chooser,children}){
+ if(shown)return <><h2 className="pm-browse-title">Choose a verse</h2>{children}</>;
+ return <dialog ref={chooser} className="jeremiah-sheet" aria-label="Choose another verse" onClick={event=>{
+   if(event.target===chooser.current||event.target.closest('button'))chooser.current?.close();
+  }}>
+   <div className="ember-inside">
+    <div className="ember-line"><h2>Choose a verse</h2><button type="button" aria-label="Close choices">×</button></div>
+    {children}
+   </div>
+ </dialog>;
 }
 
 // Pop Quiz entry. Draws only from verses with a clean, unaided recall on record.
@@ -701,14 +719,14 @@ function Warmup({text}){
  </div>;
 }
 
-function Shell({children,compact=false,landing=false}){
+function Shell({children,compact=false,landing=false,immersive=false}){
  // Same top as Home (owner, Dec 14 2026): the screen's name top left under the
  // Home corner, no brand band, no logo. The streak sits on the right.
- return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')}>
+ return <main className={'pwj brand-surface'+(compact?' pwj-compact':'')+(landing?' pwj-landing':'')+(immersive?' atelier-page':'')}>
   <header className="pwj-top page-bar">
    <h1>Practice<PageTip page="practice"/></h1>
   </header>
   <div className="pwj-body">{children}</div>
-  {landing&&<p className="pwj-proto">King James Version · Scripture memory</p>}
+  {landing&&!immersive&&<p className="pwj-proto">King James Version · Scripture memory</p>}
  </main>;
 }

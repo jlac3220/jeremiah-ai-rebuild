@@ -1,0 +1,236 @@
+/* One control surface per destination. The navigation and account controls
+   keep their existing positions, routes and voice behavior. */
+html body .app-shell.brand-surface:has(:is(.ember,.atelier-page,.edition)) {
+  --top:calc(64px + env(safe-area-inset-top,0px));
+  --dock:calc(96px + env(safe-area-inset-bottom,0px));
+  --room:calc(100dvh - var(--dock) - var(--top));
+  background:var(--area-bg);
+}
+.app-shell.brand-surface:has(.ember){--area-bg:#02151b;--area-ink:#fffbf1;--area-nav:#03161c;--area-edge:#ffffff30}
+.app-shell.brand-surface:has(.atelier-page){--area-bg:#320d18;--area-ink:#fff9ef;--area-nav:#260b15;--area-edge:#f5cf9c40}
+.app-shell.brand-surface:has(.edition){--area-bg:#fcf7eb;--area-ink:#252420;--area-nav:#1a2529;--area-edge:#90623152}
+html body .app-shell.brand-surface:has(:is(.ember,.atelier-page,.edition)) :is(.app-home-corner,.app-profile-corner) {
+  color:var(--area-ink);background:transparent;border:1px solid var(--area-edge);box-shadow:none;
+}
+html body .app-shell.brand-surface:has(:is(.ember,.atelier-page,.edition)) :is(.app-nav,.app-nav-rail) {
+  background:var(--area-nav)!important;box-shadow:none!important;
+}
+html body .app-shell.brand-surface:has(:is(.ember,.atelier-page,.edition)) .app-nav {
+  border-top:1px solid #ffffff26!important;
+}
+html body .app-shell.brand-surface:has(:is(.ember,.atelier-page,.edition)) .app-nav .nf-button{
+  border-color:#d7b06f!important;background:var(--area-nav)!important;box-shadow:0 0 0 3px var(--area-nav)!important;
+}
+html body .app-shell.brand-surface:has(:is(.ember,.atelier-page,.edition)) .app-nav .nf-button .jv-orb{
+  background:var(--area-nav)!important;
+}
+html body .app-shell.brand-surface :is(.aj-page.ember,.pwj.atelier-page,.br-page.edition) {
+  background:var(--area-bg)!important;min-height:0;color:var(--area-ink);padding-bottom:0;
+}
+html body .app-shell.brand-surface :is(.ember,.atelier-page,.edition) .page-bar {
+  color:var(--area-ink);background:var(--area-bg)!important;box-shadow:none!important;
+  min-height:var(--top)!important;margin-bottom:0!important;
+}
+html body .app-shell.brand-surface :is(.ember,.atelier-page,.edition) .page-bar::after {display:none}
+html body .app-shell.brand-surface :is(.ember,.atelier-page,.edition) .page-bar :is(h1,.br-top-title .br-brand-title) {color:var(--area-ink)}
+html body .app-shell.brand-surface :is(.ember,.atelier-page,.edition) .page-bar :is(.page-tip-q,.br-size-toggle,.aj-reset) {
+  background:none;border-color:var(--area-edge);color:var(--area-ink);
+}
+html body .app-shell.brand-surface :is(.ember,.atelier-page,.edition) .page-bar .page-tip-q.is-open {background:white;color:#151d26}
+html body .app-shell.brand-surface :is(.ember,.atelier-page) button:focus-visible{outline-color:#ffc26b}
+html:has(.jeremiah-sheet[open]) {overflow:hidden}
+dialog.jeremiah-sheet {
+  box-sizing:border-box;border:none;padding:0;background:#fffcf7;color:#102438;max-height:85dvh;
+  width:min(100%,540px);max-width:100%;margin:auto auto 0;overscroll-behavior:contain;
+  border-radius:24px 24px 0 0;box-shadow:0 -10px 60px #0003;
+}
+.jeremiah-sheet::backdrop {background:#000b0fc2;backdrop-filter:blur(5px)}
+.ember-inside {padding:18px 20px calc(22px + env(safe-area-inset-bottom,0px))}
+.ember-line {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ember-line h2 {color:#102438;margin:0;font:700 1.45rem/1.15 var(--serif)}
+.ember-line button {background:none;border:none;padding:0;min-height:42px;min-width:42px;border-radius:50%;color:#253848;font:1.5rem/1 var(--font-body);cursor:pointer}
+@media(min-width:700px){dialog.jeremiah-sheet{margin:auto;border-radius:24px}}
+
+/* Ask. Only the live controller starts a call, and only on a deliberate tap. */
+html body .app-shell.brand-surface .ember .av-frame {max-width:960px!important;gap:0}
+html body .app-shell.brand-surface .ember:not(.is-started) .av-chat {
+  color:#fff;min-height:0;padding:0;overflow:visible;
+}
+.ember-room {display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:var(--room);gap:12px}
+.ember-room.has-subject h2 {font:400 clamp(1.8rem,7.5vw,2.8rem)/1.2 var(--serif);margin:auto;text-align:center;color:#ffefd9}
+.ember-call {
+  position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  gap:4px;width:100%;flex:1;min-height:0;background:none;border:0;padding:0;cursor:pointer;
+}
+.ember-call img {
+  display:block;max-width:100%;width:min(100%,65dvh,580px);object-fit:contain;
+  height:clamp(145px,calc(var(--room) - 215px),390px);
+  mask-image:radial-gradient(ellipse 54% 55% at center,#000 63%,transparent 99%);
+}
+.ember-call.is-live img {filter:brightness(1.25) saturate(1.15)}
+.ember-invitation {display:inline-flex;align-items:center;gap:12px;color:#fff4db;font:400 clamp(1.65rem,4vw,2.3rem)/1.15 var(--serif);letter-spacing:-.02em}
+.ember-invitation::before {content:"";width:22px;height:22px;background:#ffb658;clip-path:polygon(0 37%,10% 37%,10% 63%,0 63%,0 37%,22% 37%,22% 15%,32% 15%,32% 85%,22% 85%,22% 37%,44% 37%,44% 0,55% 0,55% 100%,44% 100%,44% 37%,67% 37%,67% 20%,77% 20%,77% 80%,67% 80%,67% 37%,90% 37%,90% 35%,100% 35%,100% 65%,90% 65%,90% 37%)}
+.ember-call small {color:#ffd091;font:600 .85rem var(--font-body)}
+.ember-foot {display:grid;justify-items:center;gap:10px;width:min(100% - 32px,560px);margin:0 auto 14px}
+.ember-browse {border:none;display:flex;align-items:center;gap:9px;padding:0 8px;min-height:44px;color:#dfc6a6;background:none;cursor:pointer;font:500 .93rem var(--font-body)}
+.ember-browse span {font-size:1.3rem}
+html body .app-shell.brand-surface .ember .ember-room .aj-composer {
+  position:static;background:transparent!important;padding:0;width:100%;margin:0;backdrop-filter:none;
+}
+html body .app-shell.brand-surface .ember .ember-room .aj-composer::after {display:none}
+html body .app-shell.brand-surface .ember .aj-composer form {
+  width:100%;background:#102a32!important;border:1px solid #557176;box-shadow:none;
+  padding:7px 8px 7px 18px;border-radius:24px;
+}
+html body .app-shell.brand-surface .ember .aj-composer form:focus-within {outline:2px solid #ffc477}
+html body .app-shell.brand-surface .ember .aj-composer form textarea {color:#fff;background:transparent}
+html body .app-shell.brand-surface .ember .aj-composer form textarea::placeholder {color:#bdd0d2}
+html body .app-shell.brand-surface .ember .aj-composer form button {background:#ffc073!important;color:#0c212b;opacity:1}
+html body .app-shell.brand-surface .ember .aj-composer form button:disabled {opacity:.55}
+html body .app-shell.brand-surface .ember.is-started .aj-composer,html body .app-shell.brand-surface .ember.is-started .aj-composer::after {background:var(--area-bg)!important}
+html body .app-shell.brand-surface .ember .aj-message .aj-message-body {background:#0b2931!important;color:white;box-shadow:none}
+html body .app-shell.brand-surface .ember .aj-message--user .aj-message-body {background:#194955!important}
+html body .app-shell.brand-surface .ember .aj-message-body p {color:#fffcf7}
+.ember .aj-message-body :is(.aj-message-byline,.aj-sources summary),.ember .aj-typing {color:#ffca8c}
+.ember .ask-topics-panel {width:100%;margin:15px 0 0}
+.ember .jeremiah-sheet .av-drawer {display:block;position:static;width:100%;font:400 .86rem/1.45 var(--font-body);background:none;border:0;box-shadow:none}
+.ember .jeremiah-sheet .av-drawer summary {display:flex;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer;min-height:42px}
+.ember .jeremiah-sheet .av-drawer summary span:last-child {position:static;clip:auto;height:auto;width:auto}
+.ember .jeremiah-sheet .av-drawer-body {padding:0 12px}
+.ember .jeremiah-sheet .av-standards {display:grid;gap:10px;list-style:none;padding:0}
+.ember .av-standards li {display:flex;gap:12px}
+.ember .av-standards small {display:block}
+@media(max-height:550px) {
+  .ember-room.has-subject .ember-call {display:none}
+  .ember-room.has-subject {justify-content:center}
+  .ember-room .ember-call img {height:110px}
+}
+
+/* Practice. A quiet word table against the place the verse was spoken. */
+html body .app-shell.brand-surface .pwj.atelier-page .pwj-body {
+  width:100%;padding:0;max-width:760px!important;
+}
+.atelier {position:relative;min-height:var(--room);display:flex;flex-direction:column;align-items:center;isolation:isolate;padding:0 0 8px;gap:4px}
+.atelier-top {
+  position:relative;width:100%;isolation:isolate;display:flex;align-items:flex-end;justify-content:center;
+  text-align:center;min-height:clamp(148px,32dvh,290px);
+  background:radial-gradient(ellipse at center,#7f2036,transparent 73%);
+}
+.atelier-top img {position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover}
+.atelier-top::before {
+  content:"";position:absolute;inset:-1px;z-index:-1;
+  background:linear-gradient(to bottom,#320d1836,transparent 24%,#320d183d 39%,#320d18eb 88%,#320d18);
+}
+.atelier-caption {padding:16px 14px 4px}
+.atelier-caption>span {color:#ffdb95;font:750 .7rem/1.3 var(--font-body);letter-spacing:.17em;text-transform:uppercase}
+.atelier-caption h2 {font:700 clamp(1.85rem,7.8vw,2.65rem)/1.12 var(--serif);margin:4px auto 0;letter-spacing:-.03em;color:#fff9ee}
+.word-order,.order-review {display:grid;width:min(100% - 36px,540px);justify-items:center;align-content:center;text-align:center}
+.order-status {display:flex;align-items:center;justify-content:center;width:100%;gap:12px;color:#f8dfcd;font:500 .83rem/1.2 var(--font-body)}
+.order-status progress {flex:1;min-width:16px;max-width:120px;background:#ffffff30;border-radius:10px;overflow:hidden;height:4px;border:0;accent-color:#ffbf54}
+.order-status progress::-webkit-progress-bar {background:#ffffff14}
+.order-status progress::-webkit-progress-value {background:#ffbf54}
+.pwj .order-status button,.pwj .atelier-change {
+  color:#ffd78a;border:none;background:none;padding:0;min-height:42px;font:650 .88rem/1.1 var(--font-body);
+}
+.order-line {
+  display:grid;place-content:center;position:relative;margin:0 0 12px;min-height:2.52em;
+  font:400 clamp(1.24rem,5vw,1.6rem)/1.26 var(--serif);text-wrap:balance;color:#fff9ee;
+}
+.order-line p {margin:0;color:inherit}
+.order-line small {color:#ffcf91;font:600 .84rem var(--font-body)}
+.next-blank {display:inline-block;margin-left:6px;width:1.8em;border-bottom:2px solid #ffb63c}
+.order-keys {display:flex;width:100%;max-width:430px;justify-content:center;flex-wrap:wrap;gap:10px 8px;margin-bottom:18px}
+.pwj .order-keys button {
+  min-width:48px;min-height:44px;padding:7px 15px;cursor:pointer;
+  border-radius:11px;border:1px solid #fff9ea;background:#fff9ea;color:#32121b;
+  box-shadow:0 3px 0 #c29f82,0 6px 9px #18000842;font:600 1.12rem/1.25 var(--serif);
+}
+.pwj .order-keys button:disabled {
+  background:#ffffff05;border:1px dashed #ffffff38;color:transparent;box-shadow:none;cursor:default;opacity:1;
+}
+.pwj .order-keys .is-missed {color:#ffbd74;border-color:#ffbd74;box-shadow:none;background:#501625}
+.pwj .order-start {
+  min-height:46px;border-radius:13px;border:1px solid #ffffff58;color:#fff8ef;
+  width:min(100%,350px);padding:9px 16px;background:#ffffff09;font:650 .98rem/1.2 var(--font-body);
+}
+.order-start span {margin-left:8px;color:#ffcf88}
+.pwj .order-start.is-ready {background:#ffd383;color:#340d18}
+.order-start.is-ready span {color:inherit}
+.pwj .atelier-change {
+  display:flex;align-items:center;gap:9px;justify-content:center;margin-top:3px;color:#f5d5bf;font-weight:500;
+}
+.atelier .warmup-words {padding-bottom:5px}
+@media(min-width:760px){
+ .atelier-top img {mask-image:linear-gradient(to right,transparent,black 14%,black 86%,transparent)}
+}
+@media(max-width:360px),(max-height:670px) {
+ .atelier-top {min-height:clamp(126px,24dvh,166px)}
+ .order-keys {gap:8px 6px;margin-bottom:14px}
+ .pwj .order-keys button {padding:5px 10px;min-width:40px;min-height:39px;font-size:1.02rem}
+ .order-line {min-height:1.8em;margin-bottom:10px}
+ .pwj .order-start {min-height:42px}
+}
+
+/* Bible. Separate lines respect verse boundaries at every text size. */
+html body .app-shell.brand-surface .br-page.edition .br-topbar.page-bar {border-bottom:1px solid #a796754f!important}
+html body .app-shell.brand-surface .edition .br-top-title small {color:#84431f}
+html body .app-shell.brand-surface .edition .bv-layout .br-shell {max-width:710px!important;width:100%;padding-top:0}
+html body .app-shell.brand-surface .edition.is-paged .bv-layout .br-shell {
+  display:flex;flex-direction:column;height:var(--room);min-height:320px;padding:0;
+}
+.edition-bar {
+  display:grid;grid-template-columns:58px minmax(0,1fr) 58px;align-items:center;
+  margin:0 19px;min-height:72px;flex:none;gap:8px;border-bottom:1px solid #bcaa86;
+}
+.edition-bar h1 {margin:0;text-align:center;font:700 clamp(1.55rem,6.9vw,2.12rem)/1.1 var(--serif);letter-spacing:-.035em}
+.edition-bar button {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;
+  padding:0;background:none;border:0;cursor:pointer;color:#66442b;
+}
+.edition-bar .bv-title {font:inherit;letter-spacing:inherit;color:#28231c;min-width:0;overflow-wrap:anywhere}
+.edition-bar .bv-title svg {flex:none;color:#975120}
+.edition-bar em {font-style:normal;color:#903d1c}
+.edition-bar :is(.edition-view,.edition-track) {flex-direction:column;font:600 .7rem/1.1 var(--font-body)}
+.edition-bar .edition-track {color:#943b24}
+.edition .folio {
+  display:flex;flex:1;flex-direction:column;min-height:0;padding:0 21px;
+  background:linear-gradient(90deg,#90611d08,transparent 18px);
+}
+.folio-space {position:relative;flex:1;min-height:0;margin:16px 0 6px}
+.folio-measure,.folio-copy {position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
+.folio-measure {visibility:hidden;pointer-events:none;overflow:hidden}
+.folio-copy {touch-action:pan-y pinch-zoom}
+.folio-copy::-webkit-scrollbar {display:none}
+.edition .folio .folio-line {
+  display:grid;grid-template-columns:1.2em minmax(0,1fr);align-items:baseline;width:100%;margin:0;
+  padding:0 0 .63em;text-align:left;letter-spacing:0;white-space:normal;text-transform:none;
+  font:400 calc(var(--leaf-size) * 1.085)/1.47 Georgia,"Times New Roman",serif;
+  background:transparent;border:0;border-radius:0;color:#211e1b;overflow-wrap:anywhere;
+  -webkit-text-size-adjust:100%;box-shadow:none;
+}
+button.folio-line {cursor:pointer}
+.folio-line sup {position:static;vertical-align:baseline;color:#933d1b;font:600 .62em/1.2 var(--font-body);font-variant-numeric:tabular-nums}
+.folio-line span {display:block}
+.folio-line.is-selected span {background:#ffe3a0;box-shadow:0 0 0 3px #ffe3a0}
+.folio-line:focus-visible {outline-offset:-2px!important}
+.folio-line[data-opening] span::first-letter {float:left;font:normal 2.91em/.88 var(--serif);color:#943b24;margin:.04em .07em 0 0}
+.folio-turn {
+ display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px;
+ flex:none;border-top:1px solid #c9b698;text-align:center;color:#694323;
+}
+.folio-turn button {min-width:52px;min-height:44px;cursor:pointer;color:#713f25;border:none;background:none;font:400 1.65rem/1 var(--serif)}
+.folio-turn button:disabled {opacity:.24}
+.folio-turn span {font:600 .78rem/1.25 var(--font-body);letter-spacing:.08em}
+.folio-turn .folio-mark {margin-left:10px;font:700 .8rem/1.25 var(--font-body);color:#903d1c}
+.edition.is-paged .rd-ask {flex:none;max-height:32dvh;overflow:auto;margin:0 16px}
+@media(prefers-reduced-motion:no-preference) {
+ .folio-leaf {animation:folio-in .21s ease-out}
+ @keyframes folio-in {from{opacity:.4;transform:translateX(5px)}}
+}
+@media(max-width:355px),(max-height:630px) {
+ .edition-bar {min-height:58px;margin-inline:12px;grid-template-columns:46px minmax(0,1fr) 46px}
+ .edition .folio {padding:0 14px}
+ .folio-space {margin:10px 0 2px}
+ .folio-turn {min-height:50px}
+ .folio-turn .folio-mark {margin:0}
+}
