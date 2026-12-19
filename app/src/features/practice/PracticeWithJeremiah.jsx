@@ -527,7 +527,11 @@ export default function PracticeWithJeremiah(){
     {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
     <div className="atelier-caption">
      <span>{copy.hideText?'Review':'Build the verse'} · KJV</span>
-     <h2>{focus.item.reference}</h2>
+     <h2><button type="button" className="atelier-change" aria-haspopup="dialog"
+      aria-label={focus.item.reference+' · Choose another verse'} onClick={()=>chooseVerse.current?.showModal()}>
+      {focus.item.reference}
+      <svg viewBox="0 0 20 20" width="18" height="18" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg>
+     </button></h2>
     </div>
    </div>
    {!copy.hideText?<WordOrder key={focus.item.reference} text={focus.item.kjvText}
@@ -535,10 +539,6 @@ export default function PracticeWithJeremiah(){
      label={focus.phrasesKnown?'Continue memorizing':'Guided practice'}/>:
      <div className="order-review"><p>{copy.line}</p>
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
-   <button type="button" className="atelier-change" onClick={()=>chooseVerse.current?.showModal()}>
-    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.75" fill="none" aria-hidden="true"><path d="M5 4h16M5 12h16M5 20h16M1 4h1M1 12h1M1 20h1"/></svg>
-    Choose another verse
-   </button>
    {!copy.hideText&&<dialog className="jeremiah-sheet" ref={readVerse} aria-label="Read first"
      onClick={e=>{if(e.target===readVerse.current)readVerse.current.close()}}>
     <div className="ember-inside">

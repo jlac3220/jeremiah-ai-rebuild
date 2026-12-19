@@ -49,7 +49,7 @@ export default function WordOrder({text,onRead,onStart,label}){
     className={miss===i?'is-missed':''} onClick={()=>take(i)}>{token(words[i])}</button>)}
   </div>}
   <button type="button" ref={end} className={'order-start'+(done?' is-ready':'')} onClick={onStart}>
-   {done?'Practice from memory':label}<span aria-hidden="true"> →</span>
+   {done?'Start guided practice':label}<span aria-hidden="true"> →</span>
   </button>
  </section>;
 }
