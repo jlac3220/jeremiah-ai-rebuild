@@ -1,0 +1,93 @@
+/*
+ * Visual polish for Lessons, Practice, Ask Jeremiah and Bible (#187, owner
+ * approved Dec 17 2026: "strictly visual"). Presentation only: no markup,
+ * copy, controls or behaviour change, and each page keeps its own colors.
+ * Scoped to those four pages; Home, Profile, Progress and the inside of the
+ * lessons are untouched. Loaded last in main.jsx.
+ */
+:is(.ln-page,.pwj-landing,.av-page,.br-page){
+  --pp-serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --pp-rule:linear-gradient(90deg,#FCC823,#FD7625,#FF5D34);
+  --pp-navy:#0c3a8f;--pp-ink:#0f1f3d;--pp-soft:#51607a}
+
+/* ---- The navy card (Lessons, Practice home, the memory lesson) ---- */
+/* A warm light in the corner and the real flame, very faint. */
+html body :is(.ln-page,.pwj-landing) :is(.pm-focus,.ml-hero){
+  padding:26px 22px 24px;
+  background:
+    radial-gradient(120% 90% at 100% 0%,rgba(253,118,37,.30) 0%,rgba(252,200,35,.10) 30%,transparent 56%),
+    linear-gradient(150deg,#1a52b8 0%,#0b3a92 45%,#082a6b 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),inset 0 1px 0 rgba(255,255,255,.28),0 22px 40px -18px #082a6bcc,0 4px 0 #062a6e}
+html body :is(.ln-page,.pwj-landing) :is(.pm-focus,.ml-hero)::after{
+  content:"";position:absolute;z-index:-1;right:-26px;top:-14px;width:170px;height:170px;pointer-events:none;
+  background:url('/brand/jeremiah-flame.png') center/contain no-repeat;opacity:.13}
+/* Titles share the serif of the page bars and Home. */
+html body :is(.ln-page,.pwj-landing) .pm-focus h2,html body .pwj-landing .ml-ref{
+  font-family:var(--pp-serif);font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+html body :is(.ln-page,.pwj-landing) .pm-focus h2{font-size:clamp(1.8rem,7.4vw,2.35rem);line-height:1.12}
+html body :is(.ln-page,.pwj-landing) .pm-topic{margin-top:8px;color:#d5e0f8}
+/* The verse is set apart as Scripture by the gold rule. */
+html body :is(.ln-page,.pwj-landing) .pm-verse,html body .pwj-landing .ml-verse{
+  margin:20px 0 0;padding:2px 0 2px 16px;border-left:3px solid #f6c35b;font-weight:500;line-height:1.5;text-wrap:pretty}
+html body .ln-page .ln-ref{margin:8px 0 0;padding-left:19px;color:#f6c35b}
+html body :is(.ln-page,.pwj-landing) .pm-progress i{height:7px;background:rgba(255,255,255,.26)}
+
+html body .pwj-landing .pwj-body{padding-top:0}
+
+/* ---- Section labels and rows ---- */
+html body .ln-page .pf-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+html body .ln-page .pf-h::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#c9d6ee,transparent)}
+html body .ln-page .ln-summary{color:var(--pp-soft)}
+html body .ln-page .pf-row,html body .pwj-landing .pm-link{
+  position:relative;overflow:hidden;min-height:78px;padding:16px 14px 16px 18px;border-radius:18px}
+html body .ln-page .pf-row::before,html body .pwj-landing .pm-link:not(.pm-other)::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#1a52b8,#082a6b)}
+html body .ln-page .pf-row.is-done::before{background:linear-gradient(180deg,#FCC823,#FD7625)}
+html body .ln-page:not(.ln-course) .pf-row-text strong{font:700 1.22rem/1.25 var(--pp-serif)}
+html body .ln-page .pf-row-text small,html body .pwj-landing .pm-link-sub:not(.sp-excerpt){color:var(--pp-soft)}
+html body .ln-page .ln-num{border-radius:12px;background:linear-gradient(150deg,#1a52b8,#082a6b);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+html body .ln-page .is-done .ln-num{background:linear-gradient(180deg,#ffc06a,#FD7625);color:#2a1400}
+/* These rows are white in dark mode too, where their titles turned white. */
+html body .pwj-landing :is(.pm-link-title,.ml-quiet){color:var(--pp-ink)}
+/* One round arrow everywhere, like the Bible tracker's. */
+html body .ln-page .pf-go,html body .pwj-landing .pm-link-chev{
+  display:grid;place-items:center;flex:none;align-self:center;width:32px;height:32px;padding-bottom:2px;box-sizing:border-box;border-radius:50%;
+  background:#e8effc;color:var(--pp-navy);font-size:1.25rem;line-height:1}
+@media (hover:hover){
+  html body .ln-page .pf-row:hover,html body .pwj-landing .pm-link:hover{border-color:#b9cbee;background:#fff}
+  html body .ln-page .pf-row:hover .pf-go,html body .pwj-landing .pm-link:hover .pm-link-chev{background:var(--pp-navy);color:#fff}
+}
+
+/* ---- Ask Jeremiah ---- */
+html body .av-page .av-chat,html body .av-page .aj-thread{
+  background:radial-gradient(90% 260px at 50% 0%,#fff3e2 0%,rgba(255,243,226,0) 100%) no-repeat,#fbfcff}
+html body .av-page .av-chat .aj-thread{background:none}
+html body .av-page .ask-open .ask-open-msg .aj-message-body{position:relative;overflow:hidden;padding:20px 20px 18px}
+html body .av-page .ask-open .ask-open-msg .aj-message-body::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--pp-rule)}
+html body .av-page .ask-open .ask-open-msg h2{margin:8px 0 8px;font:700 1.55rem/1.2 var(--pp-serif);text-wrap:balance}
+html body .av-page .ask-open .ask-open-msg p{font-size:.98rem;line-height:1.5}
+html body .av-page .aj-message--assistant .aj-message-body>p{line-height:1.65}
+html body .av-page .aj-message-mark{box-shadow:0 0 0 2px #fff,0 0 0 3px #f6c35b}
+html body .av-page .ask-topics-box>summary{min-height:44px;margin:0;color:var(--pp-soft)}
+html body .av-page .ask-topics{padding-bottom:6px}
+html body .av-page .ask-topics>.ask-topic{min-height:44px;padding:10px 17px}
+
+/* ---- Bible ---- */
+html body .br-page .bv-heading h1{font-family:var(--pp-serif)}
+/* The chosen book was blue on navy and could not be read. */
+html body .br-page .br-book-list button{padding:0 14px;border-radius:12px}
+html body .br-page .br-book-list button.is-current{border-bottom-color:transparent;background:linear-gradient(150deg,#1a52b8,#082a6b)}
+html body .br-page .br-book-list button.is-current :is(span,small){color:#fff}
+html body .br-page .br-book-list button:not(.is-current) small{color:var(--pp-soft)}
+html body .br-page .br-sheet-header strong{font-family:var(--pp-serif);font-size:1.4rem}
+html body .br-page .br-chapter-nav>span{font-family:var(--pp-serif)}
+
+/* ---- Phones ---- */
+@media (max-width:720px){
+  /* "New" sat on top of the "?"; give the title the room to its left. */
+  html body .av-page.is-started .av-header.page-bar .av-title{left:calc(50% - 22px)}
+}
+@media (max-width:360px){html body .av-page.is-started .av-header.page-bar .av-title{left:calc(50% - 42px)}}
+@media (prefers-reduced-transparency:reduce){
+  html body :is(.ln-page,.pwj-landing) :is(.pm-focus,.ml-hero)::after{display:none}
+}
