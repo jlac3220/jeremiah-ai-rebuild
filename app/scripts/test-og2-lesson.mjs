@@ -84,5 +84,18 @@ for (const move of moves.filter(m => m.interaction?.type === 'reasoning')) {
 }
 assert.equal(evaluateTeachingChoice(recall, { text: 'god is a spirit and they that worship him must worship him in spirit and in truth' }).verdict, 'strong');
 assert.equal(evaluateTeachingChoice(recall, { text: 'God is a Spirit' }).verdict, 'weak');
+// A missed recall sends the learner back to the verse they were asked for.
+const og1Recalls = classroomContentRegistry['OG.1.LESSON.18'].instructionalMoves.filter(m => m.interaction?.type === 'scripture_recall');
+assert.deepEqual([...og1Recalls, recall].map(m => m.interaction.reference), ['Deuteronomy 6:4', 'Isaiah 44:6', 'John 4:24']);
+for (const move of [...og1Recalls, recall]) {
+ const { reference, expectedText } = move.interaction;
+ const missed = evaluateTeachingChoice(move, { text: 'I do not remember' });
+ const close = evaluateTeachingChoice(move, { text: expectedText.replace(/\b(LORD|last|Spirit)\b/, 'banana') });
+ assert.equal(close.recallStatus, 'close', reference);
+ for (const { verdict, teacherMessage } of [missed, close]) {
+  assert.equal(verdict, 'weak');
+  assert.deepEqual(teacherMessage.match(/[A-Z][a-z]+ \d+:\d+/g), [reference]);
+ }
+}
 
 console.log(`OG.2 draft: ${moves.length} moves, ${checked} KJV quotations, all traced to the standards.`);
