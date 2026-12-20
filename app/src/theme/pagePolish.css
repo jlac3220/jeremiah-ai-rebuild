@@ -84,10 +84,12 @@ html body .br-page .br-chapter-nav>span{font-family:var(--pp-serif)}
 
 /* ---- Phones ---- */
 @media (max-width:720px){
-  /* "New" sat on top of the "?"; give the title the room to its left. */
-  html body .av-page.is-started .av-header.page-bar .av-title{left:calc(50% - 22px)}
+  /* "New" sat on top of the "?". Centre the title and its "?" in the space
+     between Home and "New", and never let large text outgrow that space. */
+  html body .av-page.is-started .av-header.page-bar .av-title{left:calc(50% - 46px)}
+  html body .av-page.is-started .av-header.page-bar .av-title h1{font-size:min(1.15rem,calc((100vw - 221px)/5.8))}
+  html body .av-page.is-started .av-header.page-bar .aj-reset{font-size:min(.78rem,14px)}
 }
-@media (max-width:360px){html body .av-page.is-started .av-header.page-bar .av-title{left:calc(50% - 42px)}}
 @media (prefers-reduced-transparency:reduce){
   html body :is(.ln-page,.pwj-landing) :is(.pm-focus,.ml-hero)::after{display:none}
 }
