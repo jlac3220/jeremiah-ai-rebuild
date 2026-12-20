@@ -100,7 +100,8 @@
     "verify:live-surfaces-browser": "node scripts/verify-live-surfaces-browser.cjs",
     "test:practice-search": "node scripts/test-practice-search.mjs",
     "test:bible-reading": "node scripts/test-bible-reading.mjs",
-    "test:live-everywhere": "node scripts/test-live-everywhere.mjs"
+    "test:live-everywhere": "node scripts/test-live-everywhere.mjs",
+    "test:og2-lesson": "node scripts/test-og2-lesson.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",
