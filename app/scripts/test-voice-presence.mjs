@@ -40,14 +40,20 @@ test('Practice presence values moved unchanged into the shared component (sizes,
   assert.match(shared,new RegExp(`data-mood=${mood}\\][^{]*\\{[^}]*${anim.replace(/\./g,'\\.')}`),mood);
  assert.match(shared,/data-mood=speaking\] \.jv-ring-2\{animation-delay:\.9s\}/);
  assert.match(shared,/prefers-reduced-motion:reduce\)\{\.jv-ring\{animation:none!important/);
- assert.match(shared,/--jv-accent:var\(--pwj-accent,#003da5\);--jv-warm:var\(--pwj-warm,#ff6a00\)/,'Practice tokens (light/dark) still drive its colours');
+ assert.match(shared,/--jv-accent:var\(--pwj-accent,#0051C1\);--jv-warm:var\(--pwj-warm,#ff6a00\)/,'Practice tokens (light/dark) still drive its colours');
  assert.doesNotMatch(strip(src('features/practice/PracticeWithJeremiah.css')),/pwj-presence|pwj-orb|pwj-ring|@keyframes pwj-/,'one source of truth');
 });
 
-test('the presence uses the exact original flame asset and stays decorative',()=>{
+test('the presence uses the same glass artwork as Ask and stays decorative',()=>{
  const c=src('shared/voice/VoicePresence.jsx');
  assert.match(c,/import \{BrandFlame\} from '\.\.\/brand\/BrandLogo\.jsx'/);
- assert.match(src('shared/brand/BrandLogo.jsx'),/\/brand\/jeremiah-flame\.png/);
+ assert.match(src('shared/brand/BrandLogo.jsx'),/\/brand\/jeremiah-glass\.svg/);
+ const mark=src('../public/brand/jeremiah-glass.svg');
+ const photo=fs.readFileSync(new URL('../public/brand/ask-glass.webp',import.meta.url));
+ assert.ok(mark.includes('data:image/webp;base64,'+photo.toString('base64')),'mark uses the unmodified Ask artwork');
+ assert.match(mark,/clip-path="url\(#flame\)"/);
+ assert.match(src('features/ask-jeremiah/AskJeremiahPage.jsx'),/\/brand\/ask-glass\.webp/);
+ assert.match(src('../index.html'),/href="\/brand\/jeremiah-glass\.svg"/);
  assert.match(c,/aria-hidden="true"/);
  assert.match(c,/<span className="jv-orb"><BrandFlame\/><\/span><span className="jv-ring"\/><span className="jv-ring jv-ring-2"\/>/,'same orb + two rings structure as Practice');
  assert.doesNotMatch(c,/useSpeech|getUserMedia|SpeechRecognition|fetch\(|evaluate|score/i,'presentation only');

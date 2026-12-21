@@ -225,7 +225,7 @@ html body .app-shell.brand-surface .app-nav-rail>button[aria-current=page] :is(s
   width:clamp(83px,14svh,130px);height:100%;position:absolute;
   filter:drop-shadow(0 0 13px #fd731744);
 }
-.ask-emblem .brand-flame img {position:absolute;transform:scale(1.22)}
+.ask-emblem .brand-flame img {position:absolute;object-fit:contain}
 .ask-start h2 {
   margin:12px 12px 0;font:700 clamp(1.55rem,7.1vw,2.25rem)/1.15 var(--serif);
   letter-spacing:-.03em;text-align:center;text-wrap:balance;color:#fffbef;
@@ -451,7 +451,7 @@ html body .app-shell.brand-surface:has(.br-page) .app-home-corner {
 /* Account entry and family picker. */
 main.jf .jf-brand {color:var(--ink);font-size:clamp(2.1rem,9vw,2.6rem);gap:12px}
 main.jf .jf-brand .brand-flame {width:35px;height:52px}
-main.jf .jf-brand .brand-flame img {width:100%;height:100%;transform:scale(1.85)}
+main.jf .jf-brand .brand-flame img {width:100%;height:100%;object-fit:contain}
 main.jf .jf-card {border-radius:20px;box-shadow:var(--lift)}
 main.jf .jf-card::before {background:var(--signature);width:52%;height:4px}
 main.jf .jf-hot {
@@ -467,7 +467,7 @@ main.jf .jf-grid button {box-shadow:var(--lift)}
   color:#081f40;background:linear-gradient(165deg,#fffaf1,#fff 42%,#edf3fb)!important;
   & .tl-header-actions button {font-size:.84rem}
   & .tl-teacher-mark {
-    background:#08264b url(/brand/jeremiah-flame.png) center/100% no-repeat;
+    background:#08264b url(/brand/jeremiah-glass.svg) center/auto 78% no-repeat;
     color:transparent;border:1px solid #f8c74c;
   }
   @media(max-width:600px) {

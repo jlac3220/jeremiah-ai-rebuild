@@ -102,7 +102,7 @@ const VIEWPORTS=[['390px',{width:390,height:844}],['desktop',{width:1280,height:
    const tabs=await page.locator('.app-nav button span').allInnerTexts();
    assert.deepEqual(tabs,['Home','Lessons','Practice','Ask Jeremiah','Bible']);
    assert.ok(await overflow(page)<=1);
-   assert.equal(await page.locator('.app-shell .brand-flame img[src="/brand/jeremiah-flame.png"]').count()>0,true,'original flame on Home');
+   assert.equal(await page.locator('.app-shell .brand-flame img[src="/brand/jeremiah-glass.svg"]').count()>0,true,'glass flame on Home');
    await page.locator('.app-nav button',{hasText:'Practice'}).click();
    await page.getByText('Blind Test',{exact:true}).waitFor();
    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Lessons',exact:true}).click();

@@ -50,14 +50,14 @@ html body .app-nav .app-nav-rail>button[data-section] svg{color:white}
   gap:clamp(7px,2cqw,14px);
   padding:calc(clamp(9px,2svh,20px) + env(safe-area-inset-top)) 2% clamp(11px,2svh,20px);
 }
-/* The shared square artwork includes clear space on both sides. */
+/* Use the glass mark at its natural proportions beside the wordmark. */
 .fire-home .brand-flame {
   width:clamp(34px,10cqw,55px);
   height:auto;
-  aspect-ratio:2/3;
+  aspect-ratio:472/630;
   filter:drop-shadow(0 3px 3px #9438002b);
 }
-.fire-home .brand-flame img{transform:scale(1.85)}
+.fire-home .brand-flame img{object-fit:contain}
 .fire-wordmark{flex:1;min-width:0}
 .fire-wordmark h1{font:700 clamp(29px,9cqw,51px)/.97 Georgia,serif;letter-spacing:-.035em}
 .fire-wordmark p{font:600 clamp(15px,4.1cqw,22px)/1.16 Georgia,serif;margin:2px 0 0 3px;overflow-wrap:anywhere}
@@ -165,7 +165,9 @@ html body .app-shell.brand-surface .app-nav .nf-off{
   box-shadow:0 0 0 2px #fff9e9,0 4px 14px #011c4f47;
 }
 .app-shell.brand-surface .nf-off .jv-orb{box-shadow:none}
-.app-shell.brand-surface .nf-off .jv-orb .brand-flame{width:75px;height:75px}
+.app-shell.brand-surface .app-nav .nf-presence .jv-orb .brand-flame{
+  width:66px;height:66px;filter:drop-shadow(0 0 5px #fa931531);
+}
 html body .app-shell.brand-surface .nf-label-off{font:700 clamp(11px,3.25vw,14px)/1 Georgia,serif;margin-top:5px}
 @media(max-width:520px){
   .fire-home .fire-tile{gap:1.55cqw;padding-inline:5% 3.5%}
