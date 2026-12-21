@@ -8,6 +8,7 @@ const label = c => c.book + ' ' + c.chapter;
 const fmt = n => n.toLocaleString('en-US');
 const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dateLabel = d => d.toLocaleDateString('en-US',{month:'long',day:'numeric'});
+const dayCount = n => n + (n===1?' reading day':' reading days');
 const count = n => n + (n===1?' chapter':' chapters');
 const shift = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n,12);
 
@@ -16,9 +17,10 @@ export function nextReading(reading, location, plan) {
  const inPlan = plan?.today.find(unread);
  if (inPlan) return inPlan;
  const pool = plan ? planSequence(plan.plan,books) : sequence;
+ if (plan) return pool.find(unread) || sequence.find(unread) || sequence[0];
  const last = location && pool.findIndex(c => c.book===location.book && c.chapter===location.chapter);
- const from = last>=0 && last!=null ? last : 0;
- return pool.slice(from).find(unread) || pool.find(unread) || sequence.find(unread) || sequence[0];
+ const from = Math.max(0,last??0);
+ return pool.slice(from).find(unread) || pool.find(unread) || sequence[0];
 }
 
 function Dial({total}) {
@@ -50,7 +52,7 @@ function Calendar({reading,now,onOpen}){
    <h2>{first.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</h2>
    <button aria-label="Next month" disabled={dayKey(new Date(y,m+1,1))>dayKey(now)} onClick={()=>select(new Date(y,m+1,1,12))}>›</button>
   </div>
-  <p className="log-note">{values.filter(Boolean).length} reading days · {count(values.reduce((a,b)=>a+b,0))} marked</p>
+  <p className="log-note">{dayCount(values.filter(Boolean).length)} · {count(values.reduce((a,b)=>a+b,0))} marked</p>
   <div className="log-calendar">
    {days.map(d=><span key={d}>{d}</span>)}
    {dates.map((d,i)=><button key={i} style={{gridColumnStart:i?undefined:first.getDay()+1}}
@@ -134,11 +136,15 @@ export default function ReadingTracker({reading,setReading,onOpen,location}){
      <Dial total={total}/>
      <button onClick={()=>change('Books')}><strong>{total.booksDone}<small>/66</small></strong>Books read</button>
     </div>
-    <button className="log-week" aria-label={activeDays+' reading days this week. Open calendar'} onClick={()=>change('Calendar')}>
+    <button className="log-week" aria-label={dayCount(activeDays)+' this week. Open calendar'} onClick={()=>change('Calendar')}>
      {week.map(d=><span key={dayKey(d)} aria-current={dayKey(d)===dayKey(now)?'date':undefined}>
       {days[d.getDay()]}<b className={reading.days[dayKey(d)]?'logged':''}>{reading.days[dayKey(d)]?'✓':d.getDate()}</b>
      </span>)}
     </button>
+    {plan&&!plan.finished&&<div className="log-assignment">
+     <span>{plan.plan.title} · Day {plan.day}</span>
+     <strong>{plan.today.every(t=>t.read)?'✓ Today complete':plan.today.filter(t=>t.read).length+' / '+plan.today.length+' today'}</strong>
+    </div>}
     <div className="log-primary">
      <button className="log-read" onClick={()=>open(c)}>
       <span><small>{pending?'Did you finish?':last&&!isRead(reading,c.book,c.chapter)?'Continue reading':plan?.today.some(t=>label(t)===label(c))?'Today’s reading':total.read===total.total?'Read again':total.read?'Up next':'Start reading'}</small>

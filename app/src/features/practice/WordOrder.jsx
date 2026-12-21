@@ -42,7 +42,7 @@ export default function WordOrder({text,onRead,onStart,label}){
    <button type="button" onClick={done?reset:onRead}>{done?'Try again':'Read first'}</button>
   </div>
   <div className="order-line" role="status" aria-live="polite">
-   {recall?<p className="recall-words">{words.map((w,i)=><span key={i} className={i<revealed?'shown':''}>{i<revealed?w:w.replace(/([a-zA-Z])[a-zA-Z]*/g,'$1…')}{' '}</span>)}</p>:n===0?<p>Tap the words in order.</p>:
+   {recall?<p className="recall-words">{words.map((w,i)=><span key={i} className={i<revealed?'shown':'hint'}>{i<revealed?w:w.replace(/([a-zA-Z])[a-zA-Z]*/g,'$1')}{' '}</span>)}</p>:n===0?<p>Tap the words in order.</p>:
     <p>{!done&&start>0?'… ':''}{words.slice(done?0:Math.max(0,start-2),n).join(' ')}{!done&&<span className="next-blank" aria-hidden="true"/>}</p>}
    {miss!==null&&<small>Try another word.</small>}
   </div>

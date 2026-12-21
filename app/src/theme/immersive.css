@@ -257,3 +257,5 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .recall-words .shown {color:white;letter-spacing:0}
 .pwj .recall-round button{border:0;background:none;color:#ffd48c;padding:8px 10px;min-height:44px;font:650 .93rem var(--font-body);cursor:pointer}
 .pwj .recall-round button+button{border-left:1px solid #ffffff30;border-radius:0}
+.recall-words .hint {display:inline-block;min-width:1.12em;border-bottom:1px solid #e6b36f70;margin:0 .11em .22em;line-height:1.4}
+@media(max-height:620px){.ember-room.has-reading .ember-call img{height:clamp(120px,calc(var(--room) - 244px),168px)}}

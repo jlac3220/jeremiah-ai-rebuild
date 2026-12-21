@@ -104,3 +104,6 @@ html body .app-shell.brand-surface .edition.ledger-open .br-topbar.page-bar > :i
  .reading-log .log-week{padding:0 0 12px}
  .log-primary .log-read{padding-block:11px}
 }
+
+.log-assignment{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:2px 0 10px;color:var(--soft);font-size:.82rem}
+.log-assignment strong{color:var(--gilt)}
