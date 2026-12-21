@@ -25,11 +25,12 @@ test('state adapter: only audio-confirmed capture is "listening"; every phase ma
  for(const phase of ['permission','starting','resuming','listening','processing','reviewing','idle'])assert.ok(PRESENCE_MOODS.includes(dictationPresenceMood({phase})));
 });
 
-test('Practice presence values moved unchanged into the shared component (sizes, colours, keyframes, timing, reduced motion)',()=>{
+test('Practice presence keeps its geometry, motion and current brand colours',()=>{
  let base;
  try{base=execFileSync('git',['show','cc65540:app/src/features/practice/PracticeWithJeremiah.css'],{encoding:'utf8'});}catch{base=null;}
  const shared=strip(src('shared/voice/VoicePresence.css'));
- const norm=s=>s.replace(/pwj-presence|pwj-orb|pwj-ring|pwj-wave|pwj-breathe|pwj-spin/g,m=>m.replace('pwj','jv')).replace(/var\(--pwj-accent\)/g,'var(--jv-accent)').replace(/var\(--pwj-warm\)/g,'var(--jv-warm)');
+ // Normalize the original blue to the current brand blue for the orb and shadow.
+ const norm=s=>s.replaceAll('#003da5','#0051C1').replace(/pwj-presence|pwj-orb|pwj-ring|pwj-wave|pwj-breathe|pwj-spin/g,m=>m.replace('pwj','jv')).replace(/var\(--pwj-accent\)/g,'var(--jv-accent)').replace(/var\(--pwj-warm\)/g,'var(--jv-warm)');
  const decls=css=>[...css.matchAll(/\{([^{}]*)\}/g)].map(m=>m[1].trim()).filter(Boolean);
  const sharedDecls=new Set(decls(shared));
  if(base){

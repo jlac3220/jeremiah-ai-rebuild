@@ -166,7 +166,7 @@ html body .app-shell.brand-surface .app-nav .nf-off{
 }
 .app-shell.brand-surface .nf-off .jv-orb{box-shadow:none}
 .app-shell.brand-surface .app-nav .nf-presence .jv-orb .brand-flame{
-  width:66px;height:66px;filter:drop-shadow(0 0 5px #fa931531);
+  width:50px;height:66px;filter:drop-shadow(0 0 5px #fa931531);
 }
 html body .app-shell.brand-surface .nf-label-off{font:700 clamp(11px,3.25vw,14px)/1 Georgia,serif;margin-top:5px}
 @media(max-width:520px){
