@@ -40,7 +40,7 @@ test('Practice presence values moved unchanged into the shared component (sizes,
   assert.match(shared,new RegExp(`data-mood=${mood}\\][^{]*\\{[^}]*${anim.replace(/\./g,'\\.')}`),mood);
  assert.match(shared,/data-mood=speaking\] \.jv-ring-2\{animation-delay:\.9s\}/);
  assert.match(shared,/prefers-reduced-motion:reduce\)\{\.jv-ring\{animation:none!important/);
- assert.match(shared,/--jv-accent:var\(--pwj-accent,#003da5\);--jv-warm:var\(--pwj-warm,#ff6a00\)/,'Practice tokens (light/dark) still drive its colours');
+ assert.match(shared,/--jv-accent:var\(--pwj-accent,#0051C1\);--jv-warm:var\(--pwj-warm,#ff6a00\)/,'Practice tokens (light/dark) still drive its colours');
  assert.doesNotMatch(strip(src('features/practice/PracticeWithJeremiah.css')),/pwj-presence|pwj-orb|pwj-ring|@keyframes pwj-/,'one source of truth');
 });
 
