@@ -94,9 +94,9 @@
  & .shema-arrival-scene .shema-arrival-source{position:static;color:#ffdb8e;text-shadow:0 1px 6px #031224;font-size:.69rem;margin-bottom:6px}
  & .shema-arrival-scene .shema-arrival-shade{background:linear-gradient(transparent 20%,#06182ccc 76%,#06182cf5)}
  & .shema-arrival-copy h2{text-wrap:balance}
- & .guide-contents>div>.ogp-action{position:sticky;bottom:0;box-shadow:0 12px 0 12px var(--paper)}
+ & .guide-contents>div>.ogp-action{font-size:clamp(.89rem,4vw,1rem);padding-inline:10px}
  & .ogp-voice-error{display:grid;justify-items:center;border:none;background:none;padding:8px 20px 14px;font-size:.84rem;color:#455c70}
- & .ogp-voice-error .ogp-voice-caption{color:inherit;font:400 .97rem/1.48 var(--type)}
+ & .ogp-voice-error .ogp-voice-caption{border-left:2px solid #d5a03f;padding-left:12px;text-align:left;color:inherit;font:400 .97rem/1.48 var(--type)}
  &.ogp-theme-opening .ogp-voice-error{color:#c7d7e4}
  & .og1-bible-panel{background:var(--paper)}
  & .og1-bible-header{background:var(--deep);padding:16px 20px}
@@ -159,9 +159,13 @@
   & .ogs-hero{position:relative}
   & .og1-opening-interaction .og1-opening-choices{margin-bottom:10px}
   & .og1-opening-interaction .og1-opening-establishes p{line-height:1.36;font-size:.96rem}
-  & .og1-opening-interaction .og1-opening-footer{padding-top:11px}
+  & .og1-opening-interaction .og1-opening-footer{padding-top:9px}
+  & .og1-opening-interaction .og1-opening-footer .ogp-action{min-height:46px}
   & .og1-opening .og1-opening-scene{min-height:192px;padding:70px 14px 6px}
   & .guide-contents h2{font-size:1.29rem}
+  & .guide-contents>div{padding:12px}
+  & .guide-contents #guide-preview h3{font-size:1.1rem}
+  & .guide-contents #guide-preview p{font-size:.87rem;line-height:1.33;margin-bottom:9px}
   & .guide-contents li button{min-height:44px}
   & .guide-contents ol{margin:8px 0}
  }
