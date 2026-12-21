@@ -2,7 +2,7 @@
 // every quotation must match the app's KJV text, and no learner can open it yet.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import content, { OG2_STANDARD_IDS, OG2_WRITTEN_FROM } from '../src/core/classroom/content/OG_2_LESSON.js';
+import content, { OG2_STANDARD_IDS, OG2_VERSE_SUPPORT, OG2_WRITTEN_FROM } from '../src/core/classroom/content/OG_2_LESSON.js';
 import { classroomContentRegistry } from '../src/core/classroom/content/classroomContentRegistry.js';
 import { standardSignature } from '../src/core/classroom/content/standardsDrivenLesson.js';
 import { validateGroupedLessonBlueprint } from '../src/core/classroom/lessonBlueprint.js';
@@ -71,6 +71,16 @@ const notScripture = new Set(['nothing. god has already decided', 'god']);
 for (const move of moves.filter(m => m.type === 'teach')) {
  const shown = move.scripture.map(v => tidy(v.text).toLowerCase());
  for (const q of move.teaching.flatMap(quoted)) assert.ok(notScripture.has(q) || shown.some(v => v.includes(q)), `${move.id}: quotation not in its verses: ${q}`);
+}
+
+// 5c. Every verse in the OG.2.4 and OG.2.5 chapters maps to a standard, and
+// supplementary verses are never required evidence.
+const used = new Set(moves.filter(m => m.standardIds?.some(id => ['OG.2.4.18', 'OG.2.5.18'].includes(id))).flatMap(m => (m.scripture || []).map(v => v.reference)));
+assert.deepEqual([...used].sort(), Object.keys(OG2_VERSE_SUPPORT).sort());
+const requiredRefs = new Set(content.brain.requiredScripture.map(v => v.reference));
+for (const [ref, { role, source, text }] of Object.entries(OG2_VERSE_SUPPORT)) {
+ assert.ok(sourceText(source).some(s => s.includes(text)), `${ref}: not in ${source}: ${text}`);
+ assert.equal(requiredRefs.has(ref), role === 'cited', `${ref} is ${role}`);
 }
 
 // 6. Activities: the right answers pass, one wrong answer does not, and

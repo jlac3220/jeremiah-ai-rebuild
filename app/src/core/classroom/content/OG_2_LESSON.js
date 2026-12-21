@@ -57,6 +57,30 @@ const trajectory = [exodus32, exodus1321, exodus4034, ezekiel128, john114];
 const ofGod = [psalm902, isaiah4028, rev196, jer2324, mal36];
 const ofJesus = [col23, col116, matt1820, col119, col29];
 
+// Why each verse in the OG.2.4 and OG.2.5 chapters is here. 'cited': the
+// chapter's own standard cites it. 'named': it is where an appearance or image
+// the standard names is found. 'supplementary': another approved standard cites
+// it for the point made here; it is never required evidence.
+export const OG2_VERSE_SUPPORT = Object.freeze({
+ 'Acts 2:23': { role: 'cited', ...from('OG.2.4.18', 'Acts 2:23 is the paradigm text') },
+ 'Acts 2:37': { role: 'supplementary', ...from('NB.4', 'Acts 2:37–38') },
+ 'Acts 2:38': { role: 'supplementary', ...from('NB.4', 'Acts 2:37–38') },
+ 'Ephesians 2:8': { role: 'supplementary', ...from('NB.15.2.18', 'Ephesians 2:8–9') },
+ 'John 1:18': { role: 'cited', ...from('OG.2.5.18', 'John 1:18') },
+ '1 Timothy 1:17': { role: 'cited', ...from('OG.2.5.18', '1 Tim. 1:17') },
+ 'Colossians 1:15': { role: 'cited', ...from('OG.2.5.18', 'Col. 1:15') },
+ 'Genesis 18:1': { role: 'named', ...from('OG.2.5.18', 'appeared visibly to Abraham') },
+ 'Isaiah 6:1': { role: 'named', ...from('OG.2.5.18', 'Abraham, Moses, Isaiah, and Ezekiel') },
+ 'Exodus 3:2': { role: 'named', ...from('OG.2.5.18', 'the burning bush') },
+ 'Exodus 3:6': { role: 'named', ...from('OG.2.5.18', 'the burning bush') },
+ 'Exodus 13:21': { role: 'named', ...from('OG.2.5.18', 'the pillar of fire') },
+ 'Exodus 40:34': { role: 'named', ...from('OG.2.5.18', 'the glory in the tabernacle') },
+ 'Ezekiel 1:28': { role: 'named', ...from('OG.2.5.18', 'Ezekiel\'s vision') },
+ 'John 1:14': { role: 'supplementary', ...from('OG.7.2.18', 'reinforces Col. 2:9 and John 1:14') },
+ '1 Timothy 3:16': { role: 'supplementary', ...from('OG.7.2.18', '"God was manifest in the flesh" means God himself') },
+ 'John 14:9': { role: 'supplementary', ...from('OG.7.3.18', 'he himself is the personal disclosure of the Father') }
+});
+
 const show = (id, standard, title, teaching, scripture, next, trace) => ({ id, type: 'teach', stageId: 'truth', phase: 'Show me', standardIds: [standard.id], title, teaching, scripture, next: { continue: next }, trace });
 const match = (id, standard, title, prompt, items, options, next, trace, activityLabel) => ({ id, type: 'scenario', stageId: 'checkpoint', phase: 'Guide me', standardIds: [standard.id], title, prompt, teaching: ['Try it yourself first. After you check, we will look at why each one fits, and you can change any that need another look.'], interaction: { type: 'match', items, options }, evidenceIds: [], next: { strong: next, partial: id, weak: id }, trace, activityLabel });
 const reason = (id, standard, title, scenario, task, next, trace) => ({ id, type: 'scenario', stageId: 'checkpoint', phase: 'Guide me', standardIds: [standard.id], title, teaching: [scenario], prompt: `${scenario} Choose the best answer, then the reason that supports it.`, interaction: { type: 'reasoning', ...task }, evidenceIds: [], next: { strong: next, partial: id, weak: id }, trace });
@@ -164,6 +188,8 @@ const instructionalMoves = [
  part('attributes-defend', attributes, [4], 'Answer a hard question', 'A coworker says, “Jesus didn’t know the hour, so he can’t be all-knowing God.” How would you answer, without making Jesus two persons?', 'sovereignty-show', [mark1332, john46, col23, col29]),
 
  // Chapter 4 of the full lesson. Form: one-sentence study of Acts 2:23.
+ // The plain meanings of “determinate counsel” and “foreknowledge” are reading
+ // aids: OG.2.4 asks for them but gives no definition. Pending owner clearance.
  show('sovereignty-show', sovereignty, 'One sentence, two truths', [
   'Who was responsible for the cross? Peter answers in one sentence, and he says two things. Read Acts 2:23 slowly and listen for both.',
   'First, Jesus was “delivered by the determinate counsel and foreknowledge of God.” Determinate counsel means God’s settled plan. Foreknowledge means God knew beforehand. The cross did not catch God off guard. He is sovereign: he rules over creation, history, and redemption.',
@@ -323,7 +349,7 @@ export default {
   masteryTarget: coveredStandards.map(s => s.statement).join('\n'),
   requiredKnowledge: knowledge,
   evidenceOfUnderstanding: knowledge,
-  requiredScripture: [john424, deut415, ...ofGod, ...ofJesus, acts223, john118, tim117, col115, ...trajectory],
+  requiredScripture: [john424, deut415, ...ofGod, ...ofJesus, acts223, john118, tim117, col115],
   misconceptions
  }
 };
