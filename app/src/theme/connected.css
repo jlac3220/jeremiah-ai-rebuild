@@ -95,7 +95,7 @@ html body .app-shell.brand-surface .study-door.ln-page {
 }
 @media(min-width:760px){.study-feature{border-radius:0 0 22px 22px}}
 
-/* The same four destinations stay in place in every Bible view. */
+/* Today leads with the next chapter. Other views keep a direct way back. */
 html body .app-shell.brand-surface:has(.edition.ledger-open){--area-bg:var(--night)}
 html body .app-shell.brand-surface .br-page.edition.ledger-open{
  background:linear-gradient(180deg,#0a4140 5%,#092e32 40%,var(--night) 86%) fixed!important;
@@ -115,27 +115,37 @@ html body .app-shell.brand-surface .br-page.edition.ledger-open{
  content:'';position:absolute;bottom:0;left:14%;width:72%;height:3px;border-radius:4px 4px 0 0;background:var(--honey)
 }
 .reading-log {--soft:#d2e4e1;--gilt:var(--honey);max-width:580px;padding-bottom:46px}
-.reading-log .week-focus{margin:clamp(10px,2dvh,24px) 0 22px}
-.reading-log .week-focus h2{font-size:clamp(2.1rem,10vw,3rem)}
-.reading-log .week-bars{margin-top:8px}
-.reading-log .week-bars b{height:clamp(43px,8dvh,82px);width:clamp(25px,7vw,38px)}
-.track-actions .log-primary .log-read{padding:13px 18px;min-height:76px}
-.reading-log .track-log{display:flex;gap:12px;margin:12px 0 8px}
-.reading-log .track-log :is(.log-range,.log-mark){
- flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:4px;
- background:#ffffff05;border:1px solid #ffffff48;border-radius:13px;
- font:600 clamp(.84rem,3.6vw,.96rem) var(--font-body);min-height:48px;color:var(--ivory);margin:0;
-}
-.track-log .log-mark span{border-radius:50%;height:18px;width:18px;display:grid;place-items:center;font-size:.72rem;border:1.6px solid}
-.track-log .log-mark span,.track-log .log-range svg{color:var(--honey)}
+/* Keep a single reading action above the weekly record. */
+.today-reading{text-align:center;padding:clamp(22px,5dvh,50px) 0 12px}
+.today-date{font:700 .76rem/1.4 var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--gilt)}
+.reading-log .today-reading h2{font:600 clamp(1.7rem,7.4vw,2.65rem)/1.12 var(--serif);letter-spacing:-.035em;margin:10px 0;text-wrap:balance}
+.today-reading p{font:450 1rem/1.42 var(--font-body);margin:0 auto 21px;color:var(--soft);text-wrap:balance}
+.log-primary .today-start{display:flex;width:100%;gap:10px;padding:12px 18px;min-height:60px;align-items:center;justify-content:space-between;font:750 clamp(1rem,4.7vw,1.24rem)/1.24 var(--font-body);border-radius:inherit}
+.today-start svg{flex:none}
+.reading-log .today-start:focus-visible{outline-color:var(--night)!important}
+.today-options{display:flex;gap:28px;justify-content:center}
+.today-reading :is(.today-choose,.today-options button){font-weight:600;font-size:.95rem;margin-top:5px;color:var(--soft)}
+.today-week{border-block:1px solid var(--line);padding:3px 0 5px}
+.today-week .today-calendar{display:block;width:100%;padding:12px 0 4px}
+.today-caption{display:flex;align-items:center;justify-content:space-between}
+.today-caption strong{font:600 1.3rem/1.25 var(--serif)}
+.today-caption span{font-weight:600;font-size:.9rem;color:var(--gilt)}
+.today-days{display:grid;grid-template-columns:repeat(7,1fr);margin:15px -4px 3px}
+.today-days>span{display:grid;justify-items:center;gap:6px;color:var(--soft);font-size:.8rem}
+.today-days b{display:grid;place-items:center;border-radius:50%;width:clamp(32px,9.1vw,38px);aspect-ratio:1;font-size:.92rem;font-weight:600;background:#ffffff0c}
+.today-days [aria-current]{color:var(--gilt);font-weight:700}
+.today-days [aria-current] b{box-shadow:0 0 0 1.5px var(--gilt)}
+.today-days b.logged{font-size:1.15rem}
+.today-count{display:block;font-size:.9rem;color:var(--soft);margin-top:12px}
+.today-elsewhere{display:flex;align-items:center;justify-content:center;gap:9px;font-size:.92rem;color:var(--soft)}
+.today-elsewhere button.log-range{width:auto;background:none;margin:0;min-height:44px;border:0;gap:6px}
+.today-elsewhere .log-range svg{display:none}
+.folio-turn button.folio-mark{min-height:44px;padding:6px 16px;margin:0;background:#09403c;color:#fff9ee;font:700 .95rem/1.15 var(--font-body);border-radius:12px}
 .br-shell .edition-bar {min-height:72px}
 .br-shell .edition-bar h1 button.bv-title{min-height:38px}
 .br-shell .chapter-tally{display:block;font:500 .77rem/1.3 var(--font-body);letter-spacing:0;color:#705139;margin:0 0 7px}
 .reading-log .log-search button{border:1px solid #ffcf7380;color:var(--gilt);font-weight:650}
 .reading-log .log-search button[aria-pressed=true]{color:var(--night)}
-.track-log .log-mark{line-height:1.2;padding:6px}
-.track-log .log-mark span{flex:none}
-@media(max-width:370px){.track-log .log-mark span{display:none}}
 
 .br-shell .edition-bar button.log-compact{font:650 .84rem var(--font-body);color:#83411d}
 
@@ -144,14 +154,14 @@ html body .app-shell.brand-surface .br-page.edition.ledger-open{
 .edition .bible-views button:focus-visible,.reading-log button:focus-visible{outline:2px solid var(--honey)!important;outline-offset:-3px}
 .edition.ledger-open .bv-layout .bv-side{display:none!important}
 @media(max-height:630px){
- .reading-log .week-focus{margin:2px 0 12px}
- .reading-log .week-focus h2{font-size:1.95rem}
- .reading-log .week-bars{margin-top:1px}
- .track-actions .log-primary .log-read{min-height:68px;padding:8px 14px}
+ .today-reading{padding:16px 0 4px}
+ .today-reading p{font-size:.92rem;margin-bottom:14px}
+ .today-days{margin-top:10px}
+ .log-primary .today-start{min-height:52px}
  .reading-log .log-link,.reading-log .log-plans summary{min-height:46px}
 }
 @media(max-width:360px){
  .reading-log{padding-inline:13px}
  .reading-log .track-log{gap:8px}
- .reading-log .track-log button{gap:5px}
+
 }

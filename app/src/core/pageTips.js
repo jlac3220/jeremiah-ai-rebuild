@@ -11,7 +11,7 @@ export const PAGE_TIPS = [
   { id: 'ask', title: 'Ask Jeremiah',
     text: 'Type your own question, explore a topic, or tap the flame to talk when voice is available. Compare verses keeps your draft open as you read two passages. Jeremiah answers from the app’s teaching standards, and says so when a subject is not covered yet. Tap New to start over.' },
   { id: 'bible', title: 'Bible',
-    text: 'Tracker shows your week. Choose Read to open your saved place, Books to find a chapter, or Calendar to see what you read. Log chapters records reading without moving your bookmark.' },
+    text: 'Start with the chapter on Today or choose your own. Tap Mark as read when you finish. Return to Today to see your week, open the calendar, or log chapters you read elsewhere.' },
   { id: 'profile', title: 'Profile',
     text: 'Your learning at a glance: your current lesson, what you have mastered and what to revisit.' },
 ];

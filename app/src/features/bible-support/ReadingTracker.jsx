@@ -91,7 +91,7 @@ function BookMap({reading,setReading,onOpen,location,total}){
  </>;
 }
 
-export default function ReadingTracker({reading,setReading,onOpen,location,tab,onTab}){
+export default function ReadingTracker({reading,setReading,onOpen,location,tab,onTab,onChoose}){
  const [undo,setUndo]=useState(null);
  useEffect(()=>setUndo(null),[tab]);
  const [now,setNow]=useState(()=>new Date());
@@ -107,9 +107,29 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
  const pending=reading.pending;
  const c=pending||next;
  const last=location && label(location)===label(c);
+ const resume=last&&!isRead(reading,c.book,c.chapter);
+ const today=reading.days[dayKey(now)]||0;
+ const assigned=plan && !plan.finished && plan.today.some(t=>!t.read);
+ const planDone=plan && plan.done===plan.total;
+ const dayDone=plan && !plan.finished && !assigned;
+ const complete=total.read===total.total;
+ const review=!pending && (dayDone || planDone || complete);
+ const finishedHere=location && reading.markedOn?.[label(location)]===dayKey(now);
+ const heading=pending?'Did you finish '+label(c)+'?':
+  complete?'Bible complete':planDone?'Reading plan complete':dayDone?'Today’s reading is complete':
+  assigned?'Today’s reading':resume?'Pick up where you left off':
+  finishedHere?label(location)+' complete':today?count(today)+' read today':
+  total.read?'Your next chapter':'Start with one chapter';
+ const hint=pending?'Confirm to add this chapter to your progress.':
+  complete?'You’ve read all 66 books.':planDone?plan.plan.title+' · '+count(plan.done)+' read':
+  dayDone?'You’ve read all '+plan.today.length+' chapters for day '+plan.day+'.':
+  assigned?plan.plan.title+' · Day '+plan.day+' · '+plan.today.filter(t=>t.read).length+' of '+plan.today.length+' read':
+  resume&&location.verse?'Your place is saved at '+label(location)+':'+location.verse+'.':
+  today?'Your progress is saved. Keep going whenever you’re ready.':
+  'Tap “Mark as read” at the end to track your progress.';
  const week=Array.from({length:7},(_,i)=>shift(now,i-now.getDay()));
  const consecutive=streak(reading,now);
- const activeDays=week.filter(d=>reading.days[dayKey(d)]).length;
+ const weekly=week.reduce((sum,d)=>sum+(reading.days[dayKey(d)]||0),0);
  function open(ch){
   onOpen(ch.book,ch.chapter,location&&label(location)===label(ch)?location.verse:null);
  }
@@ -117,45 +137,52 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
  return <section className="reading-log" aria-label="Bible reading tracker">
   {tab==='Calendar'?<Calendar reading={reading} now={now} onOpen={onOpen}/>:
    tab==='Books'?<BookMap {...{reading,setReading,onOpen,location,total}}/>:<>
-    <div className="week-focus">
-     <div className="week-label"><b>This week</b><button onClick={()=>change('Calendar')}>{consecutive?consecutive+' day streak':dateLabel(now)} ›</button></div>
-     <h2 aria-live="polite">{count(week.reduce((sum,d)=>sum+(reading.days[dayKey(d)]||0),0))}</h2>
-     <button className="week-bars" aria-label={dayCount(activeDays)+' this week. Open calendar'} onClick={()=>change('Calendar')}>
-      {week.map(d=>{
-       const value=reading.days[dayKey(d)]||0;
-       const max=Math.max(3,...week.map(date=>reading.days[dayKey(date)]||0));
-       return <span key={dayKey(d)} aria-current={dayKey(d)===dayKey(now)?'date':undefined}>
-        <i>{value||''}</i><b><em style={{height:100*value/max+'%'}}/></b>{days[d.getDay()]}
-       </span>
-      })}
+    <div className="today-reading">
+     <div className="today-date">Today · {dateLabel(now)}</div>
+     <div aria-live="polite">
+      <h2>{heading}</h2>
+      <p>{hint}</p>
+     </div>
+     <div className="log-primary">
+      <button type="button" className="today-start" onClick={()=>{
+       if(pending){setReading(markRead(reading,c.book,c.chapter));setUndo(c)}
+       else if(review)change('Books');
+       else open(c);
+      }}>
+       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+        <path d={pending||review?'M4 12l5 5L20 6':'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15'}/>
+       </svg>
+       <span>{pending?'Mark as read':review?'View my progress':(resume?'Continue ':'Read ')+label(c)}</span>
+       <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+      </button>
+     </div>
+     {pending?<div className="today-options">
+      <button onClick={()=>open(c)}>Keep reading</button>
+      <button onClick={()=>setReading({...reading,pending:null})}>Dismiss</button>
+     </div>:<button className="today-choose" onClick={onChoose}>Choose another chapter</button>}
+     {undo&&<button className="log-link log-undo" onClick={()=>{setReading({...unmarkRead(reading,undo.book,undo.chapter),pending:undo});setUndo(null)}}>✓ {label(undo)} marked <span>Undo</span></button>}
+    </div>
+    <div className="today-week">
+     <button className="today-calendar" onClick={()=>change('Calendar')}>
+      <span className="today-caption"><strong>This week</strong><span>Calendar ›</span></span>
+      <span className="today-days">
+       {week.map(d=>{
+        const key=dayKey(d), value=reading.days[key]||0;
+        return <span key={key} aria-current={key===dayKey(now)?'date':undefined}>
+         {days[d.getDay()]}<b className={value?'logged':''} aria-label={dateLabel(d)+', '+count(value)}>{value?'✓':d.getDate()}</b>
+        </span>
+       })}
+      </span>
+      {weekly>0&&<span className="today-count">{count(weekly)} this week{consecutive>1?' · '+consecutive+' day streak':''}</span>}
+      {!weekly&&consecutive>1&&<span className="today-count">{consecutive} day streak</span>}
      </button>
+     <div className="today-elsewhere">
+      <span>Read elsewhere?</span>
+      <LogRange book={c.book} chapter={c.chapter} reading={reading} setReading={setReading} onChange={()=>setUndo(null)}/>
+     </div>
     </div>
-    <div className="track-actions">
-    {plan&&!plan.finished&&<div className="log-assignment">
-     <span>{plan.plan.title} · Day {plan.day}</span>
-     <strong>{plan.today.every(t=>t.read)?'✓ Today complete':plan.today.filter(t=>t.read).length+' / '+plan.today.length+' today'}</strong>
-    </div>}
-    <div className="log-primary">
-     <button className="log-read" onClick={()=>open(c)}>
-      <span><small>{pending?'Did you finish?':last&&!isRead(reading,c.book,c.chapter)?'Continue reading':plan?.today.some(t=>label(t)===label(c))?'Today’s reading':total.read===total.total?'Read again':total.read?'Read next':'Start reading'}</small>
-      <strong>{label(c)}{last&&location.verse&&!pending?':'+location.verse:''}</strong></span>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
-     </button>
-
-    </div>
-    <div className="track-log">
-     <LogRange book={c.book} chapter={c.chapter} reading={reading} setReading={setReading} onChange={()=>setUndo(null)}/>
-     {!isRead(reading,c.book,c.chapter)&&<button className="log-mark" aria-label={'Mark as read '+label(c)}
-      onClick={()=>{setReading(markRead(reading,c.book,c.chapter));setUndo(c)}}>
-      <span aria-hidden="true">✓</span>Mark {label(c)} read
-     </button>}
-    </div>
-    <div aria-live="polite">
-     {undo&&<button className="log-link log-undo" onClick={()=>{setReading(unmarkRead(reading,undo.book,undo.chapter));setUndo(null)}}>✓ {label(undo)} marked <span>Undo</span></button>}
-    </div>
-    {pending&&<button className="log-link" onClick={()=>setReading({...reading,pending:null})}>Not yet <span>Dismiss</span></button>}
-    {location&&label(location)!==label(c)&&<button className="log-link" onClick={()=>open(location)}>Last opened <span>{label(location)}{location.verse?':'+location.verse:''} →</span></button>}
-    <button className="log-link" onClick={()=>change('Books')}>Bible progress <span>{fmt(total.read)} / {fmt(total.total)} chapters →</span></button>
+    {location&&(!last||review)&&<button className="log-link" onClick={()=>open(location)}>Last opened <span>{label(location)}{location.verse?':'+location.verse:''} →</span></button>}
+    {!review&&<button className="log-link" onClick={()=>change('Books')}>Books &amp; progress <span>{total.read?fmt(total.read)+' / '+fmt(total.total)+' chapters':'All 66 books'} ›</span></button>}
     {plan?<section className="log-plan">
       <h3>{plan.plan.title}</h3>
       <p className="log-note">{plan.finished?'Schedule ended':'Day '+plan.day+' of '+plan.plan.days} · {plan.done} of {plan.total} chapters read</p>
@@ -163,10 +190,9 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
       {plan.behind>0&&<p className="log-note">{count(plan.behind)} left from earlier days</p>}
       <button className="log-link" onClick={()=>setReading(stopPlan(reading))}>Stop this plan</button>
     </section>:<details className="log-plans"><summary>Choose a reading plan</summary>
-     {READING_PLANS.map(p=><button className="log-link" key={p.id} onClick={()=>setReading(startPlan(reading,p.id))}>
+     {READING_PLANS.map(p=><button className="log-link" key={p.id} onClick={()=>{setReading(startPlan(reading,p.id));window.scrollTo(0,0)}}>
       <div>{p.title}<small>{p.blurb}</small></div><span>Start</span></button>)}
     </details>}
-    </div>
    </>}
  </section>;
 }

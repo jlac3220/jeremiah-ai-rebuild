@@ -109,7 +109,7 @@ export default function BibleSupportPage({ onNavigate }) {
   // Reading tracker (owner, Dec 15 2026): marked by the reader, with reminders.
   const [reading, setReadingState] = useState(loadReading);
   const [view, setView] = useState(() => (takeOpenTracker() || !initialIntent?.book ? "tracker" : "read"));
-  const [trackerTab,setTrackerTab]=useState('Tracker');
+  const [trackerTab,setTrackerTab]=useState('Today');
   const [askNext, setAskNext] = useState(false);
   const setReading = (next) => setReadingState(saveReading(next));
 
@@ -504,14 +504,14 @@ export default function BibleSupportPage({ onNavigate }) {
         </div>
       </nav>
       <main className="br-shell">
-        <nav className="bible-views" aria-label="Bible sections">
-          {['Tracker','Read','Books','Calendar'].map(t=><button type="button" key={t}
+        {(view==='read'||trackerTab!=='Today')&&<nav className="bible-views" aria-label="Bible sections">
+          {['Today','Read','Books','Calendar'].map(t=><button type="button" key={t}
             aria-current={t===(view==='read'?'Read':trackerTab)?'page':undefined}
             onClick={()=>chooseView(t)}>{t}</button>)}
-        </nav>
+        </nav>}
         {view === "tracker" ? (
           <ReadingTracker
-            tab={trackerTab} onTab={chooseView}
+            tab={trackerTab} onTab={chooseView} onChoose={()=>setShowBookPicker(true)}
             reading={reading}
             setReading={setReading}
             onOpen={openFromTracker}

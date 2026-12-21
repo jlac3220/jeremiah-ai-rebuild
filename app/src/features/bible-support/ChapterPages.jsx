@@ -70,8 +70,8 @@ export default function ChapterPages({verses,fontSize,highlight,end,focus,onTurn
   <nav className="folio-turn" aria-label="Page navigation">
    <button type="button" aria-label={page?'Previous page':'Previous chapter'} disabled={!page&&!canPrev} onClick={()=>turn(-1)}>←</button>
    <div aria-live="polite">
-    <span>Page {page+1} of {pages.length}</span>
-    {last&&<button type="button" className="folio-mark" onClick={read?undo:mark}>{read?'Read ✓ · Undo':'Mark as read'}</button>}
+    {last?<button type="button" className="folio-mark" onClick={read?undo:mark}>{read?'✓ Read · Undo':'Mark as read'}</button>:
+     <span>Page {page+1} of {pages.length}</span>}
    </div>
    <button type="button" aria-label={last?'Next chapter':'Next page'} disabled={!pages.length||(last&&!canNext)} onClick={()=>turn(1)}>→</button>
   </nav>
