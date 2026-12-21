@@ -7,11 +7,11 @@ export const PAGE_TIPS = [
   { id: 'lessons', title: 'Lessons',
     text: 'Pick a course to see its lessons. There is one lesson for each part of the course, and your place is saved as you go.' },
   { id: 'practice', title: 'Practice',
-    text: 'Tap the words in order to build the verse. Read first lets you see the whole verse or try just the initials. Use guided practice to work toward mastery.' },
+    text: 'Tap the words in order to build the verse. Read first lets you see the whole verse or try just the initials. After you build it, try reciting with just the first letters. Use guided practice to work toward mastery.' },
   { id: 'ask', title: 'Ask Jeremiah',
     text: 'Type your own question, explore a topic, or tap the flame to talk when voice is available. Tap a question to edit it before sending, or open the reference to read the passage. Jeremiah answers from the app’s teaching standards, and says so when a subject is not covered yet. Tap New to start over.' },
   { id: 'bible', title: 'Bible',
-    text: 'Swipe to turn the page or use the arrows. Switch to Scroll for a continuous chapter. Tap a verse to read it alone, ask about it, or practice it in KJV. Tap the chapter title to change books and Aa to resize the text. Mark chapters as read to track your progress.' },
+    text: 'Today shows your reading streak and next chapter. Mark a chapter as read here or at the end of the text. In Books, choose Log to record chapters you read elsewhere. Calendar shows your reading days. In the reader, tap a verse to ask about it or practice it.' },
   { id: 'profile', title: 'Profile',
     text: 'Your learning at a glance: your current lesson, what you have mastered and what to revisit.' },
 ];

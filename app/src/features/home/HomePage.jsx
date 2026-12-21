@@ -42,9 +42,13 @@ export default function HomePage({onNavigate}) {
   setActiveClassroomSessionPreset(active.preset);
   onNavigate(ROUTES.CLASSROOM_LESSON);
  }
+ function resumeReading(){
+  if(lastRead?.book)setBibleReaderIntent(lastRead,{translation:lastRead.translation,source:'resume'});
+  onNavigate(ROUTES.BIBLE_SUPPORT);
+ }
  function openLast(a){
   if(a.kind==='lesson')return openLesson();
-  if(a.kind==='bible')return onNavigate(ROUTES.BIBLE_SUPPORT);
+  if(a.kind==='bible')return resumeReading();
   if(a.kind==='practice'){if(a.key)askResume(a.key);return onNavigate(PRACTICE_NAV_ID);}
   if(a.kind==='ask')return onNavigate(ROUTES.ASK_JEREMIAH);
  }
@@ -118,7 +122,7 @@ export default function HomePage({onNavigate}) {
     {withPractice&&!!(mastered||streak||due)&&<button className="fire-last" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
-    {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={()=>onNavigate(ROUTES.BIBLE_SUPPORT)}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
+    {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={resumeReading}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
     <footer className="hm-close">
      <strong>The Apostles’ Doctrine</strong>
      <span className="hm-close-sub">A Pentecostal Experience</span>

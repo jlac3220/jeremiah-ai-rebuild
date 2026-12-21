@@ -236,3 +236,24 @@ button.folio-line {cursor:pointer}
  .folio-turn {min-height:50px}
  .folio-turn .folio-mark {margin:0}
 }
+
+.ember-recent {cursor:pointer;text-align:center;color:#fff2d9;border:0;background:none;padding:3px;font:500 clamp(1.07rem,5vw,1.32rem)/1.28 var(--serif)}
+.ember-recent small {display:block;color:#ffc077;font:600 .68rem/1.65 var(--font-body);letter-spacing:.14em;text-transform:uppercase}
+.ember-room.has-reading .ember-call img{height:clamp(110px,calc(var(--room) - 290px),340px)}
+.ember-room.has-reading .ember-foot {gap:6px}
+.ember-room .ember-call .ember-sound{display:flex;justify-content:center;gap:4px;align-items:center;height:34px;margin-top:7px}
+.ember-sound i{height:8px;width:3px;border-radius:4px;background:#e6b36f}
+.ember-sound.speaking i,.ember-sound.talking i{background:#fff3ce}
+@media(prefers-reduced-motion:no-preference){
+ .ember-sound i{animation:voice-shimmer 1.55s ease-in-out infinite alternate}
+ .ember-sound:is(.speaking,.talking) i{animation-duration:.42s}
+ @keyframes voice-shimmer{to{transform:scaleY(3);opacity:.58}}
+}
+html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box-shadow:none}
+.ember-room .ember-call.is-live img {height:clamp(100px,calc(var(--room) - 285px),340px)}
+.recall-round {margin:2px auto 12px}
+.recall-round p{font:400 .88rem var(--font-body);margin:0 auto 6px;color:#ffefdb}
+.recall-words {letter-spacing:.03em;color:#ffcf8f}
+.recall-words .shown {color:white;letter-spacing:0}
+.pwj .recall-round button{border:0;background:none;color:#ffd48c;padding:8px 10px;min-height:44px;font:650 .93rem var(--font-body);cursor:pointer}
+.pwj .recall-round button+button{border-left:1px solid #ffffff30;border-radius:0}

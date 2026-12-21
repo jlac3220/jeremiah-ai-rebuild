@@ -107,7 +107,7 @@ export default function BibleSupportPage({ onNavigate }) {
   const [error, setError] = useState("");
   // Reading tracker (owner, Dec 15 2026): marked by the reader, with reminders.
   const [reading, setReadingState] = useState(loadReading);
-  const [view, setView] = useState(() => (takeOpenTracker() ? "tracker" : "read"));
+  const [view, setView] = useState(() => (takeOpenTracker() || !initialIntent?.book ? "tracker" : "read"));
   const [askNext, setAskNext] = useState(false);
   const setReading = (next) => setReadingState(saveReading(next));
 
@@ -160,11 +160,11 @@ export default function BibleSupportPage({ onNavigate }) {
       }
     }
 
-    loadCurrentBook();
+    if (view === 'read') loadCurrentBook();
     return () => {
       cancelled = true;
     };
-  }, [translationId, currentBook.osis, chapter, reloadKey]);
+  }, [translationId, currentBook.osis, chapter, reloadKey, view]);
 
   // Opening the Bible tab alone should not replace a learner's Continue action.
   const initialPage = useRef({book:currentBook.osis, chapter, translationId});
@@ -299,7 +299,7 @@ export default function BibleSupportPage({ onNavigate }) {
     setFocusVerse(false);
     setShowBookPicker(false);
     setBookQuery("");
-    if (book.chapters > 1) setShowChapterPicker(true);
+    if (book.chapters > 1) setShowChapterPicker(true); else selectChapter(1);
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -310,6 +310,7 @@ export default function BibleSupportPage({ onNavigate }) {
     setHighlightVerse(null);
     setFocusVerse(false);
     setShowChapterPicker(false);
+    setView('read');
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -335,19 +336,23 @@ export default function BibleSupportPage({ onNavigate }) {
     setReading(markRead(reading, book, ch));
   }
 
-  function openFromTracker(bookName, ch) {
+  function openFromTracker(bookName, ch, verse = null) {
     const index = BIBLE_BOOKS.findIndex((b) => b.name === bookName);
     if (index < 0) return;
     setBookIndex(index);
+    engaged.current=true;
     setChapter(ch);
     setHighlightEnd(null);
-    setHighlightVerse(null);
+    setHighlightVerse(verse);
+    setAskNext(false);
     setFocusVerse(false);
     setView("read");
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
   function openTracker() {
+    setAskNext(false);
+    setShowSize(false);
     setView("tracker");
     window.scrollTo({ top: 0, behavior: "auto" });
   }
@@ -389,8 +394,8 @@ export default function BibleSupportPage({ onNavigate }) {
     showTranslationPicker || showBookPicker || showChapterPicker;
 
   return (
-    <div className={"br-page edition"+(paged&&view==="read"&&!focusVerse?" is-paged":"")}>
-      <div hidden={focusVerse||paged} className="br-read-progress" style={{ width: `${readingProgress}%` }} />
+    <div className={"br-page edition"+(view==="tracker"?" ledger-open":"")+(paged&&view==="read"&&!focusVerse?" is-paged":"")}>
+      <div hidden={focusVerse||paged||view==="tracker"} className="br-read-progress" style={{ width: `${readingProgress}%` }} />
 
       <header className="br-topbar page-bar">
         <button
@@ -490,8 +495,7 @@ export default function BibleSupportPage({ onNavigate }) {
             reading={reading}
             setReading={setReading}
             onOpen={openFromTracker}
-            onBack={() => setView("read")}
-            backLabel={`Back to ${currentBook.name} ${chapter}`}
+            location={readSavedLocation()}
           />
         ) : (<>
         <div className="edition-bar">

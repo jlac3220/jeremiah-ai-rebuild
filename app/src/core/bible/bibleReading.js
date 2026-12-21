@@ -42,7 +42,7 @@ export function markRead(r, book, ch, now = Date.now()) {
   const list = [...(r.read[book] || []), ch].sort((a, b) => a - b);
   const k = dayKey(now);
   const pending = r.pending?.book === book && r.pending?.chapter === ch ? null : r.pending;
-  return { ...r, read: { ...r.read, [book]: list }, days: { ...r.days, [k]: (r.days[k] || 0) + 1 }, pending };
+  return { ...r, markedOn: { ...r.markedOn, [book+' '+ch]: k }, read: { ...r.read, [book]: list }, days: { ...r.days, [k]: (r.days[k] || 0) + 1 }, pending };
 }
 
 export function unmarkRead(r, book, ch) {
@@ -50,7 +50,14 @@ export function unmarkRead(r, book, ch) {
   const list = r.read[book].filter((c) => c !== ch);
   const read = { ...r.read };
   if (list.length) read[book] = list; else delete read[book];
-  return { ...r, read };
+  // Older saves only stored daily totals. Never guess a date for those.
+  const markedOn = { ...r.markedOn };
+  const k = markedOn[book+' '+ch];
+  if (!k) return { ...r, read };
+  delete markedOn[book+' '+ch];
+  const days = { ...r.days };
+  if (days[k] > 1) days[k]--; else delete days[k];
+  return { ...r, read, days, markedOn };
 }
 
 // Reached the end of a chapter without marking it: ask next time.
@@ -73,7 +80,7 @@ export function totals(r, books) {
 // Days in a row with a chapter marked, counting today or (if not yet) yesterday.
 export function streak(r, now = Date.now()) {
   let t = keyToTime(dayKey(now));
-  if (!r.days[dayKey(t)]) t -= DAY;
+  if (!r.days[dayKey(t)]) t = keyToTime(dayKey(t - DAY / 2));
   let n = 0;
   while (r.days[dayKey(t)]) { n += 1; t = keyToTime(dayKey(t - DAY / 2)); }
   return n;

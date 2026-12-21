@@ -1,3 +1,4 @@
+import {learnerStorage} from '../../account/learnerStorage.js';
 import {useSyncExternalStore,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {ROUTES} from '../../app/routes';
@@ -108,6 +109,13 @@ export default function AskJeremiahPage({onNavigate}){
  }
  const lastQuestion=[...messages].reverse().find(m=>m.role==='user')?.text;
  const started=messages.length>0;
+ const [recent]=useState(()=>{
+  try{
+   const c=JSON.parse(learnerStorage().getItem('jeremiah-bible-reader-last'));
+   if(c?.book&&c.chapter)return c.book+' '+c.chapter+(c.verse?':'+c.verse:'');
+  }catch{/* no reading history */}
+  return null;
+ });
  const [topic,setTopic]=useState(TOPICS[0]);
  const [expanded,setExpanded]=useState(false);
  const visibleTopics=expanded?TOPICS:TOPICS.slice(0,2).includes(topic)
@@ -150,16 +158,21 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </div>
     </header>
-    {!started&&<section className={'ember-room'+(passage||draft.trim()?' has-subject':'')} aria-label="Start a conversation">
+    {!started&&<section className={'ember-room'+(recent?' has-reading':'')+(passage||draft.trim()?' has-subject':'')} aria-label="Start a conversation">
      {!passage&&<button type="button" className={'ember-call '+(voice.live?'is-live':'')}
        onClick={()=>canTalk?tapVoice():input.current?.focus()} disabled={phase==='connecting'}
        aria-label={canTalk?(voice.live?'End voice conversation':'Start voice conversation'):'Type a question'}>
        <img src="/brand/ask-glass.webp" alt="" fetchPriority="high" />
        <span className="ember-invitation" aria-live="polite">{canTalk?(liveLabel||'Tap to talk'):'Ask a question'}</span>
        {canTalk&&voice.live&&<small>Tap to end</small>}
+       {canTalk&&voice.live&&<span aria-hidden="true" className={'ember-sound '+phase}>{Array.from({length:17},(_,i)=><i key={i} style={{animationDelay:(i%5)*-.22+'s'}}/>)}</span>}
      </button>}
      {passage&&<h2>Let’s talk about<br/>{passage.reference}</h2>}
      <div className="ember-foot">
+      {!passage&&!draft.trim()&&!voice.live&&recent&&<button type="button" className="ember-recent"
+       onClick={()=>suggest('Can we talk about '+recent+'?')}>
+       <small>From your reading</small>Talk about {recent} ↗
+      </button>}
       {!passage&&!draft.trim()&&!voice.live&&<button type="button" className="ember-browse" onClick={()=>sheet.current?.showModal()}>
        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6"/></svg>
        Explore questions <span aria-hidden="true">›</span>

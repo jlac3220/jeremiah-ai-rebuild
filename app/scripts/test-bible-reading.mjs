@@ -19,6 +19,15 @@ t('marking counts once, unmarking takes it away, and clears a pending reminder',
  assert.equal(setPending(markRead(emptyReading(),'John',3),'John',3).pending,null);
  assert.equal(clearPending(setPending(emptyReading(),'Ruth',1)).pending,null);
 });
+t('undo restores the original day and preserves other marks and legacy totals',()=>{
+ const old={...emptyReading(),read:{Luke:[1]},days:{'2026-01-03':1}};
+ const a=markRead(markRead(old,'John',1,day(10)),'John',2,day(10));
+ const b=unmarkRead(a,'John',2);
+ assert.equal(streak(b,day(10)),1);
+ assert.deepEqual(unmarkRead(b,'John',1).days,old.days);
+ assert.deepEqual(unmarkRead(a,'Luke',1).days,a.days);
+ assert.equal(a.markedOn['John 1'],b.markedOn['John 1']);
+});
 t('a finished book counts as finished',()=>{
  let r=emptyReading();for(let c=1;c<=4;c++)r=markRead(r,'Ruth',c,day(1));
  assert.equal(totals(r,BIBLE_BOOKS).booksDone,1);
