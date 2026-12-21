@@ -72,9 +72,9 @@ function FeaturedLesson({study,lesson,onGo}){
   const anchor=splitAnchor(domain?.anchor);
   const shema=lesson.content.standardId==='OG.1.LESSON.18';
   const title=lesson.content.coveredStandards?lesson.content.standardTitle:tidyTitle(domain?.title||lesson.content.standardTitle);
-  // Mark 12 is the parallel account in the Shema lesson. Other lessons only
-  // show art for an exact match to their anchor.
-  const art=practiceArt(shema?'Mark 12:29':anchor?.ref);
+  // Use the lesson's own supporting passage, including Eden in New Birth 1.
+  const parallel=shema&&lesson.content.brain?.requiredScripture?.find(s=>s.reference==='Mark 12:29');
+  const art=practiceArt(shema?'Mark 12:29':domain?.id==='NB.1'?'Genesis 3:24':anchor?.ref);
   const percent=Math.max(0,Math.min(100,Math.round(lesson.percent||0)));
   return <article className={'study-feature'+(art?' with-art':'')} aria-labelledby="study-feature-title">
     {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
@@ -82,8 +82,9 @@ function FeaturedLesson({study,lesson,onGo}){
       <p className="study-kicker">{study.title}{domain&&'  ·  Lesson '+domain.number+' of '+study.domains.length}</p>
       <h2 id="study-feature-title">{title}</h2>
       {anchor&&<details className="study-anchor">
-        <summary>{anchor.ref}{shema?'  ·  Mark 12:29':''}</summary>
+        <summary>{anchor.ref}{parallel?'  ·  '+parallel.reference:''}</summary>
         <blockquote>{anchor.text}<cite>{anchor.ref}</cite></blockquote>
+        {parallel&&<blockquote>{parallel.text}<cite>{parallel.reference}</cite></blockquote>}
       </details>}
       {lesson.started&&!lesson.mastered&&<div className="study-percent"><progress max="100" value={percent} aria-label="Lesson progress"/>{percent}% complete</div>}
       <button type="button" onClick={onGo}>{lesson.mastered?'Revisit lesson':lesson.started?'Continue lesson':'Begin lesson'} <span aria-hidden="true">→</span></button>
@@ -163,12 +164,14 @@ export default function ClassroomEntrance({ onNavigate }) {
         <span className="ln-summary">{done} of {total} mastered</span>
       </div>
       <div className="ln-courses">
-      {courses.map(({study,lessons,mastered,started})=><button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
-        <img className="course-art" alt="" src={practiceArt(study.id==='OG'?'Deuteronomy 6:4':'John 3:5').src}/>
+       {courses.map(({study,lessons,mastered,started})=>{
+        const cover=practiceArt(({OG:'Deuteronomy 6:4',NB:'John 3:5'})[study.id]);
+        return <button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
+        {cover&&<img className="course-art" alt="" src={cover.src}/>} 
         <span className="pf-row-text"><strong>{study.title}</strong>
           <small>{lessons} {lessons===1?'lesson':'lessons'}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small>{mastered>0&&<progress aria-label="Lessons mastered" max={lessons} value={mastered}/>}</span>
         <span className="pf-go" aria-hidden="true">›</span>
-      </button>)}
+      </button>})}
       </div>
     </section>
   </div></div>;

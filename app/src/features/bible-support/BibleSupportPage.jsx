@@ -354,7 +354,11 @@ export default function BibleSupportPage({ onNavigate }) {
 
   function chooseView(tab) {
     if(tab==="Read"){
-      if(view==="read")return;
+      if(view==="read"){
+        setFocusVerse(false);
+        window.scrollTo({top:0,behavior:"auto"});
+        return;
+      }
       const location=readSavedLocation();
       const target=location||reading.pending||nextReading(reading,null,planToday(reading,BIBLE_BOOKS,new Date()));
       openFromTracker(target.book,target.chapter,target.verse||null);
@@ -525,14 +529,12 @@ export default function BibleSupportPage({ onNavigate }) {
            aria-label={`${currentBook.name} ${chapter}. Change book or chapter`}>
             <span>{currentBook.name} <em>{chapter}</em></span>
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m6 9 6 6 6-6"/></svg>
-          </button></h1>
+          </button>
+           <small className="chapter-tally">{chapterRead?'✓ Read · ':''}{reading.read[currentBook.name]?.length||0} of {currentBook.chapters} chapters read</small>
+          </h1>
           <LogRange compact reading={reading} setReading={setReading} book={currentBook.name} chapter={chapter}/>
         </div>
 
-        <div className="reader-log">
-         <span>{reading.read[currentBook.name]?.length||0} of {currentBook.chapters} chapters read</span>
-         <span>{chapterRead?"✓ Read":""}</span>
-        </div>
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}
         {!focusVerse && reading.pending && !(reading.pending.book === currentBook.name && reading.pending.chapter === chapter) && (

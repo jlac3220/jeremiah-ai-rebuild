@@ -1,3 +1,4 @@
+import {hasReference} from '../../core/bible/hasReference.js';
 import {useRef,useState} from 'react';
 import {parseStandardReference} from '../../core/practice/standardsPractice';
 import {loadKjvChapter} from '../../core/practice/passageSource';
@@ -31,7 +32,7 @@ export default function ComparePassages({draft,setDraft,limit,onReturn}){
   finally{if(serial.current===request)wait(false)}
  }
  function close(){ref.current.close();onReturn()}
- const extra=pair.filter(x=>!draft.includes(x.reference)).map(x=>x.reference).join(' and ');
+ const extra=pair.filter(x=>!hasReference(draft,x.reference)).map(x=>x.reference).join(' and ');
  const proposed=draft.trim()?draft+(extra?' ('+extra+')':''):'How do '+extra+' connect?';
  return <div className="compare">
   <button type="button" className="compare-toggle" aria-haspopup="dialog" onClick={()=>{ref.current.showModal();if(!pair.length)lookup()}}>

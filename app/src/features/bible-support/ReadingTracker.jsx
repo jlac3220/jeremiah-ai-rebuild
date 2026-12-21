@@ -67,7 +67,7 @@ function BookMap({reading,setReading,onOpen,location,total}){
   </div>
   <div className="log-search">
    <input aria-label="Find a book" type="search" placeholder="Find a book" value={filter} onChange={e=>setFilter(e.target.value)}/>
-   {['Read','Log'].map(t=><button key={t} aria-pressed={log===(t==='Log')} onClick={()=>setLog(t==='Log')}>{t}</button>)}
+   <button aria-pressed={log} onClick={()=>setLog(!log)}>{log?'Done':'Edit log'}</button>
   </div>
   <p className="log-note">{log?'Tap a chapter to log it. Tap again to undo.':'Tap a chapter to read. Gold means completed.'}</p>
   {!results.length&&<p>No matching book.</p>}
@@ -93,6 +93,7 @@ function BookMap({reading,setReading,onOpen,location,total}){
 
 export default function ReadingTracker({reading,setReading,onOpen,location,tab,onTab}){
  const [undo,setUndo]=useState(null);
+ useEffect(()=>setUndo(null),[tab]);
  const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{
   const sync=()=>setNow(new Date());
@@ -103,10 +104,11 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
  const total=totals(reading,books);
  const plan=planToday(reading,books,now);
  const next=nextReading(reading,location,plan);
- const last=location && label(location)===label(next);
  const pending=reading.pending;
  const c=pending||next;
+ const last=location && label(location)===label(c);
  const week=Array.from({length:7},(_,i)=>shift(now,i-now.getDay()));
+ const consecutive=streak(reading,now);
  const activeDays=week.filter(d=>reading.days[dayKey(d)]).length;
  function open(ch){
   onOpen(ch.book,ch.chapter,location&&label(location)===label(ch)?location.verse:null);
@@ -116,7 +118,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
   {tab==='Calendar'?<Calendar reading={reading} now={now} onOpen={onOpen}/>:
    tab==='Books'?<BookMap {...{reading,setReading,onOpen,location,total}}/>:<>
     <div className="week-focus">
-     <div className="week-label"><b>This week</b><button onClick={()=>change('Calendar')}>{streak(reading,now)?streak(reading,now)+' day streak':dateLabel(now)} ›</button></div>
+     <div className="week-label"><b>This week</b><button onClick={()=>change('Calendar')}>{consecutive?consecutive+' day streak':dateLabel(now)} ›</button></div>
      <h2 aria-live="polite">{count(week.reduce((sum,d)=>sum+(reading.days[dayKey(d)]||0),0))}</h2>
      <button className="week-bars" aria-label={dayCount(activeDays)+' this week. Open calendar'} onClick={()=>change('Calendar')}>
       {week.map(d=>{
@@ -145,7 +147,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
      <LogRange book={c.book} chapter={c.chapter} reading={reading} setReading={setReading} onChange={()=>setUndo(null)}/>
      {!isRead(reading,c.book,c.chapter)&&<button className="log-mark" aria-label={'Mark as read '+label(c)}
       onClick={()=>{setReading(markRead(reading,c.book,c.chapter));setUndo(c)}}>
-      <span aria-hidden="true">✓</span>Mark as read
+      <span aria-hidden="true">✓</span>Mark {label(c)} read
      </button>}
     </div>
     <div aria-live="polite">

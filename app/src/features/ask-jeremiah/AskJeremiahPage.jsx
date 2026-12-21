@@ -1,3 +1,4 @@
+import {hasReference} from '../../core/bible/hasReference.js';
 import ComparePassages from './ComparePassages.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
 import {useSyncExternalStore,useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -84,7 +85,7 @@ export default function AskJeremiahPage({onNavigate}){
  async function send(text){
   let question=String(text||'').trim();
   if(!question||busy)return;
-  if(passage&&!question.includes(passage.reference))question=question+' ('+passage.reference+')';
+  if(passage&&!hasReference(question,passage.reference))question=question+' ('+passage.reference+')';
   noteActivity({kind:'ask',label:question.replace(/\s+/g,' ').slice(0,70)});
   setPassage(null);
   const history=messages.slice(-6).map(m=>({role:m.role,text:m.text}));
