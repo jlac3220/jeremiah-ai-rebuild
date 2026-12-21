@@ -26,10 +26,10 @@ import { parseStandardReference, verifiedItemFor } from "../../core/practice/sta
 import { chooseDiscovery, noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
 import ChapterPages from './ChapterPages.jsx';
-import ReadingTracker from "./ReadingTracker.jsx";
+import ReadingTracker, {nextReading} from "./ReadingTracker.jsx";
 import {
   loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
-  takeOpenTracker,
+  takeOpenTracker, planToday,
 } from "../../core/bible/bibleReading";
 import PageTip from "../../shared/layout/PageTip.jsx";
 
@@ -109,6 +109,7 @@ export default function BibleSupportPage({ onNavigate }) {
   // Reading tracker (owner, Dec 15 2026): marked by the reader, with reminders.
   const [reading, setReadingState] = useState(loadReading);
   const [view, setView] = useState(() => (takeOpenTracker() || !initialIntent?.book ? "tracker" : "read"));
+  const [trackerTab,setTrackerTab]=useState('Tracker');
   const [askNext, setAskNext] = useState(false);
   const setReading = (next) => setReadingState(saveReading(next));
 
@@ -351,7 +352,15 @@ export default function BibleSupportPage({ onNavigate }) {
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
-  function openTracker() {
+  function chooseView(tab) {
+    if(tab==="Read"){
+      if(view==="read")return;
+      const location=readSavedLocation();
+      const target=location||reading.pending||nextReading(reading,null,planToday(reading,BIBLE_BOOKS,new Date()));
+      openFromTracker(target.book,target.chapter,target.verse||null);
+      return;
+    }
+    setTrackerTab(tab);
     setAskNext(false);
     setShowSize(false);
     setView("tracker");
@@ -491,8 +500,14 @@ export default function BibleSupportPage({ onNavigate }) {
         </div>
       </nav>
       <main className="br-shell">
+        <nav className="bible-views" aria-label="Bible sections">
+          {['Tracker','Read','Books','Calendar'].map(t=><button type="button" key={t}
+            aria-current={t===(view==='read'?'Read':trackerTab)?'page':undefined}
+            onClick={()=>chooseView(t)}>{t}</button>)}
+        </nav>
         {view === "tracker" ? (
           <ReadingTracker
+            tab={trackerTab} onTab={chooseView}
             reading={reading}
             setReading={setReading}
             onOpen={openFromTracker}
@@ -511,15 +526,12 @@ export default function BibleSupportPage({ onNavigate }) {
             <span>{currentBook.name} <em>{chapter}</em></span>
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m6 9 6 6 6-6"/></svg>
           </button></h1>
-          <button type="button" className="edition-track" onClick={openTracker} aria-label="Reading tracker">
-           <svg aria-hidden="true" width="21" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d="M5 3h14v18l-7-5-7 5zM9 9l2 2 4-4"/></svg>
-           Tracker
-          </button>
+          <LogRange compact reading={reading} setReading={setReading} book={currentBook.name} chapter={chapter}/>
         </div>
 
         <div className="reader-log">
          <span>{reading.read[currentBook.name]?.length||0} of {currentBook.chapters} chapters read</span>
-         <LogRange compact reading={reading} setReading={setReading} book={currentBook.name} chapter={chapter}/>
+         <span>{chapterRead?"✓ Read":""}</span>
         </div>
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}

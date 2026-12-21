@@ -81,7 +81,7 @@ export default function HomePage({onNavigate}) {
   ['ask','Ask Jeremiah','Talk through a Bible question.',ROUTES.ASK_JEREMIAH],
   ['lesson','Lessons','Learn what you believe and why.',ROUTES.CLASSROOM],
   ...(withPractice?[['practice','Practice','Recite Scripture from memory.',PRACTICE_NAV_ID]]:[]),
-  ['bible','Bible','Read a passage in context.',ROUTES.BIBLE_SUPPORT]
+  ['bible','Bible','Read Scripture and track progress.',ROUTES.BIBLE_SUPPORT]
  ];
  return <div className="fire-home">
   <div className="fire-layout">

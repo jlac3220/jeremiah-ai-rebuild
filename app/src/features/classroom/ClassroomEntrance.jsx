@@ -1,4 +1,4 @@
-import SectionMark from '../../shared/layout/SectionMark.jsx';
+import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { CURRICULUM_STUDIES } from '../../core/classroom/content/curriculumContent';
@@ -65,6 +65,32 @@ export function LessonRows({ domains, onPick }){
   </button>);
 }
 
+// Only the two lesson entrances use this treatment. Keep LessonCard available
+// for Progress and use the same course/session selection as the lesson player.
+function FeaturedLesson({study,lesson,onGo}){
+  const domain=study.domains.find(d=>d.id===lesson.content.domainId);
+  const anchor=splitAnchor(domain?.anchor);
+  const shema=lesson.content.standardId==='OG.1.LESSON.18';
+  const title=lesson.content.coveredStandards?lesson.content.standardTitle:tidyTitle(domain?.title||lesson.content.standardTitle);
+  // Mark 12 is the parallel account in the Shema lesson. Other lessons only
+  // show art for an exact match to their anchor.
+  const art=practiceArt(shema?'Mark 12:29':anchor?.ref);
+  const percent=Math.max(0,Math.min(100,Math.round(lesson.percent||0)));
+  return <article className={'study-feature'+(art?' with-art':'')} aria-labelledby="study-feature-title">
+    {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
+    <div className="study-lead">
+      <p className="study-kicker">{study.title}{domain&&'  ·  Lesson '+domain.number+' of '+study.domains.length}</p>
+      <h2 id="study-feature-title">{title}</h2>
+      {anchor&&<details className="study-anchor">
+        <summary>{anchor.ref}{shema?'  ·  Mark 12:29':''}</summary>
+        <blockquote>{anchor.text}<cite>{anchor.ref}</cite></blockquote>
+      </details>}
+      {lesson.started&&!lesson.mastered&&<div className="study-percent"><progress max="100" value={percent} aria-label="Lesson progress"/>{percent}% complete</div>}
+      <button type="button" onClick={onGo}>{lesson.mastered?'Revisit lesson':lesson.started?'Continue lesson':'Begin lesson'} <span aria-hidden="true">→</span></button>
+    </div>
+  </article>;
+}
+
 export function ClassroomStudyRoom({ onNavigate }) {
   const data = getLearningDashboard();
   const study = CURRICULUM_STUDIES.find((s)=>s.id===getActiveClassroomStudyId()) || CURRICULUM_STUDIES[0];
@@ -89,14 +115,12 @@ export function ClassroomStudyRoom({ onNavigate }) {
     return {domain,next,mastered,started};
   }).filter((d)=>d.next);
   const done=domains.filter((d)=>d.mastered).length;
-  // Same feel as Lessons home and Profile: navy bar, navy card, plain rows.
-  return <div className="ld-page ld-nav-page pf-page ln-page ln-course"><div className="ld-content">
+  return <div className="ld-page ld-nav-page pf-page ln-page study-door ln-course"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">{study.title}</h1></header>
     <button type="button" className="ln-back" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>‹ All lessons</button>
-    <LessonCard study={study} lesson={active} eyebrow={active.mastered?'Revisit':active.started?'Continue':'Begin here'} onGo={()=>enter(active)}/>
-    <p className="ln-summary">{domains.length} lessons · {done} mastered</p>
+    <FeaturedLesson study={study} lesson={active} onGo={()=>enter(active)}/>
     <section className="pf-section" aria-labelledby="ln-list-title">
-      <h2 id="ln-list-title" className="pf-h">{domains.length} lessons</h2>
+      <div className="ln-heading"><h2 id="ln-list-title" className="pf-h">Course lessons</h2><span className="ln-summary">{done} of {domains.length} mastered</span></div>
       <LessonRows domains={domains} onPick={enter}/>
     </section>
   </div></div>;
@@ -107,9 +131,6 @@ export function ClassroomStudyRoom({ onNavigate }) {
 const SMALL=new Set(['and','the','of','in','to','a','an','for','with','as','on','by','or','at','from']);
 export function tidyTitle(t){return String(t).split(' ').map((w,i)=>i>0&&SMALL.has(w.toLowerCase())?w.toLowerCase():w).join(' ');}
 
-// Lessons home (owner, Dec 15 2026): the same feel as Profile and the other
-// pages (navy bar, navy summary, plain rows), no photos, no Bible link, and
-// one lesson per domain.
 export default function ClassroomEntrance({ onNavigate }) {
   const data=getLearningDashboard();
   function open(studyId){setActiveClassroomStudyId(studyId);onNavigate(ROUTES.CLASSROOM_STUDY);}
@@ -133,19 +154,19 @@ export default function ClassroomEntrance({ onNavigate }) {
   }
   const total=courses.reduce((n,c)=>n+c.lessons,0);
   const done=courses.reduce((n,c)=>n+c.mastered,0);
-  return <div className="ld-page ld-nav-page pf-page ln-page"><div className="ld-content">
+  return <div className="ld-page ld-nav-page pf-page ln-page study-door"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">Lessons<PageTip page="lessons"/></h1></header>
-    {current&&currentStudy&&<LessonCard study={currentStudy} lesson={current} eyebrow={current.started?'Continue':'Begin here'} onGo={enterCurrent}/>}
+    {current&&currentStudy&&<FeaturedLesson study={currentStudy} lesson={current} onGo={enterCurrent}/>}
     <section className="pf-section" aria-labelledby="ln-courses-title">
       <div className="ln-heading">
-        <h2 id="ln-courses-title" className="pf-h">Choose a course</h2>
+        <h2 id="ln-courses-title" className="pf-h">Courses</h2>
         <span className="ln-summary">{done} of {total} mastered</span>
       </div>
       <div className="ln-courses">
       {courses.map(({study,lessons,mastered,started})=><button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
-        <SectionMark kind="lesson" />
+        <img className="course-art" alt="" src={practiceArt(study.id==='OG'?'Deuteronomy 6:4':'John 3:5').src}/>
         <span className="pf-row-text"><strong>{study.title}</strong>
-          <small>{lessons} {lessons===1?'lesson':'lessons'}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small></span>
+          <small>{lessons} {lessons===1?'lesson':'lessons'}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small>{mastered>0&&<progress aria-label="Lessons mastered" max={lessons} value={mastered}/>}</span>
         <span className="pf-go" aria-hidden="true">›</span>
       </button>)}
       </div>

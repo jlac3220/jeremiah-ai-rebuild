@@ -22,9 +22,9 @@ export default function LogRange({reading,setReading,book,chapter,compact=false,
   setReading(result.reading);
  }
  return <>
-  <button type="button" className={compact?'log-compact':'log-range'} aria-haspopup="dialog" onClick={show}>
+  <button type="button" aria-label="Log chapters" className={compact?'log-compact':'log-range'} aria-haspopup="dialog" onClick={show}>
    {!compact&&<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l2 2 4-5M4 16l2 2 4-5M13 6h8m-8 10h8"/></svg>}
-   Log chapters
+   {compact?'Log':'Log chapters'}
   </button>
   <dialog className="jeremiah-sheet range-sheet" ref={dialog} aria-label="Log chapters" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
    <div className="ember-inside">
