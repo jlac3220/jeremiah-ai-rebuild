@@ -1,3 +1,4 @@
+import LogRange from './LogRange.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -514,6 +515,11 @@ export default function BibleSupportPage({ onNavigate }) {
            <svg aria-hidden="true" width="21" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d="M5 3h14v18l-7-5-7 5zM9 9l2 2 4-4"/></svg>
            Tracker
           </button>
+        </div>
+
+        <div className="reader-log">
+         <span>{reading.read[currentBook.name]?.length||0} of {currentBook.chapters} chapters read</span>
+         <LogRange compact reading={reading} setReading={setReading} book={currentBook.name} chapter={chapter}/>
         </div>
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}

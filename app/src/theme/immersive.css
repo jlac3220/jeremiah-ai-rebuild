@@ -259,3 +259,57 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .pwj .recall-round button+button{border-left:1px solid #ffffff30;border-radius:0}
 .recall-words .hint {display:inline-block;min-width:1.12em;border-bottom:1px solid #e6b36f70;margin:0 .11em .22em;line-height:1.4}
 @media(max-height:620px){.ember-room.has-reading .ember-call img{height:clamp(120px,calc(var(--room) - 244px),168px)}}
+
+.ember-tools{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+.ember-tools .ember-browse,.ember .compare-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:550 .86rem var(--font-body);padding:0;min-height:42px;border:0;color:#ffcf95;cursor:pointer;background:transparent}
+.ember-tools .ember-browse span{display:none}
+.ember.is-started .compare{margin:0 auto;text-align:center}
+dialog.compare-dialog {
+ background:#09272f;color:#faf4e7;width:min(100vw,780px);max-width:100%;max-height:94dvh;
+ border-radius:24px 24px 0 0;margin:auto auto 0;border:1px solid #467179;padding:0;
+ box-shadow:0 -10px 60px #0005;overscroll-behavior:contain;
+}
+dialog.compare-dialog[open]{display:flex;flex-direction:column}
+dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
+.compare-dialog header,.compare-draft>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.compare-dialog header{padding:12px 18px;border-bottom:1px solid #54767b70}
+.compare-dialog h2{margin:0;color:inherit;font:650 1.55rem var(--serif)}
+.ember .compare-dialog button{border:none;background:none;color:#ffd493;min-height:44px;padding:0 6px;font:650 .92rem var(--font-body);cursor:pointer;box-shadow:none}
+.ember .compare-dialog header button{font-size:1.5rem;min-width:44px}
+.parallel-scroll{overflow:auto;min-height:100px;padding:0 20px}
+.parallel-text{display:grid;gap:16px;padding:18px 0 0}
+.parallel-text h3{margin:0;color:#ffcf82;font:650 .96rem var(--font-body)}
+.parallel-text small{font-size:.65rem;letter-spacing:.12em;margin-left:5px}
+.parallel-text p{font:400 1.25rem/1.4 var(--serif);color:#fff8ed;margin:6px 0}
+.compare-dialog :is(label,.reference-search){display:grid;gap:8px;text-align:left;color:#b7d8da;font:550 .85rem var(--font-body)}
+.ember .compare-dialog .reference-search{display:grid;width:100%;grid-template-columns:1fr 1fr;border:none;box-shadow:none;padding:16px 0;background:none!important}
+.compare-dialog .reference-search :is(label,p){grid-column:1/-1}
+.compare-dialog :is(textarea,input){padding:10px 12px;font:400 1rem/1.4 var(--font-body);border:1px solid #557e84;background:#032128;border-radius:12px;width:100%;color:white;min-height:44px}
+.compare-dialog textarea::placeholder{color:#afc5ca}
+.compare-draft{padding:14px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid #54767b70}
+.compare-draft>div{margin-top:8px}
+.ember .compare-dialog .compare-draft button+button,.ember .compare-dialog .reference-search button[type=submit]{background:#ffca7f!important;color:#062428;border-radius:12px;padding:0 12px}
+@media(min-width:620px){
+ dialog.compare-dialog{margin:auto;border-radius:24px}
+ .parallel-text{grid-template-columns:1fr 1fr;gap:24px}
+ .parallel-text section+section{border-left:1px solid #54767b80;padding-left:24px}
+}
+@media(max-width:365px){
+ .ember-tools{gap:8px}
+ .ember-tools .ember-browse,.ember .compare-toggle{font-size:.8rem}
+}
+.phrase-recall {width:min(100% - 40px,520px);text-align:center;padding:clamp(10px,2.6dvh,30px) 0 18px}
+.phrase-recall blockquote{margin:0 auto;color:#fff8e6;font:500 clamp(1.55rem,6.5vw,2.2rem)/1.38 var(--serif);text-wrap:balance;letter-spacing:-.015em}
+.phrase-recall p{font:500 .91rem/1.45 var(--font-body);margin:18px auto;color:#efcfbb}
+.recall-links,.recall-slots {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
+.pwj .recall-link{background:none;color:#ffdb9b;min-height:44px;border:0;font:600 .9rem var(--font-body);padding:0 8px;cursor:pointer}
+.recall-links{margin:8px auto}
+.pwj .recall-link:disabled{opacity:.5}
+.pwj .recall-slots button {border:0;border-bottom:2px solid #e49c67;background:#ffffff0a;color:#fff3d7;border-radius:8px 8px 0 0;min-height:44px;padding:4px 8px;cursor:pointer;font:550 1.14rem var(--serif)}
+.recall-slots small{color:#dfbca9;font:500 .75rem var(--font-body)}
+.pwj .recall-slots button[aria-pressed=true]{background:#ffdb98;color:#421323}
+@media(max-height:620px){
+ .phrase-recall{padding:6px 0 14px}
+ .phrase-recall p{margin:10px auto}
+ .phrase-recall blockquote{font-size:1.4rem}
+}

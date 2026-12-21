@@ -1,3 +1,4 @@
+import LogRange from './LogRange.jsx';
 import { useEffect, useState } from 'react';
 import { BIBLE_BOOKS as books } from '../../core/bible/bibleCatalog';
 import { READING_PLANS, dayKey, totals, streak, planSequence, planToday, startPlan, stopPlan, isRead, markRead, unmarkRead } from '../../core/bible/bibleReading';
@@ -21,20 +22,6 @@ export function nextReading(reading, location, plan) {
  const last = location && pool.findIndex(c => c.book===location.book && c.chapter===location.chapter);
  const from = Math.max(0,last??0);
  return pool.slice(from).find(unread) || pool.find(unread) || sequence[0];
-}
-
-function Dial({total}) {
- const ratio=total.read/total.total;
- return <div className="log-dial">
-  <svg aria-hidden="true" viewBox="0 0 208 208">
-   <defs><linearGradient id="gilt" x2="0" y2="1"><stop stopColor="#fff0b9"/><stop offset="1" stopColor="#bc7521"/></linearGradient></defs>
-   <circle cx="104" cy="104" r="94" fill="none" stroke="url(#gilt)" strokeWidth="9" pathLength="360" strokeDasharray="1 3"/>
-   <circle cx="104" cy="104" r="79" fill="none" stroke="#346957" strokeWidth="8"/>
-   {ratio>0&&<circle cx="104" cy="104" r="79" fill="none" stroke="#ffce66" strokeWidth="8" strokeLinecap="round" transform="rotate(-90 104 104)" pathLength="1000" strokeDasharray={ratio*1000+' 1000'}/>}
-   <path fill="#ffdf94" d="M98 3h12l-6 13z"/>
-  </svg>
-  <div><span>Chapters</span><strong className={total.read>=100?'wide':undefined}>{fmt(total.read)}</strong><small>of {fmt(total.total)}</small></div>
- </div>;
 }
 
 function Calendar({reading,now,onOpen}){
@@ -73,6 +60,7 @@ function BookMap({reading,setReading,onOpen,location,total}){
  const results=books.filter(b=>b.name.toLowerCase().includes(filter.trim().toLowerCase()));
  const current=results.length===1?results[0].name:book;
  return <>
+  <h3>{total.booksDone} of 66 books finished</h3>
   <div className="log-split">
    {['ot','nt'].map(k=><div key={k}>{k==='ot'?'Old':'New'} Testament<strong>{total[k].read} <small>/ {total[k].total}</small></strong>
    <progress value={total[k].read} max={total[k].total} aria-label={k==='ot'?'Old Testament':'New Testament'}/></div>)}
@@ -131,16 +119,20 @@ export default function ReadingTracker({reading,setReading,onOpen,location}){
   </nav>
   {tab==='Calendar'?<Calendar reading={reading} now={now} onOpen={onOpen}/>:
    tab==='Books'?<BookMap {...{reading,setReading,onOpen,location,total}}/>:<>
-    <div className="log-stats">
-     <button onClick={()=>change('Calendar')}><strong>{streak(reading,now)}</strong>Day streak</button>
-     <Dial total={total}/>
-     <button onClick={()=>change('Books')}><strong>{total.booksDone}<small>/66</small></strong>Books read</button>
+    <div className="week-focus">
+     <div className="week-label"><b>This week</b><button onClick={()=>change('Calendar')}>{streak(reading,now)} day streak ›</button></div>
+     <h2 aria-live="polite">{count(week.reduce((sum,d)=>sum+(reading.days[dayKey(d)]||0),0))}</h2>
+     <button className="week-bars" aria-label={dayCount(activeDays)+' this week. Open calendar'} onClick={()=>change('Calendar')}>
+      {week.map(d=>{
+       const value=reading.days[dayKey(d)]||0;
+       const max=Math.max(3,...week.map(date=>reading.days[dayKey(date)]||0));
+       return <span key={dayKey(d)} aria-current={dayKey(d)===dayKey(now)?'date':undefined}>
+        <i>{value||''}</i><b><em style={{height:100*value/max+'%'}}/></b>{days[d.getDay()]}
+       </span>
+      })}
+     </button>
     </div>
-    <button className="log-week" aria-label={dayCount(activeDays)+' this week. Open calendar'} onClick={()=>change('Calendar')}>
-     {week.map(d=><span key={dayKey(d)} aria-current={dayKey(d)===dayKey(now)?'date':undefined}>
-      {days[d.getDay()]}<b className={reading.days[dayKey(d)]?'logged':''}>{reading.days[dayKey(d)]?'✓':d.getDate()}</b>
-     </span>)}
-    </button>
+    <LogRange book={c.book} chapter={c.chapter} reading={reading} setReading={setReading} onChange={()=>setUndo(null)}/>
     {plan&&!plan.finished&&<div className="log-assignment">
      <span>{plan.plan.title} · Day {plan.day}</span>
      <strong>{plan.today.every(t=>t.read)?'✓ Today complete':plan.today.filter(t=>t.read).length+' / '+plan.today.length+' today'}</strong>
@@ -161,7 +153,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location}){
     </div>
     {pending&&<button className="log-link" onClick={()=>setReading({...reading,pending:null})}>Not yet <span>Dismiss</span></button>}
     {location&&label(location)!==label(c)&&<button className="log-link" onClick={()=>open(location)}>Last opened <span>{label(location)}{location.verse?':'+location.verse:''} →</span></button>}
-    <button className="log-link" onClick={()=>change('Books')}>Choose a chapter <span>All 66 books →</span></button>
+    <button className="log-link" onClick={()=>change('Books')}>All books <span>{fmt(total.read)} / {fmt(total.total)} chapters →</span></button>
     {plan?<section className="log-plan">
       <h3>{plan.plan.title}</h3>
       <p className="log-note">{plan.finished?'Schedule ended':'Day '+plan.day+' of '+plan.plan.days} · {plan.done} of {plan.total} chapters read</p>

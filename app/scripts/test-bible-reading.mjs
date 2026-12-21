@@ -2,7 +2,7 @@
 // streaks follow local days, plans split their chapters evenly.
 import assert from 'node:assert/strict';
 import {BIBLE_BOOKS} from '../src/core/bible/bibleCatalog.js';
-import {emptyReading,markRead,unmarkRead,isRead,totals,streak,planToday,startPlan,setPending,clearPending,loadReading,saveReading,READING_KEY} from '../src/core/bible/bibleReading.js';
+import {logChapters,emptyReading,markRead,unmarkRead,isRead,totals,streak,planToday,startPlan,setPending,clearPending,loadReading,saveReading,READING_KEY} from '../src/core/bible/bibleReading.js';
 
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok - '+name);};
 const day=(d,h=12)=>new Date(2026,11,d,h).getTime();
@@ -27,6 +27,16 @@ t('undo restores the original day and preserves other marks and legacy totals',(
  assert.deepEqual(unmarkRead(b,'John',1).days,old.days);
  assert.deepEqual(unmarkRead(a,'Luke',1).days,a.days);
  assert.equal(a.markedOn['John 1'],b.markedOn['John 1']);
+});
+t('logging a paper range preserves earlier dates, pending state and bookmark data',()=>{
+ const john=BIBLE_BOOKS.find(b=>b.name==='John');
+ const r=setPending(markRead(emptyReading(),'John',4,day(1)),'Genesis',1);
+ const {reading,added}=logChapters(r,john,3,5,day(2));
+ assert.deepEqual(added,[3,5]);assert.deepEqual(reading.read.John,[3,4,5]);
+ assert.deepEqual(r.read.John,[4]);assert.equal(r.markedOn['John 4'],reading.markedOn['John 4']);
+ assert.equal(r.pending,reading.pending);
+ assert.equal(logChapters(reading,john,3,5).reading,reading);
+ for(const [a,b] of [[5,3],[0,2],[1,22],[2.5,4]])assert.equal(logChapters(r,john,a,b).reading,r);
 });
 t('a finished book counts as finished',()=>{
  let r=emptyReading();for(let c=1;c<=4;c++)r=markRead(r,'Ruth',c,day(1));

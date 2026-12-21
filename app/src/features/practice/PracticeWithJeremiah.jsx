@@ -13,7 +13,7 @@ import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceL
 import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
 import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
-import WordOrder from './WordOrder.jsx';
+import PhraseRecall from './PhraseRecall.jsx';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
 import StandardsPicker from './StandardsPicker.jsx';
@@ -526,7 +526,7 @@ export default function PracticeWithJeremiah(){
    <div className="atelier-top">
     {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
     <div className="atelier-caption">
-     <span>{copy.hideText?'Review':'Build the verse'} · KJV</span>
+     <span>{copy.hideText?'Review':'Verse rehearsal'} · KJV</span>
      <h2><button type="button" className="atelier-change" aria-haspopup="dialog"
       aria-label={focus.item.reference+' · Choose another verse'} onClick={()=>chooseVerse.current?.showModal()}>
       {focus.item.reference}
@@ -534,7 +534,7 @@ export default function PracticeWithJeremiah(){
      </button></h2>
     </div>
    </div>
-   {!copy.hideText?<WordOrder key={focus.item.reference} text={focus.item.kjvText}
+   {!copy.hideText?<PhraseRecall key={focus.item.reference} text={focus.item.kjvText}
      onRead={()=>readVerse.current?.showModal()} onStart={beginFocus}
      label={focus.phrasesKnown?'Continue memorizing':'Guided practice'}/>:
      <div className="order-review"><p>{copy.line}</p>

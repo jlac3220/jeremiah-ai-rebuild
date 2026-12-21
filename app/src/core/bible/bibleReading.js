@@ -114,3 +114,17 @@ export function planToday(r, books, now = Date.now()) {
 const OPEN_KEY = 'jeremiah.bible.open-tracker';
 export function askOpenTracker() { try { sessionStorage.setItem(OPEN_KEY, '1'); } catch { /* optional */ } }
 export function takeOpenTracker() { try { const v = sessionStorage.getItem(OPEN_KEY); sessionStorage.removeItem(OPEN_KEY); return v === '1'; } catch { return false; } }
+
+// A range log never advances the reader or changes previously recorded dates.
+export function logChapters(r, book, first, last, now=Date.now()){
+ if(!book?.name||!Number.isInteger(first)||!Number.isInteger(last)||
+    first<1||first>last||last>book.chapters)return {reading:r,added:[]};
+ const added=[];
+ let reading=r;
+ for(let ch=first;ch<=last;ch++){
+  if(isRead(reading,book.name,ch))continue;
+  reading=markRead(reading,book.name,ch,now);
+  added.push(ch);
+ }
+ return {reading,added};
+}

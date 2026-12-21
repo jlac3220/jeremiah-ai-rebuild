@@ -49,23 +49,12 @@ html body .app-shell.brand-surface .edition.ledger-open .br-topbar.page-bar > :i
 .reading-log .log-tabs {display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-bottom:1px solid var(--line)}
 .reading-log .log-tabs button{border-bottom:3px solid transparent;min-height:48px;font-weight:650;font-size:.92rem;color:var(--soft);border-radius:0}
 .reading-log .log-tabs [aria-pressed=true]{color:var(--gilt);border-color:var(--gilt)}
-.log-stats{display:grid;grid-template-columns:1fr min(54%,27dvh,230px) 1fr;align-items:center;text-align:center;margin:clamp(8px,2dvh,22px) -10px 8px}
-.log-stats button {display:grid;justify-items:center;color:var(--soft);font-size:clamp(.73rem,3.1vw,.86rem);gap:4px}
-.log-stats strong,.log-split strong{display:block;color:#fff8e4;font:500 2rem/1.1 var(--serif)}
-.log-stats button small,.log-split small {font:500 .9rem var(--font-body);color:var(--soft)}
-.log-dial{position:relative;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#184f44,#072923 55%,#ffce6214 62%,transparent 70%)}
-.log-dial svg{display:block;width:100%;height:100%}
-.log-dial div{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2px}
-.log-dial span{font:700 clamp(.6rem,2.6vw,.77rem) var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--gilt)}
-.log-dial strong{font:500 clamp(2.6rem,8dvh,4.5rem)/1 var(--serif);letter-spacing:-.045em}
-.log-dial:has(.wide) strong{font-size:clamp(1.85rem,8vw,2.9rem)}
-.log-dial small{font-size:.86rem;color:var(--soft)}
-.reading-log .log-week{display:flex;justify-content:space-between;width:100%;padding:4px 0 18px}
-.log-week span{display:grid;justify-items:center;gap:7px;color:var(--soft);font-size:.75rem}
-.log-week b,.log-calendar button{display:grid;place-items:center;width:clamp(32px,9.5vw,42px);aspect-ratio:1;border-radius:50%;font:550 .95rem var(--font-body);background:#ffffff0a;border:1px solid #c7fae227;color:white}
+.log-split strong{display:block;color:#fff8e4;font:500 2rem/1.1 var(--serif)}
+.log-split small{font:500 .9rem var(--font-body);color:var(--soft)}
+.log-calendar button{display:grid;place-items:center;width:clamp(32px,9.5vw,42px);aspect-ratio:1;border-radius:50%;font:550 .95rem var(--font-body);background:#ffffff0a;border:1px solid #c7fae227;color:white}
 .reading-log .logged{color:#122d24;background:var(--gilt);border-color:transparent;font-weight:750}
-.log-week [aria-current=date]{color:var(--gilt);font-weight:750}
-.log-week [aria-current=date] b,.log-calendar button[aria-pressed=true]{outline:2px solid var(--gilt);outline-offset:2px}
+
+.log-calendar button[aria-pressed=true]{outline:2px solid var(--gilt);outline-offset:2px}
 .log-primary{display:flex;border-radius:18px;background:linear-gradient(118deg,#ffe6a3,#f9bf50);box-shadow:0 7px 20px #0215114d;color:#182b21}
 .log-primary .log-read{display:flex;flex:1;justify-content:space-between;align-items:center;gap:4px;text-align:left;min-width:0;padding:16px 13px 16px 18px}
 .log-read svg{flex:none}
@@ -100,10 +89,41 @@ html body .app-shell.brand-surface .edition.ledger-open .br-topbar.page-bar > :i
 .log-search button{font-size:.9rem;padding:0 10px;border-radius:10px}
 .log-search button[aria-pressed=true]{background:var(--gilt);color:#122d24;font-weight:700}
 @media(max-height:620px){
- .log-stats{margin-block:4px}
- .reading-log .log-week{padding:0 0 12px}
+
+
  .log-primary .log-read{padding-block:11px}
 }
 
 .log-assignment{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:2px 0 10px;color:var(--soft);font-size:.82rem}
 .log-assignment strong{color:var(--gilt)}
+
+.week-focus{margin:12px 0 15px}
+.week-label,.reader-log{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.week-label b{font-size:.72rem;text-transform:uppercase;letter-spacing:.17em;color:var(--gilt)}
+.week-label button{color:var(--soft);font-size:.9rem}
+.reading-log .week-focus h2{font:500 clamp(2.45rem,11vw,3.5rem)/1.06 var(--serif);letter-spacing:-.04em}
+.reading-log .week-bars{display:grid;grid-template-columns:repeat(7,1fr);width:100%;margin:4px 0 0}
+.week-bars span{display:grid;justify-items:center;gap:6px;font-size:.8rem;color:var(--soft)}
+.week-bars i{font:650 .86rem/1.1 var(--font-body);min-height:1.1em;color:var(--gilt)}
+.week-bars b{width:clamp(20px,6vw,36px);height:clamp(42px,9dvh,94px);background:#ffffff13;border-radius:8px;overflow:hidden;display:flex;align-items:end}
+.week-bars em{width:100%;background:linear-gradient(#ffe4a0,#e99822);border-radius:5px}
+.week-bars span[aria-current]{color:#ffda83;font-weight:750}
+.week-bars span[aria-current] b{box-shadow:inset 0 0 0 1.5px #ffce71}
+.reading-log .log-range{width:100%;min-height:50px;margin:4px 0 14px;background:#ffffff0a;color:#ffdb8b;border:1px solid #eabe6b8c;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700}
+.reader-log{flex:none;margin:0 20px;font:600 .8rem var(--font-body);color:#755334}
+.reader-log .log-compact{background:none;border:0;min-height:42px;color:#8f3916;font:700 .84rem var(--font-body);cursor:pointer}
+.range-sheet .ember-inside {color:#153a33;font:500 1rem/1.45 var(--font-body)}
+.range-sheet p{color:#37574e;margin:10px 0 20px}
+.range-sheet label{font-size:.88rem;font-weight:700;display:grid;gap:6px}
+.range-sheet select{font:500 1rem var(--font-body);padding:10px;background:#fff;border-radius:12px;border:1px solid #91aaa1;min-height:48px;color:#16342e;width:100%}
+.range-inputs {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 16px}
+.range-sheet .range-submit,.range-sheet .range-undo{margin:10px 0 0;width:100%;min-height:50px;background:#093b32;color:#fff;border:0;border-radius:14px;font:650 1rem var(--font-body);cursor:pointer}
+.range-sheet .range-submit:disabled{opacity:.48}
+.range-sheet .range-undo{background:none;color:#7b390e}
+.range-result strong{display:block;font:600 1.5rem var(--serif);margin-top:12px}
+@media(max-height:620px){
+ .week-focus{margin:4px 0 8px}
+ .reading-log .week-focus h2{font-size:2.1rem}
+ .week-bars b{height:40px}
+ .reading-log .log-range{margin-bottom:8px;min-height:44px}
+}
