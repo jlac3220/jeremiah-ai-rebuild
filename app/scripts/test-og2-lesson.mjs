@@ -26,7 +26,8 @@ for (const id of OG2_STANDARD_IDS) {
 
 // 3. Every trace and misconception quotes the standards verbatim.
 const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
-const sourceText = id => strings(og.standards.find(s => s.id === id) || og.domains.find(d => d.id === id));
+const nb = JSON.parse(readFileSync(new URL('../src/data/curriculum/nb.json', import.meta.url)));
+const sourceText = id => [og, nb].flatMap(c => strings(c.standards.find(s => s.id === id) || c.domains.find(d => d.id === id)));
 for (const move of moves) {
  if (move.type === 'teach' || move.interaction?.type === 'match' || move.interaction?.type === 'reasoning') assert.ok(move.trace?.length, `${move.id} has no trace`);
  for (const { source, text } of move.trace || []) assert.ok(sourceText(source).some(s => s.includes(text)), `${move.id}: not in ${source}: ${text}`);
@@ -45,7 +46,7 @@ for (const standard of content.coveredStandards) {
 // 5. Scripture matches the KJV the app ships.
 const bibleDir = new URL('../public/bible/', import.meta.url);
 const books = readdirSync(bibleDir).filter(f => f.startsWith('chunk')).sort().flatMap(f => JSON.parse(readFileSync(new URL(f, bibleDir))));
-const abbrev = { Exodus: 'ex', Deuteronomy: 'dt', Psalm: 'sl', Isaiah: 'is', Jeremiah: 'jr', Malachi: 'ml', Matthew: 'mt', Mark: 'mc', John: 'jo', Colossians: 'cl', Revelation: 'ap' };
+const abbrev = { Genesis: 'gn', Ezekiel: 'ez', Acts: 'atos', Ephesians: 'ef', '1 Timothy': '1tm', Exodus: 'ex', Deuteronomy: 'dt', Psalm: 'sl', Isaiah: 'is', Jeremiah: 'jr', Malachi: 'ml', Matthew: 'mt', Mark: 'mc', John: 'jo', Colossians: 'cl', Revelation: 'ap' };
 const tidy = s => s.replace(/[’‘]/g, "'").replace(/\s+([,.;:?!])/g, '$1').replace(/\s+/g, ' ').trim();
 const kjv = ref => {
  const [, book, chapter, number] = ref.match(/^(.+) (\d+):(\d+)$/);
@@ -57,12 +58,20 @@ for (const v of [...moves.flatMap(m => m.scripture || []), ...content.brain.requ
  checked++;
 }
 // Quotations inside explanations that name their reference: “words” (Book 1:2).
-for (const s of moves.flatMap(strings)) for (const [, quote, ref] of s.matchAll(/“([^”]+)” \(([A-Z][a-z]+ \d+:\d+)\)/g)) {
+for (const s of moves.flatMap(strings)) for (const [, quote, ref] of s.matchAll(/“([^”]+)” \(((?:\d )?[A-Z][a-z]+ \d+:\d+)\)/g)) {
  assert.ok(kjv(ref).includes(tidy(quote)), `${ref}: ${quote}`);
  checked++;
 }
 const recall = moves.find(m => m.assessmentRole === 'memory_recall');
 assert.equal(tidy(recall.interaction.expectedText), kjv(recall.interaction.reference));
+
+// 5b. Every unreferenced quotation in a teaching step comes from a verse shown with it.
+const quoted = t => [...t.matchAll(/“([^”]+)”/g)].map(m => tidy(m[1]).replace(/[.,?!;:]+$/, '').toLowerCase());
+const notScripture = new Set(['nothing. god has already decided', 'god']);
+for (const move of moves.filter(m => m.type === 'teach')) {
+ const shown = move.scripture.map(v => tidy(v.text).toLowerCase());
+ for (const q of move.teaching.flatMap(quoted)) assert.ok(notScripture.has(q) || shown.some(v => v.includes(q)), `${move.id}: quotation not in its verses: ${q}`);
+}
 
 // 6. Activities: the right answers pass, one wrong answer does not, and
 // practice never counts as independent evidence.
