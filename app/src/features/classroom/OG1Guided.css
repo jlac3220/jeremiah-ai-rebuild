@@ -1,0 +1,138 @@
+/* Integrated OG.1 preview. Keep the pilot and classic lesson independent. */
+.ogp-page.ogp-stage2.ogp-signature.og-guided{
+ --ogs-ink:#081f38;--ogs-muted:#3b5166;--ogs-blue:#07518b;--ogs-blue-deep:#062746;
+ --ogs-frame:linear-gradient(138deg,#103e65,#061c33);
+ --ogs-shadow:0 5px 16px #00152c0e;--ogs-shadow-lift:0 8px 20px #00152c12;
+ --paper:#fffdf8;--deep:#061c33;--gold:#ffd27a;--type:Georgia,"Iowan Old Style",serif;
+ --ogs-radius:16px;--og-accent:#07497f;
+ background:var(--paper);min-height:100dvh;
+ & .ogs-hero{position:sticky;top:0;z-index:12;background:var(--deep);border-radius:0;box-shadow:none;padding:0}
+ & .ogs-hero::after{display:none}
+ & .ogs-hero .ogp-toolbar{max-width:1080px;min-height:54px;margin:auto;padding:max(4px,env(safe-area-inset-top)) 14px 4px;gap:8px;grid-template-columns:1fr auto 1fr}
+ & .ogp-toolbar-brand{gap:7px}
+ & .ogp-toolbar-brand strong{color:#fff9ed;letter-spacing:-.035em;font:700 1.45rem/1 var(--type)}
+ & .ogp-toolbar .ogp-options-panel{right:12px}
+ & .ogs-hero-body{width:min(100%,1020px);padding:0 20px}
+ & .guide-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0 13px;border-top:1px solid #ffffff24}
+ & .guide-heading span{display:block;color:var(--gold);font:700 .69rem/1.35 var(--font-body);letter-spacing:.115em;text-transform:uppercase}
+ & .guide-heading h1{color:white;font:600 clamp(1.3rem,3vw,1.92rem)/1.1 var(--type);letter-spacing:-.023em;margin:3px 0 0;text-wrap:balance}
+ & .guide-heading button{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 2px 0 10px;border:0;background:none;color:#ffdfa0;font:650 .9rem var(--font-body)}
+ & .ogs-coverage{position:relative;display:block;margin:0;padding:0;width:100%;max-width:none}
+ & .ogs-coverage .ogp-progress{margin:0;height:3px;width:100%;background:#184364;border-radius:0}
+ & .ogs-coverage .ogs-coverage-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ & .ogp-shell{width:min(100%,1020px);padding:22px 20px 12px;margin:auto}
+ & .ogp-stage{min-height:0;animation:none;padding:0;scroll-margin-top:145px}
+ & .ogp-stage>h1,& .ogp-finish>h1{font:600 clamp(1.7rem,4vw,2.6rem)/1.12 var(--type);letter-spacing:-.03em;text-wrap:balance;margin:8px 0 18px}
+ & .ogp-shell>.ogp-controls{display:flex;gap:8px;align-items:center;justify-content:center;margin:18px 0 0;padding:0;border:none}
+ & .ogp-controls:empty{display:none}
+ & .ogp-action,& .ogp-action:not(:disabled):hover{
+  color:var(--deep);border:0;border-radius:13px;background:linear-gradient(115deg,#ffdf94,#ffc34f);
+  min-height:52px;box-shadow:none;letter-spacing:0;font:750 1rem/1.3 var(--font-body);padding:12px 20px;white-space:normal
+ }
+ & .ogp-action:not(:disabled):hover{filter:brightness(1.045)}
+ & .ogp-shell>.ogp-controls .ogp-action{flex:1;max-width:570px}
+ & .ogp-shell>.ogp-controls .ogp-back{min-height:44px;color:#254e74}
+ & .ogp-live-entry{width:min(100%,980px);display:flex;justify-content:center;margin:0 auto;padding:6px 8px calc(18px + env(safe-area-inset-bottom))}
+ & .ogp-live-entry:empty{display:none}
+ & .ogp-live-entry .jl-talk-entry{border:none;box-shadow:none;background:transparent;color:#174a75;font-size:.86rem;min-height:44px;white-space:normal}
+ & button:focus-visible{outline:3px solid #e78e00;outline-offset:2px}
+ & .guide-contents{
+  padding:0;width:min(510px,calc(100vw - 24px));max-height:91dvh;overflow:auto;border:none;
+  border-radius:20px;color:var(--deep);background:var(--paper);box-shadow:0 16px 65px #00112b52;text-align:left
+ }
+ & .guide-contents::backdrop{background:#01152baf;backdrop-filter:blur(4px)}
+ & .guide-contents>div{padding:20px}
+ & .guide-contents header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+ & .guide-contents h2{margin:5px 0;font:700 1.68rem/1.15 var(--type)}
+ & .guide-contents small{font:700 .69rem/1.35 var(--font-body);color:#864900;text-transform:uppercase;letter-spacing:.09em}
+ & .guide-contents button{cursor:pointer}
+ & .guide-contents header button{width:44px;height:44px;background:none;border:0;color:var(--deep);font-size:1.6rem}
+ & .guide-contents ol{margin:14px 0;padding:0;list-style:none}
+ & .guide-contents li button{display:flex;gap:11px;align-items:center;width:100%;min-height:47px;padding:10px;border:0;border-bottom:1px solid #10284721;text-align:left;background:none;color:var(--deep);font:650 .94rem/1.24 var(--font-body)}
+ & .guide-contents li span{color:#49637d;font-size:.82rem}
+ & .guide-contents li small{margin-left:auto;letter-spacing:0;font-size:.6rem}
+ & .guide-contents li [aria-pressed=true]{color:white;background:#0b385e;border-radius:10px}
+ & .guide-contents li [aria-pressed=true] :is(span,small){color:var(--gold)}
+ & #guide-preview h3{margin:6px 0;font:700 1.22rem/1.25 var(--type)}
+ & #guide-preview p{font:400 .95rem/1.47 var(--font-body);margin:0 0 16px;color:#37536c}
+ & .guide-contents .ogp-action{width:100%}
+}
+
+/* The four witnesses share one scene. Only the selected passage has art. */
+.ogp-page.ogp-stage2.ogp-signature.og-guided.ogp-theme-opening{
+ background:linear-gradient(168deg,#103756,var(--deep) 72%);color:#fff;
+ & .ogs-coverage .ogp-progress{background:var(--signature,linear-gradient(90deg,#ffc045,#dd3911,#052847));height:2px}
+ & .ogp-encounter.og1-opening{grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#0c2c49;box-shadow:0 12px 42px #020f1f4d;border-radius:20px}
+ & .og1-opening-scene{padding:26px;min-height:clamp(450px,59dvh,610px);justify-content:flex-end}
+ & .og1-opening-shade{background:linear-gradient(180deg,#0111244d,transparent 29%,#02132733 45%,#04182deb 98%)}
+ & .og1-opening-reference{top:14px;left:18px;right:auto;min-height:44px;letter-spacing:.055em;font-size:.76rem;padding:0 12px;background:#01162ac4;border-radius:9px}
+ & .og1-opening-scripture>span{font:700 .78rem/1.35 var(--font-body);text-transform:uppercase;color:var(--gold);letter-spacing:.14em}
+ & .og1-opening-scripture blockquote{font:600 clamp(1.67rem,2.6vw,2.1rem)/1.18 var(--type);letter-spacing:-.025em;margin:7px 0 0;text-shadow:0 2px 9px #021427a1;max-width:25em;text-wrap:balance}
+ & .og1-opening-interaction{padding:clamp(18px,3vw,34px);justify-content:center}
+ & .og1-opening-choices{margin:0 0 24px;gap:0;border-bottom:1px solid #ffffff36}
+ & .og1-opening-choices button{flex-direction:row;gap:3px;min-height:48px;color:#d1e2f0;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;box-shadow:none;padding:6px 0}
+ & .og1-opening-choices button[aria-pressed=true]{color:var(--gold);border-bottom-color:currentColor;background:none;box-shadow:none}
+ & .og1-opening-choices strong{color:inherit;font:700 1rem/1.2 var(--font-body)}
+ & .og1-opening-choices button span{color:var(--gold);font-size:.75rem}
+ & .og1-opening-explanation h3{color:white;font:600 clamp(1.5rem,2.3vw,1.95rem)/1.15 var(--type);margin:0;letter-spacing:-.025em;text-wrap:balance}
+ & .og1-opening-establishes{border:none;padding:0;margin:12px 0 0}
+ & .og1-opening-establishes p{font:400 1.05rem/1.6 var(--font-body);color:#e0ecf6;margin:0}
+ & .og1-opening-footer{display:block;margin:0;padding:24px 0 0;border:none}
+ & .og1-opening .ogp-controls{margin:0;padding:0;border:0}
+ & .og1-opening-skip{padding:5px;color:#d8e5ef;font-size:.87rem!important;margin:4px 0 0}
+ & .ogp-live-entry .jl-talk-entry{color:#e1edf8}
+ & .ogp-live-entry .jl-talk-entry small{color:#ffce7d}
+}
+.ogp-page.ogp-stage2.ogp-signature.og-guided{
+ & .shema-arrival-scene blockquote,& .shema-arrival-copy h2,& .shema-signature-meaning h2,& .shema-bridge-heading h2,& .shema-cinema h2,& .ogp-verse{font-family:var(--type);letter-spacing:-.025em}
+ & .shema-arrival-copy>span{display:none}
+ & .shema-arrival-copy h2{margin:16px 0 10px}
+ & .shema-arrival-copy .shema-arrival-language{color:#10446b}
+ & .shema-arrival-actions button{min-height:44px}
+ & .shema-signature-scene-shade{background:linear-gradient(160deg,#03142970,#041a34e6)}
+ & :is(.shema-signature-establishes,.og1-inquiry-limit,.og1-inquiry-payoff,.ogp-scripture-commentary){border-image:none;border-left:3px solid #dd9216}
+}
+@media(max-width:750px){
+ .ogp-page.ogp-stage2.ogp-signature.og-guided{
+  & .ogs-hero .ogp-toolbar{padding-inline:6px;grid-template-columns:auto 1fr auto;gap:2px}
+  & .ogp-toolbar-brand{justify-content:flex-start;gap:5px}
+  & .ogp-toolbar-brand strong{font-size:1.28rem}
+  & .ogp-toolbar-back>span,& .ogp-audio-setting>span{display:none}
+  & .ogs-hero-body{padding:0 16px}
+  & .guide-heading{padding:8px 0 10px}
+  & .guide-heading h1{font-size:clamp(1.1rem,5.5vw,1.54rem)}
+  & .guide-heading button{font-size:.83rem;gap:5px;padding:0}
+  & .guide-heading span{font-size:.63rem}
+  & .ogp-shell{padding:14px 14px 4px}
+  & .ogp-shell>.ogp-controls{flex-direction:column;gap:4px;margin-top:14px}
+  & .ogp-shell>.ogp-controls .ogp-action{flex:auto;width:100%}
+  & .guide-contents>div{padding:16px}
+  & .guide-contents li button{font-size:.86rem;padding:9px 6px}
+  & .shema-arrival-copy{padding:16px 18px}
+  & .shema-arrival-scene{min-height:clamp(195px,30dvh,295px)}
+  & .shema-arrival-copy .shema-arrival-language{padding-bottom:10px}
+  & .shema-arrival-copy h2{font-size:1.48rem;margin-top:12px}
+  & .shema-arrival-copy p{font-size:1rem;line-height:1.45}
+  & .shema-arrival-actions{margin-top:7px;gap:12px}
+ }
+ .ogp-page.ogp-stage2.ogp-signature.og-guided.ogp-theme-opening{
+  background:var(--deep);
+  & .ogp-shell{padding:0}
+  & .ogp-encounter.og1-opening{display:block;border-radius:0;box-shadow:none;background:var(--deep)}
+  & .og1-opening-scene{min-height:clamp(200px,34dvh,350px);padding:70px 18px 14px}
+  & .og1-opening-shade{background:linear-gradient(180deg,#02132930,transparent 20%,#03112140 40%,var(--deep) 100%)}
+  & .og1-opening-reference{top:6px;left:10px;padding:0 9px;min-height:44px;font-size:.66rem}
+  & .og1-opening-scripture blockquote{font-size:clamp(1.38rem,6.1vw,1.85rem);line-height:1.19}
+  & .og1-opening-interaction{padding:0 18px 2px}
+  & .og1-opening-choices{margin-bottom:16px}
+  & .og1-opening-choices strong{font-size:.9rem}
+  & .og1-opening-explanation h3{font-size:clamp(1.32rem,5.75vw,1.62rem)}
+  & .og1-opening-establishes{margin-top:8px}
+  & .og1-opening-establishes p{font-size:1rem;line-height:1.46}
+  & .og1-opening-footer{padding-top:16px}
+ }
+}
+@media(max-width:370px){
+ .ogp-page.ogp-stage2.ogp-signature.og-guided .guide-heading button .lesson-icon{display:none}
+ .ogp-page.ogp-stage2.ogp-signature.og-guided .ogp-toolbar-brand strong{font-size:1.1rem}
+}
