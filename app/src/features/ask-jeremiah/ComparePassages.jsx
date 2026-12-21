@@ -10,7 +10,7 @@ export async function compareVerse(ref){
  if(result.error)throw Error('Could not load '+p.reference+'. Check the reference and try again.');
  const verse=result.verses.find(v=>v.verse===p.from);
  if(!verse)throw Error('Verse not found. Check '+p.reference+'.');
- return {reference:p.reference,text:verse.text};
+ return {reference:p.reference,text:verse.text.replace(/\s+([,.:;!?])/g,'$1')};
 }
 export default function ComparePassages({draft,setDraft,limit,onReturn}){
  const ref=useRef(null);
