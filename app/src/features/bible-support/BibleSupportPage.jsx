@@ -589,7 +589,7 @@ export default function BibleSupportPage({ onNavigate }) {
            label={`${currentBook.name} chapter ${chapter}, ${activeTranslation.name}`}
            onTurn={verse=>{pageStart.current=verse;engagedPage.current=true;readingAt(verse)}}
            onLast={setLastLeaf} previous={goPrevious} next={tryNext} canPrev={canGoPrev} canNext={canGoNext}
-           read={chapterRead} mark={()=>markChapter()} undo={()=>setReading(unmarkRead(reading,currentBook.name,chapter))}/>
+           read={chapterRead} showProgress={()=>chooseView('Today')} mark={()=>markChapter()} undo={()=>setReading(unmarkRead(reading,currentBook.name,chapter))}/>
         ) : !error ? (
           <article
             className="br-scripture"
@@ -623,7 +623,8 @@ export default function BibleSupportPage({ onNavigate }) {
         {!paged && !focusVerse && !error && bookData && (
           <div className={`rd-mark${chapterRead ? " is-read" : nearEnd ? " is-near" : ""}`}>
             {chapterRead ? <>
-              <p>✓ {currentBook.name} {chapter} read<small>It counts toward your reading tracker.</small></p>
+              <p>✓ {currentBook.name} {chapter} read</p>
+              <button type="button" className="rd-btn" onClick={()=>chooseView('Today')}>View progress</button>
               <button type="button" className="rd-btn is-quiet" onClick={() => setReading(unmarkRead(reading, currentBook.name, chapter))}>Undo</button>
             </> : <>
               <p>Finished {currentBook.name} {chapter}?<small>Mark it so it counts toward your reading.</small></p>

@@ -14,7 +14,7 @@ export function makeLeaves(heights,limit){
 }
 
 export default function ChapterPages({verses,fontSize,highlight,end,focus,onTurn,onLast,
-  previous,next,canPrev,canNext,label,read,mark,undo}){
+  previous,next,canPrev,canNext,label,read,mark,undo,showProgress}){
  const measuring=useRef(null),body=useRef(null),finger=useRef(null);
  const [pages,setPages]=useState([]);
  const [anchor,setAnchor]=useState(highlight||verses[0]?.verse);
@@ -70,8 +70,11 @@ export default function ChapterPages({verses,fontSize,highlight,end,focus,onTurn
   <nav className="folio-turn" aria-label="Page navigation">
    <button type="button" aria-label={page?'Previous page':'Previous chapter'} disabled={!page&&!canPrev} onClick={()=>turn(-1)}>←</button>
    <div aria-live="polite">
-    {last?<button type="button" className="folio-mark" onClick={read?undo:mark}>{read?'✓ Read · Undo':'Mark as read'}</button>:
-     <span>Page {page+1} of {pages.length}</span>}
+    {!last?<span>Page {page+1} of {pages.length}</span>:
+     read?<div className="folio-saved">
+      <button type="button" className="folio-mark" onClick={showProgress}>✓ View progress</button>
+      <button type="button" onClick={undo}>Undo</button>
+     </div>:<button type="button" className="folio-mark" onClick={mark}>Mark as read</button>}
    </div>
    <button type="button" aria-label={last?'Next chapter':'Next page'} disabled={!pages.length||(last&&!canNext)} onClick={()=>turn(1)}>→</button>
   </nav>

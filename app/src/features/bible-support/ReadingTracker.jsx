@@ -125,6 +125,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
   dayDone?'You’ve read all '+plan.today.length+' chapters for day '+plan.day+'.':
   assigned?plan.plan.title+' · Day '+plan.day+' · '+plan.today.filter(t=>t.read).length+' of '+plan.today.length+' read':
   resume&&location.verse?'Your place is saved at '+label(location)+':'+location.verse+'.':
+  resume?'Finish this chapter and tap “Mark as read” to track it.':
   today?'Your progress is saved. Keep going whenever you’re ready.':
   'Tap “Mark as read” at the end to track your progress.';
  const week=Array.from({length:7},(_,i)=>shift(now,i-now.getDay()));
@@ -163,7 +164,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
      {undo&&<button className="log-link log-undo" onClick={()=>{setReading({...unmarkRead(reading,undo.book,undo.chapter),pending:undo});setUndo(null)}}>✓ {label(undo)} marked <span>Undo</span></button>}
     </div>
     <div className="today-week">
-     <button className="today-calendar" onClick={()=>change('Calendar')}>
+     <button className="today-calendar" aria-label={'Open calendar. '+count(weekly)+' this week.'} onClick={()=>change('Calendar')}>
       <span className="today-caption"><strong>This week</strong><span>Calendar ›</span></span>
       <span className="today-days">
        {week.map(d=>{
@@ -181,7 +182,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
       <LogRange book={c.book} chapter={c.chapter} reading={reading} setReading={setReading} onChange={()=>setUndo(null)}/>
      </div>
     </div>
-    {location&&(!last||review)&&<button className="log-link" onClick={()=>open(location)}>Last opened <span>{label(location)}{location.verse?':'+location.verse:''} →</span></button>}
+    {location&&(!last||review)&&!isRead(reading,location.book,location.chapter)&&<button className="log-link" onClick={()=>open(location)}>Last opened <span>{label(location)}{location.verse?':'+location.verse:''} →</span></button>}
     {!review&&<button className="log-link" onClick={()=>change('Books')}>Books &amp; progress <span>{total.read?fmt(total.read)+' / '+fmt(total.total)+' chapters':'All 66 books'} ›</span></button>}
     {plan?<section className="log-plan">
       <h3>{plan.plan.title}</h3>

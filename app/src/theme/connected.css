@@ -141,6 +141,12 @@ html body .app-shell.brand-surface .br-page.edition.ledger-open{
 .today-elsewhere button.log-range{width:auto;background:none;margin:0;min-height:44px;border:0;gap:6px}
 .today-elsewhere .log-range svg{display:none}
 .folio-turn button.folio-mark{min-height:44px;padding:6px 16px;margin:0;background:#09403c;color:#fff9ee;font:700 .95rem/1.15 var(--font-body);border-radius:12px}
+.folio-turn .folio-saved{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+.folio-turn .folio-saved button{font:650 .86rem/1.2 var(--font-body);padding-inline:5px}
+.folio-turn .folio-saved .folio-mark{padding-inline:10px}
+.br-page.edition :is(.br-chapter-grid,.br-book-list) button.is-current{background:#09403c;border-color:#09403c;color:var(--ivory)}
+.br-page.edition .br-book-list button.is-current :is(span,small){color:var(--ivory);opacity:1}
+.br-page.edition .br-book-list button:not(.is-current) small{color:#405672;opacity:1}
 .br-shell .edition-bar {min-height:72px}
 .br-shell .edition-bar h1 button.bv-title{min-height:38px}
 .br-shell .chapter-tally{display:block;font:500 .77rem/1.3 var(--font-body);letter-spacing:0;color:#705139;margin:0 0 7px}
@@ -162,6 +168,4 @@ html body .app-shell.brand-surface .br-page.edition.ledger-open{
 }
 @media(max-width:360px){
  .reading-log{padding-inline:13px}
- .reading-log .track-log{gap:8px}
-
 }
