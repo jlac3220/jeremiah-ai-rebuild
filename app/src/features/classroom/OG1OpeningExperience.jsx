@@ -33,8 +33,8 @@ export default function OG1OpeningExperience({content,move,onOpenBible,onContinu
   <div className="og1-opening-scene">
    <div className="og1-opening-art" aria-hidden="true"><DestinationArt key={witness.tone} tone={witness.tone} content={content} move={move} loading="eager" fallbackLabel=""/></div>
    <div className="og1-opening-shade" aria-hidden="true"/>
-   <button type="button" className="og1-opening-reference" onClick={()=>onOpenBible(art.reference)} aria-label={'Read '+art.reference+' in context'}>{art.reference.toUpperCase()} · KJV <LessonIcon name="context"/></button>
-   <div className="og1-opening-scripture" key={witness.name}><span>{guided?witness.name:'THE WITNESS · '+witness.name.toUpperCase()}</span><blockquote>{art.quote}</blockquote></div>
+   <button type="button" className="og1-opening-reference" onClick={()=>onOpenBible(art.reference)} aria-label={'Read '+art.reference+' in context'}>{guided&&<span>{witness.name} · </span>}{art.reference.toUpperCase()} · KJV <LessonIcon name="context"/></button>
+   <div className="og1-opening-scripture" key={witness.name}>{!guided&&<span>THE WITNESS · {witness.name.toUpperCase()}</span>}<blockquote>{art.quote}</blockquote></div>
   </div>
   <section className="og1-opening-interaction">
    {!guided&&<header><h2>One confession. Four witnesses.</h2><p>Tap a witness—or follow with the blue button.</p></header>}

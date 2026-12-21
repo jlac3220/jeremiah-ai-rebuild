@@ -65,9 +65,9 @@
  & .ogp-encounter.og1-opening{grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#0c2c49;box-shadow:0 12px 42px #020f1f4d;border-radius:20px}
  & .og1-opening-scene{padding:26px;min-height:clamp(450px,59dvh,610px);justify-content:flex-end}
  & .og1-opening-shade{background:linear-gradient(180deg,#0111244d,transparent 29%,#02132733 45%,#04182deb 98%)}
- & .og1-opening-reference{top:14px;left:18px;right:auto;min-height:44px;letter-spacing:.055em;font-size:.76rem;padding:0 12px;background:#01162ac4;border-radius:9px}
- & .og1-opening-scripture>span{font:700 .78rem/1.35 var(--font-body);text-transform:uppercase;color:var(--gold);letter-spacing:.14em}
- & .og1-opening-scripture blockquote{font:600 clamp(1.67rem,2.6vw,2.1rem)/1.18 var(--type);letter-spacing:-.025em;margin:7px 0 0;text-shadow:0 2px 9px #021427a1;max-width:25em;text-wrap:balance}
+ & .og1-opening-reference{position:static;align-self:flex-start;min-height:44px;letter-spacing:.055em;font-size:.76rem;padding:0;color:var(--gold);text-transform:uppercase;text-shadow:0 1px 6px #011326;gap:5px}
+
+ & .og1-opening-scripture blockquote{font:600 clamp(1.67rem,2.6vw,2.1rem)/1.18 var(--type);letter-spacing:-.025em;margin:0;text-shadow:0 2px 9px #021427a1;max-width:25em;text-wrap:balance}
  & .og1-opening-interaction{padding:clamp(18px,3vw,34px);justify-content:center}
  & .og1-opening-choices{margin:0 0 24px;gap:0;border-bottom:1px solid #ffffff36}
  & .og1-opening-choices button{flex-direction:row;gap:3px;min-height:48px;color:#d1e2f0;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;box-shadow:none;padding:6px 0}
@@ -89,7 +89,24 @@
  & .shema-arrival-copy h2{margin:16px 0 10px}
  & .shema-arrival-copy .shema-arrival-language{color:#10446b}
  & .shema-arrival-actions button{min-height:44px}
- & .shema-signature-scene-shade{background:linear-gradient(160deg,#03142970,#041a34e6)}
+ & .shema-signature-scene-shade{background:linear-gradient(130deg,#114676,#061c33)}
+ & .shema-signature-scene .shema-phrase-track button strong{font-family:var(--type);letter-spacing:0}
+ & .shema-arrival-scene .shema-arrival-source{position:static;color:#ffdb8e;text-shadow:0 1px 6px #031224;font-size:.69rem;margin-bottom:6px}
+ & .shema-arrival-scene .shema-arrival-shade{background:linear-gradient(transparent 20%,#06182ccc 76%,#06182cf5)}
+ & .shema-arrival-copy h2{text-wrap:balance}
+ & .guide-contents>div>.ogp-action{position:sticky;bottom:0;box-shadow:0 12px 0 12px var(--paper)}
+ & .ogp-voice-error{display:grid;justify-items:center;border:none;background:none;padding:8px 20px 14px;font-size:.84rem;color:#455c70}
+ & .ogp-voice-error .ogp-voice-caption{color:inherit;font:400 .97rem/1.48 var(--type)}
+ &.ogp-theme-opening .ogp-voice-error{color:#c7d7e4}
+ & .og1-bible-panel{background:var(--paper)}
+ & .og1-bible-header{background:var(--deep);padding:16px 20px}
+ & .og1-bible-header span,& .og1-bible-header h2{color:white}
+ & .og1-bible-toolbar{background:white}
+ & .og1-bible-scripture article p.is-highlighted{background:#ffedbd;border-color:#db8400}
+ & .og1-bible-scripture sup{color:#8d4404}
+ & .og1-bible-footer button.og1-bible-return{background:var(--deep);border-color:var(--deep);color:var(--gold)}
+ & .og1-bible-footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+ & .og1-bible-footer button{font-size:.88rem;line-height:1.25;min-height:44px}
  & :is(.shema-signature-establishes,.og1-inquiry-limit,.og1-inquiry-payoff,.ogp-scripture-commentary){border-image:none;border-left:3px solid #dd9216}
 }
 @media(max-width:750px){
@@ -119,9 +136,9 @@
   background:var(--deep);
   & .ogp-shell{padding:0}
   & .ogp-encounter.og1-opening{display:block;border-radius:0;box-shadow:none;background:var(--deep)}
-  & .og1-opening-scene{min-height:clamp(200px,34dvh,350px);padding:70px 18px 14px}
-  & .og1-opening-shade{background:linear-gradient(180deg,#02132930,transparent 20%,#03112140 40%,var(--deep) 100%)}
-  & .og1-opening-reference{top:6px;left:10px;padding:0 9px;min-height:44px;font-size:.66rem}
+  & .og1-opening-scene{min-height:clamp(210px,34dvh,350px);padding:85px 18px 9px}
+  & .og1-opening-shade{background:linear-gradient(180deg,#02132930,transparent 18%,#03112188 56%,var(--deep) 100%)}
+  & .og1-opening-reference{font-size:clamp(.64rem,2.8vw,.76rem)}
   & .og1-opening-scripture blockquote{font-size:clamp(1.38rem,6.1vw,1.85rem);line-height:1.19}
   & .og1-opening-interaction{padding:0 18px 2px}
   & .og1-opening-choices{margin-bottom:16px}
@@ -135,4 +152,17 @@
 @media(max-width:370px){
  .ogp-page.ogp-stage2.ogp-signature.og-guided .guide-heading button .lesson-icon{display:none}
  .ogp-page.ogp-stage2.ogp-signature.og-guided .ogp-toolbar-brand strong{font-size:1.1rem}
+}
+
+@media(max-height:640px) and (max-width:750px){
+ .ogp-page.ogp-stage2.ogp-signature.og-guided{
+  & .ogs-hero{position:relative}
+  & .og1-opening-interaction .og1-opening-choices{margin-bottom:10px}
+  & .og1-opening-interaction .og1-opening-establishes p{line-height:1.36;font-size:.96rem}
+  & .og1-opening-interaction .og1-opening-footer{padding-top:11px}
+  & .og1-opening .og1-opening-scene{min-height:192px;padding:70px 14px 6px}
+  & .guide-contents h2{font-size:1.29rem}
+  & .guide-contents li button{min-height:44px}
+  & .guide-contents ol{margin:8px 0}
+ }
 }

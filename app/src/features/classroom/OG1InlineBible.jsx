@@ -5,7 +5,7 @@ import './OG1InlineBible.css';
 
 // Uses the very same KJV chapter provider as Jeremiah's full Bible.
 // No excerpt is invented or copied into this component.
-export default function OG1InlineBible({reference,onClose,standalone=false}){
+export default function OG1InlineBible({reference,onClose,standalone=false,guided=false}){
  const parsed=parseBibleReference(reference||'');
  const book=parsed?.book?findBibleBook(parsed.book):null;
  const [chapter,setChapter]=useState(parsed?.chapter||1);
@@ -15,6 +15,14 @@ export default function OG1InlineBible({reference,onClose,standalone=false}){
  const [size,setSize]=useState(1);
  const [reload,setReload]=useState(0);
  const dialogRef=useRef(null);
+ const scrollArea=useRef(null);
+ useEffect(()=>{
+  if(!guided||loading||!data||!scrollArea.current)return;
+  const area=scrollArea.current;
+  const verse=area.querySelector('.is-highlighted');
+  // Scroll only the reader pane, keeping the lesson's position behind it.
+  area.scrollTop=verse?area.scrollTop+verse.getBoundingClientRect().top-area.getBoundingClientRect().top-Math.min(72,area.clientHeight*.22):0;
+ },[guided,loading,data,reference]);
  const closeRef=useRef(onClose);
  closeRef.current=onClose;
  useEffect(()=>{setChapter(parsed?.chapter||1)},[reference]);
@@ -50,8 +58,8 @@ export default function OG1InlineBible({reference,onClose,standalone=false}){
  return <div className="og1-bible-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
   <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="og1-bible-title" className="og1-bible-panel">
    <header className="og1-bible-header">
-    <div><span>READ IN CONTEXT · KING JAMES VERSION</span><h2 id="og1-bible-title">{book.name} {chapter}</h2>
-     <p>{reference} · The whole chapter, without leaving your lesson.</p></div>
+    <div><span>READ IN CONTEXT · KING JAMES VERSION</span><h2 id="og1-bible-title">{book.name} {chapter}{guided&&focusStart?':'+focusStart+(focusEnd&&focusEnd!==focusStart?'–'+focusEnd:''):''}</h2>
+     {!guided&&<p>{reference} · The whole chapter, without leaving your lesson.</p>}</div>
     <button type="button" onClick={onClose} aria-label="Close Scripture and return to lesson">✕</button>
    </header>
    <div className="og1-bible-toolbar">
@@ -59,7 +67,7 @@ export default function OG1InlineBible({reference,onClose,standalone=false}){
     <div><button type="button" disabled={size<=.9} onClick={()=>setSize(v=>Math.max(.9,v-.1))}>A−</button>
      <button type="button" disabled={size>=1.45} onClick={()=>setSize(v=>Math.min(1.45,v+.1))}>A+</button></div>
    </div>
-   <div className="og1-bible-scripture" aria-live="polite">
+   <div className="og1-bible-scripture" ref={scrollArea} aria-live="polite">
     {loading?<p className="og1-bible-message">Loading KJV Scripture…</p>:
      error?<div className="og1-bible-message" role="alert"><p>{error}</p><button type="button" onClick={()=>setReload(n=>n+1)}>Try again</button></div>:
      <article style={{fontSize:size+'rem'}} aria-label={book.name+' chapter '+chapter}>

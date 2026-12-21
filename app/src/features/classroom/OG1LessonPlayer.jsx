@@ -297,11 +297,12 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
  const writingProps={move,value:form.responseText||'',disabled:Boolean(feedback)||thinking,onChange:value=>change({responseText:value}),feedback,onReadBible:readVerse,actions:writingAction,usedSupport:Boolean(form.usedSupport),onUseSupport:()=>change({usedSupport:true})};
  const buttonText=current?.kind==='roadmap'?'Meet the four witnesses':current?.kind==='insight'?(move.id==='distinction-show'?'Finish the doctrinal investigation':move.id==='devotion-show'?'Bring the whole lesson together':'Carry this understanding forward'):current?.kind==='watch'?'Reflect on what you saw':current?.kind==='videoCheck'?'Continue to the activity':moment===total-1?'Continue to the next activity':current?.kind==='read'&&move.id==='learn'?'Meet the witnesses':current?.kind==='read'?'Investigate this passage':current?.kind==='teach'?'Uncover the next connection':'Continue the journey';
  const guided=signature&&!standalone;
- const liveEntry=(!standalone||ownerLive)&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label="Talk with Jeremiah about this lesson" onOpen={()=>narration.stop()}/></div>;
+ const audioNotice=narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span>{narration.unavailable&&narrationText&&<p className="ogp-voice-caption"><span className="ogp-visually-hidden">Jeremiah says: </span>{narrationText}</p>}</div>;
+ const liveEntry=(!standalone||ownerLive)&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label={guided?'Talk with Jeremiah':'Talk with Jeremiah about this lesson'} onOpen={()=>narration.stop()}/></div>;
  const compactHeader=guided?<div className="guide-heading">
    <div>
-    <span>{finish?'OG.1':chapterNumber?'Chapter '+chapterNumber+' of '+CHAPTER_NAMES.length:'OG.1 · Introduction'}</span>
-    <h1>{finish?location.title:chapterNumber?CHAPTER_NAMES[chapterNumber-1]:'One confession. Four witnesses.'}</h1>
+    <span>{finish?'OG.1':chapterNumber?'Chapter '+chapterNumber+' of '+CHAPTER_NAMES.length:'OG.1 · The One True God'}</span>
+    <h1>{finish?location.title:chapterNumber?CHAPTER_NAMES[chapterNumber-1]:'Four witnesses'}</h1>
    </div>
    <button type="button" aria-haspopup="dialog" aria-expanded={chapterMapOpen} onClick={()=>setChapterMapOpen(true)}><LessonIcon name="context"/>Chapters</button>
  </div>:<>
@@ -330,7 +331,7 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
   <OG1LessonToolbar standalone={standalone} narration={narration} narrationText={narrationText} onNavigate={onNavigate} onRestart={()=>setConfirmRestart(true)} chapters={content.lessonChapters} chapterNumber={chapterNumber} finish={finish} onOpenMap={()=>setChapterMapOpen(true)}/>
   <div className="ogp-progress" role="progressbar" aria-label="OG.1 teaching coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={displayProgress}><span style={{width:displayProgress+'%'}}/></div>
   </>}
-  {narration.error&&<div className="ogp-voice-error" role="status"><span>{narration.error} You can continue reading.</span>{narration.unavailable&&narrationText&&<p className="ogp-voice-caption"><span className="ogp-visually-hidden">Jeremiah says: </span>{narrationText}</p>}</div>}
+  {!guided&&audioNotice}
   {/* Live Jeremiah in Lessons (#81 7412625248). The surface carries this lesson; graded responses and the exit exam are the
       lesson's assessment, where the server holds all teaching (assessment rules). Preview builds only. */}
   {!guided&&liveEntry}
@@ -442,7 +443,8 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
     </nav>}
    </>}
   </main>
+  {guided&&audioNotice}
   {guided&&liveEntry}
-  {inlineBibleReference&&<OG1InlineBible reference={inlineBibleReference} standalone={standalone} onClose={()=>setInlineBibleReference(null)}/>}
+  {inlineBibleReference&&<OG1InlineBible reference={inlineBibleReference} guided={guided} standalone={standalone} onClose={()=>setInlineBibleReference(null)}/>}
  </div>;
 }
