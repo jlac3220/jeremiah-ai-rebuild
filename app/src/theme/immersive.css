@@ -288,7 +288,7 @@ dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
 .compare-dialog textarea::placeholder{color:#afc5ca}
 .compare-draft{padding:14px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid #54767b70}
 .compare-draft>div{margin-top:8px}
-.ember .compare-dialog .compare-draft button+button,.ember .compare-dialog .reference-search button[type=submit]{background:#ffca7f!important;color:#062428;border-radius:12px;padding:0 12px}
+.ember .compare-dialog .compare-draft button+button,.ember .compare-dialog .reference-search .try-refs{background:#ffca7f!important;color:#062428;border-radius:12px;padding:0 12px}
 @media(min-width:620px){
  dialog.compare-dialog{margin:auto;border-radius:24px}
  .parallel-text{grid-template-columns:1fr 1fr;gap:24px}
@@ -312,4 +312,14 @@ dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
  .phrase-recall{padding:6px 0 14px}
  .phrase-recall p{margin:10px auto}
  .phrase-recall blockquote{font-size:1.4rem}
+}
+
+/* Leave room for the center navigation control during recall. */
+.atelier:has(.recall-slots) .atelier-top {min-height:clamp(130px,24dvh,240px)}
+@media(max-height:640px){
+ .atelier:has(.recall-slots) .atelier-top {min-height:52px}
+ .atelier:has(.recall-slots) .atelier-top :is(img,.atelier-caption>span){display:none}
+ .atelier:has(.recall-slots) .atelier-caption {padding-top:0}
+ .pwj .recall-slots button {font-size:1.04rem}
+ .recall-slots{gap:6px}
 }

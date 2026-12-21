@@ -1,6 +1,6 @@
 import {useRef,useState} from 'react';
 import {BIBLE_BOOKS} from '../../core/bible/bibleCatalog';
-import {logChapters,isRead} from '../../core/bible/bibleReading';
+import {logChapters,isRead,undoChapters} from '../../core/bible/bibleReading';
 
 export default function LogRange({reading,setReading,book,chapter,compact=false,onChange}){
  const dialog=useRef(null);
@@ -18,7 +18,7 @@ export default function LogRange({reading,setReading,book,chapter,compact=false,
   const result=logChapters(reading,current,first,last);
   if(!result.added.length)return;
   onChange?.();
-  save({before:reading,count:result.added.length,range});
+  save({book:current.name,added:result.added,pending:reading.pending,count:result.added.length,range});
   setReading(result.reading);
  }
  return <>
@@ -35,9 +35,9 @@ export default function LogRange({reading,setReading,book,chapter,compact=false,
      <strong>✓ {receipt.range}</strong>
      <p>{receipt.count} new {receipt.count===1?'chapter':'chapters'} added. Your reading place is unchanged.</p>
      <button type="button" className="range-submit" onClick={()=>dialog.current.close()}>Done</button>
-     <button type="button" className="range-undo" onClick={()=>{setReading(receipt.before);save(null)}}>Undo this entry</button>
+     <button type="button" className="range-undo" onClick={()=>{setReading(undoChapters(reading,receipt));save(null)}}>Undo this entry</button>
     </div>:<>
-     <p>Record what you read without moving your bookmark.</p>
+     <p>These chapters count toward today. Your bookmark stays in place.</p>
      <label>Book<select value={name} onChange={e=>{choose(e.target.value);start(1);end(1)}}>
       {BIBLE_BOOKS.map(b=><option key={b.name}>{b.name}</option>)}</select></label>
      <div className="range-inputs">

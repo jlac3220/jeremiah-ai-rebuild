@@ -17,12 +17,12 @@ export default function PhraseRecall({text,onRead,onStart,label}){
   {hidden?<div className="recall-slots">{words.map((word,i)=>
    <button type="button" key={i} aria-pressed={hints.includes(i)} onClick={()=>toggle(i)}
     aria-label={hints.includes(i)?'Hide '+word:'Reveal word '+(i+1)}
-    style={{minWidth:Math.min(11,Math.max(3,word.length*.7+1.3))+'em'}}>
+    style={{minWidth:Math.min(11,Math.max(3,word.length*.6+1.2))+'em'}}>
     {hints.includes(i)?word:<small>{i+1}</small>}
    </button>)}</div>:<blockquote>{text}</blockquote>}
-  <p>{hidden?'Say it from memory. Tap any space for one word.':phase==='check'?'Compare your words with the verse.':'Read it aloud, then try it from memory.'}</p>
+  <p>{hidden?'Tap a blank for a one-word hint.':phase==='check'?'Compare your words with the verse.':'Read it aloud, then try it from memory.'}</p>
   <button type="button" className="order-start is-ready" onClick={()=>change(hidden?'check':'recall')}>
-   {hidden?'Check my words':phase==='check'?'Try again':'Begin recall'} <span aria-hidden="true">→</span>
+   {hidden?'Show full verse':phase==='check'?'Try again':'Begin recall'} <span aria-hidden="true">→</span>
   </button>
   <div className="recall-links">
    {hidden?<button className="recall-link" onClick={()=>setHints([])} disabled={!hints.length}>Hide hints</button>:

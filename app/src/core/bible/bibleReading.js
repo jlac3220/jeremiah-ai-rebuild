@@ -128,3 +128,11 @@ export function logChapters(r, book, first, last, now=Date.now()){
  }
  return {reading,added};
 }
+
+export function undoChapters(r, {book,added,pending}){
+ const previous=added.reduce((state,ch)=>unmarkRead(state,book,ch),r);
+ if(!previous.pending&&pending?.book===book&&added.includes(pending.chapter)){
+  return setPending(previous,book,pending.chapter);
+ }
+ return previous;
+}
