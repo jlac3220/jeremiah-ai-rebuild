@@ -90,7 +90,7 @@ export function reduceLesson(item,state,event){
  // First letters are help: a whole verse said with them comes back sooner.
  if(event.type==='hint'&&(state.stage==='build'||state.stage==='whole'))return {...state,hint:true,helped:state.helped||state.stage==='whole'};
  if(event.type==='continue'&&state.stage==='see')return {...state,stage:p.length>1?'build':'whole',feedback:null};
- if(event.type==='again')return state.path?startLesson(item,{path:true,seen:true,ordered:p.length>1}):startLesson(item,{review:false,phrasesKnown:0});
+ if(event.type==='again')return state.path||state.review?startLesson(item,{path:true,seen:true,ordered:p.length>1}):startLesson(item,{review:false,phrasesKnown:0});
  if(event.type!=='answer')return state;
  if(state.stage==='build'){
   const check=checkRecall(buildTarget(item,state.k),event.text,{source:event.source,confidence:event.confidence});
@@ -182,7 +182,7 @@ export function pickFocus({ledger,store,suggestions=[],now=Date.now(),only=()=>t
 }
 const lastOf=e=>e.streak[e.streak.length-1]||e.review?.at||0;
 const GAPS=[0,1,3];
-function nextDue(e){const last=lastOf(e);return last+(GAPS[Math.min(e.streak.length,GAPS.length-1)]||1)*DAY;}
+export function nextDue(e){const last=lastOf(e);return last+(GAPS[Math.min(e.streak.length,GAPS.length-1)]||1)*DAY;}
 
 export function daysAgoText(t,now=Date.now()){
  const a=new Date(t),b=new Date(now);

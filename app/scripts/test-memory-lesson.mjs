@@ -192,3 +192,31 @@ console.log('ok - verse path: one order, saved place, honest help, direct try');
  assert.equal(verseArt('not a verse'),null);
  console.log('ok - every verse has a fitting picture');
 }
+
+// My verses and the review count.
+{
+ const {dueCount,learnedCount,myVerses}=await import('../src/core/practice/myVerses.js');
+ const {emptyLedger,recordEvidence}=await import('../src/core/practice/masteryEvidence.js');
+ const {settingArt}=await import('../src/data/curriculum/dailyDiscovery.js');
+ const D=86400000,t0=new Date(2026,11,22,9).getTime(),ok={result:'exact',hints:0};
+ const [a,b,c]=OG1_PRACTICE_ITEMS;
+ let led=recordEvidence(emptyLedger(),a,ok,{now:t0});led=recordEvidence(led,b,ok,{now:t0});
+ let store=rememberLesson(emptyLessonStore(),c,{...startLesson(c,{path:true,seen:true}),stage:'build',ordered:true},t0);
+ let rows=myVerses(led,store,t0+3600e3);
+ assert.equal(rows.length,3);assert.equal(learnedCount(rows),2);assert.equal(dueCount(led,t0+3600e3),0);
+ assert.deepEqual(rows.map(x=>x.status).sort(),['learned','learned','learning']);
+ assert.equal(rows.find(x=>x.status==='learned').line,'Back tomorrow');
+ rows=myVerses(led,store,t0+D+3600e3);
+ assert.equal(dueCount(led,t0+D+3600e3),2);assert.deepEqual(rows.map(x=>x.status),['due','due','learning'],'reviews come first');
+ led=recordEvidence(led,a,ok,{now:t0+D+1e3});
+ assert.equal(myVerses(led,store,t0+D+2e3).find(x=>x.item.reference===a.reference).line,'Back in 3 days');
+ led=recordEvidence(led,a,ok,{now:t0+4*D+2e3});
+ const done=myVerses(led,store,t0+4*D+3e3).find(x=>x.item.reference===a.reference);
+ assert.equal(done.status,'mastered');assert.equal(done.checks,3);
+ led=recordEvidence(led,b,{result:'learning',hints:1},{now:t0+4*D});
+ assert.ok(!myVerses(led,emptyLessonStore(),t0+4*D).some(x=>x.item.reference===b.reference&&x.status!=='learning'),'a missed verse is not shown as learned');
+ for(const i of OG1_PRACTICE_ITEMS)assert.equal(settingArt(i.reference).setting,true,'review art is scenery only');
+ const redo=reduceLesson(a,startLesson(a,{review:true}),{type:'again'});
+ assert.equal(redo.path,true,'building again after a missed review uses the path');
+ console.log('ok - my verses, review count and review art');
+}

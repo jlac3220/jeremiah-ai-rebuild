@@ -241,6 +241,13 @@ export function verseArt(reference){
  if(!at)return null;
  const inside=SCENE_PASSAGES.find(x=>x.at.osis===at.osis&&x.at.chapter===at.chapter&&at.from>=x.at.from&&at.to<=x.at.to)?.scene;
  if(inside)return {...inside,focal:FOCAL[inside.practice]||inside.focal||'50% 26%'};
+ return settingArt(reference);
+}
+
+// Scenery alone, for a review: it must not hint at the hidden words.
+export function settingArt(reference){
+ const at=parsePassage(reference);
+ if(!at)return null;
  const order=BOOKS.findIndex(b=>b.osis===at.osis)+1;
  const choices=SETTINGS.find(([last])=>order<=last)[1];
  return choices[(at.chapter+at.from)%choices.length];

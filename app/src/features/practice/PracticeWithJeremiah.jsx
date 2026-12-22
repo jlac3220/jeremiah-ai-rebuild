@@ -12,8 +12,10 @@ import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practice
 import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceLines.js';
 import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
-import {verseArt} from '../../data/curriculum/dailyDiscovery.js';
+import {settingArt,verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import VersePath from './VersePath.jsx';
+import MyVerses from './MyVerses.jsx';
+import {dueCount,myVerses} from '../../core/practice/myVerses.js';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
 import StandardsPicker from './StandardsPicker.jsx';
@@ -175,9 +177,13 @@ export default function PracticeWithJeremiah(){
  // OG.1 lesson's full KJV verses in lesson order, not a daily rotation.
  const suggestions=TODAY_POOL;
  const lessonKeys=useMemo(()=>new Set(TODAY_POOL.map(passageKey)),[]);
- const focus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions,only:k=>lessonKeys.has(k)}),[ledger,lessonStore,suggestions,lessonKeys]);
- // A verse picked by topic, by standard or any verse: its own row under the card.
- const otherFocus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions:[],only:k=>!lessonKeys.has(k)}),[ledger,lessonStore,lessonKeys]);
+ // Anything due comes first, wherever the verse was chosen; after that the
+ // card keeps to the lesson's verses. Other verses are in My verses.
+ const due=dueCount(ledger);
+ const focus=useMemo(()=>{
+  const first=pickFocus({ledger,store:lessonStore,suggestions});
+  return first?.status==='due'?first:pickFocus({ledger,store:lessonStore,suggestions,only:k=>lessonKeys.has(k)});
+ },[ledger,lessonStore,suggestions,lessonKeys]);
  const openLesson=(item,{review=false,source=null,seen=false,fromMemory=false}={})=>{
   const store=loadLessonStore(storage());
   const key=passageKey(item);
@@ -473,9 +479,12 @@ export default function PracticeWithJeremiah(){
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
  </>;
 
- if(lesson)return <Shell landing immersive={lesson.path}>
+ // After a verse, one tap goes on: the next review if any are due, else the next verse.
+ const nextUp=lesson&&focus&&focus.key!==passageKey(lesson.item)?focus:null;
+ if(lesson)return <Shell landing immersive>
   <MemoryLesson key={lesson.key} path={lesson.path} seen={lesson.seen} ordered={lesson.ordered} fromMemory={lesson.fromMemory}
-   nextReference={focus&&focus.key!==passageKey(lesson.item)?focus.item.reference:null} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
+   next={nextUp&&(nextUp.status==='due'?`Next review: ${nextUp.item.reference}`:`Next verse: ${nextUp.item.reference}`)}
+   onNext={()=>nextUp.status==='due'?openLesson(nextUp.item,{review:true}):setLesson(null)} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
    onFinish={finishLesson} onExit={()=>setLesson(null)}
@@ -517,7 +526,7 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  const copy=focusCopy(focus);
- const art=!copy.hideText&&verseArt(focus?.item.reference);
+ const art=focus&&(copy.hideText?settingArt(focus.item.reference):verseArt(focus.item.reference));
  const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review),seen:true});
  return <Shell landing immersive>
   {results}
@@ -533,35 +542,34 @@ export default function PracticeWithJeremiah(){
      clipUrl={clipMap?.get?.(hintFullLine(focus.item))||null}
      onStart={beginFocus} onSayIt={()=>openLesson(focus.item,{seen:true,fromMemory:true})}
      extra={<LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:focus.item.reference,mode:'study'}} context={`Practice · ${focus.item.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>}/>:
-     <div className="order-review"><p>{copy.line}</p>
+     <div className="order-review">{due>0&&<strong className="due-count">{due} {due===1?'verse':'verses'} to review today</strong>}<p>{copy.line}</p>
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
   </div>}
-  <VerseChooser first={!focus} learned={learned} onOpen={setScreen} other={otherFocus&&(()=>{const c=focusCopy(otherFocus);
-   return {title:`${c.action}: ${otherFocus.item.reference}`,line:c.line,open:()=>openLesson(otherFocus.item,{review:Boolean(c.review)})};})()}/>
+  <VerseChooser first={!focus} onOpen={setScreen}/>
+  <MyVerses rows={myVerses(ledger,lessonStore)} onOpen={row=>openLesson(row.item,row.status==='learning'?{seen:true}:{review:true})}/>
+  <ul className="chooser-rows practice-more">
+   <li><button type="button" onClick={()=>setScreen('quiz')}><span><strong>Pop Quiz</strong><small>{learned?'Random verses from the ones you’ve learned':'Opens once you’ve learned a verse'}</small></span><i aria-hidden="true">›</i></button></li>
+   <li><button type="button" onClick={()=>setScreen('help')}><span><strong>How it works</strong></span><i aria-hidden="true">›</i></button></li>
+  </ul>
  </Shell>;
 }
 
 // Every way to reach another verse, in plain sight under the card
 // (owner, Dec 22 2026: "a more obvious way to pick other scriptures").
 const WAYS=[
- ['picker','Any verse','Pick book and chapter','M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7'],
- ['search','Search a word','Like faith or water','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21'],
- ['topics','By topic','Shema, Baptism and more','M4 6h16M4 12h16M4 18h10'],
- ['believe','By course','The One True God, New Birth','M3 9l9-5 9 5-9 5zM7 11.5V17c3 2 7 2 10 0v-5.5'],
+ ['picker','Any verse','Any verse, by book and chapter','M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7'],
+ ['search','Search','Search the Bible by word','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21'],
+ ['topics','Topics','Choose by topic','M4 6h16M4 12h16M4 18h10'],
+ ['believe','Courses','Choose by course','M3 9l9-5 9 5-9 5zM7 11.5V17c3 2 7 2 10 0v-5.5'],
 ];
-function VerseChooser({first,learned,other,onOpen}){
+function VerseChooser({first,onOpen}){
  return <section className="verse-chooser" aria-labelledby="verse-chooser-title">
   <h2 id="verse-chooser-title">{first?'Choose a verse':'Choose a different verse'}</h2>
-  <ul className="chooser-tiles">{WAYS.map(([id,title,sub,path])=><li key={id}>
-   <button type="button" onClick={()=>onOpen(id)}>
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
-    <strong>{title}</strong><small>{sub}</small>
+  <ul className="chooser-tiles">{WAYS.map(([id,title,label,path])=><li key={id}>
+   <button type="button" aria-label={label} onClick={()=>onOpen(id)}>
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
+    <strong>{title}</strong>
    </button></li>)}</ul>
-  <ul className="chooser-rows">
-   {other&&<li><button type="button" onClick={other.open}><span><strong>{other.title}</strong><small>{other.line}</small></span><i aria-hidden="true">›</i></button></li>}
-   <li><button type="button" onClick={()=>onOpen('quiz')}><span><strong>Pop Quiz</strong><small>{learned?`A random verse you’ve learned (${learned})`:'Opens once you’ve learned a verse'}</small></span><i aria-hidden="true">›</i></button></li>
-   <li><button type="button" onClick={()=>onOpen('help')}><span><strong>How it works</strong></span><i aria-hidden="true">›</i></button></li>
-  </ul>
  </section>;
 }
 
