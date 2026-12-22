@@ -3,7 +3,7 @@ import {settingArt,verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import {createLivePracticeTools,LIVE_PRACTICE_TOOL_NAMES} from '../../core/practice/livePracticeTools.js';
 import {passageKey} from '../../core/practice/masteryEvidence.js';
 import {createRealtimeTalk} from '../live/realtimeTalkClient.js';
-import {createOwnerPasskeyClient,passkeySupported} from '../live/ownerPasskeyClient.js';
+import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
 import {goToResult,openAppPlace,parseGoTo,savePendingGo} from '../live/liveNavigation.js';
 import {flameState,setTapToTalk,tapToTalkOn} from '../live/liveFlameState.js';
 import {borrowFlame} from '../live/liveVoiceStore.js';
@@ -41,6 +41,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onExit,re
  const talk=useRef(null);
  const callTapMode=useRef(tapMode);
  const round=useRef(null);
+ const firstCall=useRef(true); // opened by the flame: he has already said hello
  const cb=useRef({});
  cb.current={isReview,onOutcome,onProgress,onExit,resolve};
 
@@ -88,7 +89,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onExit,re
   talk.current?.close();
   callTapMode.current=tapMode;
   const t=createTalk({
-   mode:'practice',checkLines:false,speakFirst:true,tapToTalk:tapMode,idleEndMs:QUIET_END_MS,
+   mode:'practice',continues:firstCall.current&&autostart,checkLines:false,speakFirst:true,tapToTalk:tapMode,idleEndMs:QUIET_END_MS,
    localTools:{names:tools.current.names,run:(n,a)=>tools.current.run(n,a)},
    silenceMs:3000,isComplete:said=>Boolean(round.current?.isComplete(said)),startedStatus:'',
    // Late messages from a call that was replaced are ignored.
@@ -100,13 +101,13 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onExit,re
     else if(msg&&msg!=='Conversation ended.')setNote(msg);
    },
   });
-  talk.current=t;
-  t.start().catch(()=>{if(talk.current===t){t.close();setPhase('error');setNote('Could not start. Try again.');}});
+  talk.current=t;firstCall.current=false;
+  void t.start();
  }
  async function verifyOwner(){
   setBusy(true);
   try{await createOwnerPasskeyClient().verify();setNeedOwner(false);connect();}
-  catch{setNote('Passkey check didn’t finish. Try again.');}
+  catch(e){setNote(passkeyProblem(e));}
   finally{setBusy(false);}
  }
 

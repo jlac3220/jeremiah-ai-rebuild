@@ -3,7 +3,7 @@ import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {parseGoTo,goToResult,openAppPlace} from './liveNavigation.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
 import {HANDOVER_EVENT,flameVerse,registerVoiceTap,registerTranscript,setVoice} from './liveVoiceStore.js';
-import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
+import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
 
 // Jeremiah on every screen (owner, Dec 13 2026): tap the flame in the bottom
 // menu and he answers right where you are. "Start lesson one", "open Acts 2",
@@ -38,8 +38,9 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
   function connect(){
    talk.current?.close();
    setVoice({hasTranscript:false});
+   const verse=flameVerse();
    talk.current=createRealtimeTalk({
-    mode:'talk',verse:flameVerse(),localTools:tools,tapToTalk:false,speakFirst:true,idleEndMs:45000,
+    mode:'talk',verse,opening:verse?`Want to practice ${verse}, or do you have a question about it?`:'',localTools:tools,tapToTalk:false,speakFirst:true,idleEndMs:45000,
     startedStatus:'Jeremiah is here. Just talk.',
     onPhase:p=>setVoice({phase:p,live:isLive(p)}),
     onStatus:s=>setVoice({status:s}),
@@ -53,13 +54,13 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
      }else setVoice({status:msg||''});
     },
    });
-   talk.current.start().catch(()=>setVoice({phase:'error',live:false,status:'Could not start. Tap the flame to try again.'}));
+   void talk.current.start();
   }
   let needOwner=false;
   async function verifyThenConnect(){
    setVoice({phase:'connecting',live:false,status:'Confirming it’s you…'});
    try{await createOwnerPasskeyClient().verify();needOwner=false;connect();}
-   catch{setVoice({phase:'error',live:false,status:'Passkey check didn’t finish. Tap the flame to try again.'});}
+   catch(e){setVoice({phase:'error',live:false,status:passkeyProblem(e)});}
   }
   registerTranscript(()=>talk.current?.transcript()||'');
   registerVoiceTap(()=>{

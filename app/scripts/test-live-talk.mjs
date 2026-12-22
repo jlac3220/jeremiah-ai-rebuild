@@ -80,7 +80,7 @@ test('session: posts the SDP and config to /v1/live/sessions and returns the ans
 
 test('session: budget refusal and provider errors stop before or after the call, with codes only',async()=>{
  let calls=0;const fetcher=async()=>{calls++;return {ok:false,status:400,json:async()=>({error:{code:'invalid_value',param:'session.audio.output.voice',message:'secret words'}})};};
- const b=await call('talk-session',{sdp:SDP},{fetcher,reserve:async()=>{throw new Error('over');}});
+ const b=await call('talk-session',{sdp:SDP},{fetcher,reserve:async()=>{throw Object.assign(new Error('over'),{code:'budget',which:'day'});}});
  assert.equal(b.status,429);assert.equal(calls,0);
  const p=await call('talk-session',{sdp:SDP},{fetcher});
  assert.equal(p.status,502);assert.equal(p.json.code,'invalid_value');assert.equal(p.json.param,'session.audio.output.voice');assert.ok(!JSON.stringify(p.json).includes('secret'));

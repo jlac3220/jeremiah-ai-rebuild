@@ -8,6 +8,15 @@ const toB64u=buf=>{const u=new Uint8Array(buf);let s='';for(const x of u)s+=Stri
 
 export const passkeySupported=()=>typeof window!=='undefined'&&Boolean(window.PublicKeyCredential&&navigator.credentials?.create);
 
+// Why a passkey check failed, in plain words. A passkey belongs to one web
+// address, so a new link has none until the owner sets it up there.
+export function passkeyProblem(e){
+ if(e?.reason==='not-enrolled')return 'Your passkey isn’t set up for this web address yet.';
+ if(e?.reason==='unknown-credential'||e?.reason==='sign-count'||e?.reason==='signature')return 'That passkey isn’t the one set up for this web address.';
+ if(e?.name==='NotAllowedError')return 'The passkey check was canceled or timed out. Try again.';
+ return 'Passkey check didn’t finish'+(e?.reason&&e.reason!=='failed'?` (${e.reason})`:'')+'. Try again.';
+}
+
 export function createOwnerPasskeyClient({fetchImpl=(...a)=>fetch(...a),credentials=()=>navigator.credentials}={}){
  async function post(action,body){
   const r=await fetchImpl(ENDPOINT+'?action=passkey-'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});

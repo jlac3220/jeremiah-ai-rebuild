@@ -13,7 +13,7 @@
 // logs (codes only, never words).
 //
 // Actions (shared /api/jeremiah/live-voice function, project function cap):
-//   talk-session  {sdp,mode,verse} -> {sdp, sessionId, maxMinutes}
+//   talk-session  {sdp,mode,verse,continues} -> {sdp, sessionId, maxMinutes}
 //   talk-extend   {}               -> hold budget for a few more minutes
 //   talk-tool     {name,arguments} -> {output}
 //   talk-check    {text}           -> {ok, issues[]}
@@ -27,7 +27,7 @@ import {LIVE_CORPUS_MANIFEST} from '../prototypes/jeremiah-live/safety/liveCorpu
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {parseStandardReference} from '../src/core/practice/standardsPractice.js';
-import {CHARACTER,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind} from './jeremiahMind.mjs';
+import {CHARACTER,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES} from './jeremiahMind.mjs';
 import {parseReferences,referenceSupported,quotationSpans,normalizeWords,containsWords,countCitationAttempts} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 
 export const TALK_DEFAULTS=Object.freeze({
@@ -123,12 +123,15 @@ export function practiceVerse(value){
  return parseStandardReference(value.trim())?.reference||null;
 }
 
-export function sessionConfig(env=process.env,{library,mode='talk',verse=null}={}){
+export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false}={}){
  const brainModel=env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST;
  if(!brainModel)throw Object.assign(new Error('missing_brain_model'),{status:503,code:'missing_brain_model'});
  if(mode==='practice')return {
   model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,
-  instructions:PRACTICE_VOICE_INSTRUCTIONS,
+  instructions:continues?PRACTICE_VOICE_INSTRUCTIONS+'\n'+PRACTICE_CONTINUES:PRACTICE_VOICE_INSTRUCTIONS,
+  // People stop to remember in the middle of a verse. "low" makes him wait
+  // longer before taking a turn (live-conversations guide; startup only).
+  speech_eagerness:'low',
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
    model:brainModel,instructions:practiceBrainInstructions(),tools:[...PRACTICE_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,
@@ -201,6 +204,14 @@ async function readJson(req,limit=70000){
 }
 const log=(o)=>{try{console.log(JSON.stringify({event:'live_talk',...o}));}catch{}};
 
+// Used up and unreachable are different problems: the owner was told "today's
+// budget is used up" for both.
+function refuseHold(res,action,e){
+ const used=e?.code==='budget'&&Boolean(e.which);
+ log({action,status:used?429:503,which:e?.which||null,code:used?null:String(e?.code||'error').slice(0,40)});
+ sendJson(res,used?429:503,used?{ok:false,reason:'budget',which:e.which}:{ok:false,reason:e?.code==='budget'?'budget-not-set':'budget-check'});
+}
+
 export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // Off for this deployment: say which check failed and on which branch, so the
@@ -217,7 +228,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  // Another few minutes of an open Live call: hold a little more budget.
  if(action==='talk-extend'){
   try{await reserve({costMicros:TALK_DEFAULTS.extendReserveMicros});}
-  catch(e){log({action,status:429,which:e.which||null});sendJson(res,429,{ok:false,reason:'budget',which:e.which||null});return;}
+  catch(e){refuseHold(res,action,e);return;}
   sendJson(res,200,{ok:true,everyMinutes:TALK_DEFAULTS.extendEveryMinutes});return;
  }
  if(action==='talk-tool'){
@@ -239,16 +250,24 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let cfg;
  // 'practice' = Live practice (memorization only); anything else = Live talk.
  const mode=body?.mode==='practice'?'practice':'talk';
- try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse)});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}
-  catch(e){sendJson(res,429,{ok:false,reason:'budget',which:e.which||null});return;}
+  catch(e){refuseHold(res,action,e);return;}
   let r,data;
-  try{
+  const open=async session=>{
    r=await fetcher('https://api.openai.com/v1/live/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({session:cfg,transport:{type:'webrtc',sdp}})});
+    body:JSON.stringify({session,transport:{type:'webrtc',sdp}})});
    data=await r.json().catch(()=>null);
+  };
+  try{
+   await open(cfg);
+   // A helpful extra must never be the reason a call will not start.
+   if(!r.ok&&cfg.speech_eagerness&&/speech_eagerness/.test(String(data?.error?.param||'')+' '+String(data?.error?.message||''))){
+    log({action,note:'speech_eagerness refused'});
+    const {speech_eagerness:_,...plain}=cfg;await open(plain);
+   }
   }catch{log({action,status:502,reason:'network'});sendJson(res,502,{ok:false,reason:'provider-unreachable'});return;}
   if(!r.ok||typeof data?.transport?.sdp!=='string'){
    // Provider error codes only (no content) so the owner can see what broke.
