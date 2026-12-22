@@ -59,7 +59,7 @@ function ShemaPhraseStudy({sequenceIndex,revealedThrough,onInspect,image,onImage
  </article>;
 }
 
-export default function ShemaExperience({kind,sequenceIndex=0,revealedThrough=sequenceIndex,onInspect,video,onOpenBible,onSpeak,content,move}) {
+export default function ShemaExperience({kind,sequenceIndex=0,revealedThrough=sequenceIndex,onInspect,video,onVideoPlay,onOpenBible,onSpeak,content,move}) {
  const openingBrief=createVisualBrief({content,move,placement:{intent:'historical',subject:'Moses',reference:'Deuteronomy 6:4',learningGoal:'Israel receives the confession in Deuteronomy 6:4'}});
  const knownOpening=chooseLessonVisual(openingBrief,VISUAL_ASSETS).asset;
  const {asset:openingImage,onError:openingImageError}=useDiscoveredLessonVisual(openingBrief,knownOpening);
@@ -86,7 +86,7 @@ export default function ShemaExperience({kind,sequenceIndex=0,revealedThrough=se
   <div className="shema-cinema-top"><span className="shema-eyebrow">A SHORT FILM · LISTENING IN CONTEXT</span><span className="shema-film-time">{video?.duration||'SHORT FILM'}</span></div>
   <h2>What does it mean to <em>hear?</em></h2>
   <p>Notice how Scripture connects listening with responding. Jeremiah will return to the text afterward.</p>
-  <div className="shema-cinema-frame"><OptionalLessonVideo video={video}/></div>
+  <div className="shema-cinema-frame"><OptionalLessonVideo video={video} onPlay={onVideoPlay}/></div>
   <div className="shema-film-footer"><span>{video?.provider||'Optional educational context'}</span><span>Optional viewing · Continue when ready</span></div>
  </div>;
 

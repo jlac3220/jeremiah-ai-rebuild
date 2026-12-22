@@ -1,3 +1,4 @@
+import OptionalLessonVideo from './OptionalLessonVideo';
 import { useEffect, useRef, useState } from 'react';
 import { ROUTES } from '../../app/routes';
 import { setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
@@ -114,7 +115,7 @@ export default function TeacherLedLesson({ content, state, onStateChange, onNavi
  const ready=written?Boolean(draft.responseText?.trim()):reasoning?Boolean(draft.claimId && draft.reasonId):matching?move.interaction.items.every(item=>draft.placements?.[item.id]):Boolean(draft.selectedChoiceId);
  const percent=getStandardProgress(content,state);
  const mainMoves=content.instructionalMoves.filter(m=>!m.progressOptional && m.type!=='complete');
- const shemaVideo=getLessonMedia(content).find(source=>source.id==='unpacked-shema');
+ const shemaVideo=getLessonMedia(content).find(source=>source.id==='jeremiah-shema-film');
  const currentIndex=mainMoves.findIndex(m=>m.id===move.id);
  const isOG1=content.standardId==='OG.1.LESSON.18';
  const isOG1Visual=isOG1 && (move.id==='learn' || Boolean(OG1_CHAPTER_SCENES[move.id]));
@@ -226,7 +227,7 @@ export default function TeacherLedLesson({ content, state, onStateChange, onNavi
      <span className="tl-small">WATCH · LISTEN FOR THE MEANING OF SHEMA</span>
      <h2>Listen before you explain.</h2>
      <p>As you watch, notice why the confession begins with a call to hear. This video provides historical and language context; Jeremiah will connect it to Apostolic teaching afterward.</p>
-     <div className="tl-media-frame"><iframe src={shemaVideo.embedUrl} title={shemaVideo.videoTitle || shemaVideo.title} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; encrypted-media; picture-in-picture; web-share" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" /></div>
+     <div className="tl-media-frame"><OptionalLessonVideo video={shemaVideo}/></div>
      <small>{shemaVideo.duration} · Optional · {shemaVideo.provider}</small>
      <button type="button" className="tl-primary" onClick={()=>setLessonScreen(3)}>Now connect what you noticed →</button>
     </section>}
