@@ -1,3 +1,4 @@
+import {setFlameChapter} from '../live/liveVoiceStore.js';
 import LogRange from './LogRange.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
@@ -115,6 +116,9 @@ export default function BibleSupportPage({ onNavigate }) {
 
   const currentBook = BIBLE_BOOKS[bookIndex] || BIBLE_BOOKS[0];
   const chapterRead = isRead(reading, currentBook.name, chapter);
+  // So the Jeremiah flame knows which chapter "this" means.
+  const openChapter = view === "read" ? `${currentBook.name} ${chapter}` : null;
+  useEffect(() => { setFlameChapter(openChapter); return () => setFlameChapter(null); }, [openChapter]);
   const nearEnd = paged ? lastLeaf && engagedPage.current : readingProgress >= 90;
 
   // Jeremiah's voice can open a chapter while this page is already showing

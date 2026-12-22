@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {settingArt,verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import {buildView,coachLine,firstLetters,pathSteps,phrasesFor,reduceLesson,startLesson} from '../../core/practice/memoryLesson.js';
+import {VOICE_START_EVENT} from '../live/liveVoiceStore.js';
 import WordOrder from './WordOrder.jsx';
 import {PathSteps} from './VersePath.jsx';
 import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
@@ -25,7 +26,12 @@ export default function MemoryLesson({item,path=false,seen=false,ordered=false,f
 
  useEffect(()=>{let live=true;practiceSpeechMode().then(m=>{if(live)setMode(m);}).catch(()=>{if(live)setMode('typing');});return ()=>{live=false;};},[]);
  useEffect(()=>{onProgress?.(state);if(state.stage==='done')onFinish?.(state);},[state]);// eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>()=>{try{audioRef.current?.pause();}catch{/* ignore */}},[]);
+ useEffect(()=>{
+  const quiet=()=>{try{audioRef.current?.pause();}catch{/* ignore */}};
+  const onVoice=()=>{quiet();setPlaying(false);};
+  window.addEventListener(VOICE_START_EVENT,onVoice);
+  return ()=>{window.removeEventListener(VOICE_START_EVENT,onVoice);quiet();};
+ },[]);
 
  const answer=(text,source,confidence)=>{setVoiceNote(null);setState(s=>reduceLesson(item,s,{type:'answer',text,source,confidence}));setTyped('');};
  const expectedWords=useMemo(()=>{

@@ -35,6 +35,20 @@ export function borrowFlame(onTap){
 let verse=null;
 export const setFlameVerse=reference=>{verse=reference||null;};
 export const flameVerse=()=>verse;
+// The chapter open in the Bible reader ("John 3"), or null.
+let chapter=null;
+export const FLAME_MOVED_EVENT='jeremiah:flame-moved';
+export const setFlameChapter=reference=>{chapter=reference||null;if(typeof window!=='undefined')window.dispatchEvent(new Event(FLAME_MOVED_EVENT));};
+const PAGE_OF={'':'home',home:'home',askJeremiah:'chat',classroom:'lessons',study:'lessons',bibleSupport:'bible',progress:'progress',profile:'profile'};
+export function flamePlace(hash=typeof window==='undefined'?'':window.location.hash){
+ const page=PAGE_OF[String(hash).replace(/^#\/?/,'')]||null;
+ return {page,chapter:page==='bible'?chapter:null};
+}
+// His first words on a page. '' = he chooses his own hello.
+export const flameOpening=({page,chapter:c}={},v=null)=>v?`Want to practice ${v}, or do you have a question about it?`
+ :page==='bible'&&c?`Hi! Do you have a question about ${c}?`:page==='lessons'?'Hi! Want to start your lesson, or do you have a question?':'';
+// Anything playing (Listen, a clip) stops when he starts to talk.
+export const VOICE_START_EVENT='jeremiah:voice-start';
 
 export const getVoice=()=>shown;
 export function setVoice(patch){state={...state,...patch};publish();}

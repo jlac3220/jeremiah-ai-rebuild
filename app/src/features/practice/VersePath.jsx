@@ -1,4 +1,5 @@
 import {useRef,useState,useEffect} from 'react';
+import {VOICE_START_EVENT} from '../live/liveVoiceStore.js';
 import {nextPathStep,pathSteps,phrasesFor} from '../../core/practice/memoryLesson.js';
 
 // The four steps, drawn the same way on the verse card and inside the lesson.
@@ -14,7 +15,12 @@ export function PathSteps({item,now}){
 export default function VersePath({item,phrasesKnown=0,ordered=false,clipUrl=null,onStart,onSayIt,flameHint=null}){
  const audio=useRef(null);
  const [playing,setPlaying]=useState(false);
- useEffect(()=>()=>{try{audio.current?.pause();}catch{/* ignore */}},[]);
+ useEffect(()=>{
+  const quiet=()=>{try{audio.current?.pause();}catch{/* ignore */}};
+  const onVoice=()=>{quiet();setPlaying(false);};
+  window.addEventListener(VOICE_START_EVENT,onVoice);
+  return ()=>{window.removeEventListener(VOICE_START_EVENT,onVoice);quiet();};
+ },[]);
  const next=nextPathStep(item,{phrasesKnown,ordered});
  const n=phrasesFor(item).length;
  const fresh=next==='order';
