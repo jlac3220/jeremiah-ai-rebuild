@@ -2,6 +2,7 @@
 // from the practice items, so each line can be pre-generated once as an Ash
 // clip and allow-listed exactly. The engine never speaks free text, never
 // repeats a learner's words aloud, and never synthesizes anything new.
+import {piecesOf} from './practiceSource.js';
 
 export const FIXED_LINES=Object.freeze({
  welcome:'Let us practice Scripture together. I will say a reference. When I stop, say the verse.',
@@ -18,7 +19,9 @@ export const FIXED_LINES=Object.freeze({
 });
 
 export const promptLine=item=>item.excerpt?`From ${item.spokenReference}, say the words we learned.`:`Say ${item.spokenReference}.`;
-export const hintFirstPhraseLine=item=>`It begins: ${item.phrases[0]}`;
+// When the first part joins several pieces ("Hear, O Israel:"), the recorded
+// "Listen:" clip up to that point says it; no new clip is needed.
+export const hintFirstPhraseLine=item=>`${piecesOf(item.kjvText)[0]===item.phrases[0]?'It begins':'Listen'}: ${item.phrases[0]}`;
 // Hint 2 replays the verse up to and including the first missed phrase.
 export const hintThroughLine=(item,phraseIndex)=>`Listen: ${item.phrases.slice(0,Math.max(1,Math.min(item.phrases.length,phraseIndex+1))).join(' ')}`;
 // A learner-chosen passage of several verses is called a passage; lesson lines are unchanged.
@@ -28,8 +31,10 @@ export function allPracticeLines(items){
  const lines=new Set(Object.values(FIXED_LINES));
  for(const item of items){
   lines.add(promptLine(item));
-  lines.add(hintFirstPhraseLine(item));
-  for(let i=0;i<item.phrases.length;i++)lines.add(hintThroughLine(item,i));
+  // Recorded piece by piece, so every possible stopping place has a clip.
+  const pieces={...item,phrases:piecesOf(item.kjvText)};
+  lines.add(hintFirstPhraseLine(pieces));
+  for(let i=0;i<pieces.phrases.length;i++)lines.add(hintThroughLine(pieces,i));
   lines.add(hintFullLine(item));
  }
  return Object.freeze([...lines]);

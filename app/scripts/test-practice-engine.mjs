@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import OG_1_LESSON from '../src/core/classroom/content/OG_1_LESSON.js';
-import {phrasesOf,spokenReference,practiceItemsFromLesson} from '../src/core/practice/practiceSource.js';
+import {hintFirstPhraseLine,hintThroughLine} from '../src/core/practice/practiceLines.js';
+import {phrasesOf,withCurrentPhrases,spokenReference,practiceItemsFromLesson} from '../src/core/practice/practiceSource.js';
 import {FIXED_LINES,allPracticeLines,promptLine} from '../src/core/practice/practiceLines.js';
 import {checkRecall} from '../src/core/practice/speechAmbiguity.js';
 import {createSession,reduceSession,MAX_HINT_LEVEL} from '../src/core/practice/recallSession.js';
@@ -40,7 +41,17 @@ await test('no hardcoded lesson: any lesson with KJV requiredScripture is a sour
  assert.deepEqual(items.map(i=>i.id),['X.1:John 11:35']);
  assert.equal(spokenReference('1 Corinthians 8:4-6'),'First Corinthians chapter eight, verses four to six');
  assert.equal(spokenReference('Mark 12:29'),'Mark chapter twelve, verse twenty nine');
- assert.deepEqual(phrasesOf('Hear, O Israel: The LORD our God is one LORD.'),['Hear,','O Israel:','The LORD our God is one LORD.']);
+ assert.deepEqual(phrasesOf('Hear, O Israel: The LORD our God is one LORD.'),['Hear, O Israel:','The LORD our God is one LORD.']);
+ // Owner, Dec 22 2026: one word is not enough. No part is shorter than three
+ // words unless the verse is, and no word is ever lost or moved.
+ for(const t of ['One Lord, one faith, one baptism, One God and Father of all, who is above all, and through all, and in you all.','Father, if thou be willing, remove this cup from me: nevertheless not my will, but thine, be done.','Thou believest that there is one God; thou doest well: the devils also believe, and tremble.','Holy, holy, holy, is the LORD of hosts: the whole earth is full of his glory.']){
+  const parts=phrasesOf(t);assert.equal(parts.join(' '),t);assert.ok(parts.length>1,t);
+  for(const p of parts)assert.ok(p.split(/\s+/).length>=3&&p.split(/\s+/).length<=10,p);
+ }
+ assert.deepEqual(phrasesOf('Jesus wept.'),['Jesus wept.']);assert.deepEqual(phrasesOf(''),[]);
+ const saved={kjvText:'Hear, O Israel: The LORD our God is one LORD.',phrases:['Hear,','O Israel:','The LORD our God is one LORD.']};
+ assert.deepEqual([0,1,2,3].map(k=>withCurrentPhrases(saved,k).known),[0,0,1,2],'progress carries over, never rounded up');
+ assert.equal(withCurrentPhrases(saved).item.phrases.length,2);
 });
 
 // ---- Spoken lines: finite, allow-listed only when approved ----
@@ -75,8 +86,12 @@ await test('recognizer sound-alikes are uncertain, never wrong, and never exact'
  assert.equal(checkRecall(shema,'hear o israel the lord our god is won guard',{confidence:0.2}).status,'ambiguous');
 });
 await test('missed phrase locates the hint',()=>{
- assert.equal(checkRecall(shema,'hear o israel the lord our god').missedPhrase,2);
- assert.equal(checkRecall(eph,'one lord one faith').missedPhrase,2);
+ assert.equal(checkRecall(shema,'hear o israel the lord our god').missedPhrase,1);
+ assert.equal(checkRecall(eph,'one lord one faith').missedPhrase,0);
+ for(const item of OG1_PRACTICE_ITEMS){
+  assert.ok(OG1_PRACTICE_LINES.includes(hintFirstPhraseLine(item)),'a recorded clip exists: '+hintFirstPhraseLine(item));
+  item.phrases.forEach((_,i)=>assert.ok(OG1_PRACTICE_LINES.includes(hintThroughLine(item,i)),item.reference));
+ }
 });
 
 // ---- State machine ----
@@ -95,7 +110,7 @@ await test('speaks before listening; exact moves on; finishes with done',()=>{
 await test('graduated hints: first phrase, through missed phrase, whole verse, then move on',()=>{
  let s=run(createSession([eph],{welcome:false}),{type:'START'},{type:'SPOKEN'});
  s=run(s,{type:'HEARD',transcript:'one lord one faith'});
- assert.equal(s.hintLevel,1);assert.deepEqual(s.turn.lines,[FIXED_LINES.notYet,'It begins: One Lord,']);
+ assert.equal(s.hintLevel,1);assert.deepEqual(s.turn.lines,[FIXED_LINES.notYet,'Listen: One Lord, one faith, one baptism,']);
  s=run(s,{type:'SPOKEN'},{type:'HEARD',transcript:'one lord one faith'});
  assert.equal(s.turn.lines[1],'Listen: One Lord, one faith, one baptism,');
  s=run(s,{type:'SPOKEN'},{type:'HEARD',transcript:'one lord'});
@@ -169,7 +184,7 @@ await test('hands-free: speak, then listen, alternating with no taps; outcomes r
   listen:async()=>{log.push('listen');return {transcript:heard.shift(),confidence:0.9};},
   onOutcome:(id,o)=>outcomes.push([id,o.result])});
  c.start();await settle();
- assert.deepEqual(log,['speak:'+promptLine(shema),'listen','speak:'+FIXED_LINES.notYet,'speak:It begins: Hear,','listen','speak:'+FIXED_LINES.exact,'speak:'+FIXED_LINES.done]);
+ assert.deepEqual(log,['speak:'+promptLine(shema),'listen','speak:'+FIXED_LINES.notYet,'speak:Listen: Hear, O Israel:','listen','speak:'+FIXED_LINES.exact,'speak:'+FIXED_LINES.done]);
  assert.deepEqual(outcomes,[[shema.id,'exact']]);assert.equal(c.state.phase,'done');
 });
 await test('microphone failure falls back to typing; muted shows text without audio',async()=>{
