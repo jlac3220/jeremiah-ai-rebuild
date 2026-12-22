@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { CURRICULUM_STUDIES } from '../src/core/classroom/content/curriculumContent.js';
 import { classroomContentRegistry } from '../src/core/classroom/content/classroomContentRegistry.js';
@@ -104,9 +105,9 @@ for(const specialId of ['OG.1.LESSON.18','NB.1.1.18']) {
  assert.ok(getInteractiveActivities(special).length>0,specialId+': teacher-led practice missing');
 }
 const shemaMedia=getLessonMedia(classroomContentRegistry['OG.1.LESSON.18']);
-assert.deepEqual(shemaMedia.map(item=>item.id),['unpacked-shema'],'The Shema context video is placed in the combined lesson learners open from the OG.1 room');
+assert.deepEqual(shemaMedia.map(item=>item.id),['jeremiah-shema-film'],'The Shema context video is placed in the combined lesson learners open from the OG.1 room');
 assert.equal(shemaMedia[0].review.doctrinalAlignment,'context-only','Context video must not be treated as the doctrinal authority');
-assert.match(shemaMedia[0].embedUrl,/youtube-nocookie\.com\/embed\/8bN1LfiNQSk/,'The reviewed clip uses an embedded privacy-enhanced player');
+for(const file of [shemaMedia[0].fileUrl,shemaMedia[0].posterUrl]) assert.ok(existsSync(new URL('../public'+file,import.meta.url)),'The original Shema film ships with the app: '+file);
 assert.equal(shemaMedia[0].lessonCheck.answerId,'practice','The in-app check reinforces the source’s historical-context role');
 assert.deepEqual(getLessonMedia(classroomContentRegistry['OG.1.1.18']),[],'The Shema context video is not duplicated in the legacy standalone lesson');
 const otherOGLesson=Object.values(classroomContentRegistry).find(content=>content.studyId==='OG' && content.standardId!=='OG.1.1.18' && content.standardId!=='OG.1.LESSON.18');
