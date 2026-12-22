@@ -43,7 +43,7 @@
 .ogp-stage1 .ogp-witness-art .ogj-art:not(:has(img)){filter:none}
 .ogp-optional-video{width:100%;min-width:0}
 .ogp-page.ogp-stage1 .shema-cinema-frame{aspect-ratio:auto;overflow:visible}
-.ogp-stage1 .ogp-optional-video iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;border:0;border-radius:14px;background:#132840}
+.ogp-stage1 .ogp-optional-video iframe,.ogp-stage1 .ogp-optional-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;border:0;border-radius:14px;background:#132840}
 .ogp-video-poster{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:12px;padding:32px 24px;border:1px solid #ffffff38;border-radius:14px;background:#172c46;color:#e7edf7;min-height:230px}
 .ogp-video-poster>.lesson-icon{width:32px;height:32px;color:#bfcef4}
 .ogp-video-poster strong{font:650 1.15rem/1.4 var(--font-body)}

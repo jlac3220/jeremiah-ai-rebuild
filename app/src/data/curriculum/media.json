@@ -120,6 +120,52 @@
     "purpose": "Language, setting, and biblical-story reinforcement. Evaluate doctrine against the lesson\u2019s Scripture and Apostolic standard."
   },
   {
+    "id": "jeremiah-shema-film",
+    "url": "/lesson-media/hear-o-israel-v1.mp4",
+    "title": "Hear, O Israel",
+    "videoTitle": "Hear, O Israel: the story of the Shema",
+    "provider": "Jeremiah.app original",
+    "fileUrl": "/lesson-media/hear-o-israel-v1.mp4",
+    "posterUrl": "/lesson-media/hear-o-israel-v1.jpg",
+    "duration": "4:11",
+    "verifiedAt": "2026-12-22",
+    "role": "historical_context",
+    "purpose": "Watch for what the Shema means to the Jewish people: how it is prayed, taught to children and carried, and how the witnesses in Scripture repeat it. This is historical and religious context; Scripture and the Apostolic standard establish the doctrine taught here.",
+    "review": {
+      "status": "approved",
+      "doctrinalAlignment": "context-only",
+      "scope": "Original film requested by the owner and placed in the lesson at his direction (Dec 22, 2026). KJV wording from Deuteronomy 6:4-5, Isaiah 43:10, Mark 12:29 and 1 Corinthians 8:4. Jewish practice checked against My Jewish Learning, Brandeis and Chabad; the Rabbi Akiva account is presented as the Talmud’s (Berakhot 61b). The enlarged ayin and dalet spelling “witness” is a traditional explanation.",
+      "verifiedAt": "2026-12-22"
+    },
+    "lessonPlacements": [
+      {
+        "standardId": "OG.1.LESSON.18",
+        "purpose": "Give learners a view of the Shema's lived Jewish setting, then distinguish historical context from the scriptural and Apostolic basis for doctrine."
+      }
+    ],
+    "lessonCheck": {
+      "title": "Keep the source in its right place",
+      "prompt": "What does this video add to the lesson?",
+      "choices": [
+        {
+          "id": "practice",
+          "label": "A view of the Shema’s place in Jewish prayer, ritual, and family life."
+        },
+        {
+          "id": "doctrine",
+          "label": "An Apostolic-Pentecostal doctrinal teaching on the Godhead."
+        },
+        {
+          "id": "replacement",
+          "label": "A source that can replace reading the Bible passages in this lesson."
+        }
+      ],
+      "answerId": "practice",
+      "correctFeedback": "Right. The film helps you picture the Shema in Jewish life, and it points you to the witnesses. Use Deuteronomy 6:4, Jesus’ repetition in Mark 12:29, and the Apostolic witness to establish doctrine.",
+      "incorrectFeedback": "Think about what the film spends its time on: how the Jewish people have carried the Shema. That context can enrich the lesson, while Scripture and the Apostolic standard carry the doctrinal claim."
+    }
+  },
+  {
     "id": "unpacked-shema",
     "url": "https://unpacked.education/video/unpacking-the-shema/",
     "title": "Unpacking the Shema",
@@ -136,12 +182,6 @@
       "scope": "The publisher's own summary, topic classification, and public embedded player were checked. The video presents Jewish tradition and practice; it is not an Apostolic-Pentecostal doctrinal source.",
       "verifiedAt": "2026-10-02"
     },
-    "lessonPlacements": [
-      {
-        "standardId": "OG.1.LESSON.18",
-        "purpose": "Give learners a view of the Shema's lived Jewish setting, then distinguish historical context from the scriptural and Apostolic basis for doctrine."
-      }
-    ],
     "lessonCheck": {
       "title": "Keep the source in its right place",
       "prompt": "What does this video add to the lesson?",
