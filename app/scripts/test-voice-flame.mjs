@@ -36,9 +36,11 @@ ok('go_to: app places carry a hash and a confirmation; a lesson ends the call',(
  assert.equal(l.hash,'lesson');assert.equal(l.endsCall,true);
  assert.equal(parseGoTo(args('home')).hash,'home');
  assert.equal(parseGoTo(args('read_bible','nowhere 5')),null);
- // Practice places still go to the Practice page, not a hash.
+ // One Practice (owner, Dec 22 2026): every Practice place opens the Practice
+ // page, never the older Live screen, and ends the call to free the microphone.
+ for(const t of ['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses']){const g=parseGoTo(args(t));assert.deepEqual([g.hash,g.endsCall,g.route],['practice',true,undefined],t);}
  const p=parseGoTo(args('passage','Acts 2:38'));
- assert.equal(p.route,'talk-practice');assert.equal(p.hash,undefined);
+ assert.equal(p.hash,'practice');assert.equal(p.endsCall,true);assert.equal(p.passage.chapter,2);
 });
 ok('handing a call to Practice: autostart only right after the move, once',()=>{
  const s=mem(),t=Date.parse('2026-12-13T20:00:00Z');

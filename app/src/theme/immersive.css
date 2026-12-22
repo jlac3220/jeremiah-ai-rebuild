@@ -490,3 +490,4 @@ dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
 .verse-dots .on {background:#6b2b10}
 .due-count {margin:0 0 4px;padding:7px 15px;border-radius:99px;background:#ffcf6e24;color:#ffdb95;font:700 .92rem/1.2 var(--font-body)}
 .pwj .verse-tiles button:focus-visible {outline:3px solid #fff8e6!important;outline-offset:2px}
+.voice-go-note {width:min(100% - 36px,520px);margin:0 auto 14px;color:#ffdb95;font:600 .95rem/1.4 var(--font-body);text-align:center}

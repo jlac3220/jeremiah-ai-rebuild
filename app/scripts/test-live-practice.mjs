@@ -249,7 +249,7 @@ test('moving around by voice: a fixed list of places, the same on server and dev
  const ask=parseGoTo('{"target":"ask_jeremiah","question":"  What does echad   mean? "}');
  assert.deepEqual([ask.route,ask.question,ask.say],['talk','What does echad mean?','Opening Ask Jeremiah.']);
  const review=parseGoTo({target:'review',question:'ignored'});
- assert.equal(review.route,'talk-practice');assert.equal(review.question,'','only Ask carries a question');
+ assert.equal(review.hash,'practice');assert.equal(review.question,'','only Ask carries a question');
  assert.equal(parseGoTo('{"target":"delete_everything","question":""}'),null);
  assert.equal(parseGoTo('not json'),null);
  assert.match(goToResult(review).then,/Opening your review/);assert.equal(goToResult(null).error,'unknown-place');
@@ -285,7 +285,7 @@ test('a verse you name opens it (Dec 13 trial: "Acts 2:38"); the tool schema has
   assert.equal(parseSpokenReference(said)?.reference,ref,said);
  assert.equal(parseSpokenReference('my favourite verse'),null);
  const g=parseGoTo('{"target":"passage","reference":"Acts 2:38","question":""}');
- assert.equal(g.route,'talk-practice');assert.equal(g.say,'Opening Acts 2:38.');assert.equal(g.passage.chapter,2);
+ assert.equal(g.hash,'practice');assert.equal(g.say,'Opening Acts 2:38.');assert.equal(g.passage.chapter,2);
  assert.equal(parseGoTo('{"target":"passage","reference":"","question":""}'),null);
  const props=GO_TO_TOOL.parameters.properties;
  assert.deepEqual(GO_TO_TOOL.parameters.required.sort(),Object.keys(props).sort(),'strict: every property required');
