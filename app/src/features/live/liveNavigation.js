@@ -12,15 +12,20 @@ export const GO_TO_TARGETS=Object.freeze(['practice_home','review','keep_learnin
 export const AUTOSTART_KEY='jeremiah.live.autostart.v1';
 export const PENDING_KEY='jeremiah.live.go.v1';
 
+// One Practice (owner, Dec 22 2026: "the old practice is still active"). These
+// opened the older Live practice screen, which keeps its own list of verses.
+// They now open the Practice page, whose microphone needs the call to end.
+export const PRACTICE_GO_EVENT='jeremiah:practice-go';
+const PRACTICE=Object.freeze({hash:'practice',endsCall:true});
 const PLACES=Object.freeze({
- practice_home:{route:'talk-practice',say:'Opening Practice.'},
- review:{route:'talk-practice',say:'Opening your review.'},
- keep_learning:{route:'talk-practice',say:'Opening the verse you were learning.'},
- learn_new:{route:'talk-practice',say:'Opening Learn a new verse.'},
- todays_verse:{route:'talk-practice',say:'Opening today’s verse.'},
- lesson_verses:{route:'talk-practice',say:'Opening your lesson verses.'},
- my_verses:{route:'talk-practice',say:'Opening My verses.'},
- passage:{route:'talk-practice',say:''},
+ practice_home:{...PRACTICE,say:'Opening Practice.'},
+ review:{...PRACTICE,say:'Opening your review.'},
+ keep_learning:{...PRACTICE,say:'Opening the verse you were learning.'},
+ learn_new:{...PRACTICE,say:'Opening Learn a new verse.'},
+ todays_verse:{...PRACTICE,say:'Opening today’s verse.'},
+ lesson_verses:{...PRACTICE,say:'Opening your lesson verses.'},
+ my_verses:{...PRACTICE,say:'Opening My verses.'},
+ passage:{...PRACTICE,say:''},
  ask_jeremiah:{route:'talk',say:'Opening Ask Jeremiah.'},
  // The rest of the app (no Live call of its own). my_lesson opens a lesson,
  // which has its own narrator, so the call ends there.
@@ -64,7 +69,7 @@ export function parseGoTo(argumentsJson){
  if(target==='passage'){
   const p=parseSpokenReference(String(a?.reference||'').slice(0,60));
   if(!p)return null;
-  return {target,question:'',reference:p.reference,passage:p,route:'talk-practice',say:`Opening ${p.reference}.`};
+  return {target,question:'',reference:p.reference,passage:p,...PRACTICE,say:`Opening ${p.reference}.`};
  }
  if(target==='read_bible'){
   const r=parseReadingReference(String(a?.reference||'').slice(0,60));
@@ -91,8 +96,10 @@ export async function openAppPlace(go){
   setActiveClassroomStandardId(active.content.standardId);
   setActiveClassroomSessionPreset(active.preset);
  }
+ if(go.hash==='practice')savePendingGo(window.sessionStorage,go); // read by the Practice page
  window.location.hash=go.hash;
  window.scrollTo(0,0);
+ if(go.hash==='practice')window.dispatchEvent(new Event(PRACTICE_GO_EVENT)); // already there
  return true;
 }
 

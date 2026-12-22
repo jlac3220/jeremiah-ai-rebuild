@@ -3,7 +3,7 @@ import BrandLogo from '../../shared/brand/BrandLogo.jsx';
 import JeremiahFlame from './JeremiahFlame.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
-import {parseGoTo,goToResult,savePendingGo,takePendingGo,openAppPlace} from './liveNavigation.js';
+import {parseGoTo,goToResult,takePendingGo,openAppPlace} from './liveNavigation.js';
 import {flameState} from './liveFlameState.js';
 import './JeremiahLiveMock.css';
 import './JeremiahLivePractice.css';
@@ -39,14 +39,11 @@ export default function JeremiahRealtimeTalk(){
  const talk=useRef(null);
  const endRef=useRef(null);
 
- // Moving around by voice: from here, only the Practice places.
+ // Moving around by voice.
  const tools=useRef({names:['go_to'],run:async(_name,args)=>{
   const go=parseGoTo(args);
   if(go?.hash){setTimeout(()=>openAppPlace(go),2600);return JSON.stringify(goToResult(go));} // the rest of the app
-  if(!go||go.route!=='talk-practice')return JSON.stringify(go?{opened:'ask_jeremiah',then:'You are already in Ask Jeremiah. Just answer.'}:goToResult(null));
-  savePendingGo(session(),go);
-  setTimeout(()=>{window.location.hash='talk-practice';},2600); // after he confirms
-  return JSON.stringify(goToResult(go));
+  return JSON.stringify(go?{opened:'ask_jeremiah',then:'You are already in Ask Jeremiah. Just answer.'}:goToResult(null));
  }});
 
  useEffect(()=>()=>talk.current?.close(),[]);
@@ -93,7 +90,7 @@ export default function JeremiahRealtimeTalk(){
    <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">Owner private test</span></div>
    <a className="jl-back" href="#askJeremiah">← Ask Jeremiah</a>
    <h1>Talk with Jeremiah</h1>
-   <p>A real-time spoken conversation about Jeremiah’s approved standards (KJV). Adult owner trial; not graded; nothing is stored. <a href="#talk-practice" style={{color:"#FFD9A0"}}>Practice memorizing Scripture with him →</a></p>
+   <p>A real-time spoken conversation about Jeremiah’s approved standards (KJV). Adult owner trial; not graded; nothing is stored. <a href="#talk-practice" style={{color:"#FFD9A0"}}>Hands-free practice (older screen) →</a></p>
   </header>
   <main className="jl-body">
    <div className="jl-conversation" data-surface="ask" data-phase={phase}>

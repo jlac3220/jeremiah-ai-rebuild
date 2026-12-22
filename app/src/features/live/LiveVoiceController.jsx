@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
-import {parseGoTo,goToResult,savePendingGo,openAppPlace,markAutostart} from './liveNavigation.js';
+import {parseGoTo,goToResult,openAppPlace} from './liveNavigation.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
 import {registerVoiceTap,registerTranscript,setVoice} from './liveVoiceStore.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
@@ -11,10 +11,8 @@ import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js
 // answered from the standards, the same as Talk with Jeremiah. One tap starts
 // the call; a tap or a quiet 45 seconds ends it.
 //
-// Practice and Talk with Jeremiah run their own calls, so moving there hands
-// over: this call ends and theirs starts on arrival. A lesson has its own
-// narrator, so moving into one ends the call too.
-const session=()=>{try{return window.sessionStorage;}catch{return null;}};
+// A lesson has its own narrator and Practice has its own microphone, so moving
+// into either ends the call. So does opening a Live page, which runs its own.
 const OWN_CALL=new Set(['talk','talk-practice','lesson']);
 const hashNow=()=>String(window.location.hash||'').replace(/^#\/?/,'');
 const isLive=p=>!['idle','ended','error'].includes(p);
@@ -33,12 +31,6 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
    const go=parseGoTo(args);
    if(!go)return JSON.stringify(goToResult(null));
    if(go.target==='ask_jeremiah')return JSON.stringify({opened:'ask_jeremiah',then:'You are already talking with them. Just answer the question.'});
-   if(go.route==='talk-practice'){
-    // Practice runs its own call: hand over.
-    savePendingGo(session(),go);markAutostart(session());
-    setTimeout(()=>{handOver();window.location.hash='talk-practice';},AFTER_CONFIRM_MS);
-    return JSON.stringify(goToResult(go));
-   }
    setTimeout(()=>{if(go.endsCall)handOver();openAppPlace(go);},AFTER_CONFIRM_MS);
    return JSON.stringify(goToResult(go));
   }};

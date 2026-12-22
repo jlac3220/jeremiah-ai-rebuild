@@ -3,7 +3,7 @@ import PassagePicker from '../practice/PassagePicker.jsx';
 import JeremiahFlame from './JeremiahFlame.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
-import {parseGoTo,goToResult,savePendingGo,takePendingGo,openAppPlace,takeAutostart} from './liveNavigation.js';
+import {parseGoTo,goToResult,savePendingGo,openAppPlace} from './liveNavigation.js';
 import {flameState,alwaysListeningOn,setAlwaysListening} from './liveFlameState.js';
 import {createLivePracticeTools,LIVE_PRACTICE_TOOL_NAMES} from '../../core/practice/livePracticeTools.js';
 import {OG1_PRACTICE_ITEMS} from '../../core/practice/og1Practice.js';
@@ -174,14 +174,6 @@ export default function JeremiahLivePractice(){
   }
   return goToResult(null);
  }
- // A move made from Ask Jeremiah ("start my review") lands here.
- // From the flame in the bottom menu, the call carries on here by itself.
- useEffect(()=>{
-  const go=takePendingGo(session());
-  if(go&&go.route==='talk-practice')goTo(go);
-  if(takeAutostart(session()))connect();
- },[]);// eslint-disable-line react-hooks/exhaustive-deps
-
  // One stable tool box for the whole call: practice tools for the current
  // round, plus go_to. No round yet: he asks what to practice.
  const tools=useRef({

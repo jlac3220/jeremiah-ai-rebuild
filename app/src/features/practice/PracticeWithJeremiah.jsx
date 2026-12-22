@@ -19,7 +19,9 @@ import {dueCount,myVerses} from '../../core/practice/myVerses.js';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
 import StandardsPicker from './StandardsPicker.jsx';
-import {STANDARD_TOPICS,TODAY_POOL,todaysVerse,topicOfItem} from '../../core/practice/standardsPractice.js';
+import {buildPassageItem,loadKjvChapter,MAX_PASSAGE_VERSES} from '../../core/practice/passageSource.js';
+import {PRACTICE_GO_EVENT,takePendingGo} from '../live/liveNavigation.js';
+import {STANDARD_TOPICS,TODAY_POOL,todaysVerse,topicOfItem,verifiedItemFor} from '../../core/practice/standardsPractice.js';
 const standardTitleOf=id=>{for(const f of STANDARD_TOPICS){const t=f.topics.find(x=>x.id===id);if(t)return t.title;}return '';};
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {recordPracticeDay} from '../../core/practice/practiceHome.js';
@@ -201,6 +203,32 @@ export default function PracticeWithJeremiah(){
   if(chosen)openLesson(chosen);
  },[]);
  // Every Practice screen opens at the top.
+ // Asked for by voice ("let's practice Acts 2:38"): the flame brings it here.
+ const [goNote,setGoNote]=useState('');
+ const voiceGoRef=useRef(null);
+ voiceGoRef.current=async go=>{
+  setGoNote('');setScreen('home');setLesson(null);
+  if(go.target==='passage'){
+   const p=go.passage;let item=verifiedItemFor(p),error='';
+   if(!item){
+    const ch=await loadKjvChapter(p.book,p.chapter).catch(()=>({error:'failed'}));
+    const built=ch.error?ch:buildPassageItem({book:p.book,chapter:p.chapter,from:p.from,to:p.to,verses:ch.verses});
+    item=built.item;error=built.error;
+   }
+   if(item)openLesson(item,{source:{any:true}});
+   else setGoNote(['too-long','too-many'].includes(error)?`${go.reference} is too long to learn in one go. Choose up to ${MAX_PASSAGE_VERSES} verses.`:`${go.reference} could not be opened. Check your connection, or choose it under “Any verse”.`);
+  }else if(go.target==='todays_verse'){const item=todaysVerse();if(item)openLesson(item);}
+  else if(go.target==='review'){if(focus?.status==='due')openLesson(focus.item,{review:true});else setGoNote('Nothing is due for review right now.');}
+  else if(go.target==='keep_learning'){
+   const row=myVerses(ledger,lessonStore).find(r=>r.status==='learning');
+   if(row)openLesson(row.item,{seen:true});else setGoNote('No verse is in progress.');
+  }else if(go.target==='my_verses'||go.target==='learn_new')setTimeout(()=>document.getElementById(go.target==='my_verses'?'my-verses-title':'verse-chooser-title')?.scrollIntoView({block:'center'}),80);
+ };
+ useEffect(()=>{
+  const read=()=>{let store=null;try{store=window.sessionStorage;}catch{/* private mode */}const go=takePendingGo(store);if(go?.hash==='practice')voiceGoRef.current(go);};
+  read();window.addEventListener(PRACTICE_GO_EVENT,read);
+  return ()=>window.removeEventListener(PRACTICE_GO_EVENT,read);
+ },[]);
  useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[screen,lesson]);
  // A finished lesson counts like any practice: dated evidence for spacing and
  // mastery, the shared streak, and the OG.1 lesson schedule for lesson verses.
@@ -545,6 +573,7 @@ export default function PracticeWithJeremiah(){
      <div className="order-review">{due>0&&<strong className="due-count">{due} {due===1?'verse':'verses'} to review today</strong>}<p>{copy.line}</p>
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
   </div>}
+  {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
   <VerseChooser first={!focus} onOpen={setScreen}/>
   <MyVerses rows={myVerses(ledger,lessonStore)} onOpen={row=>openLesson(row.item,row.status==='learning'?{seen:true}:{review:true})}/>
   <ul className="chooser-rows practice-more">
