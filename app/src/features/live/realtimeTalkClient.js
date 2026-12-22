@@ -22,6 +22,7 @@ async function post(action,body,fetchImpl=fetch){
 // Callbacks: onPhase(phase), onStatus(text), onLines(lines), onEnded(reason).
 // Phases: connecting, listening, user-speaking, thinking, speaking, muted, ended, error.
 // mode: 'talk' (Live Ask) or 'practice' (Live practice, memorization only).
+// verse: the reference on the Practice page, so he can offer to practice it.
 // localTools: {names, run(name)} answered on this device instead of the
 //   server (Live practice: core/practice/livePracticeTools.js).
 // checkLines: false skips the standards check of Jeremiah's lines; practice
@@ -51,7 +52,7 @@ const budgetMessage=which=>which==='month'?'This month’s Live budget is used u
 // idleEndMs: end the call by itself after this long with nobody talking
 //   (Ask, owner Dec 13: "kicks on until conversation ends by silence or
 //   pushing the flame"). 0 = never.
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
  let lastActivity=0,idleWatch=null;
@@ -129,7 +130,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   await pc.setLocalDescription(await pc.createOffer());
   await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
   onStatus('Connecting to Jeremiah…');
-  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode});
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{})});
   if(!r.ok){
    const j=r.json||{};
    const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):r.status===404?offMessage(j)

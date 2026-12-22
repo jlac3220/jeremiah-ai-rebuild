@@ -18,6 +18,7 @@ import MyVerses from './MyVerses.jsx';
 import HandsFree from './HandsFree.jsx';
 import {importLiveVerses} from '../../core/practice/importLiveVerses.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
+import {setFlameVerse} from '../live/liveVoiceStore.js';
 import {dueCount,myVerses} from '../../core/practice/myVerses.js';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
@@ -227,6 +228,9 @@ export default function PracticeWithJeremiah(){
  const [goNote,setGoNote]=useState('');
  const resolveGo=async go=>{
   if(go.target==='passage'){
+   // The verse already on screen: open that one, then carry on to the next.
+   const here=lesson?.item||focus?.item;
+   if(here?.reference===go.reference)return {items:handsFreeQueue(here)};
    const p=go.passage;let item=verifiedItemFor(p),error='';
    if(!item){
     const ch=await loadKjvChapter(p.book,p.chapter).catch(()=>({error:'failed'}));
@@ -258,6 +262,8 @@ export default function PracticeWithJeremiah(){
   return ()=>window.removeEventListener(PRACTICE_GO_EVENT,read);
  },[]);
  useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[screen,lesson,handsFree]);
+ const onScreen=screen==='home'&&!handsFree&&!view?(lesson?.item||focus?.item)?.reference:null;
+ useEffect(()=>{setFlameVerse(onScreen);return ()=>setFlameVerse(null);},[onScreen]);
  // Verses learned on the retired Live screen join My verses, once.
  useEffect(()=>{let on=true;importLiveVerses(storage()).then(next=>{if(on&&next)setLessonStore(next);}).catch(()=>{});return ()=>{on=false;};},[]);
  // A finished lesson counts like any practice: dated evidence for spacing and
@@ -541,9 +547,10 @@ export default function PracticeWithJeremiah(){
   <HandsFree key={handsFree.key} items={handsFree.items} autostart={handsFree.autostart} isReview={learnedBefore} resolve={resolveGo}
    onProgress={handsFreeProgress} onOutcome={(item,result)=>recordOutcome(item,{result:'exact',hints:result==='memorized'?0:1})} onExit={()=>setHandsFree(null)}/>
  </Shell>;
- // Preview builds only, like the rest of Live; the server lets only the owner in.
- const handsFreeButton=item=>LIVE_MOCK_PREVIEW_BUILD&&<button type="button" className="hands-free-open" onClick={()=>openHandsFree(handsFreeQueue(item),{autostart:true})}>
-  <strong>Hands-free with Jeremiah</strong><small>He says it, you say it back</small></button>;
+ // One way to talk to Jeremiah here: the flame (owner, Dec 22 2026: hands-free,
+ // "Talk with Jeremiah about this verse" and the flame were three). It knows
+ // the verse on screen. Preview builds only, like the rest of Live.
+ const flameHint=LIVE_MOCK_PREVIEW_BUILD&&<p className="flame-hint">Tap the flame to practice out loud or ask about this verse.</p>;
 
  // After a verse, one tap goes on: the next review if any are due, else the next verse.
  const nextUp=lesson&&focus&&focus.key!==passageKey(lesson.item)?focus:null;
@@ -553,8 +560,7 @@ export default function PracticeWithJeremiah(){
    onNext={()=>nextUp.status==='due'?openLesson(nextUp.item,{review:true}):setLesson(null)} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
-   onFinish={finishLesson} onExit={()=>setLesson(null)} handsFree={handsFreeButton(lesson.item)}
-   extra={<LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:lesson.item.reference,mode:'study'}} context={`Practice · ${lesson.item.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>}/>
+   onFinish={finishLesson} onExit={()=>setLesson(null)} flameHint={flameHint}/>
  </Shell>;
 
  if(screen==='believe')return <Shell landing>
@@ -607,10 +613,9 @@ export default function PracticeWithJeremiah(){
    </div>
    {!copy.hideText?<VersePath key={focus.key} item={focus.item} phrasesKnown={focus.phrasesKnown||0} ordered={Boolean(lessonStore.items[focus.key]?.ordered)}
      clipUrl={clipMap?.get?.(hintFullLine(focus.item))||null}
-     onStart={beginFocus} onSayIt={()=>openLesson(focus.item,{seen:true,fromMemory:true})} handsFree={handsFreeButton(focus.item)}
-     extra={<LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:focus.item.reference,mode:'study'}} context={`Practice · ${focus.item.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>}/>:
+     onStart={beginFocus} onSayIt={()=>openLesson(focus.item,{seen:true,fromMemory:true})} flameHint={flameHint}/>:
      <div className="order-review">{due>0&&<strong className="due-count">{due} {due===1?'verse':'verses'} to review today</strong>}<p>{copy.line}</p>
-      <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button>{handsFreeButton(focus.item)}</div>}
+      <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button>{flameHint}</div>}
   </div>}
   {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
   <VerseChooser first={!focus} onOpen={setScreen}/>

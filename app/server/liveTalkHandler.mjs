@@ -13,7 +13,7 @@
 // logs (codes only, never words).
 //
 // Actions (shared /api/jeremiah/live-voice function, project function cap):
-//   talk-session  {sdp}            -> {sdp, sessionId, maxMinutes}
+//   talk-session  {sdp,mode,verse} -> {sdp, sessionId, maxMinutes}
 //   talk-extend   {}               -> hold budget for a few more minutes
 //   talk-tool     {name,arguments} -> {output}
 //   talk-check    {text}           -> {ok, issues[]}
@@ -26,7 +26,8 @@ import {createApprovedCorpus} from '../prototypes/jeremiah-live/safety/approvedC
 import {LIVE_CORPUS_MANIFEST} from '../prototypes/jeremiah-live/safety/liveCorpusManifest.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
-import {CHARACTER,voiceInstructions,mindInstructions} from './jeremiahMind.mjs';
+import {parseStandardReference} from '../src/core/practice/standardsPractice.js';
+import {CHARACTER,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind} from './jeremiahMind.mjs';
 import {parseReferences,referenceSupported,quotationSpans,normalizeWords,containsWords,countCitationAttempts} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 
 export const TALK_DEFAULTS=Object.freeze({
@@ -115,7 +116,14 @@ export const READ_TOOL=Object.freeze({
  strict:true,
 });
 
-export function sessionConfig(env=process.env,{library,mode='talk'}={}){
+// The verse on the Practice page, from the browser: kept only if it reads as a
+// real Bible reference, and then rewritten in our own words.
+export function practiceVerse(value){
+ if(typeof value!=='string'||value.length>40)return null;
+ return parseStandardReference(value.trim())?.reference||null;
+}
+
+export function sessionConfig(env=process.env,{library,mode='talk',verse=null}={}){
  const brainModel=env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST;
  if(!brainModel)throw Object.assign(new Error('missing_brain_model'),{status:503,code:'missing_brain_model'});
  if(mode==='practice')return {
@@ -132,10 +140,10 @@ export function sessionConfig(env=process.env,{library,mode='talk'}={}){
  library=library||corpusLibrary(talkCorpus(),'adult');
  return {
   model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,
-  instructions:VOICE_INSTRUCTIONS,
+  instructions:verse?VOICE_INSTRUCTIONS+'\n'+practiceVerseVoice(verse):VOICE_INSTRUCTIONS,
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:brainInstructions(library),tools:[READ_TOOL,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
+   model:brainModel,instructions:verse?brainInstructions(library)+'\n'+practiceVerseMind(verse):brainInstructions(library),tools:[READ_TOOL,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
  };
 }
@@ -231,7 +239,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let cfg;
  // 'practice' = Live practice (memorization only); anything else = Live talk.
  const mode=body?.mode==='practice'?'practice':'talk';
- try{cfg=sessionConfig(env,{mode});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse)});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}

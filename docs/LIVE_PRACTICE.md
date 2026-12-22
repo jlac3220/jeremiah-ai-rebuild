@@ -2,7 +2,7 @@
 
 Owner, Dec 12, 2026 (Claude chat): the owner wants Live Jeremiah to help with Scripture memorization only, with no Q&A, sounding the same as Live. It is adults only for now. Kids come later, in a restricted mode.
 
-**Where:** inside Practice (`#practice`), as **Hands-free with Jeremiah** on any verse (`src/features/practice/HandsFree.jsx`), or by asking the flame ("let's practice Acts 2:38"). The separate `#talk-practice` screen was retired on Dec 22, 2026 at the owner's request; that address now opens Practice. It uses the same owner-only gate, budget and GPT-Live session path as Live talk.
+**Where:** inside Practice (`#practice`), by tapping the flame (`src/features/practice/HandsFree.jsx`). On Practice he knows the verse on screen and asks whether you want to practice it or have a question; you can also name one ("let's practice Acts 2:38"). The separate `#talk-practice` screen was retired on Dec 22, 2026 at the owner's request; that address now opens Practice. It uses the same owner-only gate, budget and GPT-Live session path as Live talk.
 
 ## The memory ladder (owner, Dec 13, 2026)
 
