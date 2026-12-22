@@ -28,8 +28,11 @@ html body .app-shell.brand-surface:has(:is(.fire-home,.study-door,.ember,.atelie
 .fire-home .ft-practice {--lit:#af2436;--base:#590f24;--flare:#e24742;--edge:#d35b57}
 .fire-home .ft-ask {--lit:#c3560d;--base:#7c270c;--flare:#f59927;--edge:#ed862a}
 .fire-home .ft-lesson {--lit:#135792;--base:#092c55;--flare:#248bcc;--edge:#4389bc}
+.fire-home :is(.fire-banner,.fire-tile){
+ background:linear-gradient(140deg,var(--lit),var(--base) 88%);
+}
 .fire-home .fire-tile{
- border:0;background:linear-gradient(140deg,var(--lit),var(--base) 88%);box-shadow:0 3px 8px #081f401f;
+ border:0;box-shadow:0 3px 8px #081f401f;
 }
 .fire-tile::before{display:none}
 .fire-home .fire-tile svg{filter:none}
