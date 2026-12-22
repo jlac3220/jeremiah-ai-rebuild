@@ -66,8 +66,9 @@ export default function StandardsPicker({mode='study',onStart,onBack,loadChapter
    <h2 className="sp-h">Search by word</h2>
    <input className="sp-search" type="search" inputMode="search" autoFocus placeholder="Try water, name, born, one Lord…" aria-label="Search the Bible by word" value={query} onChange={e=>{setQuery(e.target.value);setError(null);setMoreNone(30);if(e.target.value.trim().length>=2)loadBible();}}/>
    {found&&<>
-    {[['standard','Standard','Verses the standards list.'],['topic','Topic','Standards verses in a Practice topic.'],['none','None','Elsewhere in the KJV, not listed by the standards.']].map(([g,label,note])=>{
-     const list=found[g];
+    {[['standards','In our standards','Each card names the standards that list the verse.'],['none','Elsewhere in the Bible','King James Version verses our standards don’t list.']].map(([g,label,note])=>{
+     // A topic is a label on a standards verse, never a separate kind of verse.
+     const list=g==='standards'?[...found.topic,...found.standard]:found.none;
      const count=g==='none'?(bibleReady?found.noneTotal:null):list.length;
      return <section key={g} className="sp-group" aria-label={label}>
       <h3 className="sp-group-h">{label} <span>{count==null?'…':count}</span></h3>
@@ -77,7 +78,7 @@ export default function StandardsPicker({mode='study',onStart,onBack,loadChapter
       {list.length>0&&<ul className="pm-links" aria-label={`${label} verses`}>{(g==='none'?list.slice(0,moreNone):list).map(p=><li key={p.key}><button type="button" className="pm-link" onClick={()=>start(p)}>
        <span className="pm-link-title">{p.reference}</span>
        {p.excerpt&&<span className="pm-link-sub sp-excerpt">“{p.excerpt}”</span>}
-       {(p.standards.length>0||p.topics.length>0)&&<span className="pm-link-sub">{[...p.topics,...p.standards].join(' · ')}{p.inVerse?'':' · in the standard’s note'}</span>}
+       {(p.standards.length>0||p.topics.length>0)&&<span className="pm-link-sub">{p.standards.length>0&&`Standards: ${p.standards.join(', ')}`}{p.topics.length>0&&` · ${p.topics.length===1?'Topic':'Topics'}: ${p.topics.join(', ')}`}{p.inVerse?'':' · in the standard’s note'}</span>}
        <span className="pm-link-chev" aria-hidden="true">›</span>
       </button></li>)}</ul>}
       {g==='none'&&list.length>moreNone&&<button type="button" className="pwj-link sp-more" onClick={()=>setMoreNone(n=>n+30)}>Show more</button>}

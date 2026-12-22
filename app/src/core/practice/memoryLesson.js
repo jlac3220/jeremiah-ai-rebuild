@@ -2,6 +2,7 @@
 // and one tap starts a short lesson for it.
 //
 //   see    The KJV verse on screen, with Jeremiah's reading when a clip exists.
+//   order  Put the shuffled words back in order. Practice only; never graded.
 //   build  Phrase by phrase, from memory. Round k hides phrases 1..k+1 and
 //          the learner says or types them together; the rest stays visible.
 //   whole  Only the reference. Say the whole verse. A miss shows the phrase
@@ -11,6 +12,8 @@
 //
 // A verse already learned and due again starts at `whole` (review).
 // Voice and typing go through the same steps and count the same.
+// `path` lessons use every step as one continuous run (owner, Dec 22 2026:
+// "the flow doesn't make a lot of sense"). Reviews keep only `whole`.
 // Every Scripture word shown or quoted comes from the item's KJV text; the
 // coaching lines are fixed templates around those words.
 import {checkRecall} from './speechAmbiguity.js';
@@ -37,11 +40,15 @@ export function buildTarget(item,k){
  return {...item,kjvText:joinPhrases(phrases),phrases};
 }
 
-export function startLesson(item,{review=false,phrasesKnown=0}={}){
+export function startLesson(item,{review=false,phrasesKnown=0,path=false,seen=false,ordered=false,fromMemory=false}={}){
  const n=phrasesFor(item).length;
  const k=Math.max(0,Math.min(n-1,phrasesKnown));
  // Picking up a verse in progress skips straight to the next hidden phrase.
- return {stage:review?'whole':k>0?'build':'see',review,k,n,tries:0,helped:false,feedback:null,result:null,startAt:k};
+ const base={review,k,n,tries:0,helped:false,feedback:null,result:null,startAt:k};
+ if(!path||review)return {stage:review?'whole':k>0?'build':'see',...base};
+ // On the path a finished step is not repeated; a one-phrase verse has no build step.
+ const next=n>1?'build':'whole';
+ return {stage:fromMemory?'whole':k>0?next:ordered?next:seen?'order':'see',...base,path:true,ordered:ordered||k>0,fromMemory,hint:false};
 }
 
 // What the screen shows for each phrase in a build round.
@@ -54,6 +61,8 @@ const said=(diffs)=>diffs.slice(0,3).map(d=>d.type==='changed'?`“${d.expected}
 // Coaching in Jeremiah's words; quoted words come only from the KJV text.
 export function coachLine(item,state){
  const p=phrasesFor(item);
+ if(state.path&&state.stage==='see')return 'Read it out loud once. Then we’ll take the words away a little at a time.';
+ if(state.stage==='order')return 'Put it back together. Tap the words in order.';
  if(state.stage==='see')return 'Read it and listen. Then we’ll build it from memory, one phrase at a time.';
  if(state.stage==='build'){
   if(state.feedback?.kind==='miss')return 'Close. Look at what you missed, then try those words again.';
@@ -76,15 +85,19 @@ export function coachLine(item,state){
 // event: {type:'continue'} | {type:'answer',text,source,confidence} | {type:'again'}
 export function reduceLesson(item,state,event){
  const p=phrasesFor(item);
+ if(state.path&&event.type==='continue'&&state.stage==='see')return {...state,stage:'order',feedback:null};
+ if(event.type==='ordered'&&state.stage==='order')return {...state,stage:p.length>1?'build':'whole',ordered:true,feedback:null};
+ // First letters are help: a whole verse said with them comes back sooner.
+ if(event.type==='hint'&&(state.stage==='build'||state.stage==='whole'))return {...state,hint:true,helped:state.helped||state.stage==='whole'};
  if(event.type==='continue'&&state.stage==='see')return {...state,stage:p.length>1?'build':'whole',feedback:null};
- if(event.type==='again')return startLesson(item,{review:false,phrasesKnown:0});
+ if(event.type==='again')return state.path||state.review?startLesson(item,{path:true,seen:true,ordered:p.length>1}):startLesson(item,{review:false,phrasesKnown:0});
  if(event.type!=='answer')return state;
  if(state.stage==='build'){
   const check=checkRecall(buildTarget(item,state.k),event.text,{source:event.source,confidence:event.confidence});
   if(check.status==='empty')return {...state,feedback:{kind:'empty'}};
   if(check.status==='exact'||check.status==='ambiguous'){
    const k=state.k+1;
-   return k>=state.n?{...state,stage:'whole',k:state.n,feedback:null}:{...state,k,feedback:{kind:'ok'}};
+   return k>=state.n?{...state,stage:'whole',k:state.n,hint:false,feedback:null}:{...state,k,hint:false,feedback:{kind:'ok'}};
   }
   return {...state,feedback:{kind:'miss',diff:said(check.differences)}};
  }
@@ -99,6 +112,19 @@ export function reduceLesson(item,state,event){
  }
  return state;
 }
+
+// The path as the learner sees it, on the verse card and inside the lesson.
+export const PATH_STEPS=Object.freeze([['see','Read'],['order','Order'],['build','Fill in'],['whole','Say it']]);
+export const pathSteps=item=>PATH_STEPS.filter(([id])=>id!=='build'||phrasesFor(item).length>1);
+// Where one tap on the card takes the learner.
+export function nextPathStep(item,{phrasesKnown=0,ordered=false}={}){
+ const n=phrasesFor(item).length;
+ if(n>1&&phrasesKnown>=n)return 'whole';
+ if(phrasesKnown>0||ordered)return n>1?'build':'whole';
+ return 'order';
+}
+// First letters only, keeping the KJV punctuation.
+export const firstLetters=t=>String(t).replace(/([A-Za-z])[A-Za-z’']*/g,'$1');
 
 // The outcome recorded for spacing and mastery (masteryEvidence.js).
 export function lessonOutcome(state){
@@ -122,8 +148,10 @@ const snap=item=>({id:item.id,reference:item.reference,spokenReference:item.spok
 export function rememberLesson(store,item,state,now=Date.now()){
  const key=passageKey(item);
  const prev=store.items[key];
- const phrasesKnown=Math.max(prev?.phrasesKnown||0,state.stage==='done'||state.stage==='whole'?state.n:state.k);
- return {...store,current:key,items:{...store.items,[key]:{item:{...snap(item),source:item.source||prev?.item?.source||null},phrasesKnown,updatedAt:now}}};
+ // Going straight to "say it" is not proof that the phrases were built.
+ const known=state.fromMemory?(state.stage==='done'&&state.result!=='missed'?state.n:0):state.stage==='done'||state.stage==='whole'?state.n:state.k;
+ const phrasesKnown=Math.max(prev?.phrasesKnown||0,known);
+ return {...store,current:key,items:{...store.items,[key]:{item:{...snap(item),source:item.source||prev?.item?.source||null},phrasesKnown,...(state.ordered||prev?.ordered?{ordered:true}:{}),updatedAt:now}}};
 }
 
 // One verse and its state, in this order: a learned verse due for review,
@@ -154,7 +182,7 @@ export function pickFocus({ledger,store,suggestions=[],now=Date.now(),only=()=>t
 }
 const lastOf=e=>e.streak[e.streak.length-1]||e.review?.at||0;
 const GAPS=[0,1,3];
-function nextDue(e){const last=lastOf(e);return last+(GAPS[Math.min(e.streak.length,GAPS.length-1)]||1)*DAY;}
+export function nextDue(e){const last=lastOf(e);return last+(GAPS[Math.min(e.streak.length,GAPS.length-1)]||1)*DAY;}
 
 export function daysAgoText(t,now=Date.now()){
  const a=new Date(t),b=new Date(now);

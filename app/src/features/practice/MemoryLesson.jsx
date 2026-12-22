@@ -1,15 +1,15 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
-import {buildView,coachLine,phrasesFor,reduceLesson,startLesson} from '../../core/practice/memoryLesson.js';
+import {settingArt,verseArt} from '../../data/curriculum/dailyDiscovery.js';
+import {buildView,coachLine,firstLetters,pathSteps,phrasesFor,reduceLesson,startLesson} from '../../core/practice/memoryLesson.js';
+import WordOrder from './WordOrder.jsx';
+import {PathSteps} from './VersePath.jsx';
 import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
 
-// One verse, one short lesson (owner, Dec 14 2026). The look follows the
-// lessons: the lesson header colors, gold labels and numbered orange steps.
-// Voice and typing lead through the same steps and count the same.
-const STEPS=[['see','See and hear'],['build','Build it'],['whole','Say it whole'],['done','Learned']];
-
-export default function MemoryLesson({item,fromRehearsal=false,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onExit,extra=null}){
- const [state,setState]=useState(()=>startLesson(item,{review,phrasesKnown}));
+// One verse, one screen (owner, Dec 14 and Dec 22 2026). A new verse follows
+// the path; a review goes straight to saying it. Both look the same, and voice
+// and typing count the same.
+export default function MemoryLesson({item,path=false,seen=false,ordered=false,fromMemory=false,next=null,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onNext,onExit,extra=null}){
+ const [state,setState]=useState(()=>startLesson(item,{review,phrasesKnown,path,seen,ordered,fromMemory}));
  const [typed,setTyped]=useState('');
  const [mode,setMode]=useState(null); // speech: 'browser-service' | 'on-device' | 'typing'
  const [listening,setListening]=useState(false);
@@ -18,8 +18,10 @@ export default function MemoryLesson({item,fromRehearsal=false,review=false,phra
  const audioRef=useRef(null);
  const [playing,setPlaying]=useState(false);
  const phrases=phrasesFor(item);
- const art=state.stage==='see'&&practiceArt(item.reference);
- const stepIndex=STEPS.findIndex(([id])=>id===state.stage);
+ // A review shows scenery only until it is over, so nothing gives the verse away.
+ const art=state.review&&state.stage==='whole'?settingArt(item.reference):(state.stage==='see'||state.stage==='done')&&verseArt(item.reference);
+ const steps=pathSteps(item);
+ const step=steps.findIndex(([id])=>id===state.stage);
 
  useEffect(()=>{let live=true;practiceSpeechMode().then(m=>{if(live)setMode(m);}).catch(()=>{if(live)setMode('typing');});return ()=>{live=false;};},[]);
  useEffect(()=>{onProgress?.(state);if(state.stage==='done')onFinish?.(state);},[state]);// eslint-disable-line react-hooks/exhaustive-deps
@@ -63,51 +65,49 @@ export default function MemoryLesson({item,fromRehearsal=false,review=false,phra
    <textarea id="ml-typed" rows={3} value={typed} onChange={e=>setTyped(e.target.value)} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done"/>
    <button type="submit" className="ml-check" disabled={!typed.trim()}>Check</button>
   </form>
+  {!state.hint&&<button type="button" className="ml-quiet ml-hint" onClick={()=>setState(s=>reduceLesson(item,s,{type:'hint'}))}>Show first letters</button>}
   {voiceNote&&<p className="ml-note" role="alert">{voiceNote}</p>}
  </div>;
 
- return <section className={fromRehearsal?'ml ml-guided atelier':'ml'} aria-label={`Memorize ${item.reference}`}>
-  {fromRehearsal&&<div className={'atelier-top'+(art?'':' compact-ref')}>
+ return <section className="ml ml-guided atelier" aria-label={`${state.review?'Review':'Memorize'} ${item.reference}`}>
+  <div className={'atelier-top'+(art?'':' compact-ref')}>
    {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
-   <div className="atelier-caption"><span>Verse rehearsal · KJV</span><h2>{item.reference}</h2></div>
-  </div>}
-  <div className={fromRehearsal?'rehearsal-stage':'ml-hero'+(art?' with-art':'')}>
-   {fromRehearsal?<div className="rehearsal-head">
-    <button type="button" onClick={()=>onExit?.(state)}><span aria-hidden="true">‹</span> All steps</button>
-    <h3>3 · Guided practice</h3>
-   </div>:<>
-   {art&&<img className="memory-art" src={art.src} style={{objectPosition:art.focal||'50% 36%'}} alt={art.alt}/>}
-   <div className="ml-hero-top">
-    <button type="button" className="ml-close" onClick={()=>onExit?.(state)} aria-label="Back to Practice home">←</button>
-    <span className="ml-eyebrow">{review?'Review from memory':'Scripture memory'}</span>
+   <div className="atelier-caption"><span>{state.review?'Review':'Scripture memory'} · KJV</span><h2>{item.reference}</h2></div>
+  </div>
+  <div className="rehearsal-stage">
+   <div className="rehearsal-head">
+    <button type="button" onClick={()=>onExit?.(state)}><span aria-hidden="true">‹</span> Back</button>
+    <h3>{state.stage==='done'?'Finished':state.review?'From memory':`Step ${step+1} of ${steps.length}`}</h3>
    </div>
-   <h2 className="ml-ref">{item.reference} <small>KJV</small></h2>
-   </>}
-   <ol className="ml-steps" aria-label="Lesson steps">{STEPS.map(([id,label],i)=><li key={id} className={i<stepIndex?'is-done':i===stepIndex?'is-now':''} aria-current={i===stepIndex?'step':undefined}><span>{fromRehearsal?null:i+1}</span><em>{fromRehearsal&&id==='see'&&!clipUrl?'Read':label}</em></li>)}</ol>
+   {!state.review&&<PathSteps item={item} now={state.stage}/>}
+   {state.stage==='order'&&<WordOrder text={item.kjvText} nextLabel={phrases.length>1?'Next: fill it in from memory':'Next: say it from memory'} onNext={()=>setState(s=>reduceLesson(item,s,{type:'ordered'}))}/>}
    {state.stage==='see'&&<blockquote className="ml-verse">{item.kjvText}</blockquote>}
-   {state.stage==='build'&&<p className="ml-verse ml-build">{buildView(item,state).map((p,i)=><span key={i} className={p.hidden?'ml-gap':''}>{p.hidden?p.text.replace(/[A-Za-z’']+/g,w=>'_'.repeat(Math.min(7,w.length))):p.text}{' '}</span>)}</p>}
-   {state.stage==='whole'&&<p className="ml-verse ml-hidden">Say {item.reference} from memory.</p>}
+   {state.stage==='build'&&<p className="ml-verse ml-build">{buildView(item,state).map((p,i)=><span key={i} className={p.hidden?'ml-gap':''}>{p.hidden?state.hint?firstLetters(p.text):p.text.replace(/[A-Za-z’']+/g,w=>'_'.repeat(Math.min(7,w.length))):p.text}{' '}</span>)}</p>}
+   {state.stage==='whole'&&<p className="ml-verse ml-hidden">{state.hint?firstLetters(item.kjvText):<>Say {item.reference} from memory.</>}</p>}
    {state.stage==='done'&&<blockquote className="ml-verse">{item.kjvText}</blockquote>}
    {state.stage==='build'&&<p className="ml-count">Phrase {state.k+1} of {phrases.length}</p>}
   </div>
 
-  <div className="ml-coach">
+  {state.stage!=='order'&&<div className="ml-coach">
    <span className="ml-coach-who">Jeremiah</span>
-   <p>{fromRehearsal&&state.stage==='see'&&!clipUrl?'When you’re ready, hide the words and say or type the verse.':coachLine(item,state)}</p>
+   <p>{coachLine(item,state)}</p>
    {feedback?.kind==='miss'&&feedback.diff&&state.stage==='build'&&<p className="ml-diff"><span>Listen for</span> {feedback.diff}</p>}
    {feedback?.kind==='unclear'&&<p className="ml-diff"><span>Did I hear you right?</span> {feedback.diff}. Say it once more, or type it.</p>}
    {feedback?.kind==='empty'&&<p className="ml-diff">I didn’t catch any words. Try again.</p>}
    {state.stage==='whole'&&feedback?.kind==='miss'&&<p className="ml-reveal">“{phrases[feedback.missedPhrase]}”</p>}
-  </div>
+  </div>}
 
   {state.stage==='see'&&<div className="ml-actions">
    {clipUrl&&<button type="button" className="ml-quiet" onClick={listen} aria-pressed={playing}>{playing?'Stop':'Listen to Jeremiah read it'}</button>}
-   <button type="button" className="ml-go" onClick={()=>{try{audioRef.current?.pause();}catch{/* ignore */}setState(s=>reduceLesson(item,s,{type:'continue'}));}}>{fromRehearsal?(phrases.length>1?'Practice the first phrase':'Try the whole verse'):'I’ve read it. Hide the words'}</button>
+   <button type="button" className="ml-go" onClick={()=>{try{audioRef.current?.pause();}catch{/* ignore */}setState(s=>reduceLesson(item,s,{type:'continue'}));}}>Start</button>
    {extra}
   </div>}
   {answerArea}
   {state.stage==='done'&&<div className="ml-actions">
-   <button type="button" className="ml-go" onClick={()=>onExit?.(state)}>Back to Practice</button>
+   {next&&(state.review||state.result!=='missed')?<>
+    <button type="button" className="ml-go" onClick={onNext}>{next}</button>
+    <button type="button" className="ml-quiet" onClick={()=>onExit?.(state)}>Back to Practice</button>
+   </>:<button type="button" className="ml-go" onClick={()=>onExit?.(state)}>Back to Practice</button>}
    {state.result==='missed'&&<button type="button" className="ml-quiet" onClick={()=>setState(reduceLesson(item,state,{type:'again'}))}>Build it again now</button>}
   </div>}
  </section>;

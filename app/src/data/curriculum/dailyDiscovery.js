@@ -1,5 +1,6 @@
 import {CHARACTER_ART} from './characterArt.js';
 import {GALLERY_ART} from './visualCatalog.js';
+import {BOOKS,findBook} from '../../core/practice/passageSource.js';
 // Each scene is paired with a standards passage and a related classroom entry.
 function scene(name,reference,alt,portrait,practice=reference){
  return {src:'/images/discovery/'+name+'.webp',reference,alt,portrait,practice};
@@ -184,11 +185,70 @@ export function discoveryForDay(day){
  return {art,question:questions[((round%3)+3)%3],id,title,passage:art.practice||art.reference};
 }
 
-// Only reuse art for the verse it accompanies, or a reviewed parallel account.
+// Portraits already reviewed for more than one verse (CHARACTER_ART references).
+const REVIEWED_PORTRAITS={
+ 'Isaiah 43:10':['prophets','isaiah'],'Isaiah 45:5':['prophets','isaiah'],'1 Corinthians 8:4-6':['apostles','paul']
+};
+const FOCAL={'Deuteronomy 6:4':'50% 0%','John 3:5':'50% 0%','Mark 12:29':'50% 3%'};
+
+// Settings for every other verse. No people and no event, so the picture never
+// claims to show what the verse describes.
+const setting=(src,alt,focal='50% 50%')=>({src,alt,focal,setting:true});
+const VALLEY=setting('/brand/bible-valley.webp','Morning light over a river valley');
+const STARS=setting('/images/discovery/heavens.webp','Stars over desert cliffs','50% 40%');
+const LAND=setting('/images/discovery/creation.webp','Light falls across mountains, trees and running water','50% 30%');
+const SCROLLS=setting('/images/discovery/scrolls.webp','Scripture scrolls open on a table','50% 55%');
+const LAMP=setting('/brand/ask-lamp.webp','An oil lamp burning at dusk');
+const ROOM=setting('/images/discovery/lamp.webp','An oil lamp lighting a quiet room','50% 20%');
+// Upper bound of each group in Bible order (1 = Genesis, 66 = Revelation).
+const SETTINGS=[
+ [17,[VALLEY,STARS]],          // Law and history
+ [22,[STARS,LAND,VALLEY]],     // Job to Song of Solomon
+ [39,[SCROLLS,VALLEY]],        // Prophets
+ [44,[VALLEY,ROOM]],           // Gospels and Acts
+ [65,[LAMP,SCROLLS,ROOM]],     // Letters
+ [66,[STARS,SCROLLS]],         // Revelation
+];
+function parsePassage(reference){
+ const m=String(reference||'').match(/^(.+?)\s+(\d+):(\d+)(?:\s*[-–]\s*(?:(\d+):)?(\d+))?$/);
+ if(!m)return null;
+ const book=findBook(m[1]);
+ if(!book)return null;
+ const chapter=Number(m[2]),from=Number(m[3]);
+ if(m[4]&&Number(m[4])!==chapter)return null;
+ return {osis:book.osis,chapter,from,to:m[5]?Number(m[5]):from};
+}
+const SCENE_PASSAGES=topics.map(([scene])=>({scene,at:parsePassage(scene.reference)})).filter(x=>x.at);
+
+// Only reuse art for the verse it accompanies, or a reviewed match. Lesson
+// pages use this one, and show no picture when nothing was made for the verse.
 export function practiceArt(reference){
  const target=reference==='Luke 22:42'?'Matthew 26:39':reference;
- const art=topics.find(([scene])=>(scene.practice||scene.reference)===target)?.[0];
- if(!art)return null;
- const focal={'Deuteronomy 6:4':'50% 0%','John 3:5':'50% 0%','Mark 12:29':'50% 3%'};
- return {...art,focal:focal[target]||art.focal||'50% 26%'};
+ const exact=topics.find(([scene])=>(scene.practice||scene.reference)===target)?.[0];
+ if(exact)return {...exact,focal:FOCAL[target]||exact.focal||'50% 26%'};
+ const [scene,person]=REVIEWED_PORTRAITS[target]||[];
+ const portrait=GALLERY_ART[scene];
+ return portrait&&CHARACTER_ART[person].references.includes(target)?{...portrait,focal:portrait.focal||'50% 26%'}:null;
+}
+
+// Practice can open any verse in the Bible, so it always has a picture:
+// art for that verse, then a scene whose passage contains every verse chosen,
+// then a setting for that part of the Bible (the same one each time).
+export function verseArt(reference){
+ const own=practiceArt(reference);
+ if(own)return own;
+ const at=parsePassage(reference);
+ if(!at)return null;
+ const inside=SCENE_PASSAGES.find(x=>x.at.osis===at.osis&&x.at.chapter===at.chapter&&at.from>=x.at.from&&at.to<=x.at.to)?.scene;
+ if(inside)return {...inside,focal:FOCAL[inside.practice]||inside.focal||'50% 26%'};
+ return settingArt(reference);
+}
+
+// Scenery alone, for a review: it must not hint at the hidden words.
+export function settingArt(reference){
+ const at=parsePassage(reference);
+ if(!at)return null;
+ const order=BOOKS.findIndex(b=>b.osis===at.osis)+1;
+ const choices=SETTINGS.find(([last])=>order<=last)[1];
+ return choices[(at.chapter+at.from)%choices.length];
 }
