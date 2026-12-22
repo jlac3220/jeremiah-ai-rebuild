@@ -2,7 +2,7 @@
 // streaks follow local days, plans split their chapters evenly.
 import assert from 'node:assert/strict';
 import {BIBLE_BOOKS} from '../src/core/bible/bibleCatalog.js';
-import {logChapters,undoChapters,emptyReading,markRead,unmarkRead,isRead,totals,streak,planToday,startPlan,setPending,clearPending,loadReading,saveReading,READING_KEY} from '../src/core/bible/bibleReading.js';
+import {logChapters,undoChapters,emptyReading,markRead,unmarkRead,isRead,totals,streak,planToday,startPlan,setPending,clearPending,loadReading,saveReading,READING_KEY,chapterStrip,lastMarkedIndex,planSequence,READING_PLANS} from '../src/core/bible/bibleReading.js';
 
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok - '+name);};
 const day=(d,h=12)=>new Date(2026,11,d,h).getTime();
@@ -72,5 +72,17 @@ t('bad stored data falls back to empty',()=>{
  assert.deepEqual(loadReading(mem),emptyReading());
  saveReading(markRead(emptyReading(),'Jude',1),mem);assert.ok(isRead(loadReading(mem),'Jude',1));
  assert.equal(READING_KEY,'jeremiah.bible.reading.v1');
+});
+t('without an open chapter, the next reading follows the latest one, not Genesis',()=>{
+ const seq=planSequence(READING_PLANS[0],BIBLE_BOOKS);
+ assert.equal(lastMarkedIndex(emptyReading(),seq),-1);
+ let r=markRead(emptyReading(),'Romans',1,day(1));r=markRead(r,'Acts',10,day(2));r=markRead(r,'Acts',11,day(2));
+ assert.deepEqual(seq[lastMarkedIndex(r,seq)],{book:'Acts',chapter:11});
+});
+t('the chapter strip shows a whole short book and the right part of a long one',()=>{
+ assert.deepEqual(chapterStrip(28,11),{from:1,to:28});
+ assert.deepEqual(chapterStrip(50,31),{from:31,to:50});
+ assert.deepEqual(chapterStrip(150,104),{from:91,to:120});
+ assert.deepEqual(chapterStrip(150,150),{from:121,to:150});
 });
 console.log(`\n${n} bible reading tests passed`);

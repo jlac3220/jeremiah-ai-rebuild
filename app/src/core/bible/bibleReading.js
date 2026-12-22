@@ -136,3 +136,23 @@ export function undoChapters(r, {book,added,pending}){
  }
  return previous;
 }
+
+// With no open chapter to go by, carry on from the latest reading instead of
+// sending someone who is in Acts back to Genesis. -1 when nothing has a date.
+export function lastMarkedIndex(r, sequence){
+ let at=-1, day='';
+ sequence.forEach((c,i)=>{
+  const d=r.markedOn?.[c.book+' '+c.chapter];
+  if(d&&d>=day&&isRead(r,c.book,c.chapter)){day=d;at=i;}
+ });
+ return at;
+}
+
+// The chapters drawn on Today for one book: all of them, or the stretch of 30
+// around the reader's place in a long book.
+const STRIP=30;
+export function chapterStrip(chapters, current){
+ if(chapters<=STRIP)return {from:1,to:chapters};
+ const from=Math.floor((current-1)/STRIP)*STRIP+1;
+ return {from,to:Math.min(chapters,from+STRIP-1)};
+}

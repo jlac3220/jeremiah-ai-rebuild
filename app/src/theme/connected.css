@@ -208,3 +208,21 @@ html body .app-shell.brand-surface .study-door.ln-page.ln-course {
  & .course-item:is(:focus-visible,:hover) strong{color:#90500a}
  & .course-item:focus-visible{outline:2px solid #a7640f;outline-offset:3px}
 }
+
+/* Bible Today: progress you can see (Dec 22 2026). */
+.book-strip {border-top:1px solid var(--line);padding:15px 0 13px}
+.book-strip .log-note {margin:4px 0 0}
+.strip-cells {display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:7px;margin:13px 0 10px}
+.reading-log .strip-cells button {min-height:40px;border-radius:10px;background:#ffffff14;color:#eef7f1;font:600 .92rem/1 var(--font-body);border:1.5px solid transparent}
+.reading-log .strip-cells button.logged {background:var(--gilt);color:#122d24;font-weight:750}
+.reading-log .strip-cells button.here {border-color:var(--gilt);color:var(--gilt);background:none}
+.reading-log .strip-cells button.logged[aria-current] {box-shadow:0 0 0 2px #082e2b,0 0 0 3.5px var(--gilt)}
+.strip-key {display:flex;align-items:center;gap:7px;margin:0;font:500 .82rem/1.3 var(--font-body);color:var(--soft)}
+.strip-key i {width:14px;height:14px;border-radius:4px;border:1.5px solid var(--gilt)}
+.strip-key i.here {margin-left:12px}
+.reading-log .bible-total {display:block;width:100%;text-align:left;padding:14px 0 15px;border-bottom:1px solid var(--line);border-radius:0}
+.bible-total progress {display:block;width:100%;height:7px;margin:11px 0 0;border:0;border-radius:5px;overflow:hidden;background:#ffffff26;accent-color:var(--gilt)}
+.bible-total progress::-webkit-progress-bar {background:#ffffff26}
+.bible-total progress::-webkit-progress-value {background:var(--gilt)}
+.bible-total .today-count {margin-top:9px}
+.log-plans summary small {display:block;margin-top:3px;font:450 .82rem/1.3 var(--font-body);color:var(--soft)}
