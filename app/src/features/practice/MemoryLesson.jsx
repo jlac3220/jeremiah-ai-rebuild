@@ -8,7 +8,7 @@ import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
 // Voice and typing lead through the same steps and count the same.
 const STEPS=[['see','See and hear'],['build','Build it'],['whole','Say it whole'],['done','Learned']];
 
-export default function MemoryLesson({item,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onExit,extra=null}){
+export default function MemoryLesson({item,fromRehearsal=false,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onExit,extra=null}){
  const [state,setState]=useState(()=>startLesson(item,{review,phrasesKnown}));
  const [typed,setTyped]=useState('');
  const [mode,setMode]=useState(null); // speech: 'browser-service' | 'on-device' | 'typing'
@@ -66,15 +66,15 @@ export default function MemoryLesson({item,review=false,phrasesKnown=0,clipUrl=n
   {voiceNote&&<p className="ml-note" role="alert">{voiceNote}</p>}
  </div>;
 
- return <section className="ml" aria-label={`Memorize ${item.reference}`}>
+ return <section className={fromRehearsal?'ml ml-guided':'ml'} aria-label={`Memorize ${item.reference}`}>
   <div className={'ml-hero'+(art?' with-art':'')}>
    {art&&<img className="memory-art" src={art.src} style={{objectPosition:art.focal||'50% 36%'}} alt={art.alt}/>}
    <div className="ml-hero-top">
     <button type="button" className="ml-close" onClick={()=>onExit?.(state)} aria-label="Back to Practice home">←</button>
-    <span className="ml-eyebrow">{review?'Review from memory':'Scripture memory'}</span>
+    <span className="ml-eyebrow">{review?'Review from memory':fromRehearsal?'3 · Guided practice':'Scripture memory'}</span>
    </div>
    <h2 className="ml-ref">{item.reference} <small>KJV</small></h2>
-   <ol className="ml-steps" aria-label="Lesson steps">{STEPS.map(([id,label],i)=><li key={id} className={i<stepIndex?'is-done':i===stepIndex?'is-now':''} aria-current={i===stepIndex?'step':undefined}><span>{i+1}</span><em>{label}</em></li>)}</ol>
+   <ol className="ml-steps" aria-label="Lesson steps">{STEPS.map(([id,label],i)=><li key={id} className={i<stepIndex?'is-done':i===stepIndex?'is-now':''} aria-current={i===stepIndex?'step':undefined}><span>{fromRehearsal?null:i+1}</span><em>{fromRehearsal&&id==='see'&&!clipUrl?'Read':label}</em></li>)}</ol>
    {state.stage==='see'&&<blockquote className="ml-verse">{item.kjvText}</blockquote>}
    {state.stage==='build'&&<p className="ml-verse ml-build">{buildView(item,state).map((p,i)=><span key={i} className={p.hidden?'ml-gap':''}>{p.hidden?p.text.replace(/[A-Za-z’']+/g,w=>'_'.repeat(Math.min(7,w.length))):p.text}{' '}</span>)}</p>}
    {state.stage==='whole'&&<p className="ml-verse ml-hidden">Say {item.reference} from memory.</p>}
@@ -84,7 +84,7 @@ export default function MemoryLesson({item,review=false,phrasesKnown=0,clipUrl=n
 
   <div className="ml-coach">
    <span className="ml-coach-who">Jeremiah</span>
-   <p>{coachLine(item,state)}</p>
+   <p>{fromRehearsal&&state.stage==='see'&&!clipUrl?'When you’re ready, hide the words and say or type the verse.':coachLine(item,state)}</p>
    {feedback?.kind==='miss'&&feedback.diff&&state.stage==='build'&&<p className="ml-diff"><span>Listen for</span> {feedback.diff}</p>}
    {feedback?.kind==='unclear'&&<p className="ml-diff"><span>Did I hear you right?</span> {feedback.diff}. Say it once more, or type it.</p>}
    {feedback?.kind==='empty'&&<p className="ml-diff">I didn’t catch any words. Try again.</p>}

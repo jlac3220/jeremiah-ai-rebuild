@@ -13,7 +13,7 @@ function shuffle(words,start){
  return keys;
 }
 
-export default function WordOrder({text,onRead,onStart,label}){
+export default function WordOrder({text,onRead,onRecall}){
  const words=useMemo(()=>text.trim().split(/\s+/),[text]);
  const [used,setUsed]=useState([]);
  const [miss,setMiss]=useState(null);
@@ -58,8 +58,8 @@ export default function WordOrder({text,onRead,onStart,label}){
    }}>{!recall||revealed===words.length?'Try with first letters':'Reveal next word'}</button>
    {recall&&revealed<words.length&&<button type="button" onClick={()=>setRevealed(words.length)}>Show verse</button>}
   </div>}
-  <button type="button" ref={end} className={'order-start'+(done?' is-ready':'')} onClick={onStart}>
-   {done?'Start guided practice':label}<span aria-hidden="true"> →</span>
+  <button type="button" ref={end} className={'order-start'+(done?' is-ready':'')} onClick={onRecall}>
+   {done?'Continue to recall':'Skip to recall'}<span aria-hidden="true"> →</span>
   </button>
  </section>;
 }

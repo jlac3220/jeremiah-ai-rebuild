@@ -180,7 +180,7 @@ export default function PracticeWithJeremiah(){
  const focus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions,only:k=>lessonKeys.has(k)}),[ledger,lessonStore,suggestions,lessonKeys]);
  // A verse picked by topic, by standard or any verse: its own row under the card.
  const otherFocus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions:[],only:k=>!lessonKeys.has(k)}),[ledger,lessonStore,lessonKeys]);
- const openLesson=(item,{review=false,source=null}={})=>{
+ const openLesson=(item,{review=false,source=null,fromRehearsal=false}={})=>{
   const store=loadLessonStore(storage());
   const key=passageKey(item);
   const prev=store.items[key];
@@ -190,7 +190,7 @@ export default function PracticeWithJeremiah(){
   const next={...store,current:key,items:{...store.items,[key]:{...(prev||{phrasesKnown:0}),item:{...(prev?.item||item),phrases:[...(item.phrases||[])],source:keepSource},updatedAt:Date.now()}}};
   saveLessonStore(storage(),next);setLessonStore(next);
   noteActivity({kind:'practice',label:item.reference,key});
-  setScreen('home');setLesson({key:key+':'+Date.now(),item:{...item,source:keepSource},review,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
+  setScreen('home');setLesson({key:key+':'+Date.now(),item:{...item,source:keepSource},review,fromRehearsal,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
  };
  useEffect(()=>{
   const chosen=takeDiscovery('practice');
@@ -476,7 +476,7 @@ export default function PracticeWithJeremiah(){
  </>;
 
  if(lesson)return <Shell landing>
-  <MemoryLesson key={lesson.key} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
+  <MemoryLesson key={lesson.key} fromRehearsal={lesson.fromRehearsal} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
    onFinish={finishLesson} onExit={()=>setLesson(null)}
@@ -519,7 +519,7 @@ export default function PracticeWithJeremiah(){
 
  const copy=focusCopy(focus);
  const art=!copy.hideText&&practiceArt(focus?.item.reference);
- const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review)});
+ const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review),fromRehearsal:!copy.hideText});
  return <Shell landing immersive={Boolean(focus)}>
   {results}
   {focus&&<div className="atelier">
@@ -536,7 +536,7 @@ export default function PracticeWithJeremiah(){
    </div>
    {!copy.hideText?<PhraseRecall key={focus.item.reference} text={focus.item.kjvText}
      onRead={()=>readVerse.current?.showModal()} onStart={beginFocus}
-     label={focus.phrasesKnown?'Continue memorizing':'Guided practice'}/>:
+     resuming={Boolean(focus.phrasesKnown)}/>:
      <div className="order-review"><p>{copy.line}</p>
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
    {!copy.hideText&&<dialog className="jeremiah-sheet" ref={readVerse} aria-label="Read first"
