@@ -1,3 +1,4 @@
+import { lessonTitle } from '../../core/classroom/courseGuide.js';
 import { useEffect, useRef, useState } from 'react';
 import { ROUTES } from '../../app/routes';
 import OG1InlineBible from './OG1InlineBible';
@@ -301,8 +302,8 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
  const liveEntry=(!standalone||ownerLive)&&completionScreen!=='survey'&&<div className="ogp-live-entry"><LiveTalkButton surface={{kind:'lesson',lessonId:content.standardId,step:written||(finish&&completionScreen==='exam')?'assessment':'teach'}} context={(written||(finish&&completionScreen==='exam'))?`${content.standardTitle||'This lesson'} · assessment in progress: Jeremiah will wait until you finish`:`About this lesson: ${content.standardTitle||'this lesson'}`} label={guided?'Talk with Jeremiah':'Talk with Jeremiah about this lesson'} onOpen={()=>narration.stop()}/></div>;
  const compactHeader=guided?<div className="guide-heading">
    <div>
-    <span>{finish?'OG.1':chapterNumber?'Chapter '+chapterNumber+' of '+CHAPTER_NAMES.length:'OG.1 · The One True God'}</span>
-    <h1>{finish?location.title:chapterNumber?CHAPTER_NAMES[chapterNumber-1]:'Four witnesses'}</h1>
+    <span>{finish?'Lesson 1':chapterNumber?'Chapter '+chapterNumber+' of '+CHAPTER_NAMES.length:'The One True God · Lesson 1'}</span>
+    <h1>{finish?location.title:chapterNumber?CHAPTER_NAMES[chapterNumber-1]:lessonTitle(content)}</h1>
    </div>
    <button type="button" aria-haspopup="dialog" aria-expanded={chapterMapOpen} onClick={()=>setChapterMapOpen(true)}><LessonIcon name="context"/>Chapters</button>
  </div>:<>

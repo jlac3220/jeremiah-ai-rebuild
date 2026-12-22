@@ -1,3 +1,4 @@
+import { lessonTitle } from '../../core/classroom/courseGuide.js';
 import SectionMark from '../../shared/layout/SectionMark.jsx';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {Portrait} from '../../account/Portrait.jsx';
@@ -81,7 +82,7 @@ export default function ProfilePage({ onNavigate }) {
       {active && <button type="button" className="pf-row" onClick={openLesson}>
         <SectionMark kind="lesson" />
         <span className="pf-row-text"><strong>Lessons</strong>
-          <small>{active.started ? `Continue: ${active.content.standardTitle}` : `Start with ${active.content.standardTitle}`}</small></span>
+          <small>{active.started ? `Continue: ${lessonTitle(active.content)}` : `Start with ${lessonTitle(active.content)}`}</small></span>
         <Chevron/>
       </button>}
       <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.PROGRESS)}>

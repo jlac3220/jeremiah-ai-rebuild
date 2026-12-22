@@ -1,3 +1,4 @@
+import { lessonTitle } from '../../core/classroom/courseGuide.js';
 import {useEffect,useRef,useState} from 'react';
 import {OG1_JOURNEY_CHAPTERS} from './OG1JourneyMap';
 
@@ -39,7 +40,7 @@ function LessonContents({onClose,onBegin,chapterNumber,finish}){
  return <dialog ref={dialog} className="guide-contents" aria-labelledby="guide-name" onCancel={onClose}
   onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
   <div>
-   <header><div><small>OG.1 · Five chapters</small><h2 id="guide-name">The One True God</h2></div>
+   <header><div><small>Lesson 1 · Five chapters</small><h2 id="guide-name">{lessonTitle({domainId:'OG.1'})}</h2></div>
     <button type="button" aria-label="Close chapter map" onClick={onClose}>×</button>
    </header>
    <ol>{OG1_JOURNEY_CHAPTERS.map((item,i)=><li key={item.id}>

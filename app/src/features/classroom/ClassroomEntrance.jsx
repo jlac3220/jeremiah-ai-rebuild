@@ -1,3 +1,4 @@
+import { courseOutline, lessonPassage, lessonTitle } from '../../core/classroom/courseGuide.js';
 import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
@@ -17,7 +18,7 @@ import PageTip from '../../shared/layout/PageTip.jsx';
 function splitAnchor(anchor){const m=String(anchor||'').match(/^(.*?)\s+—\s+"?(.*?)"?$/);return m?{ref:m[1],text:m[2]}:null;}
 export function LessonCard({ study, lesson, eyebrow, onGo }) {
   const domain=study.domains.find((d)=>d.id===lesson.content.domainId);
-  const title=lesson.content.coveredStandards?lesson.content.standardTitle:tidyTitle(domain?.title||lesson.content.standardTitle);
+  const title=lessonTitle(lesson.content);
   const verse=splitAnchor(domain?.anchor);
   const pct=lesson.mastered?100:Math.max(0,Math.min(100,Math.round(lesson.percent||0)));
   const lit=Math.round(pct/20);
@@ -27,7 +28,7 @@ export function LessonCard({ study, lesson, eyebrow, onGo }) {
   return <div className="pwj ln-card"><article className="pm-focus" aria-labelledby="ln-card-title">
     <p className="pm-eyebrow">{eyebrow}{domain?` · Lesson ${domain.number} of ${study.domains.length}`:''}</p>
     <h2 id="ln-card-title">{title}</h2>
-    <p className="pm-topic">{domain?.id} · {study.title}</p>
+    <p className="pm-topic">{study.title}</p>
     {verse&&<><blockquote className="pm-verse">{verse.text}</blockquote><p className="ln-ref">{verse.ref}</p></>}
     <div className="pm-progress" aria-label={status}>{[0,1,2,3,4].map((i)=><i key={i} className={i<lit?'is-on':''}/>)}<span>{status}</span></div>
     {line&&<p className="pm-line">{line}</p>}
@@ -60,26 +61,26 @@ export function LessonRows({ domains, onPick }){
   const status=(d)=>d.mastered?'Mastered':d.started?'In progress':'Not started';
   return domains.map((d)=><button type="button" className={`pf-row ln-row${d.mastered?' is-done':''}`} key={d.domain.id} onClick={()=>onPick(d.next)}>
     <span className="ln-num" aria-hidden="true">{d.mastered?'✓':String(d.domain.number).padStart(2,'0')}</span>
-    <span className="pf-row-text"><strong>{tidyTitle(d.domain.title)}</strong><small>{status(d)}</small></span>
+    <span className="pf-row-text"><strong>{lessonTitle(d.next.content)}</strong><small>{status(d)}</small></span>
     <span className="pf-go" aria-hidden="true">›</span>
   </button>);
 }
 
 // Only the two lesson entrances use this treatment. Keep LessonCard available
 // for Progress and use the same course/session selection as the lesson player.
-function FeaturedLesson({study,lesson,onGo}){
+function FeaturedLesson({study,lesson,onGo,inCourse=false}){
   const domain=study.domains.find(d=>d.id===lesson.content.domainId);
   const anchor=splitAnchor(domain?.anchor);
   const shema=lesson.content.standardId==='OG.1.LESSON.18';
-  const title=lesson.content.coveredStandards?lesson.content.standardTitle:tidyTitle(domain?.title||lesson.content.standardTitle);
+  const title=lessonTitle(lesson.content);
   // Use the lesson's own supporting passage, including Eden in New Birth 1.
   const parallel=shema&&lesson.content.brain?.requiredScripture?.find(s=>s.reference==='Mark 12:29');
-  const art=practiceArt(shema?'Mark 12:29':domain?.id==='NB.1'?'Genesis 3:24':anchor?.ref);
+  const art=practiceArt(lessonPassage(domain?.id)||anchor?.ref);
   const percent=Math.max(0,Math.min(100,Math.round(lesson.percent||0)));
   return <article className={'study-feature'+(art?' with-art':'')} aria-labelledby="study-feature-title">
     {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
     <div className="study-lead">
-      <p className="study-kicker">{study.title}{domain&&'  ·  Lesson '+domain.number+' of '+study.domains.length}</p>
+      <p className="study-kicker">{!inCourse&&study.title+' · '}{domain&&'Lesson '+domain.number+' of '+study.domains.length}</p>
       <h2 id="study-feature-title">{title}</h2>
       {anchor&&<details className="study-anchor">
         <summary>{anchor.ref}{parallel?'  ·  '+parallel.reference:''}</summary>
@@ -92,38 +93,48 @@ function FeaturedLesson({study,lesson,onGo}){
   </article>;
 }
 
+function CourseItem({item, onNavigate}) {
+  const {domain, next, mastered, started} = item;
+  const passage = lessonPassage(domain.id) || splitAnchor(domain.anchor)?.ref;
+  const art = practiceArt(passage);
+  return <li>
+    <button type="button" className="course-item" onClick={()=>enterLesson(next,onNavigate)}>
+      {art && <img src={art.src} alt="" loading="lazy" style={{objectPosition:art.focal}}/>}
+      <span className="course-text">
+        <small>Lesson {domain.number}{passage && <span> · {passage}</span>}</small>
+        <strong>{lessonTitle(next.content)}</strong>
+        {(mastered || started) && <span className="course-status">{mastered?'✓ Mastered':'In progress'}</span>}
+      </span>
+      <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="m5 2 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+    </button>
+  </li>;
+}
+
 export function ClassroomStudyRoom({ onNavigate }) {
-  const data = getLearningDashboard();
-  const study = CURRICULUM_STUDIES.find((s)=>s.id===getActiveClassroomStudyId()) || CURRICULUM_STUDIES[0];
-  const grouped=data.standards.find(s=>s.content.standardId==='OG.1.LESSON.18');
-  const covered=new Set(grouped?.content.coveredStandards.map(s=>s.id) || []);
-  const lessons = data.standards.filter((s)=>s.content.studyId===study.id && !covered.has(s.content.standardId));
-  const selected = lessons.find((s)=>s.content.standardId===getActiveClassroomStandardId());
-  const active = selected || lessons.filter((s)=>s.started).sort((a,b)=>b.state.lastUpdatedAt-a.state.lastUpdatedAt)[0] || lessons[0];
-  function enter(lesson) {
-    setActiveClassroomStandardId(lesson.content.standardId);
-    setActiveClassroomSessionPreset(lesson.preset);
-    setClassroomEntryIntent(lesson.started ? CLASSROOM_ENTRY_INTENTS.RESUME : CLASSROOM_ENTRY_INTENTS.DIRECT);
-    onNavigate(ROUTES.CLASSROOM_LESSON);
-  }
-  // One lesson per domain (owner, Dec 15 2026). A domain opens the lesson to
-  // work on next: the one in progress, else the first not yet mastered.
-  const domains=study.domains.map((domain)=>{
-    const list=lessons.filter((s)=>s.content.domainId===domain.id);
-    const mastered=list.length>0&&list.every((s)=>s.mastered);
-    const started=list.some((s)=>s.started);
-    const next=list.filter((s)=>s.started&&!s.mastered).sort((x,y)=>y.state.lastUpdatedAt-x.state.lastUpdatedAt)[0]||list.find((s)=>!s.mastered)||list[0];
-    return {domain,next,mastered,started};
-  }).filter((d)=>d.next);
-  const done=domains.filter((d)=>d.mastered).length;
+  const study = CURRICULUM_STUDIES.find(s=>s.id===getActiveClassroomStudyId()) || CURRICULUM_STUDIES[0];
+  const pool = lessonPool(getLearningDashboard()).filter(s=>s.content.studyId===study.id);
+  const domains = courseDomains(study,pool);
+  const selected = pool.find(s=>s.content.standardId===getActiveClassroomStandardId());
+  const active = selected || currentLesson(pool) || pool[0];
+  const sections = courseOutline(domains,active?.content.domainId);
+  const done = domains.filter(d=>d.mastered).length;
   return <div className="ld-page ld-nav-page pf-page ln-page study-door ln-course"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">{study.title}</h1></header>
-    <button type="button" className="ln-back" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>‹ All lessons</button>
-    <FeaturedLesson study={study} lesson={active} onGo={()=>enter(active)}/>
-    <section className="pf-section" aria-labelledby="ln-list-title">
-      <div className="ln-heading"><h2 id="ln-list-title" className="pf-h">Course lessons</h2><span className="ln-summary">{done} of {domains.length} mastered</span></div>
-      <LessonRows domains={domains} onPick={enter}/>
-    </section>
+    <div className="course-cover">
+      <button type="button" className="ln-back" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>‹ All lessons</button>
+      {active && <FeaturedLesson inCourse study={study} lesson={active} onGo={()=>enterLesson(active,onNavigate)}/>}
+    </div>
+    <div className="course-list">
+      {sections.map(({section,items},index)=><section key={section} aria-labelledby={'course-part-'+index}>
+        <div className="course-heading">
+          <h2 id={'course-part-'+index}>{index===0 && section!=='Earlier lessons'?'Up next':section}</h2>
+          {index===0 && <span>{done} of {domains.length} mastered</span>}
+        </div>
+        <ol start={items[0].domain.number}>
+          {items.map(item=><CourseItem key={item.domain.id} item={item} onNavigate={onNavigate}/>)}
+        </ol>
+      </section>)}
+    </div>
   </div></div>;
 }
 

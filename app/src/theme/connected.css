@@ -169,3 +169,39 @@ html body .app-shell.brand-surface .br-page.edition.ledger-open{
 @media(max-width:360px){
  .reading-log{padding-inline:13px}
 }
+
+/* Keep a single featured lesson above the illustrated course outline. */
+html body .app-shell.brand-surface .study-door.ln-page.ln-course {
+ & .course-cover{position:relative;background:#082747}
+ & .course-cover .ln-back{
+   position:absolute;inset:10px auto auto 14px;z-index:1;display:flex;align-items:center;
+   margin:0;padding:0 13px;min-height:36px;border:1px solid #ffffff4d;border-radius:22px;
+   background:#061c32d9;color:white;box-shadow:none;font:600 .82rem var(--font-body);cursor:pointer;
+ }
+ & .course-cover .study-lead h2{font-size:clamp(1.66rem,6.85vw,2.42rem);text-wrap:pretty}
+ & .course-list{padding:0 clamp(16px,4.8vw,28px) 48px}
+ & .course-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:21px 0 4px}
+ & .course-heading h2{margin:0;color:#0a2745;font:700 1.45rem/1.25 var(--serif);letter-spacing:-.024em}
+ & .course-heading span{color:#465c71;font:500 .83rem var(--font-body)}
+ & .course-list ol{margin:0;padding:0;list-style:none}
+ & .course-list li+li{border-top:1px solid #102f501f}
+ & .course-list section+section{border-top:1px solid #ab792857;margin-top:8px}
+ & .course-list section+section h2{font-size:1.3rem}
+ & .course-item{
+   width:100%;display:flex;align-items:center;gap:clamp(10px,3.3vw,18px);padding:13px 0;
+   text-align:left;white-space:normal;margin:0;cursor:pointer;color:#73511e;
+   background:transparent;border:none;box-shadow:none;border-radius:0;
+ }
+ & .course-item img{
+   flex:none;width:clamp(74px,23vw,118px);aspect-ratio:1.34;height:auto;object-fit:cover;border-radius:10px;
+   box-shadow:0 2px 5px #0b22301a;
+ }
+ & .course-item svg{flex:none}
+ & .course-text{flex:1;min-width:0;display:grid;gap:4px}
+ & .course-text small{font:700 .77rem/1.25 var(--font-body);color:#8c4a09}
+ & .course-text small span{font-weight:550;color:#52667b}
+ & .course-text strong{font:700 clamp(1.02rem,4.6vw,1.34rem)/1.16 var(--serif);color:#092946;letter-spacing:-.015em;text-wrap:pretty}
+ & .course-status{font:600 .78rem/1.2 var(--font-body);color:#05605f}
+ & .course-item:is(:focus-visible,:hover) strong{color:#90500a}
+ & .course-item:focus-visible{outline:2px solid #a7640f;outline-offset:3px}
+}

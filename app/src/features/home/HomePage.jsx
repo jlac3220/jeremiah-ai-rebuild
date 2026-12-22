@@ -1,3 +1,4 @@
+import { lessonTitle } from '../../core/classroom/courseGuide.js';
 import {discoveryForDay} from '../../data/curriculum/dailyDiscovery.js';
 import {parseStandardReference,verifiedItemFor} from '../../core/practice/standardsPractice.js';
 import {loadKjvChapter,buildPassageItem} from '../../core/practice/passageSource.js';
@@ -57,9 +58,7 @@ export default function HomePage({onNavigate}) {
  const hour=new Date().getHours();
  const greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
  const mastered=masteredEntries(loadLedger(store())).length;
- const shema=active?.content.standardId==='OG.1.LESSON.18';
- const chapter=active?.content.lessonChapters?.find(c=>c.standardId===active.move?.standardIds?.[0]);
- const title=shema?(chapter?.title||'The Shema'):active?.content.standardTitle||'Choose a lesson';
+ const title=active?lessonTitle(active.content):'Choose a lesson';
  const percent=active?.percent||0;
  // A stale activity pointer must never produce a button to an empty screen.
  const verseStore=withPractice?loadLessonStore(store()):null;
@@ -169,7 +168,7 @@ function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
   document.addEventListener('visibilitychange',refresh);
   return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',refresh);};
  },[]);
- const {art,question,id,title,passage}=discoveryForDay(day);
+ const {art,question,id,passage}=discoveryForDay(day);
  const lesson=standards.find(s=>s.content.standardId===id);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState('');
@@ -212,7 +211,7 @@ function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
    <h2 id="daily-heading">{question}</h2>
    {[
     ['ask','Ask Jeremiah','Review the question before sending'],
-    ...(lesson?[['lesson','Lessons',title||lesson.content.standardTitle]]:[]),
+    ...(lesson?[['lesson','Lessons',lessonTitle(lesson.content)]]:[]),
     ...(withPractice?[['practice','Practice',loading?'Opening verse…':'Memorize '+passage]]:[]),
     ['bible','Bible','Read '+art.reference+' in context']
    ].map(([kind,label,description])=><button type="button" disabled={loading&&kind==='practice'} key={kind} className={'daily-path ft-'+kind} onClick={()=>explore(kind)}>

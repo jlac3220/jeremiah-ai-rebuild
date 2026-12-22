@@ -1,3 +1,4 @@
+import { lessonTitle } from '../core/classroom/courseGuide.js';
 import { useEffect } from "react";
 import { noteActivity } from "../core/lastActivity";
 import { getLearningDashboard } from "../core/classroom/learningDashboard";
@@ -17,7 +18,7 @@ function NoteLessonActivity() {
   useEffect(() => {
     try {
       const c = getLearningDashboard().active?.content;
-      if (c?.standardId) noteActivity({ kind: "lesson", label: `${String(c.standardId).split(".").slice(0, 2).join(".")} · ${c.standardTitle || "Lesson"}` });
+      if (c?.standardId) noteActivity({ kind: "lesson", label: lessonTitle(c) });
     } catch { /* optional */ }
   }, []);
   return null;
