@@ -55,7 +55,7 @@ const budgetMessage=which=>which==='month'?'This month’s Live budget is used u
 // idleEndMs: end the call by itself after this long with nobody talking
 //   (Ask, owner Dec 13: "kicks on until conversation ends by silence or
 //   pushing the flame"). 0 = never.
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,continues=false,opening='',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,page=null,chapter=null,continues=false,opening='',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
  let lastActivity=0,idleWatch=null,startWatch=null,dropWatch=null,openWatch=null,closing=false,wake=null,missedHolds=0;
@@ -112,6 +112,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
   else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);
   else if(m.type==='response.event'){const ev=m.event||{};if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){phase('thinking');runTool(ev.item);}}
+  else if(m.type==='error'&&(m.error?.client_event_id||'')==='where'){/* only a hint; the call is fine */}
   else if(m.type==='error'&&(m.error?.client_event_id||'')==='opening'){clearTimeout(openWatch);send({type:'response.create'});}
   else if(m.type==='error'){const er=m.error||m;onStatus('Problem: '+(er.code||er.type||'error')+(er.param?' ('+er.param+')':'')+(er.message?': '+String(er.message).slice(0,140):'')+' Tap the flame and try again.');if(!talking)phase('listening');}
   else if(m.type==='session.closed')cleanup('Conversation ended.');
@@ -123,6 +124,10 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   if(dc?.readyState==='open')dc.send(JSON.stringify({type:'session.instructions.append',event_id:'opening',delegation_id:null,
    content:`Read the following exactly, without an introduction or explanation: <say>${opening}</say>`}));
   openWatch=setTimeout(()=>{if(!ended&&!lines.length)send({type:'response.create'});},5000);
+ }
+ // Quietly tell him they moved to another page or chapter.
+ function note(content){
+  if(!ended&&dc?.readyState==='open')dc.send(JSON.stringify({type:'session.thinking.append',event_id:'where',delegation_id:null,content:String(content).slice(0,300)}));
  }
  // A phone that locks its screen drops the call, so keep it awake meanwhile.
  async function keepAwake(){
@@ -166,7 +171,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
   if(ended)return;
   onStatus('Connecting to Jeremiah…');
-  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(continues?{continues:true}:{})});
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(continues?{continues:true}:{})});
   // Left while it was connecting: the provider ends a call nobody joins.
   if(ended)return;
   if(!r.ok){
@@ -268,5 +273,5 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   return said.join(' ').trim();
  }
  const transcript=()=>lines.filter(l=>l.text.trim()).map(l=>(l.who==='you'?'YOU':'JEREMIAH')+'\n'+l.text.trim()+(l.flag?'\n⚠ '+l.flag:'')).join('\n\n');
- return Object.freeze({start,end,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
+ return Object.freeze({start,end,note,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
 }

@@ -2,7 +2,7 @@ import {useEffect,useRef} from 'react';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {parseGoTo,goToResult,openAppPlace} from './liveNavigation.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
-import {HANDOVER_EVENT,flameVerse,registerVoiceTap,registerTranscript,setVoice} from './liveVoiceStore.js';
+import {FLAME_MOVED_EVENT,HANDOVER_EVENT,VOICE_START_EVENT,flameOpening,flamePlace,flameVerse,registerVoiceTap,registerTranscript,setVoice} from './liveVoiceStore.js';
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
 
 // Jeremiah on every screen (owner, Dec 13 2026): tap the flame in the bottom
@@ -38,10 +38,11 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
   function connect(){
    talk.current?.close();
    setVoice({hasTranscript:false});
-   const verse=flameVerse();
+   const verse=flameVerse(),place=flamePlace();
+   window.dispatchEvent(new Event(VOICE_START_EVENT));
    talk.current=createRealtimeTalk({
-    mode:'talk',verse,opening:verse?`Want to practice ${verse}, or do you have a question about it?`:'',localTools:tools,tapToTalk:false,speakFirst:true,idleEndMs:45000,
-    startedStatus:'Jeremiah is here. Just talk.',
+    mode:'talk',verse,...place,opening:flameOpening(place,verse),localTools:tools,tapToTalk:false,speakFirst:true,idleEndMs:45000,
+    startedStatus:'', // the flame itself shows whose turn it is
     onPhase:p=>setVoice({phase:p,live:isLive(p)}),
     onStatus:s=>setVoice({status:s}),
     onLines:lines=>{if(lines.some(l=>l.text.trim()))setVoice({hasTranscript:true});},
@@ -70,14 +71,25 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
    connect();
   });
 
-  const onHash=()=>{if(OWN_CALL.has(hashNow())&&talk.current?.isLive())handOver();};
+  const onHash=()=>{if(OWN_CALL.has(hashNow())&&talk.current?.isLive())handOver();else moved();};
+  // They changed page or chapter mid-call: let him know, once it settles.
+  let movedTimer=null;
+  const moved=()=>{
+   clearTimeout(movedTimer);if(!talk.current?.isLive())return;
+   movedTimer=setTimeout(()=>{
+    const {page,chapter}=flamePlace(),verse=flameVerse();
+    const at=verse?`the Practice page, with ${verse} on screen`:chapter?`the Bible page, reading ${chapter}`:page?`the ${page} page`:'';
+    if(at)talk.current?.note(`They are now on ${at}. Do not mention this unless they ask about it.`);
+   },800);
+  };
+  window.addEventListener(FLAME_MOVED_EVENT,moved);
   window.addEventListener('hashchange',onHash);
   const onBorrow=()=>{if(talk.current?.isLive())handOver();};
   window.addEventListener('jeremiah:voice-off',end);
   window.addEventListener(HANDOVER_EVENT,onBorrow);
   return ()=>{
    registerVoiceTap(null);registerTranscript(null);
-   window.removeEventListener('hashchange',onHash);
+   window.removeEventListener('hashchange',onHash);window.removeEventListener(FLAME_MOVED_EVENT,moved);clearTimeout(movedTimer);
    window.removeEventListener('jeremiah:voice-off',end);
    window.removeEventListener(HANDOVER_EVENT,onBorrow);
    talk.current?.close();

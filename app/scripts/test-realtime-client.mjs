@@ -52,6 +52,12 @@ test('on Practice he is given his exact opening line; if it is refused or not sp
  assert.equal(p.sent.at(-1).type,'response.create');t.close();
  p=phone();t=createRealtimeTalk({speakFirst:true,opening});await t.start();await tick(80);assert.equal(p.sent.at(-1).type,'response.create');t.close();
 });
+test('moving pages mid-call is a silent hint; if it is refused nothing is shown',async()=>{
+ const p=phone();const s=seen();const t=createRealtimeTalk({...s.on,page:'bible',chapter:'John 3'});await t.start();
+ assert.equal(p.bodies[0].page,'bible');assert.equal(p.bodies[0].chapter,'John 3');
+ t.note('They are now on the home page.');assert.equal(p.sent.at(-1).type,'session.thinking.append');
+ const n=s.status.length;p.event({type:'error',error:{code:'x',client_event_id:'where'}});assert.equal(s.status.length,n);assert.equal(t.isLive(),true);t.close();
+});
 test('Wi-Fi to cell: a short drop keeps the call; a long one ends it and says so',async()=>{
  const p=phone();const s=seen();const t=createRealtimeTalk(s.on);await t.start();
  p.state('disconnected');await tick(20);p.state('connected');await tick(100);assert.equal(t.isLive(),true);

@@ -67,6 +67,7 @@ const FOCUS=Object.freeze({
  ask:Object.freeze({
   voice:[
    'FOCUS: CONVERSATION. Talk with them about what Jeremiah teaches, answer their questions from the standards, and move them around the app when they ask.',
+   'OPENING: when nobody has spoken yet, you speak first with one short hello, like "Hi! What’s on your mind?" Nobody has asked you anything, so never open with "Yeah", "Okay" or "Sure".',
    CHARACTER.intro,
    CHARACTER.how,
    CHARACTER.greetings,
@@ -145,6 +146,14 @@ export const practiceVerseVoice=reference=>[
 ].join('\n');
 // Coaching that follows straight on from a talk by the flame: no second hello.
 export const PRACTICE_CONTINUES='THIS CALL CONTINUES A CONVERSATION: they just asked you to practice this verse and you said yes. This replaces OPENING: no greeting and no introduction. Delegate right away for the first step and say it.';
+// The other pages (owner, Dec 22 2026: "check the pages and how he works on
+// each page"). Fixed words; only a parsed Bible chapter is ever filled in.
+const PAGES=Object.freeze({home:'the Home page',chat:'the Chat page, where they can also type to you',lessons:'the Lessons page, where they pick or continue a lesson',
+ bible:'the Bible page, where they read and track chapters',progress:'their Progress page. You cannot see their numbers, so never guess them; tell them they are on the screen',profile:'their Profile page'});
+export const PAGE_NAMES=Object.freeze(Object.keys(PAGES));
+export const pageNote=(page,reference=null)=>page==='bible'&&reference
+ ?`WHERE THEY ARE: reading ${reference} on the Bible page. "This", "this chapter" and "what I’m reading" mean ${reference}. Answer about it only from the standards; if none covers what they ask, say so plainly. To move to another chapter, open it for them.`
+ :PAGES[page]?`WHERE THEY ARE: ${PAGES[page]}.`:'';
 export const practiceVerseMind=reference=>[
  `WHERE THEY ARE: the Practice page, with ${reference} on their screen. "It", "this" and "this verse" mean ${reference}.`,
  `They were just asked whether they want to practice it or have a question about it. If they want to practice, say yes, or ask to memorize it: call go_to with target passage and reference "${reference}". If they ask about it, answer from the standards as usual; if no standard covers it, say so.`,

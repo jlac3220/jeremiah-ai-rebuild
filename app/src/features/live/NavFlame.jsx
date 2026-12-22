@@ -37,11 +37,12 @@ export default function NavFlame({onAsk,askCurrent=false}){
  const view=VIEW[state]||VIEW.idle;
  const resting=state==='idle'; // not talking: the grayed flame
  return <div className="nf-slot">
-  {(state!=='idle'&&v.status||v.hasTranscript)&&<div className="nf-status" role="status" aria-live="polite">
+  {/* During a call it stays out of the page's way unless there is something to say. */}
+  {(state!=='idle'&&v.status||(v.hasTranscript&&!v.live))&&<div className="nf-status" role="status" aria-live="polite">
    {state!=='idle'&&v.status&&<p>{v.status}</p>}
-   {v.hasTranscript&&<p className="nf-copy-row">
+   {v.hasTranscript&&!v.live&&<p className="nf-copy-row">
     <button type="button" className="nf-copy" onClick={copy}>{copied?'Copied ✓':'Copy transcript'}</button>
-    {!v.live&&<button type="button" className="nf-copy nf-dismiss" aria-label="Dismiss" onClick={()=>setVoice({hasTranscript:false})}>✕</button>}
+    <button type="button" className="nf-copy nf-dismiss" aria-label="Dismiss" onClick={()=>setVoice({hasTranscript:false})}>✕</button>
    </p>}
   </div>}
   <button type="button" className={'nf-button nf-'+state+(resting?' nf-off':'')} onClick={tapVoice} disabled={state==='connecting'}
