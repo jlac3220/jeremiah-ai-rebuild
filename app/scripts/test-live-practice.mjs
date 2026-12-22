@@ -79,6 +79,21 @@ test('one flame on Practice: he knows the verse on screen; only a real reference
  assert.match(sent[0].delegation.responses.instructions,/target passage and reference "Deuteronomy 6:4"/);
  assert.equal(sent[1].instructions,VOICE_INSTRUCTIONS);assert.equal(sent[2].instructions,PRACTICE_VOICE_INSTRUCTIONS);
 });
+test('practice waits longer through pauses; if that setting is refused the call still starts; no second hello',async()=>{
+ const sent=[];const ok=()=>new Response(JSON.stringify({session:{id:'s'},transport:{sdp:'v=0'}}),{status:200});
+ const picky=async(_u,o)=>{const x=JSON.parse(o.body).session;sent.push(x);return x.speech_eagerness?new Response(JSON.stringify({error:{code:'invalid',param:'session.speech_eagerness'}}),{status:400}):ok();};
+ const r=await call('talk-session',{sdp:SDP,mode:'practice',continues:true},{fetcher:picky});
+ assert.equal(r.status,200);assert.deepEqual(sent.map(x=>x.speech_eagerness),['low',undefined]);
+ assert.match(sent[0].instructions,/no greeting and no introduction/);
+ assert.equal(sessionConfig(ENV).speech_eagerness,undefined);
+ let n=0;const other=async()=>{n++;return new Response(JSON.stringify({error:{code:'nope'}}),{status:400});};
+ assert.equal((await call('talk-session',{sdp:SDP,mode:'practice'},{fetcher:other})).status,502);assert.equal(n,1,'other refusals are not retried');
+});
+test('a budget that cannot be checked is not reported as used up',async()=>{
+ const run=reserve=>call('talk-session',{sdp:SDP},{fetcher:async()=>{throw new Error('must not call');},reserve});
+ assert.deepEqual((await run(async()=>{throw Object.assign(new Error('x'),{code:'budget',which:'day'});})).json,{ok:false,reason:'budget',which:'day'});
+ const down=await run(async()=>{throw Object.assign(new Error('x'),{code:'redis_down'});});assert.equal(down.status,503);assert.equal(down.json.reason,'budget-check');
+});
 test('verses from the retired screen join My verses once, never as gold',async()=>{
  const {importLiveVerses,IMPORT_KEY}=await import('../src/core/practice/importLiveVerses.js');
  const {saveProgress}=await import('../src/core/practice/spacedRepetition.js');

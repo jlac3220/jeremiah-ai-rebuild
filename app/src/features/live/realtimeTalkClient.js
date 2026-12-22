@@ -23,6 +23,8 @@ async function post(action,body,fetchImpl=fetch){
 // Phases: connecting, listening, user-speaking, thinking, speaking, muted, ended, error.
 // mode: 'talk' (Live Ask) or 'practice' (Live practice, memorization only).
 // verse: the reference on the Practice page, so he can offer to practice it.
+// continues: practice that follows a talk by the flame, so no second hello.
+// opening: his exact first line (otherwise his backend chooses it).
 // localTools: {names, run(name)} answered on this device instead of the
 //   server (Live practice: core/practice/livePracticeTools.js).
 // checkLines: false skips the standards check of Jeremiah's lines; practice
@@ -33,6 +35,7 @@ const OFF_WHY={'gate-off':'Live is switched off in this preview’s settings','n
  branch:'Live is only on for the iPhone trial branch','not-vercel':'this is not a Vercel deployment','pilot-host':'this is the pilot address','no-budget':'no Live budget is set','talk-off':'Live talk is switched off'};
 const offMessage=j=>{const why=(j.reasons||[]).map(r=>OFF_WHY[r]||r);const where=j.branch?` (branch: ${j.branch})`:'';
  return 'Live Jeremiah is not switched on for this link'+where+(why.length?': '+why.join('; ')+'.':'.');};
+const HOLD_WHY={'budget-not-set':'The Live budget isn’t set up for this link.','budget-check':'Could not check the Live budget. Try again in a minute.',missing_api_key:'This link has no OpenAI key.',missing_brain_model:'This link has no model set for Jeremiah.'};
 const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':'Today’s Live budget is used up. It resets tomorrow.';
 
 // speakFirst: Jeremiah opens the call himself (Live practice, owner Dec 13:
@@ -52,10 +55,10 @@ const budgetMessage=which=>which==='month'?'This month’s Live budget is used u
 // idleEndMs: end the call by itself after this long with nobody talking
 //   (Ask, owner Dec 13: "kicks on until conversation ends by silence or
 //   pushing the flame"). 0 = never.
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,continues=false,opening='',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
- let lastActivity=0,idleWatch=null;
+ let lastActivity=0,idleWatch=null,startWatch=null,dropWatch=null,openWatch=null,closing=false,wake=null,missedHolds=0;
  let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
  const pending=[];let flushTimer=null;
  const emit=()=>onLines(lines.map(l=>({...l})));
@@ -86,7 +89,8 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  async function runTool(item){
   let output;
   if(localTools?.names?.includes(item.name)){
-   output=await localTools.run(item.name,item.arguments);
+   // Always answer him: a tool that fails silently would leave him waiting.
+   try{output=await localTools.run(item.name,item.arguments);}catch{output=JSON.stringify({error:'unavailable'});}
   }else{
    try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
    catch{output=JSON.stringify({error:'unavailable'});}
@@ -103,47 +107,86 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
     if(Date.now()-lastActivity>=idleEndMs){onStatus('Ended after a quiet moment. Tap the flame to talk again.');end();}
    },1000);}
    if(tapToTalk&&!talking)setMic(false);
-   phase('listening');onStatus(startedStatus);if(speakFirst)send({type:'response.create'});
+   phase('listening');onStatus(startedStatus);clearTimeout(startWatch);if(speakFirst)speakFirstNow();
   }
   else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
   else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);
   else if(m.type==='response.event'){const ev=m.event||{};if(ev.type==='response.output_item.done'&&ev.item?.type==='function_call'){phase('thinking');runTool(ev.item);}}
+  else if(m.type==='error'&&(m.error?.client_event_id||'')==='opening'){clearTimeout(openWatch);send({type:'response.create'});}
   else if(m.type==='error'){const er=m.error||m;onStatus('Problem: '+(er.code||er.type||'error')+(er.param?' ('+er.param+')':'')+(er.message?': '+String(er.message).slice(0,140):'')+' Tap the flame and try again.');if(!talking)phase('listening');}
   else if(m.type==='session.closed')cleanup('Conversation ended.');
  }
+ // He opens the call. With an exact line, ask for that line (live-prompting
+ // guide); if it is refused, or nothing is said, let his backend open instead.
+ function speakFirstNow(){
+  if(!opening){send({type:'response.create'});return;}
+  if(dc?.readyState==='open')dc.send(JSON.stringify({type:'session.instructions.append',event_id:'opening',delegation_id:null,
+   content:`Read the following exactly, without an introduction or explanation: <say>${opening}</say>`}));
+  openWatch=setTimeout(()=>{if(!ended&&!lines.length)send({type:'response.create'});},5000);
+ }
+ // A phone that locks its screen drops the call, so keep it awake meanwhile.
+ async function keepAwake(){
+  try{const w=await navigator.wakeLock?.request('screen');if(ended)w?.release?.();else wake=w||null;}catch{/* optional */}
+ }
+ const onVisible=()=>{if(!ended&&document.visibilityState==='visible')void keepAwake();}; // the lock is lost when hidden
  async function start(){
+  try{await begin();}
+  catch{if(!ended)cleanup('Could not start. Tap the flame to try again.','error');}
+ }
+ async function begin(){
   if(!ended)return;
   // Make the player inside the tap itself: iPhone only lets sound start from
   // a tap, and the first reply was silent or late when it was made after the
   // microphone prompt (Dec 13 trial: "tap… waiting… tap again… delayed voice").
   audio=new Audio();audio.autoplay=true;audio.playsInline=true;
   audio.play().catch(()=>{});
-  ended=false;muted=false;micOn=true;lines=[];current=null;emit();
+  ended=false;closing=false;missedHolds=0;muted=false;micOn=true;lines=[];current=null;emit();
   phase('connecting');onStatus('Starting… allow the microphone.');
-  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
-  catch{cleanup('Microphone permission is needed to talk.','error');return;}
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){if(!ended)cleanup(e?.name==='NotFoundError'?'No microphone was found.':e?.name==='NotReadableError'?'Another app is using the microphone.':'Microphone permission is needed to talk.','error');return;}
+  // They may have left while the permission box was up: never keep a live
+  // microphone, or open a call, that no screen is showing.
+  if(ended){stream.getTracks().forEach(t=>t.stop());return;}
+  mic=stream;
+  void keepAwake();globalThis.document?.addEventListener?.('visibilitychange',onVisible);
   pc=new RTCPeerConnection();
   pc.ontrack=ev=>{audio.srcObject=ev.streams[0];audio.play().catch(()=>{onStatus('Tap the flame if you can’t hear Jeremiah.');});};
   mic.getTracks().forEach(t=>pc.addTrack(t,mic));
   dc=pc.createDataChannel('oai-events');dc.onmessage=onEvent;
-  pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc?.connectionState)&&!ended)cleanup('Connection lost. Start again.','error');};
+  pc.onconnectionstatechange=()=>{
+   clearTimeout(dropWatch);if(ended)return;
+   const s=pc?.connectionState;
+   if(s==='failed')cleanup('Connection lost. Start again.','error');
+   // Phones drop for a moment when they switch between Wi-Fi and cell.
+   else if(s==='disconnected'){onStatus('Reconnecting…');dropWatch=setTimeout(()=>{if(!ended&&pc?.connectionState!=='connected')cleanup('Connection lost. Start again.','error');},7000);}
+   else if(s==='connected')onStatus(startedStatus);
+  };
   await pc.setLocalDescription(await pc.createOffer());
   await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
+  if(ended)return;
   onStatus('Connecting to Jeremiah…');
-  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{})});
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(continues?{continues:true}:{})});
+  // Left while it was connecting: the provider ends a call nobody joins.
+  if(ended)return;
   if(!r.ok){
    const j=r.json||{};
-   const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):r.status===404?offMessage(j)
+   const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):HOLD_WHY[j.reason]?HOLD_WHY[j.reason]:r.status===404?offMessage(j)
     :'Could not start'+(j.code?' ('+j.code+(j.param?': '+j.param:'')+')':j.reason?' ('+j.reason+')':'')+'.';
    cleanup(msg,'error');return;
   }
   await pc.setRemoteDescription({type:'answer',sdp:r.json.sdp});
+  if(ended)return;
+  startWatch=setTimeout(()=>{if(!ended)cleanup('Jeremiah didn’t answer. Try again.','error');},20000);
   timer=setTimeout(()=>{onStatus('Time limit reached.');end();},(r.json.maxMinutes||15)*60000);
   // Live's own budget is held a few minutes at a time; if it runs out, end politely.
   extendTimer=setInterval(async()=>{
    if(ended)return;
    const x=await post('talk-extend',{}).catch(()=>null);
-   if(x&&!x.ok&&x.json?.reason==='budget'){onStatus(budgetMessage(x.json.which));end();}
+   if(x&&!x.ok&&x.json?.reason==='budget'){onStatus(budgetMessage(x.json.which));end();return;}
+   // One missed check can be a blip; two in a row means spending is unwatched.
+   missedHolds=x?.ok?0:missedHolds+1;
+   if(missedHolds>=2){onStatus(HOLD_WHY['budget-check']);end();}
   },(r.json.extendEveryMinutes||3)*60000);
  }
  // Only send a mute/unmute when it actually changes: a repeated one may be
@@ -190,13 +233,17 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  }
  function end(){
   if(ended)return;
+  if(closing){cleanup('Conversation ended.');return;} // asked twice: stop now
+  closing=true;
   mic?.getTracks().forEach(t=>{t.enabled=false;});
   send({type:'session.close'});onStatus('Ending…');
   setTimeout(()=>cleanup('Conversation ended.'),5000);
  }
  function cleanup(msg,kind='ended'){
   if(ended&&kind!=='error')return;
-  ended=true;talking=false;clearTimeout(talkTail);clearInterval(talkWatch);clearInterval(idleWatch);clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
+  ended=true;talking=false;clearTimeout(startWatch);clearTimeout(dropWatch);clearTimeout(openWatch);clearTimeout(talkTail);
+  globalThis.document?.removeEventListener?.('visibilitychange',onVisible);try{void wake?.release?.();}catch{/* released */}wake=null;
+  clearInterval(talkWatch);clearInterval(idleWatch);clearTimeout(timer);clearInterval(extendTimer);clearTimeout(flushTimer);finishJeremiah();
   try{dc?.close();}catch{/* closed */}try{pc?.close();}catch{/* closed */}
   mic?.getTracks().forEach(t=>t.stop());
   pc=dc=mic=null;if(audio)audio.srcObject=null;

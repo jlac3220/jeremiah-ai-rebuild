@@ -143,6 +143,8 @@ export const practiceVerseVoice=reference=>[
  `OPENING: you speak first, and this replaces any other greeting. Say only: "Want to practice ${reference}, or do you have a question about it?" Then stop and wait.`,
  `If they want to practice, or just say yes: delegate to practice ${reference}, then say its short confirmation and nothing else. If they have a question, answer it the usual way. If they want something else, go with them.`,
 ].join('\n');
+// Coaching that follows straight on from a talk by the flame: no second hello.
+export const PRACTICE_CONTINUES='THIS CALL CONTINUES A CONVERSATION: they just asked you to practice this verse and you said yes. This replaces OPENING: no greeting and no introduction. Delegate right away for the first step and say it.';
 export const practiceVerseMind=reference=>[
  `WHERE THEY ARE: the Practice page, with ${reference} on their screen. "It", "this" and "this verse" mean ${reference}.`,
  `They were just asked whether they want to practice it or have a question about it. If they want to practice, say yes, or ask to memorize it: call go_to with target passage and reference "${reference}". If they ask about it, answer from the standards as usual; if no standard covers it, say so.`,
