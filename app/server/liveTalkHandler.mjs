@@ -13,7 +13,7 @@
 // logs (codes only, never words).
 //
 // Actions (shared /api/jeremiah/live-voice function, project function cap):
-//   talk-session  {sdp,mode,verse,page,chapter,continues} -> {sdp, sessionId, maxMinutes}
+//   talk-session  {sdp,mode,verse,page,chapter,next,continues} -> {sdp, sessionId, maxMinutes}
 //   talk-extend   {}               -> hold budget for a few more minutes
 //   talk-tool     {name,arguments} -> {output}
 //   talk-check    {text}           -> {ok, issues[]}
@@ -126,10 +126,10 @@ export function practiceVerse(value){
 
 // Which page the flame was tapped on: a fixed name, and for the Bible a real
 // chapter. Anything else is dropped.
-export function pageContext(page,chapter){
+export function pageContext(page,chapter,next){
  if(!PAGE_NAMES.includes(page))return '';
- const r=page==='bible'&&typeof chapter==='string'&&chapter.length<=40?parseReadingReference(chapter):null;
- return pageNote(page,r?.reference||null);
+ const real=x=>page==='bible'&&typeof x==='string'&&x.length<=40?parseReadingReference(x)?.reference||null:null;
+ return pageNote(page,real(chapter),real(next));
 }
 
 export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false,where=''}={}){
@@ -259,7 +259,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let cfg;
  // 'practice' = Live practice (memorization only); anything else = Live talk.
  const mode=body?.mode==='practice'?'practice':'talk';
- try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter)});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next)});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}

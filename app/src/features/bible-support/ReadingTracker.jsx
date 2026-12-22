@@ -1,3 +1,4 @@
+import {setFlameNext} from '../live/liveVoiceStore.js';
 import LogRange from './LogRange.jsx';
 import { useEffect, useState } from 'react';
 import { BIBLE_BOOKS as books } from '../../core/bible/bibleCatalog';
@@ -132,6 +133,13 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
  const dayDone=plan && !plan.finished && !assigned;
  const complete=total.read===total.total;
  const review=!pending && (dayDone || planDone || complete);
+ // The flame offers the same thing as the button on the Today screen.
+ const offer=tab==='Calendar'||tab==='Books'||review?null:label(c);
+ const offerResume=Boolean(pending||resume),offerVerse=resume&&location?.verse||null;
+ useEffect(()=>{
+  setFlameNext(offer&&{label:offer,reference:offer+(offerVerse?':'+offerVerse:''),resume:offerResume});
+  return ()=>setFlameNext(null);
+ },[offer,offerResume,offerVerse]);
  const finishedHere=location && reading.markedOn?.[label(location)]===dayKey(now);
  const heading=pending?'Did you finish '+label(c)+'?':
   complete?'Bible complete':planDone?'Reading plan complete':dayDone?'Today’s reading is complete':

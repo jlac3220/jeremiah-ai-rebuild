@@ -55,7 +55,7 @@ const budgetMessage=which=>which==='month'?'This month’s Live budget is used u
 // idleEndMs: end the call by itself after this long with nobody talking
 //   (Ask, owner Dec 13: "kicks on until conversation ends by silence or
 //   pushing the flame"). 0 = never.
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,page=null,chapter=null,continues=false,opening='',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,page=null,chapter=null,next=null,continues=false,opening='',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
  let lastActivity=0,idleWatch=null,startWatch=null,dropWatch=null,openWatch=null,closing=false,wake=null,missedHolds=0;
@@ -171,7 +171,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
   if(ended)return;
   onStatus('Connecting to Jeremiah…');
-  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(continues?{continues:true}:{})});
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(next?.reference?{next:next.reference}:{}),...(continues?{continues:true}:{})});
   // Left while it was connecting: the provider ends a call nobody joins.
   if(ended)return;
   if(!r.ok){

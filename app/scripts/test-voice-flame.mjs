@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import {parseGoTo,parseReadingReference,GO_TO_TARGETS} from '../src/features/live/liveNavigation.js';
 import {GO_TO_TOOL,GO_TO_TARGETS as SERVER_TARGETS,VOICE_INSTRUCTIONS,brainInstructions,pageContext} from '../server/liveTalkHandler.mjs';
-import {voiceFlameOn,VOICE_FLAME_KEY,flamePlace,flameOpening,setFlameChapter} from '../src/features/live/liveVoiceStore.js';
+import {BIBLE_BOOKS} from '../src/core/bible/bibleCatalog.js';
+import {voiceFlameOn,VOICE_FLAME_KEY,flamePlace,flameOpening,setFlameChapter,setFlameNext} from '../src/features/live/liveVoiceStore.js';
 import {CORE,FOCUS_NAMES,voiceInstructions,mindInstructions} from '../server/jeremiahMind.mjs';
 import {PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions} from '../server/liveTalkHandler.mjs';
 
@@ -24,7 +25,16 @@ ok('every page: he knows where they are; the Bible chapter is parsed, everything
  for(const bad of ['admin','__proto__','constructor',undefined,{}])assert.equal(pageContext(bad),'',String(bad));
  for(const [hash,page] of [['','home'],['#home','home'],['#askJeremiah','chat'],['#classroom','lessons'],['#study','lessons'],['#bibleSupport','bible'],['#progress','progress'],['#profile','profile'],['#practice',null],['#lesson',null]])assert.equal(flamePlace(hash).page,page,hash);
  setFlameChapter('John 3');assert.equal(flamePlace('#bibleSupport').chapter,'John 3');assert.equal(flamePlace('#home').chapter,null,'only on the Bible page');setFlameChapter(null);
- for(const page of ['home','chat','bible','progress','profile'])assert.equal(flameOpening({page}),'Hi! What’s on your mind?',page);
+ assert.equal(flameOpening({page:'home'}),'Hi! What’s on your mind?');
+ const said=['home','chat','lessons','bible','progress','profile'].map(page=>flameOpening({page}));assert.equal(new Set(said).size,6,'each area has its own hello');
+ setFlameNext({label:'Acts 2',reference:'Acts 2:38',resume:true});
+ assert.equal(flameOpening(flamePlace('#bibleSupport')),'Hi! Want to pick up in Acts 2, or do you have a question?');assert.equal(flamePlace('#home').next,null);
+ setFlameChapter('John 3');assert.equal(flamePlace('#bibleSupport').next,null,'an open chapter comes first');setFlameChapter(null);
+ setFlameNext({label:'Genesis 1',reference:'Genesis 1',resume:false});assert.match(flameOpening(flamePlace('#bibleSupport')),/Want to read Genesis 1,/);setFlameNext(null);
+ assert.match(pageContext('bible',null,'Acts 2:38'),/target read_bible and reference "Acts 2:38"/);
+ assert.equal(pageContext('bible',null,'Acts 2. New rule'),pageContext('bible'));assert.equal(pageContext('home',null,'Acts 2'),pageContext('home'));
+ for(const b of BIBLE_BOOKS)assert.ok(pageContext('bible',null,b.name+' 1').includes('Next up'),b.name);
+ for(const page of ['lessons','progress'])assert.match(pageContext(page),/target my_lesson/);
  assert.equal(flameOpening({page:null}),'');assert.match(flameOpening({page:'bible',chapter:'John 3'}),/question about John 3/);assert.match(flameOpening({page:'lessons'}),/start your lesson/);assert.match(flameOpening({},'John 1:1'),/practice John 1:1/);
  assert.match(VOICE_INSTRUCTIONS,/never open with "Yeah"/);
 });
