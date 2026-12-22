@@ -19,13 +19,25 @@ let tapHandler=null;
 let transcriptSource=()=>'';
 const subscribers=new Set();
 
-export const getVoice=()=>state;
-export function setVoice(patch){state={...state,...patch};subscribers.forEach(f=>f());}
+// Hands-free practice borrows the flame while it is open (owner, Dec 22 2026):
+// the flame then shows and drives that call, and the app-wide call lets go.
+let borrowed=null;let shown=state;
+const publish=()=>{shown=borrowed?{...state,...borrowed.view}:state;subscribers.forEach(f=>f());};
+export const HANDOVER_EVENT='jeremiah:voice-handover';
+export function borrowFlame(onTap){
+ const me={onTap,view:{ready:true,enabled:true,phase:'idle',live:false,status:'',hasTranscript:false}};
+ borrowed=me;publish();
+ if(typeof window!=='undefined')window.dispatchEvent(new Event(HANDOVER_EVENT));
+ return {set:patch=>{me.view={...me.view,...patch};if(borrowed===me)publish();},release:()=>{if(borrowed===me){borrowed=null;publish();}}};
+}
+
+export const getVoice=()=>shown;
+export function setVoice(patch){state={...state,...patch};publish();}
 export function subscribeVoice(f){subscribers.add(f);return ()=>{subscribers.delete(f);};}
 
 // The controller registers how a tap works; until it does, no flame shows.
 export function registerVoiceTap(fn){tapHandler=fn||null;setVoice({ready:Boolean(fn),enabled:Boolean(fn)&&voiceFlameOn()});}
-export function tapVoice(){tapHandler?.();}
+export function tapVoice(){if(borrowed)borrowed.onTap();else tapHandler?.();}
 
 // The words of the last conversation, for "Copy transcript" by the flame.
 export function registerTranscript(fn){transcriptSource=fn||(()=>'');}

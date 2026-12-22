@@ -15,6 +15,9 @@ import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLes
 import {settingArt,verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import VersePath from './VersePath.jsx';
 import MyVerses from './MyVerses.jsx';
+import HandsFree from './HandsFree.jsx';
+import {importLiveVerses} from '../../core/practice/importLiveVerses.js';
+import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {dueCount,myVerses} from '../../core/practice/myVerses.js';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
@@ -203,11 +206,26 @@ export default function PracticeWithJeremiah(){
   if(chosen)openLesson(chosen);
  },[]);
  // Every Practice screen opens at the top.
- // Asked for by voice ("let's practice Acts 2:38"): the flame brings it here.
+ // Hands-free (HandsFree.jsx): {key,items,autostart} while Jeremiah coaches out loud.
+ const [handsFree,setHandsFree]=useState(null);
+ const learnedBefore=item=>{const e=loadLedger(storage()).items[passageKey(item)];return Boolean(e&&(e.streak.length||e.masteredAt));};
+ // A verse, then what naturally follows: the other reviews due, or the next lesson verses.
+ const handsFreeQueue=item=>{
+  const key=passageKey(item),rows=myVerses(ledger,lessonStore);
+  const rest=rows.some(r=>r.key===key&&r.status==='due')?rows.filter(r=>r.status==='due').map(r=>r.item):suggestions.filter(i=>!learnedBefore(i));
+  return [item,...rest.filter(i=>passageKey(i)!==key)].slice(0,5);
+ };
+ const openHandsFree=(items,{autostart=false}={})=>{setGoNote('');setScreen('home');setLesson(null);setHandsFree({key:Date.now(),items,autostart});};
+ const handsFreeProgress=(item,st)=>{
+  if(st.review)return;
+  const built=st.stage==='fade'||st.stage==='test';
+  const next=rememberLesson(loadLessonStore(storage()),item,{stage:built?'whole':'build',k:st.stage==='build'?st.chunk:0,n:st.chunks,ordered:built});
+  saveLessonStore(storage(),next);setLessonStore(next);
+ };
+
+ // Asked for by voice ("let's practice Acts 2:38"): the verses it means.
  const [goNote,setGoNote]=useState('');
- const voiceGoRef=useRef(null);
- voiceGoRef.current=async go=>{
-  setGoNote('');setScreen('home');setLesson(null);
+ const resolveGo=async go=>{
   if(go.target==='passage'){
    const p=go.passage;let item=verifiedItemFor(p),error='';
    if(!item){
@@ -215,13 +233,23 @@ export default function PracticeWithJeremiah(){
     const built=ch.error?ch:buildPassageItem({book:p.book,chapter:p.chapter,from:p.from,to:p.to,verses:ch.verses});
     item=built.item;error=built.error;
    }
-   if(item)openLesson(item,{source:{any:true}});
-   else setGoNote(['too-long','too-many'].includes(error)?`${go.reference} is too long to learn in one go. Choose up to ${MAX_PASSAGE_VERSES} verses.`:`${go.reference} could not be opened. Check your connection, or choose it under “Any verse”.`);
-  }else if(go.target==='todays_verse'){const item=todaysVerse();if(item)openLesson(item);}
-  else if(go.target==='review'){if(focus?.status==='due')openLesson(focus.item,{review:true});else setGoNote('Nothing is due for review right now.');}
-  else if(go.target==='keep_learning'){
-   const row=myVerses(ledger,lessonStore).find(r=>r.status==='learning');
-   if(row)openLesson(row.item,{seen:true});else setGoNote('No verse is in progress.');
+   if(item)return {items:[{...item,source:{any:true}}]};
+   return {note:['too-long','too-many'].includes(error)?`${go.reference} is too long to learn in one go. Choose up to ${MAX_PASSAGE_VERSES} verses.`:`${go.reference} could not be opened. Check your connection, or choose it under “Any verse”.`};
+  }
+  const rows=myVerses(loadLedger(storage()),loadLessonStore(storage()));
+  if(go.target==='review'){const items=rows.filter(r=>r.status==='due').map(r=>r.item).slice(0,5);return items.length?{items}:{note:'Nothing is due for review right now.'};}
+  if(go.target==='keep_learning'){const row=rows.find(r=>r.status==='learning');return row?{items:handsFreeQueue(row.item)}:{note:'No verse is in progress.'};}
+  if(go.target==='lesson_verses'){const items=suggestions.filter(i=>!learnedBefore(i)).slice(0,5);return items.length?{items}:{note:'You have learned every lesson verse.'};}
+  const item=todaysVerse();return item?{items:handsFreeQueue(item)}:{note:'Today’s verse is not available.'};
+ };
+ const voiceGoRef=useRef(null);
+ voiceGoRef.current=async go=>{
+  setGoNote('');setScreen('home');setLesson(null);setHandsFree(null);
+  if(go.coached){
+   const found=await resolveGo(go);
+   if(!found.items)setGoNote(found.note);
+   else if(LIVE_MOCK_PREVIEW_BUILD)openHandsFree(found.items,{autostart:true});
+   else openLesson(found.items[0],{review:go.target==='review'});
   }else if(go.target==='my_verses'||go.target==='learn_new')setTimeout(()=>document.getElementById(go.target==='my_verses'?'my-verses-title':'verse-chooser-title')?.scrollIntoView({block:'center'}),80);
  };
  useEffect(()=>{
@@ -229,11 +257,13 @@ export default function PracticeWithJeremiah(){
   read();window.addEventListener(PRACTICE_GO_EVENT,read);
   return ()=>window.removeEventListener(PRACTICE_GO_EVENT,read);
  },[]);
- useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[screen,lesson]);
+ useEffect(()=>{try{window.scrollTo(0,0);}catch{/* ignore */}},[screen,lesson,handsFree]);
+ // Verses learned on the retired Live screen join My verses, once.
+ useEffect(()=>{let on=true;importLiveVerses(storage()).then(next=>{if(on&&next)setLessonStore(next);}).catch(()=>{});return ()=>{on=false;};},[]);
  // A finished lesson counts like any practice: dated evidence for spacing and
  // mastery, the shared streak, and the OG.1 lesson schedule for lesson verses.
- const finishLesson=st=>{
-  const outcome=lessonOutcome(st);const item=lesson?.item;
+ const finishLesson=st=>recordOutcome(lesson?.item,lessonOutcome(st));
+ const recordOutcome=(item,outcome)=>{
   if(!outcome||!item)return;
   const ev=recordEvidence(loadLedger(storage()),item,outcome,{mode:'practice'});saveLedger(storage(),ev);setLedger(ev);
   recordPracticeDay(storage());
@@ -507,6 +537,14 @@ export default function PracticeWithJeremiah(){
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
  </>;
 
+ if(handsFree)return <Shell landing immersive>
+  <HandsFree key={handsFree.key} items={handsFree.items} autostart={handsFree.autostart} isReview={learnedBefore} resolve={resolveGo}
+   onProgress={handsFreeProgress} onOutcome={(item,result)=>recordOutcome(item,{result:'exact',hints:result==='memorized'?0:1})} onExit={()=>setHandsFree(null)}/>
+ </Shell>;
+ // Preview builds only, like the rest of Live; the server lets only the owner in.
+ const handsFreeButton=item=>LIVE_MOCK_PREVIEW_BUILD&&<button type="button" className="hands-free-open" onClick={()=>openHandsFree(handsFreeQueue(item),{autostart:true})}>
+  <strong>Hands-free with Jeremiah</strong><small>He says it, you say it back</small></button>;
+
  // After a verse, one tap goes on: the next review if any are due, else the next verse.
  const nextUp=lesson&&focus&&focus.key!==passageKey(lesson.item)?focus:null;
  if(lesson)return <Shell landing immersive>
@@ -515,7 +553,7 @@ export default function PracticeWithJeremiah(){
    onNext={()=>nextUp.status==='due'?openLesson(nextUp.item,{review:true}):setLesson(null)} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
-   onFinish={finishLesson} onExit={()=>setLesson(null)}
+   onFinish={finishLesson} onExit={()=>setLesson(null)} handsFree={handsFreeButton(lesson.item)}
    extra={<LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:lesson.item.reference,mode:'study'}} context={`Practice · ${lesson.item.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>}/>
  </Shell>;
 
@@ -542,7 +580,8 @@ export default function PracticeWithJeremiah(){
    <p className="pwj-note">Each verse is one short path: read it, put the words in order, fill it in from memory one phrase at a time, then say the whole verse with only the reference on screen. Already know it? Go straight to saying it. Speak or type; both count the same.</p>
    <p className="pwj-note"><strong>Learned today</strong> means you said it word for word with no help. Jeremiah brings it back the next day, then a few days later. <strong>Mastered:</strong> {RULE_TEXT}</p>
    <p className="pwj-note"><strong>Pop Quiz</strong> picks verses you’ve learned at random and shows only the reference.</p>
-   <p className="pwj-note"><strong>Your voice:</strong> it is turned into words by this device’s browser. Depending on the browser, that can happen on the device or through Apple or Google. Jeremiah never records, keeps or uploads your voice.</p>
+   <p className="pwj-note"><strong>Your voice:</strong> it is turned into words by this device’s browser. Depending on the browser, that can happen on the device or through Apple or Google. Outside of a live call, Jeremiah never records, keeps or uploads your voice.</p>
+   {LIVE_MOCK_PREVIEW_BUILD&&<p className="pwj-note"><strong>Hands-free</strong> is a live call with Jeremiah, who coaches you out loud. While the call is on, your voice is sent to OpenAI to run it. This app keeps only your progress, not the recording. A quiet minute and a half ends the call.</p>}
    <p className="pwj-note">Practice never counts toward lesson results or assessments. There is no chat and no links to other sites.</p>
    <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
   </section>
@@ -568,10 +607,10 @@ export default function PracticeWithJeremiah(){
    </div>
    {!copy.hideText?<VersePath key={focus.key} item={focus.item} phrasesKnown={focus.phrasesKnown||0} ordered={Boolean(lessonStore.items[focus.key]?.ordered)}
      clipUrl={clipMap?.get?.(hintFullLine(focus.item))||null}
-     onStart={beginFocus} onSayIt={()=>openLesson(focus.item,{seen:true,fromMemory:true})}
+     onStart={beginFocus} onSayIt={()=>openLesson(focus.item,{seen:true,fromMemory:true})} handsFree={handsFreeButton(focus.item)}
      extra={<LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:focus.item.reference,mode:'study'}} context={`Practice · ${focus.item.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>}/>:
      <div className="order-review">{due>0&&<strong className="due-count">{due} {due===1?'verse':'verses'} to review today</strong>}<p>{copy.line}</p>
-      <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
+      <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button>{handsFreeButton(focus.item)}</div>}
   </div>}
   {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
   <VerseChooser first={!focus} onOpen={setScreen}/>

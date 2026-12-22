@@ -6,7 +6,7 @@ import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js
 import {parseGoTo,goToResult,takePendingGo,openAppPlace} from './liveNavigation.js';
 import {flameState} from './liveFlameState.js';
 import './JeremiahLiveMock.css';
-import './JeremiahLivePractice.css';
+import './JeremiahRealtimeTalk.css';
 
 // Real-time "Talk with Jeremiah" (Ask, live). One continuous GPT-Live call
 // (realtimeTalkClient.js); doctrine comes only from the approved standards,
@@ -90,7 +90,7 @@ export default function JeremiahRealtimeTalk(){
    <div className="jl-head-bar"><BrandLogo/><span className="jl-pill">Owner private test</span></div>
    <a className="jl-back" href="#askJeremiah">← Ask Jeremiah</a>
    <h1>Talk with Jeremiah</h1>
-   <p>A real-time spoken conversation about Jeremiah’s approved standards (KJV). Adult owner trial; not graded; nothing is stored. <a href="#talk-practice" style={{color:"#FFD9A0"}}>Hands-free practice (older screen) →</a></p>
+   <p>A real-time spoken conversation about Jeremiah’s approved standards (KJV). Adult owner trial; not graded; nothing is stored. <a href="#practice" style={{color:"#FFD9A0"}}>Practice memorizing Scripture →</a></p>
   </header>
   <main className="jl-body">
    <div className="jl-conversation" data-surface="ask" data-phase={phase}>

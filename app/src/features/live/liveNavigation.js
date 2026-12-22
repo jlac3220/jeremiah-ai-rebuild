@@ -9,7 +9,6 @@ import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 // Owner, Dec 13 2026: the flame in the bottom menu makes the whole app
 // hands-free ("self driving voice"), so the app's own places are listed too.
 export const GO_TO_TARGETS=Object.freeze(['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses','passage','ask_jeremiah','home','lessons','my_lesson','read_bible','progress','profile']);
-export const AUTOSTART_KEY='jeremiah.live.autostart.v1';
 export const PENDING_KEY='jeremiah.live.go.v1';
 
 // One Practice (owner, Dec 22 2026: "the old practice is still active"). These
@@ -17,15 +16,16 @@ export const PENDING_KEY='jeremiah.live.go.v1';
 // They now open the Practice page, whose microphone needs the call to end.
 export const PRACTICE_GO_EVENT='jeremiah:practice-go';
 const PRACTICE=Object.freeze({hash:'practice',endsCall:true});
+const COACHED=Object.freeze({...PRACTICE,coached:true}); // opens a verse hands-free: Jeremiah starts coaching
 const PLACES=Object.freeze({
  practice_home:{...PRACTICE,say:'Opening Practice.'},
- review:{...PRACTICE,say:'Opening your review.'},
- keep_learning:{...PRACTICE,say:'Opening the verse you were learning.'},
+ review:{...COACHED,say:'Opening your review.'},
+ keep_learning:{...COACHED,say:'Opening the verse you were learning.'},
  learn_new:{...PRACTICE,say:'Opening Learn a new verse.'},
- todays_verse:{...PRACTICE,say:'Opening today’s verse.'},
- lesson_verses:{...PRACTICE,say:'Opening your lesson verses.'},
+ todays_verse:{...COACHED,say:'Opening today’s verse.'},
+ lesson_verses:{...COACHED,say:'Opening your lesson verses.'},
  my_verses:{...PRACTICE,say:'Opening My verses.'},
- passage:{...PRACTICE,say:''},
+ passage:{...COACHED,say:''},
  ask_jeremiah:{route:'talk',say:'Opening Ask Jeremiah.'},
  // The rest of the app (no Live call of its own). my_lesson opens a lesson,
  // which has its own narrator, so the call ends there.
@@ -69,7 +69,7 @@ export function parseGoTo(argumentsJson){
  if(target==='passage'){
   const p=parseSpokenReference(String(a?.reference||'').slice(0,60));
   if(!p)return null;
-  return {target,question:'',reference:p.reference,passage:p,...PRACTICE,say:`Opening ${p.reference}.`};
+  return {target,question:'',reference:p.reference,passage:p,...COACHED,say:`Opening ${p.reference}.`};
  }
  if(target==='read_bible'){
   const r=parseReadingReference(String(a?.reference||'').slice(0,60));
@@ -101,13 +101,6 @@ export async function openAppPlace(go){
  window.scrollTo(0,0);
  if(go.hash==='practice')window.dispatchEvent(new Event(PRACTICE_GO_EVENT)); // already there
  return true;
-}
-
-// The flame in the bottom menu hands a call over to a Live page: that page
-// starts its own call on arrival (only within a few seconds of the move).
-export function markAutostart(storage,now=Date.now()){try{storage?.setItem(AUTOSTART_KEY,String(now));}catch{/* optional */}}
-export function takeAutostart(storage,now=Date.now()){
- try{const at=Number(storage?.getItem(AUTOSTART_KEY));storage?.removeItem(AUTOSTART_KEY);return at>0&&now-at<15000;}catch{return false;}
 }
 
 // A move to the other Live page survives the page change in session storage.

@@ -1,7 +1,7 @@
 // The Jeremiah flame in the bottom menu (owner, Dec 13 2026): offline checks
 // for moving around the whole app by voice and the Profile on/off switch.
 import assert from 'node:assert/strict';
-import {parseGoTo,parseReadingReference,markAutostart,takeAutostart,GO_TO_TARGETS,AUTOSTART_KEY} from '../src/features/live/liveNavigation.js';
+import {parseGoTo,parseReadingReference,GO_TO_TARGETS} from '../src/features/live/liveNavigation.js';
 import {GO_TO_TOOL,GO_TO_TARGETS as SERVER_TARGETS,VOICE_INSTRUCTIONS,brainInstructions} from '../server/liveTalkHandler.mjs';
 import {voiceFlameOn,VOICE_FLAME_KEY} from '../src/features/live/liveVoiceStore.js';
 import {CORE,FOCUS_NAMES,voiceInstructions,mindInstructions} from '../server/jeremiahMind.mjs';
@@ -41,12 +41,6 @@ ok('go_to: app places carry a hash and a confirmation; a lesson ends the call',(
  for(const t of ['practice_home','review','keep_learning','learn_new','todays_verse','lesson_verses','my_verses']){const g=parseGoTo(args(t));assert.deepEqual([g.hash,g.endsCall,g.route],['practice',true,undefined],t);}
  const p=parseGoTo(args('passage','Acts 2:38'));
  assert.equal(p.hash,'practice');assert.equal(p.endsCall,true);assert.equal(p.passage.chapter,2);
-});
-ok('handing a call to Practice: autostart only right after the move, once',()=>{
- const s=mem(),t=Date.parse('2026-12-13T20:00:00Z');
- markAutostart(s,t);assert.equal(takeAutostart(s,t+3000),true);assert.equal(takeAutostart(s,t+3000),false);
- markAutostart(s,t);assert.equal(takeAutostart(s,t+60000),false,'stale');
- assert.equal(s.getItem(AUTOSTART_KEY),null);
 });
 ok('the flame: preview builds only; on unless switched off in Profile',()=>{
  const s=mem();
