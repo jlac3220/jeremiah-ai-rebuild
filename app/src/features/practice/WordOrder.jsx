@@ -13,39 +13,34 @@ function shuffle(words,start){
  return keys;
 }
 
-export default function WordOrder({text,onRead,onArrange,onRecall}){
+// The second step of the verse path. It ends in one place: the next step.
+export default function WordOrder({text,nextLabel,onNext}){
  const words=useMemo(()=>text.trim().split(/\s+/),[text]);
  const [used,setUsed]=useState([]);
  const [miss,setMiss]=useState(null);
- const [round,setRound]=useState(0);
+ const [peek,setPeek]=useState(false);
  const end=useRef(null);
- const [recall,setRecall]=useState(false);
- const [revealed,setRevealed]=useState(0);
  const n=used.length;
  const done=n===words.length;
  const width=Math.ceil(words.length/Math.ceil(words.length/10));
  const start=Math.floor(Math.min(n,words.length-1)/width)*width;
- const keys=useMemo(()=>shuffle(words.slice(start,start+width),start),[words,start,width,round]);
+ const keys=useMemo(()=>shuffle(words.slice(start,start+width),start),[words,start,width]);
  function take(i){
   if(done||used.includes(i))return;
   if(token(words[i]).toLowerCase()!==token(words[n]).toLowerCase()){
    setMiss(i);return;
   }
-  setMiss(null);setUsed(prev=>prev.concat(i));
-  if(n+1===words.length){
-   onArrange();
-   requestAnimationFrame(()=>end.current?.focus());
-  }
+  setMiss(null);setPeek(false);setUsed(prev=>prev.concat(i));
+  if(n+1===words.length)requestAnimationFrame(()=>end.current?.focus());
  }
- function reset(){setRecall(false);setRevealed(0);setUsed([]);setMiss(null);setRound(r=>r+1)}
- return <section className="word-order" aria-label="Build the verse">
+ return <section className="word-order" aria-label="Put the verse in order">
   <div className="order-status">
-   <span>{done?(recall?'Recall':'Verse complete'):n+' / '+words.length+' words'}</span>
+   <span>{done?'Verse complete':n+' / '+words.length+' words'}</span>
    <progress value={n} max={words.length} aria-label="Words placed"/>
-   <button type="button" onClick={done?reset:onRead}>{done?'Try again':'Read first'}</button>
+   {!done&&<button type="button" onClick={()=>setPeek(!peek)} aria-pressed={peek}>{peek?'Hide verse':'Peek'}</button>}
   </div>
   <div className="order-line" role="status" aria-live="polite">
-   {recall?<p className="recall-words">{words.map((w,i)=><span key={i} className={i<revealed?'shown':'hint'}>{i<revealed?w:w.replace(/([a-zA-Z])[a-zA-Z]*/g,'$1')}{' '}</span>)}</p>:n===0?<p>Tap the words in order.</p>:
+   {peek?<p>{text}</p>:n===0?<p>Tap the words in order.</p>:
     <p>{!done&&start>0?'… ':''}{words.slice(done?0:Math.max(0,start-2),n).join(' ')}{!done&&<span className="next-blank" aria-hidden="true"/>}</p>}
    {miss!==null&&<small>Try another word.</small>}
   </div>
@@ -53,16 +48,7 @@ export default function WordOrder({text,onRead,onArrange,onRecall}){
    {keys.map(i=><button type="button" key={i} disabled={used.includes(i)}
     className={miss===i?'is-missed':''} onClick={()=>take(i)}>{token(words[i])}</button>)}
   </div>}
-  {done&&<div className="recall-round">
-   {recall&&revealed<words.length&&<p>Recite it from the first letters.</p>}
-   <button type="button" onClick={()=>{
-    if(!recall||revealed===words.length){setRecall(true);setRevealed(0)}
-    else setRevealed(revealed+1)
-   }}>{!recall||revealed===words.length?'Try with first letters':'Reveal next word'}</button>
-   {recall&&revealed<words.length&&<button type="button" onClick={()=>setRevealed(words.length)}>Show verse</button>}
-  </div>}
-  <button type="button" ref={end} className={'order-start'+(done?' is-ready':'')} onClick={onRecall}>
-   {done?'Continue to recall':'Skip to recall'}<span aria-hidden="true"> →</span>
-  </button>
+  {done?<button type="button" ref={end} className="order-start is-ready" onClick={onNext}>{nextLabel}<span aria-hidden="true"> →</span></button>
+   :<button type="button" className="recall-link" onClick={onNext}>Skip this step</button>}
  </section>;
 }

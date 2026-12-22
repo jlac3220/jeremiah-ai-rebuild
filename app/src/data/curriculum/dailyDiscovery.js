@@ -184,11 +184,19 @@ export function discoveryForDay(day){
  return {art,question:questions[((round%3)+3)%3],id,title,passage:art.practice||art.reference};
 }
 
+// Portraits already reviewed for more than one verse (CHARACTER_ART references).
+const REVIEWED_PORTRAITS={
+ 'Isaiah 43:10':['prophets','isaiah'],'Isaiah 45:5':['prophets','isaiah'],'1 Corinthians 8:4-6':['apostles','paul']
+};
 // Only reuse art for the verse it accompanies, or a reviewed parallel account.
 export function practiceArt(reference){
  const target=reference==='Luke 22:42'?'Matthew 26:39':reference;
  const art=topics.find(([scene])=>(scene.practice||scene.reference)===target)?.[0];
- if(!art)return null;
+ if(!art){
+  const [scene,person]=REVIEWED_PORTRAITS[target]||[];
+  const shared=GALLERY_ART[scene];
+  return shared&&CHARACTER_ART[person].references.includes(target)?{...shared,focal:shared.focal||'50% 26%'}:null;
+ }
  const focal={'Deuteronomy 6:4':'50% 0%','John 3:5':'50% 0%','Mark 12:29':'50% 3%'};
  return {...art,focal:focal[target]||art.focal||'50% 26%'};
 }

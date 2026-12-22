@@ -13,7 +13,7 @@ import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceL
 import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
 import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
-import PhraseRecall from './PhraseRecall.jsx';
+import VersePath from './VersePath.jsx';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
 import StandardsPicker from './StandardsPicker.jsx';
@@ -158,9 +158,6 @@ export default function PracticeWithJeremiah(){
  const round=useMemo(()=>selectRound(OG1_PRACTICE_ITEMS,progress,{limit:5}),[progress]);
  // 'home' | 'picker'. A chosen passage replaces the lesson round until changed.
  const chooseVerse=useRef(null);
- const readVerse=useRef(null);
- // Warmup cues last only while this Practice screen is open. They never affect grading.
- const [warmups,setWarmups]=useState({});
  const [screen,setScreen]=useState('home');
  const [passage,setPassage]=useState(null);
  const [pickerState,setPickerState]=useState(null);
@@ -171,7 +168,7 @@ export default function PracticeWithJeremiah(){
  // Home's "back to John 3:5 in Practice" opens that verse's lesson directly.
  const [lesson,setLesson]=useState(()=>{
   const k=takeResume();const e=k&&loadLessonStore(storage()).items[k];
-  return e?.item?{key:k+':'+Date.now(),item:e.item,review:false,phrasesKnown:e.phrasesKnown||0}:null;
+  return e?.item?{key:k+':'+Date.now(),item:e.item,review:false,path:true,ordered:Boolean(e.ordered),phrasesKnown:e.phrasesKnown||0}:null;
  });
  const [lessonStore,setLessonStore]=useState(()=>loadLessonStore(storage()));
  const [clipMap,setClipMap]=useState(null);
@@ -182,7 +179,7 @@ export default function PracticeWithJeremiah(){
  const focus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions,only:k=>lessonKeys.has(k)}),[ledger,lessonStore,suggestions,lessonKeys]);
  // A verse picked by topic, by standard or any verse: its own row under the card.
  const otherFocus=useMemo(()=>pickFocus({ledger,store:lessonStore,suggestions:[],only:k=>!lessonKeys.has(k)}),[ledger,lessonStore,lessonKeys]);
- const openLesson=(item,{review=false,source=null,fromRehearsal=false}={})=>{
+ const openLesson=(item,{review=false,source=null,seen=false,fromMemory=false}={})=>{
   const store=loadLessonStore(storage());
   const key=passageKey(item);
   const prev=store.items[key];
@@ -192,7 +189,7 @@ export default function PracticeWithJeremiah(){
   const next={...store,current:key,items:{...store.items,[key]:{...(prev||{phrasesKnown:0}),item:{...(prev?.item||item),phrases:[...(item.phrases||[])],source:keepSource},updatedAt:Date.now()}}};
   saveLessonStore(storage(),next);setLessonStore(next);
   noteActivity({kind:'practice',label:item.reference,key});
-  setScreen('home');setLesson({key:key+':'+Date.now(),item:{...item,source:keepSource},review,fromRehearsal,phrasesKnown:review?0:store.items[key]?.phrasesKnown||0});
+  setScreen('home');setLesson({key:key+':'+Date.now(),item:{...item,source:keepSource},review,path:!review,seen,fromMemory,ordered:Boolean(prev?.ordered),phrasesKnown:review?0:prev?.phrasesKnown||0});
  };
  useEffect(()=>{
   const chosen=takeDiscovery('practice');
@@ -477,8 +474,9 @@ export default function PracticeWithJeremiah(){
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
  </>;
 
- if(lesson)return <Shell landing immersive={lesson.fromRehearsal}>
-  <MemoryLesson key={lesson.key} fromRehearsal={lesson.fromRehearsal} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
+ if(lesson)return <Shell landing immersive={lesson.path}>
+  <MemoryLesson key={lesson.key} path={lesson.path} seen={lesson.seen} ordered={lesson.ordered} fromMemory={lesson.fromMemory}
+   nextReference={focus&&focus.key!==passageKey(lesson.item)?focus.item.reference:null} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
    onFinish={finishLesson} onExit={()=>setLesson(null)}
@@ -505,7 +503,7 @@ export default function PracticeWithJeremiah(){
   {back}
   <section className="pwj-card pwj-sub-screen" aria-labelledby="pwj-help-title">
    <h2 id="pwj-help-title">How Practice works</h2>
-   <p className="pwj-note">Each verse is a short lesson: see and hear it, build it from memory one phrase at a time, then say the whole verse with only the reference on screen. Speak or type; both count the same.</p>
+   <p className="pwj-note">Each verse is one short path: read it, put the words in order, fill it in from memory one phrase at a time, then say the whole verse with only the reference on screen. Already know it? Go straight to saying it. Speak or type; both count the same.</p>
    <p className="pwj-note"><strong>Learned today</strong> means you said it word for word with no help. Jeremiah brings it back the next day, then a few days later. <strong>Mastered:</strong> {RULE_TEXT}</p>
    <p className="pwj-note"><strong>Pop Quiz</strong> picks verses you’ve learned at random and shows only the reference.</p>
    <p className="pwj-note"><strong>Your voice:</strong> it is turned into words by this device’s browser. Depending on the browser, that can happen on the device or through Apple or Google. Jeremiah never records, keeps or uploads your voice.</p>
@@ -521,14 +519,14 @@ export default function PracticeWithJeremiah(){
 
  const copy=focusCopy(focus);
  const art=!copy.hideText&&practiceArt(focus?.item.reference);
- const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review),fromRehearsal:!copy.hideText});
+ const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review),seen:true});
  return <Shell landing immersive={Boolean(focus)}>
   {results}
   {focus&&<div className="atelier">
    <div className="atelier-top">
     {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
     <div className="atelier-caption">
-     <span>{copy.hideText?'Review':'Verse rehearsal'} · KJV</span>
+     <span>{copy.hideText?'Review':'Scripture memory'} · KJV</span>
      <h2><button type="button" className="atelier-change" aria-haspopup="dialog"
       aria-label={focus.item.reference+' · Choose another verse'} onClick={()=>chooseVerse.current?.showModal()}>
       {focus.item.reference}
@@ -536,22 +534,12 @@ export default function PracticeWithJeremiah(){
      </button></h2>
     </div>
    </div>
-   {!copy.hideText?<PhraseRecall key={focus.item.reference} text={focus.item.kjvText}
-     onRead={()=>readVerse.current?.showModal()} onStart={beginFocus}
-     warmups={warmups[focus.key]||{}}
-     onWarmup={step=>setWarmups(all=>({...all,[focus.key]:{...all[focus.key],[step]:true}}))}
-     phrasesKnown={focus.phrasesKnown||0} phraseCount={focus.item.phrases?.length||1}/>:
+   {!copy.hideText?<VersePath key={focus.key} item={focus.item} phrasesKnown={focus.phrasesKnown||0} ordered={Boolean(lessonStore.items[focus.key]?.ordered)}
+     clipUrl={clipMap?.get?.(hintFullLine(focus.item))||null}
+     onStart={beginFocus} onSayIt={()=>openLesson(focus.item,{seen:true,fromMemory:true})}
+     extra={<LiveTalkButton className="pwj-live-entry" surface={{kind:'practice',passage:focus.item.reference,mode:'study'}} context={`Practice · ${focus.item.reference} · ask about this passage before you practice`} label="Talk with Jeremiah about this verse"/>}/>:
      <div className="order-review"><p>{copy.line}</p>
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
-   {!copy.hideText&&<dialog className="jeremiah-sheet" ref={readVerse} aria-label="Read first"
-     onClick={e=>{if(e.target===readVerse.current)readVerse.current.close()}}>
-    <div className="ember-inside">
-     <div className="ember-line"><h2>{focus.item.reference}</h2>
-      <button type="button" aria-label="Close verse" onClick={()=>readVerse.current.close()}>×</button></div>
-     <Warmup text={focus.item.kjvText}/>
-     <button type="button" className="practice-begin" onClick={()=>readVerse.current.close()}>Back to the words</button>
-    </div>
-   </dialog>}
   </div>}
   <VerseOptions shown={!focus} chooser={chooseVerse}>
   {otherFocus&&(()=>{const c=focusCopy(otherFocus);const src=otherFocus.item.source;
@@ -697,30 +685,6 @@ const ICONS={
 };
 function Icon({name}){
  return <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d={ICONS[name]}/></svg>;
-}
-
-// A self-check only. The scored lesson and spaced review still require unaided recall.
-function Warmup({text}){
- const [mode,setMode]=useState(0);
- const [revealed,setRevealed]=useState([]);
- const words=text.split(/\s+/);
- function toggle(i){
-  setRevealed(prev=>prev.includes(i)?prev.filter(n=>n!==i):[...prev,i]);
- }
- return <div className="warmup">
-  <div className="warmup-options" role="group" aria-label="Memory cues">
-   {['Read','First letters','Hide words'].map((label,i)=><button type="button" key={label}
-    aria-pressed={mode===i} onClick={()=>{setRevealed([]);setMode(i)}}>{label}</button>)}
-  </div>
-  <blockquote className="warmup-words">{mode===0?text:words.map((word,i)=>{
-   const shown=revealed.includes(i);
-   const hint=mode===1?word.replace(/[A-Za-z’']+/g,w=>w[0]):'';
-   return <button type="button" key={i} aria-pressed={shown}
-     aria-label={shown?word+' · Hide word':'Reveal word '+(i+1)+(hint?' · '+hint:'')}
-     style={{minWidth:Math.max(2,word.length*.53+.4)+'em'}} onClick={()=>toggle(i)}>{shown?word:hint}</button>;
-  })}</blockquote>
-  {mode!==0&&<p>Tap a word to {revealed.length===words.length?'hide':'reveal'} it.</p>}
- </div>;
 }
 
 function Shell({children,compact=false,landing=false,immersive=false}){

@@ -1,7 +1,7 @@
 // Scripture memory lesson (owner, Dec 14 2026): see -> build -> whole -> done,
 // the focus card's choice of verse, and its wording. Offline only.
 import assert from 'node:assert/strict';
-import {buildView,coachLine,emptyLessonStore,focusCopy,lessonOutcome,pickFocus,reduceLesson,rememberLesson,startLesson} from '../src/core/practice/memoryLesson.js';
+import {buildView,coachLine,emptyLessonStore,focusCopy,lessonOutcome,pickFocus,nextPathStep,pathSteps,reduceLesson,rememberLesson,startLesson} from '../src/core/practice/memoryLesson.js';
 import {emptyLedger,passageKey,recordEvidence} from '../src/core/practice/masteryEvidence.js';
 import {OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
 
@@ -140,3 +140,34 @@ test('the main card stays on the lesson list; a verse picked elsewhere does not 
 });
 
 console.log(`${passed} memory lesson checks passed`);
+
+// One verse path (owner, Dec 22 2026): Read, Order, Fill in, Say it.
+{
+ const p=shema.phrases;
+ let s=startLesson(shema,{path:true});assert.equal(s.stage,'see');
+ s=reduceLesson(shema,s,{type:'continue'});assert.equal(s.stage,'order');
+ assert.equal(startLesson(shema,{path:true,seen:true}).stage,'order','the card already showed the verse');
+ s=reduceLesson(shema,s,{type:'ordered'});assert.equal(s.stage,'build');
+ let store=rememberLesson(emptyLessonStore(),shema,s,1);
+ const saved=Object.values(store.items)[0];
+ assert.equal(saved.ordered,true);assert.equal(nextPathStep(shema,saved),'build','leaving after Order does not repeat it');
+ assert.equal(startLesson(shema,{path:true,seen:true,ordered:true}).stage,'build');
+ s=reduceLesson(shema,s,{type:'hint'});assert.equal(s.helped,false,'help while filling in does not mark the whole verse as helped');
+ for(let k=1;k<=p.length;k++)s=reduceLesson(shema,s,{type:'answer',text:p.slice(0,k).join(' '),source:'typed'});
+ assert.equal(s.stage,'whole');assert.equal(s.hint,false,'first letters are hidden again for the whole verse');
+ const clean=reduceLesson(shema,s,{type:'answer',text:shema.kjvText,source:'typed'});
+ assert.equal(clean.result,'learned');
+ const aided=reduceLesson(shema,reduceLesson(shema,s,{type:'hint'}),{type:'answer',text:shema.kjvText,source:'typed'});
+ assert.equal(aided.result,'helped','first letters on the whole verse count as help');
+ // "I already know it" is a try, not proof that the phrases were built.
+ const direct=startLesson(shema,{path:true,seen:true,fromMemory:true});
+ assert.equal(direct.stage,'whole');
+ assert.equal(Object.values(rememberLesson(emptyLessonStore(),shema,direct,1).items)[0].phrasesKnown,0);
+ // A one-phrase verse skips Fill in.
+ const short={...shema,phrases:[shema.kjvText]};
+ assert.deepEqual(pathSteps(short).map(([id])=>id),['see','order','whole']);
+ assert.equal(reduceLesson(short,startLesson(short,{path:true,seen:true}),{type:'ordered'}).stage,'whole');
+ // Reviews still go straight to memory.
+ assert.equal(startLesson(shema,{review:true,path:true}).stage,'whole');
+}
+console.log('ok - verse path: one order, saved place, honest help, direct try');
