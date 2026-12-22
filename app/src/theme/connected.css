@@ -226,3 +226,17 @@ html body .app-shell.brand-surface .study-door.ln-page.ln-course {
 .bible-total progress::-webkit-progress-value {background:var(--gilt)}
 .bible-total .today-count {margin-top:9px}
 .log-plans summary small {display:block;margin-top:3px;font:450 .82rem/1.3 var(--font-body);color:var(--soft)}
+
+/* On or off at a glance (owner, Dec 22 2026: not gray). Off: full color and
+   still. On: a glowing gold ring that moves, and a gold label. */
+html body .app-shell.brand-surface .app-nav .nf-label-on{color:#1d1206;background:#ffd383;padding:3px 8px;border-radius:99px;margin-top:3px;font:750 11px/1 var(--font-body)}
+.app-nav :is(.nf-connecting,.nf-listening,.nf-talking,.nf-speaking,.nf-thinking)::after{content:'';position:absolute;inset:-9px;border-radius:50%;border:3px solid #ffce4f;box-shadow:0 0 18px 5px #ff9a2ecc,inset 0 0 10px #ffce4f99;pointer-events:none}
+.app-nav .nf-connecting::after{border-style:dashed;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+ .app-nav :is(.nf-listening,.nf-talking)::after{animation:nf-glow 2s ease-in-out infinite}
+ .app-nav .nf-speaking::after{animation:nf-glow .6s ease-in-out infinite}
+ .app-nav :is(.nf-connecting,.nf-thinking)::after{animation:nf-turn 1.4s linear infinite}
+ .app-nav .nf-thinking::after{border-color:#ffce4f #ffce4f40 #ffce4f40}
+ @keyframes nf-glow{50%{transform:scale(1.09);opacity:.6}}
+ @keyframes nf-turn{to{transform:rotate(360deg)}}
+}
