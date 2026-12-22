@@ -475,7 +475,7 @@ export default function PracticeWithJeremiah(){
   {voiceProblem&&!active&&<p className="pwj-notice" role="alert">{voiceProblem}</p>}
  </>;
 
- if(lesson)return <Shell landing>
+ if(lesson)return <Shell landing immersive={lesson.fromRehearsal}>
   <MemoryLesson key={lesson.key} fromRehearsal={lesson.fromRehearsal} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}

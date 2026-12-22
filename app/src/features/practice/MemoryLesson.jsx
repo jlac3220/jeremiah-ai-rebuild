@@ -66,14 +66,23 @@ export default function MemoryLesson({item,fromRehearsal=false,review=false,phra
   {voiceNote&&<p className="ml-note" role="alert">{voiceNote}</p>}
  </div>;
 
- return <section className={fromRehearsal?'ml ml-guided':'ml'} aria-label={`Memorize ${item.reference}`}>
-  <div className={'ml-hero'+(art?' with-art':'')}>
+ return <section className={fromRehearsal?'ml ml-guided atelier':'ml'} aria-label={`Memorize ${item.reference}`}>
+  {fromRehearsal&&<div className={'atelier-top'+(art?'':' compact-ref')}>
+   {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
+   <div className="atelier-caption"><span>Verse rehearsal · KJV</span><h2>{item.reference}</h2></div>
+  </div>}
+  <div className={fromRehearsal?'rehearsal-stage':'ml-hero'+(art?' with-art':'')}>
+   {fromRehearsal?<div className="rehearsal-head">
+    <button type="button" onClick={()=>onExit?.(state)}><span aria-hidden="true">‹</span> All steps</button>
+    <h3>3 · Guided practice</h3>
+   </div>:<>
    {art&&<img className="memory-art" src={art.src} style={{objectPosition:art.focal||'50% 36%'}} alt={art.alt}/>}
    <div className="ml-hero-top">
     <button type="button" className="ml-close" onClick={()=>onExit?.(state)} aria-label="Back to Practice home">←</button>
-    <span className="ml-eyebrow">{review?'Review from memory':fromRehearsal?'3 · Guided practice':'Scripture memory'}</span>
+    <span className="ml-eyebrow">{review?'Review from memory':'Scripture memory'}</span>
    </div>
    <h2 className="ml-ref">{item.reference} <small>KJV</small></h2>
+   </>}
    <ol className="ml-steps" aria-label="Lesson steps">{STEPS.map(([id,label],i)=><li key={id} className={i<stepIndex?'is-done':i===stepIndex?'is-now':''} aria-current={i===stepIndex?'step':undefined}><span>{fromRehearsal?null:i+1}</span><em>{fromRehearsal&&id==='see'&&!clipUrl?'Read':label}</em></li>)}</ol>
    {state.stage==='see'&&<blockquote className="ml-verse">{item.kjvText}</blockquote>}
    {state.stage==='build'&&<p className="ml-verse ml-build">{buildView(item,state).map((p,i)=><span key={i} className={p.hidden?'ml-gap':''}>{p.hidden?p.text.replace(/[A-Za-z’']+/g,w=>'_'.repeat(Math.min(7,w.length))):p.text}{' '}</span>)}</p>}
@@ -93,7 +102,7 @@ export default function MemoryLesson({item,fromRehearsal=false,review=false,phra
 
   {state.stage==='see'&&<div className="ml-actions">
    {clipUrl&&<button type="button" className="ml-quiet" onClick={listen} aria-pressed={playing}>{playing?'Stop':'Listen to Jeremiah read it'}</button>}
-   <button type="button" className="ml-go" onClick={()=>{try{audioRef.current?.pause();}catch{/* ignore */}setState(s=>reduceLesson(item,s,{type:'continue'}));}}>I’ve read it. Hide the words</button>
+   <button type="button" className="ml-go" onClick={()=>{try{audioRef.current?.pause();}catch{/* ignore */}setState(s=>reduceLesson(item,s,{type:'continue'}));}}>{fromRehearsal?(phrases.length>1?'Practice the first phrase':'Try the whole verse'):'I’ve read it. Hide the words'}</button>
    {extra}
   </div>}
   {answerArea}

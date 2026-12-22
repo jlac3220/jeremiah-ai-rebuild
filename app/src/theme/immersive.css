@@ -357,7 +357,7 @@ dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
 .pwj .rehearsal-steps button:is(:active,:focus-visible) {background:#ffcf7219}
 @media(hover:hover){.pwj .rehearsal-steps button:hover {background:#ffcf7214}}
 .atelier:has(.rehearsal-stage) .atelier-top {min-height:clamp(100px,19dvh,170px)}
-.atelier .rehearsal-stage {padding-top:0;padding-bottom:36px}
+.atelier .phrase-recall.rehearsal-stage {padding-top:0;padding-bottom:36px}
 .rehearsal-head {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0 10px;border-bottom:1px solid #ffdfb138}
 .rehearsal-head h3 {color:#ffda92;margin:0;font:700 .9rem var(--font-body);scroll-margin-top:108px}
 .pwj .rehearsal-head button {display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;color:#fff8ea;background:none;border:0;padding:0 5px 0 0;font:600 .9rem var(--font-body)}
@@ -377,4 +377,31 @@ dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
  .rehearsal-steps strong {font-size:1rem}
  .atelier:has(.rehearsal-stage) .atelier-top {min-height:58px}
  .atelier:has(.rehearsal-stage) .atelier-top :is(img,.atelier-caption>span) {display:none}
+}
+
+/* Continue the same rehearsal view when Jeremiah starts checking answers. */
+.app-shell.brand-surface main.pwj.atelier-page .ml-guided {
+ color:#fff9ed;padding-bottom:44px;gap:4px;
+ & :is(.rehearsal-stage,.ml-coach,.ml-actions,.ml-answer){width:min(100% - 40px,520px)}
+ & .atelier-caption h2{padding-bottom:7px}
+ & .compact-ref{min-height:54px;background:none}
+ & .compact-ref span{display:none}
+ & .ml-steps{margin:0}
+ & .ml-steps em{color:#ead4ca;font-size:.73rem}
+ & .ml-steps .is-now em{color:#ffda92}
+ & .ml-verse{color:#fff8e6;text-align:center;font:500 clamp(1.3rem,5.7vw,1.84rem)/1.33 var(--serif);margin:15px auto 6px;text-wrap:balance}
+ & .ml-count{color:#ffd389;text-align:center;font-size:.74rem}
+ & .ml-coach{margin:8px auto 0;text-align:center;color:#f9e2d7;padding:8px 0;background:none!important;border:none;box-shadow:none}
+ & .ml-coach-who{color:#ffd389}
+ & .ml-coach p{font:500 .96rem/1.4 var(--font-body)}
+ & :is(.ml-diff,.ml-note,.ml-type label){color:#ffdeac}
+ & .ml-diff span{color:white}
+ & .ml-reveal{background:#ffffff14}
+ & .ml-actions,& .ml-answer{margin-top:6px;gap:10px}
+ & :is(.ml-go,.ml-mic:not(.is-on),.ml-check){background:var(--action)!important;color:#112032!important;border:0;box-shadow:none!important;border-radius:13px;min-height:50px;font:700 1rem var(--font-body)}
+ & .ml-go{margin:0}
+ & .ml-mic.is-on{color:#200e18}
+ & .ml-quiet{background:#ffffff08!important;border:1px solid #ffda9260;box-shadow:none;color:#ffda92!important;min-height:44px}
+ & .ml-type textarea{background:#fffaf2;color:#251521;min-height:76px;padding:9px 12px;line-height:1.25}
+ & .ml-check{width:100%}
 }
