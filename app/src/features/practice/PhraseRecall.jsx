@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import WordOrder from './WordOrder.jsx';
 
 // Only Guided practice opens a saved memory lesson. The warmups stay optional.
-export default function PhraseRecall({text,onRead,onStart,resuming=false}){
+export default function PhraseRecall({text,onRead,onStart,warmups,onWarmup,phrasesKnown,phraseCount}){
  const [phase,setPhase]=useState('read');
  const [hints,setHints]=useState([]);
  const heading=useRef(null);
@@ -10,12 +10,18 @@ export default function PhraseRecall({text,onRead,onStart,resuming=false}){
  const words=text.trim().split(/\s+/);
  const hidden=phase==='recall';
  const arranging=phase==='arrange';
+ const resuming=phrasesKnown>0&&phraseCount>1;
+ const suggested=resuming||warmups.recall?'guided':warmups.arrange?'recall':'arrange';
+ const guidedDetail=resuming
+  ?'Continue at phrase '+Math.min(phrasesKnown+1,phraseCount)+' of '+phraseCount+'.'
+  :'Get feedback and save progress.';
  const steps=[
-  ['arrange','Arrange words','Put the verse in order.'],
-  ['recall','Recall','Say it from memory. Tap for hints.'],
-  ['guided','Guided practice',resuming?'Continue where you left off.':'Get feedback and save progress.'],
+  ['arrange','Arrange words',warmups.arrange?'Verse arranged. Try again.':'Put the verse in order.'],
+  ['recall','Recall',warmups.recall?'Try again from memory.':'Say it from memory. Tap for hints.'],
+  ['guided','Guided practice',guidedDetail],
  ];
  function change(next){
+  if(next==='check')onWarmup('recall');
   setPrevious(phase);
   setHints([]);
   setPhase(next);
@@ -30,13 +36,13 @@ export default function PhraseRecall({text,onRead,onStart,resuming=false}){
  function toggle(i){setHints(prev=>prev.includes(i)?prev.filter(x=>x!==i):prev.concat(i))}
  if(phase==='read')return <section className="phrase-recall rehearsal-home" aria-label="Verse rehearsal">
   <blockquote>{text}</blockquote>
-  <p>Read it aloud, then start at any step.</p>
+  <p>{resuming?'Resume or try a warmup.':warmups.recall?'Ready for guided practice?':warmups.arrange?'Now try it from memory.':'Read aloud, then choose a step.'}</p>
   <ol className="rehearsal-steps" aria-label="Practice steps">
    {steps.map(([id,title,detail],i)=><li key={id}>
     <button ref={i===(previous==='arrange'?0:1)?heading:null} type="button"
-     className={i===(resuming?2:0)?'suggested':''} onClick={id==='guided'?onStart:()=>change(id)}>
-     <span className="step-number">{i+1}</span>
-     <span className="step-copy"><strong>{title}</strong><small>{detail}</small></span>
+     className={id===suggested?'suggested':''} onClick={id==='guided'?onStart:()=>change(id)}>
+     <span className="step-number">{warmups[id]?<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Practiced"><path d="m5 12 5 5L20 7"/></svg>:i+1}</span>
+     <span className="step-copy"><strong>{title}{id===suggested&&<span className="step-cue">{resuming?'Resume':id==='arrange'?'Start':'Next'}</span>}</strong><small>{detail}</small></span>
      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
     </button>
    </li>)}
@@ -47,7 +53,7 @@ export default function PhraseRecall({text,onRead,onStart,resuming=false}){
    <button type="button" onClick={()=>change('read')}><span aria-hidden="true">‹</span> All steps</button>
    <h3 ref={heading} tabIndex={-1}>{arranging?'1 · Arrange words':'2 · Recall'}</h3>
   </div>
-  {arranging?<WordOrder text={text} onRead={onRead} onRecall={()=>change('recall')}/>:<>
+  {arranging?<WordOrder text={text} onRead={onRead} onArrange={()=>onWarmup('arrange')} onRecall={()=>change('recall')}/>:<>
    {hidden?<div className="recall-slots">{words.map((word,i)=>
     <button type="button" key={i} aria-pressed={hints.includes(i)} onClick={()=>toggle(i)}
      aria-label={hints.includes(i)?'Hide '+word:'Reveal word '+(i+1)}

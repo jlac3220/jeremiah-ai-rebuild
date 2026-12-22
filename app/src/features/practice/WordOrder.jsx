@@ -13,7 +13,7 @@ function shuffle(words,start){
  return keys;
 }
 
-export default function WordOrder({text,onRead,onRecall}){
+export default function WordOrder({text,onRead,onArrange,onRecall}){
  const words=useMemo(()=>text.trim().split(/\s+/),[text]);
  const [used,setUsed]=useState([]);
  const [miss,setMiss]=useState(null);
@@ -32,7 +32,10 @@ export default function WordOrder({text,onRead,onRecall}){
    setMiss(i);return;
   }
   setMiss(null);setUsed(prev=>prev.concat(i));
-  if(n+1===words.length)requestAnimationFrame(()=>end.current?.focus({preventScroll:true}));
+  if(n+1===words.length){
+   onArrange();
+   requestAnimationFrame(()=>end.current?.focus());
+  }
  }
  function reset(){setRecall(false);setRevealed(0);setUsed([]);setMiss(null);setRound(r=>r+1)}
  return <section className="word-order" aria-label="Build the verse">

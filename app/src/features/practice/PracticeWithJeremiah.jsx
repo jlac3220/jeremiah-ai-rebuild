@@ -159,6 +159,8 @@ export default function PracticeWithJeremiah(){
  // 'home' | 'picker'. A chosen passage replaces the lesson round until changed.
  const chooseVerse=useRef(null);
  const readVerse=useRef(null);
+ // Warmup cues last only while this Practice screen is open. They never affect grading.
+ const [warmups,setWarmups]=useState({});
  const [screen,setScreen]=useState('home');
  const [passage,setPassage]=useState(null);
  const [pickerState,setPickerState]=useState(null);
@@ -536,7 +538,9 @@ export default function PracticeWithJeremiah(){
    </div>
    {!copy.hideText?<PhraseRecall key={focus.item.reference} text={focus.item.kjvText}
      onRead={()=>readVerse.current?.showModal()} onStart={beginFocus}
-     resuming={Boolean(focus.phrasesKnown)}/>:
+     warmups={warmups[focus.key]||{}}
+     onWarmup={step=>setWarmups(all=>({...all,[focus.key]:{...all[focus.key],[step]:true}}))}
+     phrasesKnown={focus.phrasesKnown||0} phraseCount={focus.item.phrases?.length||1}/>:
      <div className="order-review"><p>{copy.line}</p>
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
    {!copy.hideText&&<dialog className="jeremiah-sheet" ref={readVerse} aria-label="Read first"
