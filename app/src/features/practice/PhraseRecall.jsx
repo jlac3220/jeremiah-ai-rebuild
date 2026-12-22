@@ -16,8 +16,8 @@ export default function PhraseRecall({text,onRead,onStart,warmups,onWarmup,phras
   ?'Continue at phrase '+Math.min(phrasesKnown+1,phraseCount)+' of '+phraseCount+'.'
   :'Get feedback and save progress.';
  const steps=[
-  ['arrange','Arrange words',warmups.arrange?'Verse arranged. Try again.':'Put the verse in order.'],
-  ['recall','Recall',warmups.recall?'Try again from memory.':'Say it from memory. Tap for hints.'],
+  ['arrange','Arrange words',warmups.arrange?'Practice the order again.':'Put the verse in order.'],
+  ['recall','Recall',warmups.recall?'Practice recall again.':'Say it from memory.'],
   ['guided','Guided practice',guidedDetail],
  ];
  function change(next){

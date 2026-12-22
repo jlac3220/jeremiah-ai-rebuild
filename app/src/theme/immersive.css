@@ -402,7 +402,7 @@ dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
  & :is(.ml-go,.ml-mic:not(.is-on),.ml-check){background:var(--action)!important;color:#112032!important;border:0;box-shadow:none!important;border-radius:13px;min-height:50px;font:700 1rem var(--font-body)}
  & .ml-go{margin:0}
  & .ml-mic.is-on{color:#200e18}
- & .ml-quiet{background:#ffffff08!important;border:1px solid #ffda9260;box-shadow:none;color:#ffda92!important;min-height:44px}
+ & .ml-quiet{background:#ffffff08!important;border:1px solid #ffda9260!important;box-shadow:none!important;color:#ffda92!important;min-height:44px}
  & .ml-type textarea{background:#fffaf2;color:#251521;min-height:76px;padding:9px 12px;line-height:1.25}
  & .ml-check{width:100%}
  & .ml-actions .jl-talk-entry.pwj-live-entry {
@@ -414,7 +414,6 @@ dialog.compare-dialog::backdrop{background:#000b10c9;backdrop-filter:blur(7px)}
  & .jl-talk-entry.pwj-live-entry span {font:600 .9rem/1.3 var(--font-body);color:inherit!important}
  & .jl-talk-entry.pwj-live-entry svg {color:#ffda92;width:19px;height:19px}
  & .jl-talk-entry.pwj-live-entry small {background:none;color:#ffd389!important;padding:0;max-width:61px;white-space:normal;text-align:center;line-height:1.3}
- & .ml-quiet {box-shadow:none!important;border:1px solid #ffda9260!important}
 }
 
 /* The gold row follows the learner. All steps stay directly accessible. */
