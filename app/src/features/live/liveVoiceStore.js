@@ -44,9 +44,11 @@ export function flamePlace(hash=typeof window==='undefined'?'':window.location.h
  const page=PAGE_OF[String(hash).replace(/^#\/?/,'')]||null;
  return {page,chapter:page==='bible'?chapter:null};
 }
-// His first words on a page. '' = he chooses his own hello.
+// His first words on a page. They are given to him word for word: when his
+// backend chose them, his voice filled the wait with "Yeah." (owner's real
+// calls, Dec 22 2026). '' = no page known, so he chooses his own.
 export const flameOpening=({page,chapter:c}={},v=null)=>v?`Want to practice ${v}, or do you have a question about it?`
- :page==='bible'&&c?`Hi! Do you have a question about ${c}?`:page==='lessons'?'Hi! Want to start your lesson, or do you have a question?':'';
+ :page==='bible'&&c?`Hi! Do you have a question about ${c}?`:page==='lessons'?'Hi! Want to start your lesson, or do you have a question?':page?'Hi! What’s on your mind?':'';
 // Anything playing (Listen, a clip) stops when he starts to talk.
 export const VOICE_START_EVENT='jeremiah:voice-start';
 

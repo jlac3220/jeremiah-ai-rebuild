@@ -24,7 +24,8 @@ ok('every page: he knows where they are; the Bible chapter is parsed, everything
  for(const bad of ['admin','__proto__','constructor',undefined,{}])assert.equal(pageContext(bad),'',String(bad));
  for(const [hash,page] of [['','home'],['#home','home'],['#askJeremiah','chat'],['#classroom','lessons'],['#study','lessons'],['#bibleSupport','bible'],['#progress','progress'],['#profile','profile'],['#practice',null],['#lesson',null]])assert.equal(flamePlace(hash).page,page,hash);
  setFlameChapter('John 3');assert.equal(flamePlace('#bibleSupport').chapter,'John 3');assert.equal(flamePlace('#home').chapter,null,'only on the Bible page');setFlameChapter(null);
- assert.equal(flameOpening({page:'home'}),'');assert.match(flameOpening({page:'bible',chapter:'John 3'}),/question about John 3/);assert.match(flameOpening({page:'lessons'}),/start your lesson/);assert.match(flameOpening({},'John 1:1'),/practice John 1:1/);
+ for(const page of ['home','chat','bible','progress','profile'])assert.equal(flameOpening({page}),'Hi! What’s on your mind?',page);
+ assert.equal(flameOpening({page:null}),'');assert.match(flameOpening({page:'bible',chapter:'John 3'}),/question about John 3/);assert.match(flameOpening({page:'lessons'}),/start your lesson/);assert.match(flameOpening({},'John 1:1'),/practice John 1:1/);
  assert.match(VOICE_INSTRUCTIONS,/never open with "Yeah"/);
 });
 ok('the voice delegates moving around; the brain knows the new places',()=>{
