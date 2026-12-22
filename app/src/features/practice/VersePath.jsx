@@ -11,7 +11,7 @@ export function PathSteps({item,now}){
 
 // The verse card is step 1: read it. One button then leads through every
 // step in order, so the learner never has to choose what comes next.
-export default function VersePath({item,phrasesKnown=0,ordered=false,clipUrl=null,onStart,onSayIt,handsFree=null,extra=null}){
+export default function VersePath({item,phrasesKnown=0,ordered=false,clipUrl=null,onStart,onSayIt,flameHint=null}){
  const audio=useRef(null);
  const [playing,setPlaying]=useState(false);
  useEffect(()=>()=>{try{audio.current?.pause();}catch{/* ignore */}},[]);
@@ -33,11 +33,10 @@ export default function VersePath({item,phrasesKnown=0,ordered=false,clipUrl=nul
   <blockquote>{item.kjvText}</blockquote>
   <p>{line}</p>
   <button type="button" className="order-start is-ready" onClick={()=>go(onStart)}>{fresh?'Start':'Keep going'} <span aria-hidden="true">→</span></button>
-  {handsFree}
   <div className="path-links">
    {clipUrl&&<button type="button" className="recall-link" onClick={listen} aria-pressed={playing}>{playing?'Stop':'Listen'}</button>}
    {next!=='whole'&&<button type="button" className="recall-link" onClick={()=>go(onSayIt)}>I already know it</button>}
   </div>
-  {extra}
+  {flameHint}
  </section>;
 }

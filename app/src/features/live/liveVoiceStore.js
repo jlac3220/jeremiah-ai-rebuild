@@ -31,6 +31,11 @@ export function borrowFlame(onTap){
  return {set:patch=>{me.view={...me.view,...patch};if(borrowed===me)publish();},release:()=>{if(borrowed===me){borrowed=null;publish();}}};
 }
 
+// The verse on the Practice page, for the flame's next call. null elsewhere.
+let verse=null;
+export const setFlameVerse=reference=>{verse=reference||null;};
+export const flameVerse=()=>verse;
+
 export const getVoice=()=>shown;
 export function setVoice(patch){state={...state,...patch};publish();}
 export function subscribeVoice(f){subscribers.add(f);return ()=>{subscribers.delete(f);};}

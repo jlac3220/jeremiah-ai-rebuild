@@ -134,4 +134,17 @@ export function mindInstructions(focus,{library=[]}={}){
  const f=FOCUS[focus];if(!f)throw new Error('unknown focus: '+focus);
  return [...BRAIN_CORE,...f.brain(library)].join('\n');
 }
+// Where they are when they tap the flame (owner, Dec 22 2026: one flame, not
+// three ways to reach him). On Practice he knows the verse on their screen and
+// opens by offering the two things they can do with it. `reference` is a
+// parsed Bible reference (liveTalkHandler.mjs), never free text.
+export const practiceVerseVoice=reference=>[
+ `WHERE THEY ARE: the Practice page, with ${reference} on their screen. "It", "this" and "this verse" mean ${reference}.`,
+ `OPENING: you speak first, and this replaces any other greeting. Say only: "Want to practice ${reference}, or do you have a question about it?" Then stop and wait.`,
+ `If they want to practice, or just say yes: delegate to practice ${reference}, then say its short confirmation and nothing else. If they have a question, answer it the usual way. If they want something else, go with them.`,
+].join('\n');
+export const practiceVerseMind=reference=>[
+ `WHERE THEY ARE: the Practice page, with ${reference} on their screen. "It", "this" and "this verse" mean ${reference}.`,
+ `They were just asked whether they want to practice it or have a question about it. If they want to practice, say yes, or ask to memorize it: call go_to with target passage and reference "${reference}". If they ask about it, answer from the standards as usual; if no standard covers it, say so.`,
+].join('\n');
 export const CORE=Object.freeze({voice:VOICE_CORE,brain:BRAIN_CORE});
