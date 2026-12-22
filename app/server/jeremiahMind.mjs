@@ -151,9 +151,18 @@ export const PRACTICE_CONTINUES='THIS CALL CONTINUES A CONVERSATION: they just a
 const PAGES=Object.freeze({home:'the Home page',chat:'the Chat page, where they can also type to you',lessons:'the Lessons page, where they pick or continue a lesson',
  bible:'the Bible page, where they read and track chapters',progress:'their Progress page. You cannot see their numbers, so never guess them; tell them they are on the screen',profile:'their Profile page'});
 export const PAGE_NAMES=Object.freeze(Object.keys(PAGES));
-export const pageNote=(page,reference=null)=>page==='bible'&&reference
+// He opens each area with an offer (liveVoiceStore.js flameOpening), so "yes"
+// has to mean something.
+const OFFERS=Object.freeze({
+ lessons:'You just asked if they want to start their lesson or have a question. If they say yes or start: call go_to with target my_lesson.',
+ progress:'You just asked if they want to go to their lesson or have a question. If they say yes: call go_to with target my_lesson.',
+ bible:'You just asked if they want to open a chapter or have a question. If they say yes without naming one, ask which chapter.',
+});
+export const pageNote=(page,reference=null,next=null)=>page==='bible'&&!reference&&next
+ ?`WHERE THEY ARE: the Bible page, on their reading screen. Next up for them is ${next}. You just asked if they want to read it or have a question. If they say yes, continue, or pick up where I left off: call go_to with target read_bible and reference "${next}". If they name another chapter, open that one.`
+ :page==='bible'&&reference
  ?`WHERE THEY ARE: reading ${reference} on the Bible page. "This", "this chapter" and "what I’m reading" mean ${reference}. Answer about it only from the standards; if none covers what they ask, say so plainly. To move to another chapter, open it for them.`
- :PAGES[page]?`WHERE THEY ARE: ${PAGES[page]}.`:'';
+ :Object.hasOwn(PAGES,page)?`WHERE THEY ARE: ${PAGES[page]}.${OFFERS[page]?' '+OFFERS[page]:''}`:'';
 export const practiceVerseMind=reference=>[
  `WHERE THEY ARE: the Practice page, with ${reference} on their screen. "It", "this" and "this verse" mean ${reference}.`,
  `They were just asked whether they want to practice it or have a question about it. If they want to practice, say yes, or ask to memorize it: call go_to with target passage and reference "${reference}". If they ask about it, answer from the standards as usual; if no standard covers it, say so.`,

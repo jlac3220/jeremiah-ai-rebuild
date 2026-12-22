@@ -39,16 +39,27 @@ export const flameVerse=()=>verse;
 let chapter=null;
 export const FLAME_MOVED_EVENT='jeremiah:flame-moved';
 export const setFlameChapter=reference=>{chapter=reference||null;if(typeof window!=='undefined')window.dispatchEvent(new Event(FLAME_MOVED_EVENT));};
+// What the Bible page offers to read next: {reference:'Acts 2:38',label:'Acts 2',
+// resume:true} for a saved place, or null.
+let nextUp=null;
+export const setFlameNext=x=>{nextUp=x||null;};
 const PAGE_OF={'':'home',home:'home',askJeremiah:'chat',classroom:'lessons',study:'lessons',bibleSupport:'bible',progress:'progress',profile:'profile'};
 export function flamePlace(hash=typeof window==='undefined'?'':window.location.hash){
  const page=PAGE_OF[String(hash).replace(/^#\/?/,'')]||null;
- return {page,chapter:page==='bible'?chapter:null};
+ const open=page==='bible'?chapter:null;
+ return {page,chapter:open,next:page==='bible'&&!open?nextUp:null};
 }
 // His first words on a page. They are given to him word for word: when his
 // backend chose them, his voice filled the wait with "Yeah." (owner's real
 // calls, Dec 22 2026). '' = no page known, so he chooses his own.
-export const flameOpening=({page,chapter:c}={},v=null)=>v?`Want to practice ${v}, or do you have a question about it?`
- :page==='bible'&&c?`Hi! Do you have a question about ${c}?`:page==='lessons'?'Hi! Want to start your lesson, or do you have a question?':page?'Hi! What’s on your mind?':'';
+// Each area gets its own (owner, Dec 22 2026: "he was supposed to say something
+// about that area").
+const HELLO=Object.freeze({home:'Hi! What’s on your mind?',chat:'Hi! What would you like to talk about?',lessons:'Hi! Want to start your lesson, or do you have a question?',
+ bible:'Hi! Want to open a chapter, or do you have a question?',progress:'Hi! Want to go to your lesson, or do you have a question?',profile:'Hi! Can I help you find something?'});
+export const flameOpening=({page,chapter:c,next:n}={},v=null)=>v?`Want to practice ${v}, or do you have a question about it?`
+ :page==='bible'&&c?`Hi! Do you have a question about ${c}?`
+ :page==='bible'&&n?`Hi! Want to ${n.resume?'pick up in':'read'} ${n.label}, or do you have a question?`
+ :HELLO[page]||'';
 // Anything playing (Listen, a clip) stops when he starts to talk.
 export const VOICE_START_EVENT='jeremiah:voice-start';
 
