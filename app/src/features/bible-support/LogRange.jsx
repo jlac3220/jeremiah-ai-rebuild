@@ -22,14 +22,14 @@ export default function LogRange({reading,setReading,book,chapter,compact=false,
   setReading(result.reading);
  }
  return <>
-  <button type="button" aria-label="Log chapters" className={compact?'log-compact':'log-range'} aria-haspopup="dialog" onClick={show}>
+  <button type="button" aria-label={compact?'Log chapters':'Add chapters you read in another Bible'} className={compact?'log-compact':'log-range'} aria-haspopup="dialog" onClick={show}>
    {!compact&&<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l2 2 4-5M4 16l2 2 4-5M13 6h8m-8 10h8"/></svg>}
-   {compact?'Log':'Log chapters'}
+   {compact?'Log':'Add chapters'}
   </button>
-  <dialog className="jeremiah-sheet range-sheet" ref={dialog} aria-label="Log chapters" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
+  <dialog className="jeremiah-sheet range-sheet" ref={dialog} aria-label="Add chapters you read" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
    <div className="ember-inside">
-    <div className="ember-line"><h2>{receipt?'Reading logged':'Log chapters'}</h2>
-     <button type="button" aria-label="Close log" onClick={()=>dialog.current.close()}>×</button>
+    <div className="ember-line"><h2>{receipt?'Chapters added':'Add chapters you read'}</h2>
+     <button type="button" aria-label="Close" onClick={()=>dialog.current.close()}>×</button>
     </div>
     {receipt?<div className="range-result" role="status">
      <strong>✓ {receipt.range}</strong>
@@ -46,8 +46,8 @@ export default function LogRange({reading,setReading,book,chapter,compact=false,
       <label>Through<select value={last} onChange={e=>end(Number(e.target.value))}>
        {chapters.slice(first-1).map(n=><option key={n}>{n}</option>)}</select></label>
      </div>
-     <small>{count?count+' new '+(count===1?'chapter':'chapters'):'Already logged'}</small>
-     <button type="button" className="range-submit" onClick={log} disabled={!count}>Log {range}</button>
+     <small>{count?count+' new '+(count===1?'chapter':'chapters'):'You already have '+(first===last?'this chapter':'these chapters')}</small>
+     <button type="button" className="range-submit" onClick={log} disabled={!count}>Add {range}</button>
     </>}
    </div>
   </dialog>
