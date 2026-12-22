@@ -10,17 +10,18 @@ import './NavFlame.css';
 const VIEW=Object.freeze({
  idle:{mood:'tap',label:'Jeremiah'},
  connecting:{mood:'preparing',label:'Connecting…'},
- speaking:{mood:'speaking',label:'Tap to end'},
+ speaking:{mood:'speaking',label:'Speaking'},
  listening:{mood:'listening',label:'Listening'},
  talking:{mood:'listening',label:'Listening'},
- thinking:{mood:'thinking',label:'One moment'},
+ thinking:{mood:'thinking',label:'Thinking'},
  error:{mood:'error',label:'Try again'},
 });
 
 export default function NavFlame({onAsk,askCurrent=false}){
  const v=useSyncExternalStore(subscribeVoice,getVoice,getVoice);
  const [copied,setCopied]=useState(false);
- // Grayed means he isn't doing anything (owner, Dec 14 2026: "grayed out
+ // Off is the still flame in color (owner, Dec 22 2026, replacing the gray).
+ // The earlier rule: grayed means he isn't doing anything (Dec 14: "grayed out
  // means he isn't doing anything… he is your assistant"; "hitting it turns him
  // on"). Switched off in Profile: one tap switches him back on and starts the
  // talk. Typed chat is Chat in the menu. Only where voice doesn't exist in
