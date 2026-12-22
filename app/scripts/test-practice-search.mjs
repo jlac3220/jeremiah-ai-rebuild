@@ -35,4 +35,10 @@ await t('without the Bible loaded, standards results still come back',()=>{
  assert.ok(g.topic.length>0);
  assert.equal(g.none.length,0);
 });
+await t('tongues: Acts 10:44-47 names every standard that lists it',()=>{
+ const g=groupedSearch('tongues',searchBibleText(bible,'tongues'));
+ const acts=[...g.topic,...g.standard].find(p=>p.reference==='Acts 10:44-47');
+ assert.deepEqual(acts.standards,['NB.6','NB.7','NB.8','NB.12']);
+ assert.ok(!g.none.some(p=>p.standards.length),'nothing from the standards is listed as elsewhere');
+});
 console.log(`${n} search checks passed`);

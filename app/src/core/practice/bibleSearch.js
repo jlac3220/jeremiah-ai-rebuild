@@ -72,6 +72,13 @@ function standardsCoverage(){
  return list;
 }
 
+// Every standard that lists these verses, alone or inside a longer passage.
+// The search itself matches one standard's excerpt at a time, so its own list
+// can leave some out.
+function standardsFor(p,found=[]){
+ const all=standardsCoverage().filter(c=>c.book.osis===p.book.osis&&c.chapter===p.chapter&&c.from<=p.from&&p.to<=c.to).flatMap(c=>c.standards);
+ return [...new Set([...found,...all])].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+}
 const groupOf=r=>r.topics.length?'topic':r.standards.length?'standard':'none';
 
 // Standards results now; whole-Bible results merged in when the text is loaded.
@@ -86,14 +93,14 @@ export function groupedSearch(query,bibleResult=null){
   const k=`${p.book.osis}.${p.chapter}.${p.from}-${p.to}`;
   const c=cov.find(x=>x.key===k);
   add({key:k,book:p.book,chapter:p.chapter,from:p.from,to:p.to,reference:p.reference,excerpt:p.excerpt,
-   standards:p.standards,topics:c?.topics||[],inVerse:p.inVerse,verified:p.verified});
+   standards:standardsFor(p,p.standards),topics:c?.topics||[],inVerse:p.inVerse,verified:p.verified});
  }
  if(bibleResult){
   for(const h of bibleResult.hits){
    const covering=cov.filter(c=>c.book.osis===h.book.osis&&c.chapter===h.chapter&&c.from<=h.verse&&h.verse<=c.to);
    const short=covering.find(c=>c.to-c.from+1<=MAX_PASSAGE_VERSES);
    if(short){
-    if(!seen.has(short.key))add({...short,verified:verifiedItemFor(short),inVerse:true});
+    if(!seen.has(short.key))add({...short,standards:standardsFor(short,short.standards),verified:verifiedItemFor(short),inVerse:true});
     continue;
    }
    const k=`${h.book.osis}.${h.chapter}.${h.verse}-${h.verse}`;
