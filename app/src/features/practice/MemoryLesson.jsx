@@ -8,7 +8,7 @@ import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
 // One verse, one screen (owner, Dec 14 and Dec 22 2026). A new verse follows
 // the path; a review goes straight to saying it. Both look the same, and voice
 // and typing count the same.
-export default function MemoryLesson({item,path=false,seen=false,ordered=false,fromMemory=false,next=null,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onNext,onExit,extra=null}){
+export default function MemoryLesson({item,path=false,seen=false,ordered=false,fromMemory=false,next=null,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onNext,onExit,handsFree=null,extra=null}){
  const [state,setState]=useState(()=>startLesson(item,{review,phrasesKnown,path,seen,ordered,fromMemory}));
  const [typed,setTyped]=useState('');
  const [mode,setMode]=useState(null); // speech: 'browser-service' | 'on-device' | 'typing'
@@ -103,6 +103,7 @@ export default function MemoryLesson({item,path=false,seen=false,ordered=false,f
    {extra}
   </div>}
   {answerArea}
+  {state.stage!=='done'&&state.stage!=='order'&&handsFree&&<div className="ml-actions">{handsFree}</div>}
   {state.stage==='done'&&<div className="ml-actions">
    {next&&(state.review||state.result!=='missed')?<>
     <button type="button" className="ml-go" onClick={onNext}>{next}</button>

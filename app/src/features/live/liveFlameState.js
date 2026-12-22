@@ -1,7 +1,6 @@
-// The floating flame's state from the Live call's phase (realtimeTalkClient
-// phases), and the "always listening" advanced switch (owner, Dec 13 2026:
-// "I want the advanced features available, then we can shut them off").
-export const ALWAYS_KEY='jeremiah.live.alwaysListening.v1';
+// The flame's state from the Live call's phase (realtimeTalkClient phases),
+// and hands-free practice's "listen only when I tap" switch for noisy rooms.
+export const TAP_KEY='jeremiah.practice.tapToTalk.v1';
 
 export function flameState(phase,live){
  if(phase==='error')return 'error';
@@ -12,5 +11,5 @@ export function flameState(phase,live){
  if(phase==='thinking')return 'thinking';
  return 'listening';
 }
-export function alwaysListeningOn(storage){try{return storage?.getItem(ALWAYS_KEY)==='on';}catch{return false;}}
-export function setAlwaysListening(storage,on){try{if(on)storage?.setItem(ALWAYS_KEY,'on');else storage?.removeItem(ALWAYS_KEY);}catch{/* optional */}}
+export function tapToTalkOn(storage){try{return storage?.getItem(TAP_KEY)==='on';}catch{return false;}}
+export function setTapToTalk(storage,on){try{if(on)storage?.setItem(TAP_KEY,'on');else storage?.removeItem(TAP_KEY);}catch{/* optional */}}

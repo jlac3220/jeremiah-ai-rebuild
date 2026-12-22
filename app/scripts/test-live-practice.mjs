@@ -7,9 +7,9 @@ import {toKjvSpelling,checkRecall} from '../src/core/practice/speechAmbiguity.js
 import {createLivePracticeTools,cleanRecitation,fadeText,looksLikeThePassage,LIVE_PRACTICE_TOOL_NAMES} from '../src/core/practice/livePracticeTools.js';
 import {buildPassageItem} from '../src/core/practice/passageSource.js';
 import {OG1_PRACTICE_ITEMS} from '../src/core/practice/og1Practice.js';
-import {isLivePracticeRoute} from '../src/features/live/liveRoute.js';
+import {isRetiredPracticeRoute} from '../src/features/live/liveRoute.js';
 import {parseGoTo,parseSpokenReference,goToResult,savePendingGo,takePendingGo,GO_TO_TARGETS} from '../src/features/live/liveNavigation.js';
-import {flameState,alwaysListeningOn,setAlwaysListening} from '../src/features/live/liveFlameState.js';
+import {flameState,tapToTalkOn,setTapToTalk} from '../src/features/live/liveFlameState.js';
 import {GO_TO_TOOL,GO_TO_TARGETS as SERVER_TARGETS} from '../server/liveTalkHandler.mjs';
 
 const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,
@@ -56,8 +56,41 @@ test('talk-session: mode practice sends the practice config; anything else stays
  assert.equal((await call('talk-session',{sdp:SDP,mode:'practice'},{owner:false})).status,403);
  assert.equal((await call('talk-tool',{name:'check_recitation',arguments:'{}'})).status,400,'practice tools are never run on the server');
 });
-test('route: #talk-practice in preview builds only',()=>{
- assert.equal(isLivePracticeRoute('#talk-practice',true),true);assert.equal(isLivePracticeRoute('#talk-practice',false),false);assert.equal(isLivePracticeRoute('#talk',true),false);
+test('the old Live practice address opens Practice instead (retired Dec 22 2026)',()=>{
+ assert.equal(isRetiredPracticeRoute('#talk-practice'),true);assert.equal(isRetiredPracticeRoute('#talk'),false);assert.equal(isRetiredPracticeRoute('#practice'),false);
+});
+test('voice requests for a verse open it hands-free; the rest just open the page',()=>{
+ for(const t of ['review','keep_learning','todays_verse','lesson_verses'])assert.equal(parseGoTo({target:t}).coached,true,t);
+ assert.equal(parseGoTo({target:'passage',reference:'Acts 2:38'}).coached,true);
+ for(const t of ['practice_home','my_verses','learn_new','home'])assert.equal(parseGoTo({target:t}).coached,undefined,t);
+});
+test('verses from the retired screen join My verses once, never as gold',async()=>{
+ const {importLiveVerses,IMPORT_KEY}=await import('../src/core/practice/importLiveVerses.js');
+ const {saveProgress}=await import('../src/core/practice/spacedRepetition.js');
+ const {loadLedger}=await import('../src/core/practice/masteryEvidence.js');
+ const {loadLessonStore}=await import('../src/core/practice/memoryLesson.js');
+ const {myVerses}=await import('../src/core/practice/myVerses.js');
+ const m=new Map();const st={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ const entry=box=>({box,attempts:1,exactCount:box,lastPracticedAt:5,dueAt:9});
+ saveProgress(st,{version:1,items:{[lesson.id]:entry(1),[john.id]:entry(2),nope:entry(3)}});
+ const down=async()=>new Response('',{status:500});
+ const up=async()=>new Response(JSON.stringify({translation:'kjv',verses:[{verse:35,text:'Jesus wept.'}]}),{status:200});
+ await importLiveVerses(st,{fetcher:down});assert.equal(st.getItem(IMPORT_KEY),null,'offline: tries again next time');
+ assert.equal(Object.keys(loadLessonStore(st).items).length,1);
+ await importLiveVerses(st,{fetcher:up});assert.equal(st.getItem(IMPORT_KEY),'done');
+ const store=loadLessonStore(st);assert.equal(store.current,null,'the card does not move');
+ const rows=myVerses(loadLedger(st),store);
+ assert.deepEqual(rows.map(r=>[r.status,r.line]),[['learning','Ready to say it'],['learning','Ready to say it']]);
+ assert.equal(await importLiveVerses(st,{fetcher:up}),null,'once');
+});
+test('one flame: hands-free practice borrows it, then gives it back',async()=>{
+ const v=await import('../src/features/live/liveVoiceStore.js');
+ const taps=[];v.registerVoiceTap(()=>taps.push('app'));v.tapVoice();
+ const a=v.borrowFlame(()=>taps.push('practice'));v.tapVoice();a.set({phase:'speaking',live:true});
+ v.setVoice({phase:'ended'});assert.equal(v.getVoice().phase,'speaking','the app call cannot overwrite it');assert.equal(v.getVoice(),v.getVoice());
+ const b=v.borrowFlame(()=>taps.push('next'));a.release();v.tapVoice();b.release();v.tapVoice();
+ assert.deepEqual(taps,['app','practice','next','app']);assert.equal(v.getVoice().phase,'ended');
+ v.registerVoiceTap(null);
 });
 
 const run=async(tools,name)=>JSON.parse(await tools.run(name));
@@ -257,12 +290,12 @@ test('moving around by voice: a fixed list of places, the same on server and dev
  savePendingGo(st,ask);const back=takePendingGo(st);assert.equal(back.question,'What does echad mean?');assert.equal(takePendingGo(st),null,'used once');
  savePendingGo(st,ask);assert.equal(takePendingGo(st,Date.now()+120000),null,'stale moves are dropped');
 });
-test('floating flame: states from the call; always listening is an advanced switch, off by default',()=>{
+test('floating flame: states from the call; listen only when I tap is a switch, off by default',()=>{
  assert.equal(flameState('idle',false),'idle');assert.equal(flameState('error',false),'error');
  assert.equal(flameState('connecting',true),'connecting');assert.equal(flameState('speaking',true),'speaking');
  assert.equal(flameState('talking',true),'talking');assert.equal(flameState('thinking',true),'thinking');assert.equal(flameState('listening',true),'listening');
  const m=new Map();const st={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
- assert.equal(alwaysListeningOn(st),false);setAlwaysListening(st,true);assert.equal(alwaysListeningOn(st),true);setAlwaysListening(st,false);assert.equal(alwaysListeningOn(st),false);
+ assert.equal(tapToTalkOn(st),false);setTapToTalk(st,true);assert.equal(tapToTalkOn(st),true);setTapToTalk(st,false);assert.equal(tapToTalkOn(st),false);
 });
 
 test('tap to start, stops on its own: the mic can close the moment the last words of this step are said',async()=>{

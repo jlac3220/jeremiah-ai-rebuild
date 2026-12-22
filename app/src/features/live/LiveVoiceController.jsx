@@ -2,7 +2,7 @@ import {useEffect,useRef} from 'react';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {parseGoTo,goToResult,openAppPlace} from './liveNavigation.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
-import {registerVoiceTap,registerTranscript,setVoice} from './liveVoiceStore.js';
+import {HANDOVER_EVENT,registerVoiceTap,registerTranscript,setVoice} from './liveVoiceStore.js';
 import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js';
 
 // Jeremiah on every screen (owner, Dec 13 2026): tap the flame in the bottom
@@ -13,7 +13,7 @@ import {createOwnerPasskeyClient,passkeySupported} from './ownerPasskeyClient.js
 //
 // A lesson has its own narrator and Practice has its own microphone, so moving
 // into either ends the call. So does opening a Live page, which runs its own.
-const OWN_CALL=new Set(['talk','talk-practice','lesson']);
+const OWN_CALL=new Set(['talk','lesson']);
 const hashNow=()=>String(window.location.hash||'').replace(/^#\/?/,'');
 const isLive=p=>!['idle','ended','error'].includes(p);
 const AFTER_CONFIRM_MS=2200; // he says "Opening…" first, then the screen moves
@@ -71,11 +71,14 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
 
   const onHash=()=>{if(OWN_CALL.has(hashNow())&&talk.current?.isLive())handOver();};
   window.addEventListener('hashchange',onHash);
+  const onBorrow=()=>{if(talk.current?.isLive())handOver();};
   window.addEventListener('jeremiah:voice-off',end);
+  window.addEventListener(HANDOVER_EVENT,onBorrow);
   return ()=>{
    registerVoiceTap(null);registerTranscript(null);
    window.removeEventListener('hashchange',onHash);
    window.removeEventListener('jeremiah:voice-off',end);
+   window.removeEventListener(HANDOVER_EVENT,onBorrow);
    talk.current?.close();
   };
  },[enabled]);
