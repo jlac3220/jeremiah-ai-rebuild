@@ -25,9 +25,41 @@ export function spokenReference(reference){
  return `${name} chapter ${numberWords(ch)}, ${v2?`verses ${numberWords(v1)} to ${numberWords(v2)}`:`verse ${numberWords(v1)}`}`;
 }
 
-// Phrase boundaries come only from the KJV punctuation (, ; : . ? !).
+// Phrase boundaries come only from the KJV punctuation (, ; : . ? !), but not
+// every mark is a boundary (owner, Dec 22 2026: "one word isn't enough"):
+// "Hear," is a word, "Hear, O Israel:" is a phrase. Neighboring pieces are
+// joined into parts of about 4 to 8 words, breaking at the stronger marks.
+const wordsIn=p=>p.split(/\s+/).filter(w=>/[A-Za-z0-9]/.test(w)).length;
+const sizeCost=n=>n<3?50:n===3?3:n<=8?0:n<=10?4:12+(n-10)*3;
+const breakCost=p=>/[;:.?!]["'”’)\]]*$/.test(p)?0:1;
+// Every punctuated piece, however short. The recorded hint clips are cut here.
+export const piecesOf=text=>String(text).match(/[^,;:.?!]+[,;:.?!]*/g)?.map(p=>p.trim()).filter(p=>/[A-Za-z]/.test(p))||[];
 export function phrasesOf(text){
- return String(text).match(/[^,;:.?!]+[,;:.?!]*/g)?.map(p=>p.trim()).filter(p=>/[A-Za-z]/.test(p))||[];
+ const pieces=piecesOf(text);
+ const size=pieces.map(wordsIn),best=[{cost:0,from:0}];
+ for(let end=1;end<=pieces.length;end++){
+  let words=0;best[end]={cost:Infinity,from:0};
+  for(let from=end-1;from>=0;from--){
+   words+=size[from];
+   const cost=best[from].cost+sizeCost(words)+(from?breakCost(pieces[from-1]):0);
+   if(cost<best[end].cost)best[end]={cost,from};
+  }
+ }
+ const parts=[];
+ for(let end=pieces.length;end>0;end=best[end].from)parts.unshift(pieces.slice(best[end].from,end).join(' '));
+ return parts;
+}
+
+// A saved verse keeps the parts it was split into when it was saved. Read it
+// with today's parts, counting only parts that were already fully built.
+export function withCurrentPhrases(item,known=0){
+ const old=item?.phrases;
+ if(!Array.isArray(old)||!old.length||typeof item.kjvText!=='string')return {item,known};
+ const phrases=phrasesOf(item.kjvText);
+ if(!phrases.length||phrases.join('|')===old.join('|'))return {item,known};
+ let words=old.slice(0,known).reduce((n,p)=>n+wordsIn(p),0),k=0;
+ while(k<phrases.length&&(words-=wordsIn(phrases[k]))>=0)k++;
+ return {item:{...item,phrases},known:k};
 }
 
 export function practiceItemsFromLesson(lesson){

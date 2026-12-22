@@ -1,3 +1,4 @@
+import {withCurrentPhrases} from './practiceSource.js';
 // Mastery evidence for Blind Test (PROVISIONAL rule, pending owner approval).
 //
 // Candidate rule: a passage is mastered after 3 unaided, exact recalls that
@@ -87,7 +88,7 @@ export function loadLedger(storage){
   // Drop entries this build cannot read (older or damaged records): one bad
   // entry must not take down the Practice screen.
   const items={};
-  for(const [k,e] of Object.entries(parsed.items))if(validEntry(e))items[k]={...e,
+  for(const [k,e] of Object.entries(parsed.items))if(validEntry(e))items[k]={...e,item:withCurrentPhrases(e.item).item,
    history:Array.isArray(e.history)?e.history:[],review:e.review||null,masteredAt:e.masteredAt||null,
    blind:e.blind&&typeof e.blind==='object'?e.blind:{tests:0,exact:0,lastAt:null,lastResult:null}};
   return {...parsed,items};

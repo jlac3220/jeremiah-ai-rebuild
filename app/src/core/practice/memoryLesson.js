@@ -16,6 +16,7 @@
 // "the flow doesn't make a lot of sense"). Reviews keep only `whole`.
 // Every Scripture word shown or quoted comes from the item's KJV text; the
 // coaching lines are fixed templates around those words.
+import {withCurrentPhrases} from './practiceSource.js';
 import {checkRecall} from './speechAmbiguity.js';
 import {countsAsDue,passageKey} from './masteryEvidence.js';
 
@@ -139,7 +140,11 @@ export const emptyLessonStore=()=>({version:1,current:null,items:{}});
 export function loadLessonStore(storage){
  try{
   const v=JSON.parse(storage?.getItem(LESSON_KEY)||'null');
-  if(v?.version===1&&v.items&&typeof v.items==='object')return {current:null,...v};
+  if(v?.version===1&&v.items&&typeof v.items==='object'){
+   const items={};
+   for(const [k,e] of Object.entries(v.items)){const now=withCurrentPhrases(e?.item,e?.phrasesKnown||0);items[k]=e?.item?{...e,item:now.item,phrasesKnown:now.known}:e;}
+   return {current:null,...v,items};
+  }
  }catch{/* fall through */}
  return emptyLessonStore();
 }
