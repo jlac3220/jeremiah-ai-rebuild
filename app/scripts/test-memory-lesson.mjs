@@ -171,3 +171,24 @@ console.log(`${passed} memory lesson checks passed`);
  assert.equal(startLesson(shema,{review:true,path:true}).stage,'whole');
 }
 console.log('ok - verse path: one order, saved place, honest help, direct try');
+
+// Every verse has a picture, and a scene appears only inside its own passage.
+{
+ const {verseArt}=await import('../src/data/curriculum/dailyDiscovery.js');
+ const {BOOKS,passageReference}=await import('../src/core/practice/passageSource.js');
+ const {existsSync}=await import('node:fs');
+ const src=r=>verseArt(r)?.src;
+ for(const b of BOOKS)for(const chapter of [1,b.chapters]){
+  const art=verseArt(passageReference(b,chapter,1,1));
+  assert.ok(art?.alt,b.name+' '+chapter+' has a picture');
+  assert.ok(existsSync(new URL('../public'+art.src,import.meta.url)),art.src);
+ }
+ for(const i of OG1_PRACTICE_ITEMS)assert.ok(verseArt(i.reference),i.reference);
+ assert.equal(src('John 3:3'),src('John 3:5'),'a verse inside a scene’s passage uses that scene');
+ assert.equal(src('Isaiah 44:8'),src('Isaiah 44:6'));
+ assert.equal(verseArt('John 3:16').setting,true,'a verse outside the passage does not borrow its scene');
+ assert.equal(verseArt('John 3:5-16').setting,true,'nor does a selection that runs past it');
+ assert.equal(src('Psalms 23:1'),src('Psalms 23:1'),'the same verse keeps the same picture');
+ assert.equal(verseArt('not a verse'),null);
+ console.log('ok - every verse has a fitting picture');
+}

@@ -12,7 +12,7 @@ import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practice
 import {FIXED_LINES,hintFullLine,promptLine} from '../../core/practice/practiceLines.js';
 import {learnedEntries,loadLedger,MASTERY_RULE,passageKey,recordEvidence,sampleQuizRound,saveLedger} from '../../core/practice/masteryEvidence.js';
 import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLessonStore} from '../../core/practice/memoryLesson.js';
-import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
+import {verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import VersePath from './VersePath.jsx';
 import MemoryLesson from './MemoryLesson.jsx';
 import PassagePicker from './PassagePicker.jsx';
@@ -157,7 +157,6 @@ export default function PracticeWithJeremiah(){
  const listenedRef=useRef(false);
  const round=useMemo(()=>selectRound(OG1_PRACTICE_ITEMS,progress,{limit:5}),[progress]);
  // 'home' | 'picker'. A chosen passage replaces the lesson round until changed.
- const chooseVerse=useRef(null);
  const [screen,setScreen]=useState('home');
  const [passage,setPassage]=useState(null);
  const [pickerState,setPickerState]=useState(null);
@@ -518,20 +517,16 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  const copy=focusCopy(focus);
- const art=!copy.hideText&&practiceArt(focus?.item.reference);
+ const art=!copy.hideText&&verseArt(focus?.item.reference);
  const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review),seen:true});
- return <Shell landing immersive={Boolean(focus)}>
+ return <Shell landing immersive>
   {results}
   {focus&&<div className="atelier">
    <div className="atelier-top">
     {art&&<img src={art.src} alt={art.alt} style={{objectPosition:art.focal}}/>}
     <div className="atelier-caption">
      <span>{copy.hideText?'Review':'Scripture memory'} · KJV</span>
-     <h2><button type="button" className="atelier-change" aria-haspopup="dialog"
-      aria-label={focus.item.reference+' · Choose another verse'} onClick={()=>chooseVerse.current?.showModal()}>
-      {focus.item.reference}
-      <svg viewBox="0 0 20 20" width="18" height="18" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg>
-     </button></h2>
+     <h2>{focus.item.reference}</h2>
     </div>
    </div>
    {!copy.hideText?<VersePath key={focus.key} item={focus.item} phrasesKnown={focus.phrasesKnown||0} ordered={Boolean(lessonStore.items[focus.key]?.ordered)}
@@ -541,56 +536,33 @@ export default function PracticeWithJeremiah(){
      <div className="order-review"><p>{copy.line}</p>
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button></div>}
   </div>}
-  <VerseOptions shown={!focus} chooser={chooseVerse}>
-  {otherFocus&&(()=>{const c=focusCopy(otherFocus);const src=otherFocus.item.source;
-   const from=src?.search?`Search · ${src.search}`:src?.topic?`By topic · ${src.topic}`:src?.standards?.length?`${src.standards[0]} · ${standardTitleOf(src.standards[0])}`:src?.any?'Your verse':'Your verse';
-   return <button type="button" className="pm-link pm-other" onClick={()=>openLesson(otherFocus.item,{review:Boolean(c.review)})}>
-    <span className="pm-link-title">{c.action}: {otherFocus.item.reference}</span>
-    <span className="pm-link-sub">{from} · {c.line}</span>
-    <span className="pm-link-chev" aria-hidden="true">›</span>
-   </button>;})()}
-  <ul className="pm-links pm-browse" aria-label="More practice">
-   <li><button type="button" className="pm-link" onClick={()=>setScreen('believe')}>
-    <span className="pm-link-title">By course</span>
-    <span className="pm-link-sub">The One True God or New Birth</span>
-    <span className="pm-link-chev" aria-hidden="true">›</span>
-   </button></li>
-   <li><button type="button" className="pm-link" onClick={()=>setScreen('topics')}>
-    <span className="pm-link-title">By topic</span>
-    <span className="pm-link-sub">Shema, Baptism, Tongues and more</span>
-    <span className="pm-link-chev" aria-hidden="true">›</span>
-   </button></li>
-   <li><button type="button" className="pm-link" onClick={()=>setScreen('search')}>
-    <span className="pm-link-title">Search by word</span>
-    <span className="pm-link-sub">Find a word or phrase in Scripture</span>
-    <span className="pm-link-chev" aria-hidden="true">›</span>
-   </button></li>
-   <li><button type="button" className="pm-link" onClick={()=>setScreen('picker')}>
-    <span className="pm-link-title">By reference</span>
-    <span className="pm-link-sub">Pick a book, chapter and verses</span>
-    <span className="pm-link-chev" aria-hidden="true">›</span>
-   </button></li>
-   <li className="pm-quiz"><button type="button" className="pm-link" onClick={()=>setScreen('quiz')}>
-    <span className="pm-link-title">Pop Quiz</span>
-    <span className="pm-link-sub">{learned?`A random verse you’ve learned (${learned})`:'Unlocks once you’ve learned a verse'}</span>
-    <span className="pm-link-chev" aria-hidden="true">›</span>
-   </button></li>
-  </ul>
-  <button type="button" className="pwj-link pm-help" onClick={()=>setScreen('help')}>How it works</button>
-  </VerseOptions>
+  <VerseChooser first={!focus} learned={learned} onOpen={setScreen} other={otherFocus&&(()=>{const c=focusCopy(otherFocus);
+   return {title:`${c.action}: ${otherFocus.item.reference}`,line:c.line,open:()=>openLesson(otherFocus.item,{review:Boolean(c.review)})};})()}/>
  </Shell>;
 }
 
-function VerseOptions({shown,chooser,children}){
- if(shown)return <><h2 className="pm-browse-title">Choose a verse</h2>{children}</>;
- return <dialog ref={chooser} className="jeremiah-sheet" aria-label="Choose another verse" onClick={event=>{
-   if(event.target===chooser.current||event.target.closest('button'))chooser.current?.close();
-  }}>
-   <div className="ember-inside">
-    <div className="ember-line"><h2>Choose a verse</h2><button type="button" aria-label="Close choices">×</button></div>
-    {children}
-   </div>
- </dialog>;
+// Every way to reach another verse, in plain sight under the card
+// (owner, Dec 22 2026: "a more obvious way to pick other scriptures").
+const WAYS=[
+ ['picker','Any verse','Pick book and chapter','M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7'],
+ ['search','Search a word','Like faith or water','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21'],
+ ['topics','By topic','Shema, Baptism and more','M4 6h16M4 12h16M4 18h10'],
+ ['believe','By course','The One True God, New Birth','M3 9l9-5 9 5-9 5zM7 11.5V17c3 2 7 2 10 0v-5.5'],
+];
+function VerseChooser({first,learned,other,onOpen}){
+ return <section className="verse-chooser" aria-labelledby="verse-chooser-title">
+  <h2 id="verse-chooser-title">{first?'Choose a verse':'Choose a different verse'}</h2>
+  <ul className="chooser-tiles">{WAYS.map(([id,title,sub,path])=><li key={id}>
+   <button type="button" onClick={()=>onOpen(id)}>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
+    <strong>{title}</strong><small>{sub}</small>
+   </button></li>)}</ul>
+  <ul className="chooser-rows">
+   {other&&<li><button type="button" onClick={other.open}><span><strong>{other.title}</strong><small>{other.line}</small></span><i aria-hidden="true">›</i></button></li>}
+   <li><button type="button" onClick={()=>onOpen('quiz')}><span><strong>Pop Quiz</strong><small>{learned?`A random verse you’ve learned (${learned})`:'Opens once you’ve learned a verse'}</small></span><i aria-hidden="true">›</i></button></li>
+   <li><button type="button" onClick={()=>onOpen('help')}><span><strong>How it works</strong></span><i aria-hidden="true">›</i></button></li>
+  </ul>
+ </section>;
 }
 
 // Pop Quiz entry. Draws only from verses with a clean, unaided recall on record.

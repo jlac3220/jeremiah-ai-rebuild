@@ -7,7 +7,7 @@ export const PAGE_TIPS = [
   { id: 'lessons', title: 'Lessons',
     text: 'Begin or continue the featured lesson, or choose a course to see all its lessons. Tap the Scripture reference to read the opening verse.' },
   { id: 'practice', title: 'Practice',
-    text: 'Read the verse, then tap Start. Jeremiah takes you through each step: put the words in order, fill them in from memory, then say it. Your place is saved. Tap the verse reference to choose another passage.' },
+    text: 'Read the verse, then tap Start. Jeremiah takes you through each step: put the words in order, fill them in from memory, then say it. Your place is saved. To practice something else, use “Choose a different verse” below.' },
   { id: 'ask', title: 'Ask Jeremiah',
     text: 'Type your own question, explore a topic, or tap the flame to talk when voice is available. Compare verses keeps your draft open as you read two passages. Jeremiah answers from the app’s teaching standards, and says so when a subject is not covered yet. Tap New to start over.' },
   { id: 'bible', title: 'Bible',

@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
+import {verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import {buildView,coachLine,firstLetters,pathSteps,phrasesFor,reduceLesson,startLesson} from '../../core/practice/memoryLesson.js';
 import WordOrder from './WordOrder.jsx';
 import {PathSteps} from './VersePath.jsx';
@@ -20,7 +20,7 @@ export default function MemoryLesson({item,path=false,seen=false,ordered=false,f
  const audioRef=useRef(null);
  const [playing,setPlaying]=useState(false);
  const phrases=phrasesFor(item);
- const art=(state.stage==='see'||(path&&state.stage==='done'))&&practiceArt(item.reference);
+ const art=(state.stage==='see'||(path&&state.stage==='done'))&&verseArt(item.reference);
  const steps=pathSteps(item);
  const step=steps.findIndex(([id])=>id===state.stage);
  const stepIndex=STEPS.findIndex(([id])=>id===state.stage);
