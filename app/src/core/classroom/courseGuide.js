@@ -3,63 +3,62 @@
 const courses = {
   OG: [
     ['God Reveals Himself', [
-      ['One God: The Confession Through Scripture', 'Mark 12:29'],
-      ['The Nature of God', 'John 4:24'],
-      ['Creation, Covenant, and Judgment', 'Genesis 9:13'],
-      ['God’s Presence at Sinai and in the Tabernacle', 'Exodus 40:35'],
-      ['The Names and Titles of God', 'Matthew 1:21'],
-      ['God’s Promise Through the Prophets', 'Micah 5:2'],
+      ['OG.1', 'One God: The Confession Through Scripture', 'Mark 12:29'],
+      ['OG.2', 'The Nature of God', 'John 4:24'],
+      ['OG.3', 'Creation, Covenant, and Judgment', 'Genesis 9:13'],
+      ['OG.4', 'God’s Presence at Sinai and in the Tabernacle', 'Exodus 40:35'],
+      ['OG.5', 'The Names and Titles of God', 'Matthew 1:21'],
+      ['OG.6', 'God’s Promise Through the Prophets', 'Micah 5:2'],
     ]],
     ['The Identity of Jesus', [
-      ['God Revealed in Jesus Christ', 'John 14:9'],
-      ['God Became Flesh', 'Luke 1:35'],
-      ['Father, Son, and Holy Spirit', 'Matthew 28:19'],
-      ['Jesus as God and Man', 'Matthew 26:39'],
+      ['OG.7', 'God Revealed in Jesus Christ', 'John 14:9'],
+      ['OG.8', 'God Became Flesh', 'Luke 1:35'],
+      ['OG.9', 'Father, Son, and Holy Spirit', 'Matthew 28:19'],
+      ['OG.10', 'Jesus as God and Man', 'Matthew 26:39'],
     ]],
     ['The Spirit and the Apostles', [
-      ['The Spirit of the One God', 'Genesis 1:2'],
-      ['Pentecost and the Name of Jesus', 'Acts 2:38'],
-      ['The Apostles’ Witness to Jesus', 'Acts 4:12'],
+      ['OG.11', 'The Spirit of the One God', 'Genesis 1:2'],
+      ['OG.12', 'Pentecost and the Name of Jesus', 'Acts 2:38'],
+      ['OG.13', 'The Apostles’ Witness to Jesus', 'Acts 4:12'],
     ]],
     ['Defending the Faith', [
-      ['How the Doctrine of the Trinity Developed', 'Acts 20:31'],
-      ['Explaining and Defending One God', 'Acts 17:11'],
+      ['OG.14', 'How the Doctrine of the Trinity Developed', 'Acts 20:31'],
+      ['OG.15', 'Explaining and Defending One God', 'Acts 17:11'],
     ]],
   ],
   NB: [
     ['The Promise of Salvation', [
-      ['Why We Need the New Birth', 'Genesis 3:24'],
-      ['God’s Promise of Salvation', 'Exodus 12:13'],
-      ['The Gospel and the New Birth', 'Matthew 28:6'],
+      ['NB.1', 'Why We Need the New Birth', 'Genesis 3:24'],
+      ['NB.2', 'God’s Promise of Salvation', 'Exodus 12:13'],
+      ['NB.3', 'The Gospel and the New Birth', 'Matthew 28:6'],
     ]],
     ['Responding to the Gospel', [
-      ['Repentance and Turning to God', 'Acts 17:30'],
-      ['Water Baptism in Jesus’ Name', 'Acts 8:36'],
-      ['Born of the Spirit', 'John 3:5'],
-      ['The Day of Pentecost', 'Acts 2:4'],
-      ['The New Birth in Acts', 'Acts 9:18'],
+      ['NB.4', 'Repentance and Turning to God', 'Acts 17:30'],
+      ['NB.5', 'Water Baptism in Jesus’ Name', 'Acts 8:36'],
+      ['NB.6', 'Born of the Spirit', 'John 3:5'],
+      ['NB.7', 'The Day of Pentecost', 'Acts 2:4'],
+      ['NB.8', 'The New Birth in Acts', 'Acts 9:18'],
     ]],
     ['Faith and the Spirit', [
-      ['Faith and Obedience', 'James 2:17'],
-      ['Salvation in Jesus’ Name', 'Luke 24:47'],
-      ['Forgiveness and Cleansing', 'Matthew 26:28'],
-      ['Receiving the Holy Spirit', 'Acts 10:46'],
+      ['NB.9', 'Faith and Obedience', 'James 2:17'],
+      ['NB.10', 'Salvation in Jesus’ Name', 'Luke 24:47'],
+      ['NB.11', 'Forgiveness and Cleansing', 'Matthew 26:28'],
+      ['NB.12', 'Receiving the Holy Spirit', 'Acts 10:46'],
     ]],
     ['Living the New Birth', [
-      ['Entering the Church', 'Acts 2:42'],
-      ['A Transformed Life', 'Matthew 5:16'],
-      ['Testing Claims About Salvation', 'Matthew 7:21'],
-      ['Explaining the New Birth', 'Acts 4:12'],
+      ['NB.13', 'Entering the Church', 'Acts 2:42'],
+      ['NB.14', 'A Transformed Life', 'Matthew 5:16'],
+      ['NB.15', 'Testing Claims About Salvation', 'Matthew 7:21'],
+      ['NB.16', 'Explaining the New Birth', 'Acts 4:12'],
     ]],
   ],
 };
 
 const guide = new Map();
-for (const [course, sections] of Object.entries(courses)) {
-  let number = 0;
+for (const sections of Object.values(courses)) {
   for (const [section, rows] of sections) {
-    for (const [title, passage] of rows) {
-      guide.set(course + '.' + (++number), { title, passage, section });
+    for (const [id, title, passage] of rows) {
+      guide.set(id, { title, passage, section });
     }
   }
 }

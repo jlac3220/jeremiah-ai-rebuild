@@ -95,8 +95,8 @@ function FeaturedLesson({study,lesson,onGo,inCourse=false}){
 
 function CourseItem({item, onNavigate}) {
   const {domain, next, mastered, started} = item;
-  const passage = lessonPassage(domain.id) || splitAnchor(domain.anchor)?.ref;
-  const art = practiceArt(passage);
+  const passage = splitAnchor(domain.anchor)?.ref;
+  const art = practiceArt(lessonPassage(domain.id) || passage);
   return <li>
     <button type="button" className="course-item" onClick={()=>enterLesson(next,onNavigate)}>
       {art && <img src={art.src} alt="" loading="lazy" style={{objectPosition:art.focal}}/>}
@@ -115,19 +115,23 @@ export function ClassroomStudyRoom({ onNavigate }) {
   const pool = lessonPool(getLearningDashboard()).filter(s=>s.content.studyId===study.id);
   const domains = courseDomains(study,pool);
   const selected = pool.find(s=>s.content.standardId===getActiveClassroomStandardId());
-  const active = selected || currentLesson(pool) || pool[0];
+  const recent = selected || currentLesson(pool) || pool[0];
+  // A completed standard may still have unfinished work in the same lesson.
+  const active = recent?.mastered ? domains.find(d=>d.domain.id===recent.content.domainId)?.next || recent : recent;
   const sections = courseOutline(domains,active?.content.domainId);
   const done = domains.filter(d=>d.mastered).length;
   return <div className="ld-page ld-nav-page pf-page ln-page study-door ln-course"><div className="ld-content">
     <header className="ld-header page-bar"><h1 className="page-bar-title">{study.title}</h1></header>
     <div className="course-cover">
-      <button type="button" className="ln-back" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>‹ All lessons</button>
+      <button type="button" className="ln-back" aria-label="All lessons" title="All lessons" onClick={()=>onNavigate(ROUTES.CLASSROOM)}>
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20"><path d="m12 4-6 6 6 6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </button>
       {active && <FeaturedLesson inCourse study={study} lesson={active} onGo={()=>enterLesson(active,onNavigate)}/>}
     </div>
     <div className="course-list">
       {sections.map(({section,items},index)=><section key={section} aria-labelledby={'course-part-'+index}>
         <div className="course-heading">
-          <h2 id={'course-part-'+index}>{index===0 && section!=='Earlier lessons'?'Up next':section}</h2>
+          <h2 id={'course-part-'+index}>{index===0 && section!=='Earlier lessons'?'Up next':section||'More lessons'}</h2>
           {index===0 && <span>{done} of {domains.length} mastered</span>}
         </div>
         <ol start={items[0].domain.number}>
