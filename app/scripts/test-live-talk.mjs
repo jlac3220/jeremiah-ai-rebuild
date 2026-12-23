@@ -110,3 +110,16 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  if(!b.includes('talk-off'))throw new Error('404 should name the talk-off reason: '+b);
  if(/sk-|OPENAI|BUDGET_CENTS/.test(b))throw new Error('404 must not reveal secrets: '+b);
  console.log('ok - switched-off link names its reason and branch');}
+// Owner's call, Dec 22 2026: "Why is baptism necessary for salvation" got "not a
+// meaningless ceremony or something that earns salvation" before any yes.
+{
+ const {mindInstructions}=await import('../server/jeremiahMind.mjs');
+ const {readStandards,checkSpoken}=await import('../server/liveTalkHandler.mjs');
+ const brain=mindInstructions('ask',{library:[]});
+ assert.match(brain,/ANSWER FIRST/);assert.match(brain,/the first word is "Yes" or "No"/);assert.match(brain,/ASKED AGAIN/);
+ // The standards it is sent to exist and say so, and the example's Scripture is exact.
+ const read=JSON.parse(readStandards({ids:['NB.5.5.18','NB.5.3.18','NB.9.2.18','NB.9.3.18']})).standards;
+ assert.equal(read.length,4);assert.match(JSON.stringify(read[0]),/necessary part of new-birth doctrine/);
+ assert.equal(checkSpoken('Peter told them to be baptized "for the remission of sins."').ok,true);
+ console.log('Plain answers: checked.');
+}

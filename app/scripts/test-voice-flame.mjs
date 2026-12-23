@@ -37,6 +37,8 @@ ok('every page: he knows where they are; the Bible chapter is parsed, everything
  for(const page of ['lessons','progress'])assert.match(pageContext(page),/target my_lesson/);
  assert.equal(flameOpening({page:null}),'');assert.match(flameOpening({page:'bible',chapter:'John 3'}),/question about John 3/);assert.match(flameOpening({page:'lessons'}),/start your lesson/);assert.match(flameOpening({},'John 1:1'),/practice John 1:1/);
  assert.match(VOICE_INSTRUCTIONS,/never open with "Yeah"/);
+ // Owner's call, Dec 22 2026: a plain yes first, and no filler that sounds like an answer.
+ assert.match(VOICE_INSTRUCTIONS,/PLAIN ANSWER FIRST/);assert.match(VOICE_INSTRUCTIONS,/A filler must never sound like an answer/);assert.doesNotMatch(VOICE_INSTRUCTIONS,/like "Yeah\."/);
 });
 ok('the voice delegates moving around; the brain knows the new places',()=>{
  assert.match(VOICE_INSTRUCTIONS,/MOVING AROUND THE APP/);
