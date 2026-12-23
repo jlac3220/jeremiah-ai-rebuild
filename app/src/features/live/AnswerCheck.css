@@ -9,5 +9,10 @@
 .nt-page .ac-list .is-off{color:#a3221a;font-weight:700}
 .nt-page .ac-taught{margin-top:36px;padding-top:28px;border-top:1px solid #122f4d28}
 .nt-page .ac-taught>p{margin:8px 0 12px;max-width:56ch;font:400 1.02rem/1.5 var(--body)}
-.nt-page .ac-remove{min-height:44px;padding:0;border:0;background:none;color:#a3221a;font-size:.95rem;font-weight:600;cursor:pointer}
 .nt-page .ac-taught summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.95rem;font-weight:600}
+.nt-page .ac-taught h3+h3{margin-top:10px}
+.nt-page .ac-guide{display:block;width:100%;padding:12px 14px;border:1px solid #123e6488;border-radius:12px;background:#fff;color:#0c2a48;font:400 1rem/1.5 var(--body)}
+.nt-page .ac-row{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:4px}
+.nt-page .ac-row button{min-height:44px;padding:0;border:0;background:none;color:#0b4a9e;font-size:.98rem;font-weight:650;cursor:pointer}
+.nt-page .ac-row .is-remove{color:#a3221a}
+.nt-page .ac-row button:disabled{opacity:.5}

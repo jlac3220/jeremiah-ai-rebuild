@@ -1,7 +1,7 @@
 // Coach him: owner only, standards still decide, and it can never stop an answer.
 process.env.JEREMIAH_OPENAI_MODEL_FAST='gpt-6-luna';
 import assert from 'node:assert/strict';
-import {handleCoaching,coachingStore,cleanRounds,coachedExamples,loadExamples,BEYOND,COACHING} from '../server/coaching.mjs';
+import {draftGuide,handleCoaching,coachingStore,cleanRounds,coachedExamples,loadExamples,BEYOND,COACHING} from '../server/coaching.mjs';
 import {answerTyped} from '../server/typedJeremiah.mjs';
 import {handleAskJeremiah} from '../server/askJeremiahHandler.mjs';
 // A stand-in for Redis that answers the three scripts.
@@ -24,5 +24,14 @@ a=await run(BEYOND+' No standard covers that.',{owner:true});assert.deepEqual([a
 a=await run('Hi.',{owner:false});assert.deepEqual(a.sent.input.map(i=>i.role),['user']);
 // Through the real door, without a passkey.
 {const res={setHeader(){},end(x){this.body=JSON.parse(x);}};await handleAskJeremiah({method:'POST',url:'/api/jeremiah/ask?coaching=list',headers:{host:'x'},body:{}},res,{env:{},store:{},coaching:store});assert.equal(res.statusCode,403);assert.equal(res.body.lessons,undefined);}
+// The guideline is written from his remarks, and he can change it later.
+{
+ let sent;const g=await draftGuide({question:'How are you saved?',rounds:[{answer:'Hello! A list.',note:'nobody screams hello'},{answer:'Hey.',note:'Much better'}],kept:'The good one.'},{env:{OPENAI_API_KEY:'k',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'},request:async(_u,o)=>{sent=JSON.parse(o.body);return {json:async()=>({output:[{content:[{type:'output_text',text:'- When you first meet someone, greet them easily.\n\n- When you use two passages, show how they fit.\nextra'}]}]})};}});
+ assert.equal(g,'When you first meet someone, greet them easily.\nWhen you use two passages, show how they fit.');assert.match(sent.instructions,/never what to teach/);assert.match(sent.instructions,/only to the start of a new conversation/);
+ await assert.rejects(draftGuide({},{env:{}}),e=>e.status===400);
+ const id=(await hit('list',{})).body.lessons[0].id;assert.equal((await hit('edit',{id,guide:g},false)).statusCode,403);assert.equal((await hit('edit',{id,guide:g})).body.guide,g);assert.equal((await hit('edit',{id:'no',guide:g})).statusCode,400);assert.equal(db.size,1);
+ assert.match(await loadExamples(store),/- When you first meet someone, greet them easily\.\n- When you use two passages/);
+ const res={setHeader(){},end(x){this.body=JSON.parse(x);}};let called=0;await handleAskJeremiah({method:'POST',url:'/api/jeremiah/ask?coaching=draft',headers:{host:'x'},body:{kept:'x'}},res,{env:{},store:{},coaching:store,draft:async()=>{called++;return 'x';}});assert.equal(res.statusCode,403);assert.equal(called,0,'only the owner can spend on it');
+}
 r=await hit('list',{});assert.equal((await hit('remove',{id:r.body.lessons[0].id})).body.removed,true);assert.equal(db.size,0);
 console.log('Coach him: checked.');

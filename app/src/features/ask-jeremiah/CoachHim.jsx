@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {coachJeremiah,keepCoaching} from '../../services/askJeremiah';
+import {coachJeremiah,draftGuideline,keepCoaching} from '../../services/askJeremiah';
 
 // Train him the way you would train a young teacher (owner, Dec 23 2026): tell
 // him what was off, hear him try again, keep the one that is right.
@@ -24,7 +24,15 @@ export default function CoachHim({question,first,history,onKept,onClose}){
   setState('ready');field.current?.focus();
  }
  // What he takes from it is a guideline in the owner's words, never the answer.
- const askGuide=()=>{setGuide(g=>g||rounds.map(r=>r.note).join(' ').slice(0,400));setError('');setState('guide');};
+ // It is written for him from what he said; he changes it or keeps it.
+ async function askGuide(){
+  setError('');
+  if(!rounds.length){setState('guide');return;}
+  setState('drafting');
+  try{setGuide((await draftGuideline({question,rounds,kept:now.text})).guide||'');}
+  catch{setGuide(g=>g||rounds.at(-1).note);}
+  setState('guide');
+ }
  async function keep(e){
   e.preventDefault();if(!guide.trim())return;
   setState('keeping');setError('');
@@ -36,8 +44,8 @@ export default function CoachHim({question,first,history,onKept,onClose}){
   <div className="aj-coach-row"><button type="button" onClick={onClose}>Done</button><a href="#answerCheck">What you’ve taught him</a></div>
  </div>;
  if(state==='guide'||state==='keeping')return <form className="aj-coach" ref={box} onSubmit={keep} aria-label="What he should remember">
-  <label htmlFor="aj-coach-guide">What should he remember from this, for any question?</label>
-  <textarea id="aj-coach-guide" autoFocus rows={3} maxLength={400} value={guide} onChange={e=>setGuide(e.target.value)} disabled={state==='keeping'} placeholder="Put them in the story first, then let them be the one to say it."/>
+  <label htmlFor="aj-coach-guide">{rounds.length?'Here’s what I think you were teaching him. Change anything that’s off.':'What did he do right that he should always do?'}</label>
+  <textarea id="aj-coach-guide" autoFocus rows={rounds.length?5:3} maxLength={400} value={guide} onChange={e=>setGuide(e.target.value)} disabled={state==='keeping'} placeholder="Put them in the story first, then let them be the one to say it."/>
   {error&&<p className="aj-coach-beyond" role="alert">{error}</p>}
   <div className="aj-coach-row"><button type="submit" className="is-main" disabled={!guide.trim()||state==='keeping'}>{state==='keeping'?'Saving…':'Save it'}</button>
    <button type="button" onClick={()=>setState('ready')} disabled={state==='keeping'}>Back</button></div>
@@ -51,7 +59,7 @@ export default function CoachHim({question,first,history,onKept,onClose}){
   {error&&<p className="aj-coach-beyond" role="alert">{error}</p>}
   <div className="aj-coach-row">
    <button type="submit" className="is-main" disabled={!note.trim()||state!=='ready'}>{state==='trying'?'He’s trying again…':'Try again'}</button>
-   <button type="button" onClick={askGuide} disabled={state!=='ready'}>That’s it</button>
+   <button type="button" onClick={askGuide} disabled={state!=='ready'}>{state==='drafting'?'Writing it down…':'That’s it'}</button>
    <button type="button" onClick={onClose}>Close</button>
   </div>
  </form>;

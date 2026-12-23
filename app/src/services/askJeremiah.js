@@ -3,6 +3,8 @@ export const askJeremiah=(question,history=[],signal)=>post('',{question,history
 // list what was kept, remove one. Refused without the owner's passkey.
 export const coachJeremiah=(question,history,rounds)=>post('',{question,history,coach:{rounds}});
 export const keepCoaching=lesson=>post('?coaching=keep',lesson);
+export const draftGuideline=lesson=>post('?coaching=draft',lesson);
+export const editGuideline=(id,guide)=>post('?coaching=edit',{id,guide});
 export const listCoaching=()=>post('?coaching=list',{});
 export const removeCoaching=id=>post('?coaching=remove',{id});
 async function post(query,body,signal){
