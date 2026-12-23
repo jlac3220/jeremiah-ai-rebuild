@@ -128,7 +128,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
   // Owner's call, Dec 23 2026: "you sound a little bit robotic instead of friendly".
  assert.match(brain,/a warm friend who loves this Book/);assert.match(brain,/Never quiz them on a verse/);
  const voice=(await import('../server/liveTalkHandler.mjs')).VOICE_INSTRUCTIONS;
- assert.match(voice,/SOUND LIKE A FRIEND/);assert.match(voice,/WHEN THEY TELL YOU HOW YOU SOUND/);assert.match(voice,/THEIR SCREEN/);
+ assert.match(voice,/SOUND LIKE A FRIEND/);for(const x of [voice,brain]){assert.match(x,/PEOPLE DO NOT TALK LIKE THAT/);assert.doesNotMatch(x,/or "Yeah, I hear you/);}assert.match(voice,/WHEN THEY TELL YOU HOW YOU SOUND/);assert.match(voice,/THEIR SCREEN/);
  assert.doesNotMatch(voice,/words that react to what they said, like "(Good one|Fair question)/);
  // Owner's call, Dec 23 2026: "am I saved?" answered like a policy (5/10).
  assert.match(brain,/WHEN IT IS ABOUT THEIR OWN SOUL/);assert.match(brain,/never tell them they are saved or that they are lost/);assert.match(voice,/WHEN IT IS ABOUT THEM/);
