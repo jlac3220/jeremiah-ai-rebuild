@@ -316,6 +316,14 @@ await test('typed Ask: the owner passkey opens it on the Live budget; everyone e
  }finally{globalThis.fetch=realFetch;for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
 });
 
+await test('only the signed-in owner sees the model name, and never a key',async()=>{
+ const cookie=cookieOf(await loginAs(store,env,dev,NOW));
+ const look=async(extra,c)=>(await call({env:{...env,...extra},store,method:'GET',action:'status',cookie:c})).body;
+ assert.equal((await look({JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'},null)).models,undefined);
+ assert.deepEqual((await look({JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'},cookie)).models,{teaching:'gpt-6-luna',setBy:'JEREMIAH_OPENAI_MODEL_FAST'});
+ const wrong=await look({JEREMIAH_LIVE_TALK_BRAIN_MODEL:'sk-proj-secret'},cookie);assert.equal(wrong.models.teaching,'not a model name');assert.ok(!JSON.stringify(wrong).includes('secret'));
+});
+
 console.log(`owner passkey: ${n} checks passed`);
 
 // Paid approval stays closed; evidence is recorded but not an approval.

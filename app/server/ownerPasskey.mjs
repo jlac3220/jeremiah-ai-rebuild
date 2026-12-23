@@ -300,6 +300,9 @@ export async function verifyOwnerPasskeySession(req,{env=process.env,store,now=D
 
 // ---------- HTTP: /api/jeremiah/live-voice?action=passkey-... ----------
 const log=fields=>console.info(JSON.stringify({event:'owner_passkey',...fields}));
+// Only something shaped like a model name is ever shown, so a key pasted into
+// the wrong box stays hidden.
+const modelName=v=>/^(gpt|o\d|chatgpt)[a-z0-9.-]{0,48}$/i.test(v||'')?v:v?'not a model name':'not set';
 export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>Date.now()}={}){
  const cfg=passkeyConfig(env,req,now());
  if(!cfg.enabled){sendJson(res,404,{error:'Not found.'});return;}
@@ -309,7 +312,10 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
   if(req.method==='GET'&&action==='status'){
    const cred=await readCredential(store,cfg.scope);
    const v=await verifyOwnerPasskeySession(req,{env,store,now:now()});
-   sendJson(res,200,{available:true,enrolled:Boolean(cred),enrollOpen:!cred&&cfg.enrollWindow,approvalSet:!cred&&cfg.enrollWindow&&Boolean(cfg.approvedFp),verified:v.owner});return;
+   sendJson(res,200,{available:true,enrolled:Boolean(cred),enrollOpen:!cred&&cfg.enrollWindow,approvalSet:!cred&&cfg.enrollWindow&&Boolean(cfg.approvedFp),verified:v.owner,
+    // The names of the models he runs on, for the signed-in owner only (Dec 23
+    // 2026: Vercel hides the setting). Names, never keys or other values.
+    ...(v.owner?{models:{teaching:modelName(env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST),setBy:env.JEREMIAH_LIVE_TALK_BRAIN_MODEL?'JEREMIAH_LIVE_TALK_BRAIN_MODEL':'JEREMIAH_OPENAI_MODEL_FAST'}}:{})});return;
   }
   if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed'});return;}
   if(req.headers?.['sec-fetch-site']==='cross-site'||req.headers?.origin!==cfg.origin){sendJson(res,403,{ok:false,reason:'same-origin'});return;}
