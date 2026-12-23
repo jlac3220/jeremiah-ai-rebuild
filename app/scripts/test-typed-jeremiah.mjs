@@ -68,4 +68,20 @@ assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta
  assert.deepEqual(c.input,[{role:'user',content:[{type:'input_text',text:'typed'}]},{role:'assistant',content:[{type:'output_text',text:'One God.'}]}]);
  assert.match(c.instructions,/THIS IS THE SAME CONVERSATION/);assert.equal(sessionConfig(env).input,undefined);assert.equal(sessionConfig(env,{mode:'practice',history:[{role:'user',text:'x'}]}).input,undefined);
 }
+// The verse under what he said (owner, Dec 23 2026). His own real answers from that morning's call.
+{
+ const {versesFor,findQuotation}=await import('../server/verseReferences.mjs');
+ const read=['Acts 10:24-48','Acts 2:1-13','Acts 19:1-7'];
+ assert.deepEqual(versesFor('Cornelius gathers his family. How do they know? \u201cFor they heard them speak with tongues, and magnify God.\u201d That\u2019s the sign.',read),['Acts 10:46']);
+ assert.deepEqual(versesFor('They were together. \u201cThey were all filled with the Holy Ghost, and began to speak with other tongues, as the Spirit gave them utterance.\u201d',read),['Acts 2:4']);
+ assert.deepEqual(versesFor('The third time is in Ephesus. Paul meets some disciples and asks if they\u2019ve received the Holy Ghost. They know only John\u2019s baptism. They\u2019re baptized in the name of the Lord Jesus. Then Paul lays his hands on them, and they speak with tongues and prophesy. There are about twelve men there.',read),['Acts 19:1-7']);
+ assert.deepEqual(versesFor('Hi! What\u2019s on your mind?',read),[]);assert.deepEqual(versesFor('He said "nothing like this is in there at all."',read),[]);
+ assert.equal(findQuotation('and there is none other but he',[]),'Mark 12:32');
+ assert.equal(findQuotation('The LORD our God is one LORD',['Deuteronomy 6:4-9']),'Deuteronomy 6:4');assert.equal(findQuotation('The LORD our God is one LORD',['Mark 12:28-34']),'Mark 12:29');
+ assert.equal(findQuotation('The LORD our God is one LORD',[]),null,'in two places and he read neither: say nothing rather than guess');
+ r=await run([call(['NB.12.1.18']),{output:[{type:'function_call',call_id:'c2',name:'read_passage',arguments:'{"reference":"Acts 10:44-48"}'}]},text('How did they know? "For they heard them speak with tongues, and magnify God."')]);
+ assert.deepEqual(r.out.verses,['Acts 10:46']);
+ const {tidyLines}=await import('../src/features/ask-jeremiah/conversation.js');
+ assert.deepEqual(tidyLines([{who:'jeremiah',text:'One ',verses:['Acts 2:4']},{who:'you',text:'ok'},{who:'jeremiah',text:'more.',verses:['Acts 2:4','Acts 10:46']}])[0].verses,['Acts 2:4','Acts 10:46']);
+}
 console.log('Typed Jeremiah: one mind with Live, all checks passed. Instructions are',Math.round(sent.instructions.length/4),'tokens or so.');

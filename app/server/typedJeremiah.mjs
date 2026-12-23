@@ -11,6 +11,7 @@ import {openAIRequest,logResponseUsage} from './openaiService.mjs';
 import {brainInstructions,talkCorpus,readStandards,readPassage,checkSpoken,MIND_TOOLS} from './liveTalkHandler.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {normalizeWords} from '../prototypes/jeremiah-live/safety/scripture.mjs';
+import {versesFor} from './verseReferences.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {TYPED_NOTE} from './jeremiahMind.mjs';
 
@@ -40,7 +41,7 @@ export async function answerTyped(payload,{env=process.env,fetcher=fetch,request
  const model=mindModel(env);
  if(!env.OPENAI_API_KEY||!model)throw fail('not configured',503);
  const corpus=talkCorpus(),turns=[...cleanTurns(payload.history),{role:'user',text:question}];
- const input=turns.map(say),read=new Map();let corrected=false;
+ const input=turns.map(say),read=new Map(),opened=[];let corrected=false;
  const instructions=brainInstructions(corpusLibrary(corpus,'adult'))+'\n'+TYPED_NOTE;
  for(let round=0;round<MAX_ROUNDS;round++){
   const last=round===MAX_ROUNDS-1;
@@ -54,7 +55,7 @@ export async function answerTyped(payload,{env=process.env,fetcher=fetch,request
   if(calls.length){
    for(const c of calls){
     const output=c.name==='read_standards'?readStandards(c.arguments):c.name==='read_passage'?readPassage(c.arguments):JSON.stringify({error:'Not available in typed chat.'});
-    for(const s of JSON.parse(output).standards||[])read.set(s.id,s.title);
+    const got=JSON.parse(output);for(const s of got.standards||[])read.set(s.id,s.title);if(got.passage)opened.push(got.passage);
     input.push({type:'function_call',call_id:c.call_id,name:c.name,arguments:c.arguments},{type:'function_call_output',call_id:c.call_id,output});
    }
    continue;
@@ -67,7 +68,7 @@ export async function answerTyped(payload,{env=process.env,fetcher=fetch,request
    input.push(say({role:'assistant',text:answer}),{role:'developer',content:[{type:'input_text',text:'A quotation in that reply is not word for word from the standards you read. Write the same reply again with every quotation copied exactly, or without that quotation. Do not mention this correction.'}]});
    continue;
   }
-  return {status:'answered',source:'openai',answer,sources:[...read].slice(0,4).map(([id,title])=>({id,title,studyId:id.split('.')[0]}))};
+  return {status:'answered',source:'openai',answer,verses:versesFor(answer,opened),sources:[...read].slice(0,4).map(([id,title])=>({id,title,studyId:id.split('.')[0]}))};
  }
  throw fail('no answer',503);
 }

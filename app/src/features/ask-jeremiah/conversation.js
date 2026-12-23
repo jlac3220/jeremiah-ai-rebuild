@@ -32,12 +32,13 @@ export const removeMessage=id=>change(messages.filter(m=>m.id!==id));
 export function clearConversation(){change([]);if(call)call.parts=[{key:`${call.id}.${call.parts.length}`,from:call.lines.length}];}
 // What the other way of talking needs to know: who said it, and the words.
 export const recentTurns=()=>messages.slice(-12).map(m=>({role:m.role,text:m.text}));
-export const conversationText=()=>messages.map(m=>(m.role==='user'?'You':'Jeremiah')+'\n'+m.text+(m.flag?`\n(${m.flag})`:'')).join('\n\n');
+export const conversationText=()=>messages.map(m=>(m.role==='user'?'You':'Jeremiah')+'\n'+m.text+(m.verses?.length?`\n${m.verses.join('; ')} (KJV)`:'')+(m.flag?`\n(${m.flag})`:'')).join('\n\n');
 
 // ---------------- a Live call ----------------
 // The two talk over each other, and the words arrive in scraps ("teach" /
 // "Yeah" / "baptism as a necessary,"). His sentence is put back together, with
 // what was said over it just after. No word is dropped or changed.
+const extras=(m,l)=>{if(l.flag)m.flag=l.flag;if(l.verses?.length)m.verses=[...new Set([...(m.verses||[]),...l.verses])];};
 export function tidyLines(lines){
  const out=[];
  const unfinished=s=>!/[.!?\u2026]["\u201d\u2019']?$/.test(s.trim());
@@ -46,10 +47,10 @@ export function tidyLines(lines){
   const text=l.text.replace(/\s+/g,' ');if(!text.trim())continue;
   const role=l.who==='you'?'user':'assistant';
   const last=out.at(-1);
-  if(last?.role===role){last.text=joins(last.text,text);if(l.flag)last.flag=l.flag;continue;}
+  if(last?.role===role){last.text=joins(last.text,text);extras(last,l);continue;}
   const his=role==='assistant'&&out.at(-2)?.role==='assistant'?out.at(-2):null;
-  if(his&&unfinished(his.text)&&/^\s*[a-z,;"\u201c]/.test(text)){his.text=joins(his.text,text);if(l.flag)his.flag=l.flag;continue;}
-  out.push({role,text,...(l.flag?{flag:l.flag}:{})});
+  if(his&&unfinished(his.text)&&/^\s*[a-z,;"\u201c]/.test(text)){his.text=joins(his.text,text);extras(his,l);continue;}
+  const m={role,text};extras(m,l);out.push(m);
  }
  // Two of theirs can now sit side by side; keep them as one.
  return out.map(m=>({...m,text:m.text.trim()}));
