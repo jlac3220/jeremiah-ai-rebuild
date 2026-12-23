@@ -1,19 +1,18 @@
-// Typed Ask Jeremiah runs on Live Jeremiah's own mind (owner, Dec 23 2026:
-// "shouldn't live and ask be using the same engine"). Same instructions
-// (server/jeremiahMind.mjs), same model setting, same published standards and
-// the same read_standards tool. Only the way in and out is different: words on
-// a screen instead of a voice. Change how he teaches in jeremiahMind.mjs and
-// both change together.
+// Typed Ask Jeremiah (Chat). Same model setting, same published standards and
+// the same tools as Live. Since Dec 23 2026 he is the teacher the owner wrote in
+// April (aprilJeremiah.mjs: "Can Chat not be that?"). Live still uses
+// jeremiahMind.mjs; if the owner prefers this one, Live moves to it, so there is
+// one Jeremiah again ("ask and live are one and the same").
 //
 // One thing typing allows that a live voice cannot: a quotation is checked
 // against the KJV wording in the standards BEFORE anyone sees it.
 import {openAIRequest,logResponseUsage} from './openaiService.mjs';
-import {brainInstructions,talkCorpus,readStandards,readPassage,checkSpoken,MIND_TOOLS} from './liveTalkHandler.mjs';
+import {talkCorpus,readStandards,readPassage,checkSpoken,MIND_TOOLS} from './liveTalkHandler.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {normalizeWords} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 import {versesFor} from './verseReferences.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
-import {TYPED_NOTE} from './jeremiahMind.mjs';
+import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
 
 const MAX_ROUNDS=6; // standards, a passage or two, answering, and one correction
 const fail=(message,status)=>Object.assign(new Error(message),{status});
@@ -35,6 +34,8 @@ export function misquotes(answer,turns=[]){
   .some(m=>checkSpoken(`"${m[1]}"`).issues.includes('quote-not-approved')&&!theirs.includes(normalizeWords(m[1])));
 }
 
+const wholeVerse=reference=>(JSON.parse(readPassage({reference})).verses||[]).map(v=>v.kjv).join(' ');
+
 export async function answerTyped(payload,{env=process.env,fetcher=fetch,request=openAIRequest}={}){
  const question=String(payload?.question||'').trim();
  if(!question||question.length>1600)throw fail('question',400);
@@ -42,7 +43,7 @@ export async function answerTyped(payload,{env=process.env,fetcher=fetch,request
  if(!env.OPENAI_API_KEY||!model)throw fail('not configured',503);
  const corpus=talkCorpus(),turns=[...cleanTurns(payload.history),{role:'user',text:question}];
  const input=turns.map(say),read=new Map(),opened=[];let corrected=false;
- const instructions=brainInstructions(corpusLibrary(corpus,'adult'))+'\n'+TYPED_NOTE;
+ const instructions=aprilInstructions(corpusLibrary(corpus,'adult'),keyVerses(corpus,words=>checkSpoken(`"${words}"`).ok,wholeVerse));
  for(let round=0;round<MAX_ROUNDS;round++){
   const last=round===MAX_ROUNDS-1;
   const r=await request('https://api.openai.com/v1/responses',{method:'POST',

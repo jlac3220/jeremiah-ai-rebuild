@@ -28,6 +28,8 @@ export const ANSWER_QUESTIONS=Object.freeze([
 export function readRight(question,sources=[]){
  const ids=sources.map(s=>s.id);
  if(question.from===null)return ids.length===0;
- if(!question.from.length)return null;
+ // Read nothing: he answered from what he already has in front of him, which
+ // says nothing either way.
+ if(!question.from.length||!ids.length)return null;
  return question.from.some(p=>ids.some(id=>id.startsWith(p)&&(p.endsWith('.')||id[p.length]==='.')));
 }

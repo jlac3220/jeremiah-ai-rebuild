@@ -1,8 +1,8 @@
 // Typed Ask runs on Live's mind. Offline: the provider is a mock, nothing paid runs.
 import assert from 'node:assert/strict';
 import {answerTyped,misquotes,cleanTurns,typedHold} from '../server/typedJeremiah.mjs';
-import {sessionConfig,brainInstructions,talkCorpus} from '../server/liveTalkHandler.mjs';
-import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
+import {sessionConfig,talkCorpus,checkSpoken} from '../server/liveTalkHandler.mjs';
+import {OFTEN,TEACHER_WORDS} from '../server/aprilJeremiah.mjs';
 import {readFileSync} from 'node:fs';
 const env={OPENAI_API_KEY:'k',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'};
 const text=t=>({output:[{type:'message',content:[{type:'output_text',text:t}]}]});
@@ -16,12 +16,20 @@ async function run(replies,payload={question:'so what about the trinity?'}){
 const good='There is one God, and he is not three persons. Moses said, "The LORD our God is one LORD." What stands out to you in that word one?';
 let r=await run([call(['OG.1.4.18']),text(good)],{question:'so what about the trinity?',history:[{role:'user',text:'Who is God?'},{role:'assistant',text:'There is one God.'}]});
 assert.equal(r.out.answer,good);assert.deepEqual(r.out.sources.map(s=>s.id),['OG.1.4.18']);
-// The same engine as Live: same instructions, same model, same standards tool.
+// Chat is the teacher the owner wrote in April, on the same model, standards and tools as Live.
 const live=sessionConfig(env).delegation.responses,sent=r.sent[0];
-assert.equal(live.instructions,brainInstructions(corpusLibrary(talkCorpus(),'adult')));
-assert.ok(sent.instructions.startsWith(live.instructions),'Live’s instructions, unchanged, come first');
+{
+ const t=sent.instructions,corpus=talkCorpus();
+ assert.ok(t.startsWith(TEACHER_WORDS),'his words come first');
+ // It stays short. If this fails, cut something; do not raise the limit.
+ assert.ok(TEACHER_WORDS.split(/\s+/).length<520);assert.doesNotMatch(TEACHER_WORDS,/["\u201c]/,'no sample lines for him to recite');
+ for(const id of corpus.audiences.adult)assert.ok(t.includes(corpus.get(id,'adult').statement.slice(-40)),id);
+ assert.match(t,/READ THE ROOM/);assert.match(t,/never say whether anyone is saved or lost/);assert.match(t,/great step toward being born again/);assert.match(t,/988/);assert.match(t,/you are an AI teaching character/);
+ const keys=t.slice(t.indexOf('KEY VERSES'),t.indexOf('WHAT YOU TEACH (id')).split('\n').filter(l=>/: "/.test(l));
+ assert.ok(keys.length>=35,'key verses: '+keys.length);for(const ref of OFTEN)assert.ok(keys.some(l=>l.startsWith(ref+': ')),ref);
+ for(const l of keys)assert.equal(checkSpoken(l.slice(l.indexOf('"'))).ok,true,l);
+}
 assert.equal(sent.model,live.model);assert.deepEqual(sent.tools[0],JSON.parse(JSON.stringify(live.tools[0])));assert.equal(sent.store,false);
-assert.match(sent.instructions,/THERE IS ONE GOD/);
 // The conversation goes along, and what he read comes back without provider ids.
 assert.deepEqual(sent.input.map(i=>i.role),['user','assistant','user']);
 const items=r.sent[1].input.slice(3);assert.deepEqual(items.map(i=>i.type),['function_call','function_call_output']);assert.equal(items[0].id,undefined);
@@ -84,4 +92,4 @@ assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta
  const {tidyLines}=await import('../src/features/ask-jeremiah/conversation.js');
  assert.deepEqual(tidyLines([{who:'jeremiah',text:'One ',verses:['Acts 2:4']},{who:'you',text:'ok'},{who:'jeremiah',text:'more.',verses:['Acts 2:4','Acts 10:46']}])[0].verses,['Acts 2:4','Acts 10:46']);
 }
-console.log('Typed Jeremiah: one mind with Live, all checks passed. Instructions are',Math.round(sent.instructions.length/4),'tokens or so.');
+console.log('Chat: the April teacher on the standards, all checks passed. Instructions are',Math.round(sent.instructions.length/4),'tokens or so.');
