@@ -27,9 +27,11 @@ import {LIVE_CORPUS_MANIFEST} from '../prototypes/jeremiah-live/safety/liveCorpu
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {parseStandardReference} from '../src/core/practice/standardsPractice.js';
+import {BIBLE_BOOKS,findBibleBook} from '../src/core/bible/bibleCatalog.js';
 import {parseReadingReference} from '../src/features/live/liveNavigation.js';
 import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
+import STUDY_PASSAGES from './data/studyPassages.mjs';
 import {parseReferences,referenceSupported,quotationSpans,normalizeWords,containsWords,countCitationAttempts} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 
 export const TALK_DEFAULTS=Object.freeze({
@@ -118,6 +120,31 @@ export const READ_TOOL=Object.freeze({
  strict:true,
 });
 
+// Owner, Dec 23 2026: "it's like he is making points instead of teaching a Bible
+// study… he didn't even explain any of them." The standards carry one line of
+// each passage; this gives him the passage itself, so he can open it and tell
+// it as it is written. KJV, and only chapters his standards cite.
+export const PASSAGE_TOOL=Object.freeze({
+ type:'function',name:'read_passage',
+ description:'Read a passage of the Bible (KJV) in full before you tell it, such as "Acts 10:24-48" or "Acts 19:1-7". Up to 40 verses. Only chapters that a standard cites.',
+ parameters:{type:'object',additionalProperties:false,required:['reference'],properties:{reference:{type:'string'}}},
+ strict:true,
+});
+// findBibleBook gives a default book for a name it does not know, so a wrong
+// name is refused here before it is asked.
+const plain=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+const KNOWN=new Set(BIBLE_BOOKS.flatMap(b=>[b.name,b.osis,...(b.aliases||[])]).map(plain));
+const studyBook=name=>KNOWN.has(plain(name))?findBibleBook(name):null;
+export const MIND_TOOLS=Object.freeze([READ_TOOL,PASSAGE_TOOL]);
+export function readPassage(args){
+ let raw='';try{const a=typeof args==='string'?JSON.parse(args):args;raw=String(a?.reference||'').replace(/[\u2013\u2014]/g,'-').trim().slice(0,60);}catch{/* below */}
+ const m=/^(.*?)\s+(\d{1,3})(?::(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?$/.exec(raw),book=m&&studyBook(m[1]);
+ const verses=book&&STUDY_PASSAGES[`${book.name} ${Number(m[2])}`];
+ if(!verses)return JSON.stringify({verses:[],note:'Not a passage your standards cite. Use one they cite, and do not tell this one from memory.'});
+ const from=Math.min(Math.max(Number(m[3]||1),1),verses.length),to=Math.min(Math.max(Number(m[4]||(m[3]?m[3]:verses.length)),from),from+39,verses.length);
+ return JSON.stringify({passage:`${book.name} ${Number(m[2])}:${from}${to>from?'-'+to:''}`,verses:verses.slice(from-1,to).map((text,i)=>({verse:from+i,kjv:text})),...(to<verses.length?{more:`The chapter goes on to verse ${verses.length}.`}:{})});
+}
+
 // The verse on the Practice page, from the browser: kept only if it reads as a
 // real Bible reference, and then rewritten in our own words.
 export function practiceVerse(value){
@@ -159,7 +186,7 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
   ...(earlier.length?{input:earlier}:{}),
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:verse?brainInstructions(library)+'\n'+practiceVerseMind(verse):where?brainInstructions(library)+'\n'+where:brainInstructions(library),tools:[READ_TOOL,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
+   model:brainModel,instructions:verse?brainInstructions(library)+'\n'+practiceVerseMind(verse):where?brainInstructions(library)+'\n'+where:brainInstructions(library),tools:[...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
  };
 }
@@ -188,7 +215,9 @@ function index(corpus){
  checkIndex={corpus,
   quotes:all.flatMap(s=>s.quotes.map(q=>spell(normalizeWords(q)))),
   terms:new Set(all.flatMap(s=>s.vocabulary.map(v=>spell(normalizeWords(v.term))))),
-  refs:all.flatMap(s=>[...s.references,...(s.textReferences||[])])};
+  refs:all.flatMap(s=>[...s.references,...(s.textReferences||[])]),
+  // The full chapters those standards cite: he may tell any of it, word for word.
+  chapters:Object.values(STUDY_PASSAGES).map(v=>spell(normalizeWords(v.join(' '))))};
  return checkIndex;
 }
 // The speech transcript spells words the modern way ("fullness") where the
@@ -202,10 +231,10 @@ export function checkSpoken(text,{corpus=talkCorpus()}={}){
  // quotation marks delimit a quotation here; an unpaired one is ignored.
  const q=quotationSpans(t);
  const spans=q.refused?[...t.matchAll(/["\u201c]([^"\u201c\u201d]{3,400})["\u201d]/g)].map(m=>m[1]):q.spans;
- for(const span of spans){const n=spell(normalizeWords(span));if(n.split(' ').length>=4&&!ix.quotes.some(e=>containsWords(e,n))&&!ix.terms.has(n))issues.push('quote-not-approved');}
+ for(const span of spans){const n=spell(normalizeWords(span));if(n.split(' ').length>=4&&!ix.quotes.some(e=>containsWords(e,n))&&!ix.chapters.some(e=>containsWords(e,n))&&!ix.terms.has(n))issues.push('quote-not-approved');}
  const refs=parseReferences(t);
  if(countCitationAttempts(t)!==refs.length)issues.push('reference-unreadable');
- for(const r of refs)if(r.valid&&!referenceSupported(r,ix.refs))issues.push('reference-not-approved');
+ for(const r of refs)if(r.valid&&!referenceSupported(r,ix.refs)&&!STUDY_PASSAGES[`${studyBook(r.book)?.name} ${r.chapter}`])issues.push('reference-not-approved');
  return {ok:issues.length===0,issues:[...new Set(issues)]};
 }
 
@@ -248,6 +277,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   sendJson(res,200,{ok:true,everyMinutes:TALK_DEFAULTS.extendEveryMinutes});return;
  }
  if(action==='talk-tool'){
+  if(body?.name==='read_passage'){const output=readPassage(body.arguments);log({action,passage:JSON.parse(output).passage||null});sendJson(res,200,{ok:true,output});return;}
   if(body?.name!=='read_standards'){sendJson(res,400,{ok:false,reason:'unknown-tool'});return;}
   const output=readStandards(body.arguments);
   log({action,ids:(JSON.parse(output).standards||[]).map(s=>s.id)});
