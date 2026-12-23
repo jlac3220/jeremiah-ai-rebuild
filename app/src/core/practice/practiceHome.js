@@ -3,6 +3,7 @@
 // Quick helps, Memory games, My verses. Everything here reads the same
 // on-device progress as Practice (spacedRepetition.js); nothing is sent
 // anywhere and no Scripture text is ever stored, only ids.
+import {dayKey} from '../bible/bibleReading.js';
 import {OG1_PRACTICE_ITEMS} from './og1Practice.js';
 import {TODAY_POOL} from './standardsPractice.js';
 import {PASSAGE_SOURCE_ID,findBook,passageReference,buildPassageItem,loadKjvChapter} from './passageSource.js';
@@ -67,7 +68,9 @@ export function verseRows(progress,now=Date.now()){
 }
 
 // Streak: days in a row with any practice, ending today or yesterday.
-const dayOf=t=>new Date(t).toISOString().slice(0,10);
+// The learner's own calendar day, like the Bible tracker. It was the UTC day,
+// which put an evening's practice in the US on the next day (Dec 22 2026).
+const dayOf=t=>dayKey(t);
 export function recordPracticeDay(storage,now=Date.now()){
  try{
   const days=new Set(JSON.parse(storage?.getItem(DAYS_KEY)||'[]'));

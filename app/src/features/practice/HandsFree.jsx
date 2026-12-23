@@ -6,7 +6,7 @@ import {createRealtimeTalk} from '../live/realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
 import {goToResult,openAppPlace,parseGoTo,savePendingGo} from '../live/liveNavigation.js';
 import {flameState,setTapToTalk,tapToTalkOn} from '../live/liveFlameState.js';
-import {borrowFlame} from '../live/liveVoiceStore.js';
+import {borrowFlame,voiceBusy} from '../live/liveVoiceStore.js';
 
 // Hands-free practice (owner, Dec 22 2026: build it into the new Practice and
 // retire the old screen). Jeremiah coaches one adult out loud through the same
@@ -85,6 +85,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onExit,re
   :round.current.run(name)};
 
  function connect(){
+  if(voiceBusy()){setNote('A sermon is recording, so Jeremiah can’t listen here. Finish the recording first.');return;}
   setNeedOwner(false);setNote('');
   talk.current?.close();
   callTapMode.current=tapMode;

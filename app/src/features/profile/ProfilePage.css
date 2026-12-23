@@ -1,20 +1,6 @@
 /* Profile (owner, Dec 15 2026). Navy hero with what they have done, then
    tactile rows like Practice, then the guide and settings. */
 html body .pf-page .ld-content{display:block}
-.pf-hero{
-  margin:4px 0 22px;padding:22px 22px 20px;border-radius:22px;color:#fff;
-  background:
-    linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 34%),
-    linear-gradient(150deg,#1a52b8 0%,#0b3a92 45%,#082a6b 100%);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),inset 0 1px 0 rgba(255,255,255,.28),0 18px 34px -14px #082a6bcc,0 4px 0 #062a6e}
-.pf-eyebrow{margin:0;font:700 .72rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#f2c14e}
-.pf-hero h2{margin:6px 0 16px;font:700 1.9rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em;color:#fff}
-.pf-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:0}
-.pf-stats>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:12px 10px;border-radius:14px;background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);min-width:0}
-.pf-stats dd{margin:0;font:700 1.7rem/1.1 Georgia,"Times New Roman",serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pf-stats .is-text dd{font-size:1.15rem;line-height:1.5}
-.pf-stats dt{margin-top:4px;font:600 .74rem/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;color:#c9d6f2}
-
 .pf-section{margin:0 0 22px}
 .pf-h{margin:0 0 10px;font:700 .78rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#0c3a8f}
 .pf-row{
@@ -28,13 +14,49 @@ html body .pf-page .ld-content{display:block}
 .pf-row-text small{font:400 .86rem/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#5b6678;overflow:hidden;text-overflow:ellipsis}
 .pf-go{color:#0c3a8f;font:700 1.5rem/1 system-ui,sans-serif}
 
-html body .pf-page .ld-howto{margin-top:0}
-html body .pf-page .ld-howto details{margin:0 0 10px;box-shadow:0 4px 0 #d2dae7}
-html body .pf-settings .vfs{margin:0;box-shadow:0 4px 0 #d2dae7}
+html body .pf-page .ld-howto-reset{min-height:44px}
 .pf-privacy{margin:6px 2px 8px;color:#64748b;font:.84rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center}
 
-@media (min-width:900px){
-  .pf-hero{padding:28px 30px 26px}
-  .pf-hero h2{font-size:2.3rem}
-  .pf-stats dd{font-size:2rem}
+/* Owner, Dec 22 2026: "make it nice too". The navy opening, flat rows and gold
+   of the other main pages. Only this page: .pf-row is also used by Lessons. */
+html body .app-shell.brand-surface:has(.pf-page){background:#fffaf2}
+html body .app-shell.brand-surface .pf-page:not(.nt-page){
+ --night:#061c33;--honey:#ffd27a;--ivory:#fff9ee;--body:var(--font-body,system-ui,sans-serif);
+ background:#fffaf2!important;min-height:0;padding:0 0 24px;
+ & .ld-content{max-width:720px;margin:0 auto;padding:0;width:100%}
+ & .ld-header.page-bar{margin:0 auto!important;width:100%!important}
+ & .pf-hero{margin:0;padding:26px clamp(18px,5vw,28px) 24px;border:0;border-radius:0;color:var(--ivory);background:linear-gradient(170deg,#0b3155,#061c33 80%);box-shadow:0 0 0 100vmax #061c33!important;clip-path:inset(0 -100vmax)}
+ & .pf-hero h2{margin:0;color:var(--ivory);font:700 clamp(1.6rem,7vw,2.1rem)/1.15 var(--serif);letter-spacing:-.02em;text-wrap:balance}
+ & .pf-week{display:grid;grid-template-columns:repeat(7,1fr);list-style:none;margin:20px 0 0;padding:0}
+ & .pf-week li{display:grid;justify-items:center;gap:7px;font:600 .82rem var(--body);color:#b9c8d8}
+ & .pf-week i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1.5px solid #ffffff3d;font:700 1rem/1 var(--body);color:#112032}
+ & .pf-week .is-today{color:var(--honey)}
+ & .pf-week .is-today i{border:2px solid var(--honey)}
+ & .pf-week .is-done i{border-color:transparent;background:linear-gradient(110deg,#ffdd91,#ffc457)}
+ & .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ & .pf-week li{position:relative}
+ & .vfs .ld-eyebrow{display:none}
+ & .pf-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:24px 0 0;border-top:1px solid #ffffff2e;padding-top:14px}
+ & .pf-stats button{display:grid;gap:3px;justify-items:center;min-height:64px;padding:6px 4px;border:0;background:none;color:inherit;cursor:pointer}
+ & .pf-stats button+button{border-left:1px solid #ffffff2e}
+ & .pf-stats strong{font:700 1.95rem/1.05 var(--serif);color:var(--ivory)}
+ & .pf-stats span{font:500 .84rem/1.25 var(--body);color:#dbe5ef}
+ & :is(.jf-current,a.pf-row){margin:14px clamp(16px,4.6vw,26px)}
+ & .pf-section{margin:0;padding:26px clamp(16px,4.6vw,26px) 0}
+ & .pf-h{margin:0 0 4px;color:#0c2a48;font:700 1.45rem/1.2 var(--serif)}
+ & .pf-section .pf-row{gap:14px;min-height:70px;margin:0;padding:13px 0;border:0;border-bottom:1px solid #122f4d28;border-radius:0;background:none!important;box-shadow:none!important}
+ & .pf-row-text strong{color:#0c2a48;font-size:1.2rem}
+ & .pf-row-text small{font:500 .92rem/1.35 var(--body);color:#405672}
+ & .pf-go{color:#79541b;font:400 1.7rem Georgia}
+ & .pf-settings .vfs{margin:0;padding:16px 0;border:0;border-bottom:1px solid #122f4d28;border-radius:0;background:none!important;box-shadow:none!important}
+ & .pf-help{border:0;border-bottom:1px solid #122f4d28}
+ & .pf-help summary{display:flex;align-items:center;justify-content:space-between;min-height:58px;cursor:pointer;list-style:none;font:700 1.08rem var(--body);color:#0c2a48}
+ & .pf-help summary::-webkit-details-marker{display:none}
+ & .pf-help summary::after{content:'+';color:#79541b;font:400 1.6rem Georgia}
+ & .pf-help[open] summary::after{content:'–'}
+ & .pf-help dl{margin:0}
+ & .pf-help dl div{padding:0 0 16px}
+ & .pf-help dt{font:700 1.02rem var(--serif);color:#0c2a48}
+ & .pf-help dd{margin:4px 0 0;font:400 .98rem/1.55 var(--body);color:#29435e}
+ & .pf-privacy{margin:22px 26px 0;color:#405672}
 }

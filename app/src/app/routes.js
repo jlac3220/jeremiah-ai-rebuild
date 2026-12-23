@@ -8,6 +8,7 @@ export const ROUTES = {
   CLASSROOM_LESSON: "lesson",
   PROGRESS: "progress",
   PROFILE: "profile",
+  NOTES: "notes",
   BIBLE_SUPPORT: "bibleSupport",
   ASK_JEREMIAH: "askJeremiah",
   PILOT: "pilot",

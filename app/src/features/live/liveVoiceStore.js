@@ -43,7 +43,7 @@ export const setFlameChapter=reference=>{chapter=reference||null;if(typeof windo
 // resume:true} for a saved place, or null.
 let nextUp=null;
 export const setFlameNext=x=>{nextUp=x||null;};
-const PAGE_OF={'':'home',home:'home',askJeremiah:'chat',classroom:'lessons',study:'lessons',bibleSupport:'bible',progress:'progress',profile:'profile'};
+const PAGE_OF={'':'home',home:'home',askJeremiah:'chat',classroom:'lessons',study:'lessons',bibleSupport:'bible',progress:'progress',profile:'profile',notes:'profile'};
 export function flamePlace(hash=typeof window==='undefined'?'':window.location.hash){
  const page=PAGE_OF[String(hash).replace(/^#\/?/,'')]||null;
  const open=page==='bible'?chapter:null;
@@ -69,7 +69,12 @@ export function subscribeVoice(f){subscribers.add(f);return ()=>{subscribers.del
 
 // The controller registers how a tap works; until it does, no flame shows.
 export function registerVoiceTap(fn){tapHandler=fn||null;setVoice({ready:Boolean(fn),enabled:Boolean(fn)&&voiceFlameOn()});}
-export function tapVoice(){if(borrowed)borrowed.onTap();else tapHandler?.();}
+// While a sermon is being recorded the microphone is taken: the flame leads
+// back to the recording instead of starting a talk.
+let busy=null;
+export const setVoiceBusy=fn=>{busy=fn||null;};
+export const voiceBusy=()=>Boolean(busy);
+export function tapVoice(){if(busy)busy();else if(borrowed)borrowed.onTap();else tapHandler?.();}
 
 // The words of the last conversation, for "Copy transcript" by the flame.
 export function registerTranscript(fn){transcriptSource=fn||(()=>'');}
