@@ -10,7 +10,7 @@ import {redisEval} from './pilotSecurity.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
 import {openAIRequest,logResponseUsage} from './openaiService.mjs';
 
-export const COACHING=Object.freeze({key:'{jeremiah-pilot-v1}:coaching:v1',most:200,shown:20,rounds:6,note:600,guide:400,answer:1600,question:1600});
+export const COACHING=Object.freeze({key:'{jeremiah-pilot-v1}:coaching:v1',most:200,shown:20,rounds:6,note:2000,guide:400,answer:1600,question:1600});
 const clip=(s,n)=>typeof s==='string'?s.replace(/[ \t]+/g,' ').trim().slice(0,n):'';
 const SAVE=`if redis.call('HEXISTS',KEYS[1],ARGV[1])==0 and redis.call('HLEN',KEYS[1])>=tonumber(ARGV[3]) then return 0 end
 redis.call('HSET',KEYS[1],ARGV[1],ARGV[2]) return 1`;

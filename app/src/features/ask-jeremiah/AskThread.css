@@ -45,6 +45,9 @@ html body .app-shell.brand-surface .ember.is-started{
  & .aj-coach .aj-coach-beyond{margin:0 0 14px;font:400 .98rem/1.5 var(--font-body);color:#ffc9a3}
  & .aj-coach textarea+.aj-coach-beyond{margin:12px 0 0}
  & .aj-coach .aj-coach-done{font:400 1.02rem/1.5 var(--font-body)}
+ & .aj-coach-talk{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin-top:12px;padding:0 16px;border:1px solid #ffca7f;border-radius:12px;background:none;box-shadow:none;color:#ffca7f;font:600 1.02rem var(--font-body);cursor:pointer;& span{font-variant-numeric:tabular-nums}}
+ & .aj-coach-talk.is-on{background:#ffca7f;color:#062428}
+ & .aj-coach-talk:disabled{opacity:.6;cursor:default}
  & .aj-coach-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:14px}
  & .aj-coach-row :is(button,a){display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;text-decoration:none;font:600 .96rem var(--font-body);color:var(--lit-word)}
  & .aj-coach-row .is-main{padding:0 20px;border-radius:12px;background:#ffca7f!important;color:#062428}

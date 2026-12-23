@@ -37,6 +37,8 @@ export const TRANSCRIBE_FALLBACK='whisper-1';
 const TYPES=new Map([['audio/mp4','sermon.m4a'],['audio/webm','sermon.webm']]);
 // General words only, so names and old spellings come out right.
 const HINT='A sermon in an Apostolic Pentecostal church, quoting the King James Bible: thee, thou, ye, hath, saith, unto, Holy Ghost, Acts, Deuteronomy, Ephesians, Corinthians.';
+// The owner talking to Jeremiah's coach box uses the same way in, at the same cost.
+const COACH_HINT='Someone coaching a Bible teacher named Jeremiah on how he answered: Nicodemus, Philip, Pentecost, Holy Ghost, Acts, John, Matthew.';
 
 export const NOTES_INSTRUCTIONS=[
  'You turn a sermon transcript into short notes for someone who was there.',
@@ -72,7 +74,7 @@ async function readTranscript(req){
 }
 
 export async function handleSermon(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly}={}){
- const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
+ const query=new URL(req.url||'/','http://x').searchParams,action=query.get('action')||'',hint=query.get('for')==='coaching'?COACH_HINT:HINT;
  const gate=voicePreviewGate(env,req);
  if(!gate.enabled){sendJson(res,404,{ok:false,reason:'off'});return;}
  if(!['sermon-transcribe','sermon-notes'].includes(action)){sendJson(res,404,{ok:false,reason:'unknown'});return;}
@@ -107,7 +109,7 @@ export async function handleSermon(req,res,{env=process.env,store=redisPasskeySt
   try{
    if(audio){
     const write=name=>{const form=new FormData();
-    form.append('model',name);form.append('response_format','json');form.append('prompt',HINT);
+    form.append('model',name);form.append('response_format','json');form.append('prompt',hint);
     form.append('file',new Blob([audio],{type}),TYPES.get(type));
     return fetcher('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY},body:form,signal:AbortSignal.timeout(27_000)});};
     r=await write(env.JEREMIAH_SERMON_TRANSCRIBE_MODEL||TRANSCRIBE_MODEL);

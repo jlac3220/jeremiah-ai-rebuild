@@ -22,6 +22,8 @@ const words=JSON.stringify({transcript:'Jesus told Nicodemus he had to be born o
 let r=await call('sermon-transcribe');
 assert.deepEqual([r.status,r.json.text],[200,'Turn with me to John three.']);assert.deepEqual(r.held,[SERMON_COST.transcribeMicros]);assert.equal(r.sent.length,1);
 assert.equal(r.sent[0].o.body.get('model'),'gpt-transcribe');
+assert.match(r.sent[0].o.body.get('prompt'),/^A sermon/);r=await call('sermon-transcribe&for=coaching');assert.match(r.sent[0].o.body.get('prompt'),/^Someone coaching/);assert.deepEqual(r.held,[SERMON_COST.transcribeMicros]);
+assert.equal((await call('sermon-transcribe&for=coaching',{owner:false})).status,403);
 r=await call('sermon-notes',{body:words,type:'application/json'});
 assert.equal(r.json.notes.title,'The New Birth');const sentBody=JSON.parse(r.sent[0].o.body);assert.equal(sentBody.store,false);assert.equal(sentBody.text.format.strict,true);
 // Refusals never hold money or reach the provider.
