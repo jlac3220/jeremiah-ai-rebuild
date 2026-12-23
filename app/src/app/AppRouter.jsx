@@ -8,6 +8,7 @@ import ClassroomEntrance, { ClassroomStudyRoom } from "../features/classroom/Cla
 import ClassroomPage from "../features/classroom/ClassroomPage";
 import ProgressPage from "../features/progress/ProgressPage";
 import ProfilePage from "../features/profile/ProfilePage";
+const AnswerCheck = lazy(() => import("../features/live/AnswerCheck.jsx"));
 const NotesPage = lazy(() => import("../features/notes/NotesPage.jsx"));
 import BibleSupportPage from "../features/bible-support/BibleSupportPage";
 import AskJeremiahPage from "../features/ask-jeremiah/AskJeremiahPage";
@@ -60,6 +61,10 @@ export default function AppRouter({ currentRoute, onNavigate }) {
       return <ProfilePage onNavigate={onNavigate} />;
 
     // Sermon recordings and their notes (owner, Dec 22 2026), opened from Profile.
+    // Owner's check of all his answers at once (Dec 23 2026), opened from Profile.
+    case ROUTES.ANSWER_CHECK:
+      return <Suspense fallback={null}><AnswerCheck onBack={() => onNavigate(ROUTES.PROFILE)} /></Suspense>;
+
     case ROUTES.NOTES:
       return <Suspense fallback={null}><NotesPage onNavigate={onNavigate} /></Suspense>;
 

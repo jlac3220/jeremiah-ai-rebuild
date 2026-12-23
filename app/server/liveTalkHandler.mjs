@@ -116,7 +116,7 @@ export const GO_TO_TOOL=Object.freeze({type:'function',name:'go_to',strict:true,
 // ---------------- the brain (Responses backend) ----------------
 export const READ_TOOL=Object.freeze({
  type:'function',name:'read_standards',
- description:'Read the full approved text (statement, scope, focus, KJV Scripture excerpts, vocabulary) of up to 4 standards from the LIBRARY.',
+ description:'Read the full approved text (statement, scope, focus, KJV Scripture excerpts, vocabulary) of up to 4 of the standards listed in your instructions.',
  parameters:{type:'object',additionalProperties:false,required:['ids'],properties:{ids:{type:'array',items:{type:'string'},maxItems:4}}},
  strict:true,
 });
@@ -197,7 +197,7 @@ export function readStandards(args,{corpus=talkCorpus(),max=TALK_DEFAULTS.maxRea
  let ids=[];
  try{const a=typeof args==='string'?JSON.parse(args):args;ids=Array.isArray(a?.ids)?a.ids:[];}catch{ids=[];}
  const found=[...new Set(ids.filter(x=>typeof x==='string').slice(0,12))].map(id=>corpus.get(id,'adult')).filter(Boolean).slice(0,max);
- if(!found.length)return JSON.stringify({standards:[],note:'No published standard with those ids. Use ids from the LIBRARY, or say it is not something you teach.'});
+ if(!found.length)return JSON.stringify({standards:[],note:'No published standard with those ids. Use the ids listed in your instructions, or say it is not something you teach.'});
  // Standards in one domain carry the same Scripture. Give each passage once, or
  // the same few verses arrive three times and he reaches for them every time.
  const given=new Set();const once=v=>!given.has(v.reference)&&given.add(v.reference);

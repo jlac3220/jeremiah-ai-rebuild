@@ -11,7 +11,7 @@ import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../core/classr
 import { applyClassroomTestEntry } from './applyClassroomTestEntry';
 function readRoute() {
   const route = window.location.hash.slice(1);
-  return [...MAIN_NAV_ROUTES, ...(LIVE_MOCK_PREVIEW_BUILD ? [ROUTES.NOTES] : []), ROUTES.CLASSROOM_STUDY, ROUTES.CLASSROOM_LESSON, ROUTES.PILOT, ROUTES.PILOT_FEEDBACK].includes(route) ? route : ROUTES.HOME;
+  return [...MAIN_NAV_ROUTES, ...(LIVE_MOCK_PREVIEW_BUILD ? [ROUTES.NOTES, ROUTES.ANSWER_CHECK] : []), ROUTES.CLASSROOM_STUDY, ROUTES.CLASSROOM_LESSON, ROUTES.PILOT, ROUTES.PILOT_FEEDBACK].includes(route) ? route : ROUTES.HOME;
 }
 export default function AppShell() {
   // Preview-only ?classroomTest=1#lesson: applied once on load, before Classroom reads its session.
@@ -42,8 +42,8 @@ export default function AppShell() {
     }
     navigate(route);
   }
-  const showBottomNav = MAIN_NAV_ROUTES.includes(currentRoute) || currentRoute === ROUTES.CLASSROOM_STUDY || currentRoute === ROUTES.NOTES;
-  return <div className={showBottomNav ? "app-shell brand-surface" : "app-shell"}><a className="brand-skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a><main id="main-content" tabIndex={-1} className={showBottomNav ? 'app-main has-nav' : 'app-main'}><AppRouter currentRoute={currentRoute} onNavigate={navigate} /></main>{entry.testMode && <ClassroomTestBadge />}{showBottomNav && <BottomNav currentRoute={currentRoute === ROUTES.CLASSROOM_STUDY ? ROUTES.CLASSROOM : currentRoute === ROUTES.NOTES ? ROUTES.PROFILE : currentRoute} onNavigate={navigateFromNav} />}</div>;
+  const showBottomNav = MAIN_NAV_ROUTES.includes(currentRoute) || currentRoute === ROUTES.CLASSROOM_STUDY || currentRoute === ROUTES.NOTES || currentRoute === ROUTES.ANSWER_CHECK;
+  return <div className={showBottomNav ? "app-shell brand-surface" : "app-shell"}><a className="brand-skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a><main id="main-content" tabIndex={-1} className={showBottomNav ? 'app-main has-nav' : 'app-main'}><AppRouter currentRoute={currentRoute} onNavigate={navigate} /></main>{entry.testMode && <ClassroomTestBadge />}{showBottomNav && <BottomNav currentRoute={currentRoute === ROUTES.CLASSROOM_STUDY ? ROUTES.CLASSROOM : currentRoute === ROUTES.NOTES || currentRoute === ROUTES.ANSWER_CHECK ? ROUTES.PROFILE : currentRoute} onNavigate={navigateFromNav} />}</div>;
 }
 
 function ClassroomTestBadge() {

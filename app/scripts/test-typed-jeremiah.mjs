@@ -21,7 +21,7 @@ const live=sessionConfig(env).delegation.responses,sent=r.sent[0];
 assert.equal(live.instructions,brainInstructions(corpusLibrary(talkCorpus(),'adult')));
 assert.ok(sent.instructions.startsWith(live.instructions),'Live’s instructions, unchanged, come first');
 assert.equal(sent.model,live.model);assert.deepEqual(sent.tools[0],JSON.parse(JSON.stringify(live.tools[0])));assert.equal(sent.store,false);
-assert.match(sent.instructions,/THE TRINITY OR ANOTHER BELIEF/);
+assert.match(sent.instructions,/THERE IS ONE GOD/);
 // The conversation goes along, and what he read comes back without provider ids.
 assert.deepEqual(sent.input.map(i=>i.role),['user','assistant','user']);
 const items=r.sent[1].input.slice(3);assert.deepEqual(items.map(i=>i.type),['function_call','function_call_output']);assert.equal(items[0].id,undefined);
