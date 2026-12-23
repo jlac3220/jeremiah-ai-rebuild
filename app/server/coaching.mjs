@@ -1,14 +1,15 @@
 // Coach him (owner, Dec 23 2026: "yes or no is a little too simple"). The owner
 // tells Jeremiah what was off, he tries again, and the owner keeps the one that
-// is right. What is kept is shown to him before every typed answer, as examples
-// of how to talk, never of what to teach: the standards stay the only source.
+// is right with a line on what to remember from it. Only that line is shown to him,
+// before every typed answer, as a guideline for how to talk and never for what to
+// teach: the standards stay the only source.
 //
 // Owner only, by the same passkey as Live. Saved in the app's Redis with no end
 // date. Only what the owner chooses to keep is stored.
 import {redisEval} from './pilotSecurity.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
 
-export const COACHING=Object.freeze({key:'{jeremiah-pilot-v1}:coaching:v1',most:200,shown:6,rounds:6,note:600,answer:1600,question:1600});
+export const COACHING=Object.freeze({key:'{jeremiah-pilot-v1}:coaching:v1',most:200,shown:20,rounds:6,note:600,guide:400,answer:1600,question:1600});
 const clip=(s,n)=>typeof s==='string'?s.replace(/[ \t]+/g,' ').trim().slice(0,n):'';
 const SAVE=`if redis.call('HEXISTS',KEYS[1],ARGV[1])==0 and redis.call('HLEN',KEYS[1])>=tonumber(ARGV[3]) then return 0 end
 redis.call('HSET',KEYS[1],ARGV[1],ARGV[2]) return 1`;
@@ -28,11 +29,12 @@ export function cleanRounds(coach){
 export const BEYOND='NOT IN THE STANDARDS:';
 export const coachNote=note=>`This is your coach, not the person you are talking to. He owns this app, he teaches this doctrine, and he is training you. He says about the reply above:\n"${note}"\nGive that same person your reply again, changed the way he asks. Do more than trim it: understand what he wants and say it fresh. Write only the new reply. Do not thank him, mention coaching, or explain. The standards still decide what you teach and Scripture is still word for word. If doing what he asks would mean teaching something no standard teaches, or bending what one says, do not do it: write ${BEYOND} and then tell him in one or two sentences what the standards do not cover.`;
 
-// The newest kept ones, for the front of his mind.
+// "I just don't want quotes, these are guidelines" (owner, Dec 23 2026). Given a
+// kept answer he would recite it, so he never sees one: only what the owner
+// said to remember from it, in the owner's words.
 export function coachedExamples(lessons){
- const L=lessons.slice(0,COACHING.shown);if(!L.length)return '';
- return ['HOW YOUR COACH WANTS YOU TO SOUND. These are replies he kept, with what he told you to get there. Learn the manner from them: how long, how warm, how you open, how you leave room. Never reuse their wording, their scenes or their questions, and never take teaching from them; the standards alone decide that.',
-  ...L.map(l=>[`They said: ${clip(l.question,300)}`,...(l.rounds||[]).map(r=>`Coach: ${clip(r.note,300)}`),`Kept: ${clip(l.kept,900)}`].join('\n'))].join('\n\n');
+ const guides=[...new Set(lessons.map(l=>clip(l.guide,COACHING.guide)).filter(Boolean))].slice(0,COACHING.shown);
+ return guides.length?['WHAT YOUR COACH HAS TAUGHT YOU ABOUT HOW TO TALK. Guidelines in his words, newest first. Take the point of each and use it wherever it fits. They are never lines to say, and never a source of teaching; the standards alone decide that.',...guides.map(g=>'- '+g.replace(/\s+/g,' '))].join('\n'):'';
 }
 // Coaching must never be the reason he cannot answer.
 export async function loadExamples(store=coachingStore(),ms=1200){
@@ -50,8 +52,8 @@ export async function handleCoaching(req,res,action,{owner,store=coachingStore()
   const body=await readJsonBody(req,60_000);
   if(action==='remove'){sendJson(res,200,{removed:await store.remove(clip(body?.id,40))});return;}
   if(action!=='keep'){sendJson(res,404,{error:'Not found.'});return;}
-  const lesson={id:id(),at:now(),question:clip(body?.question,COACHING.question),rounds:cleanRounds(body),kept:clip(body?.kept,COACHING.answer)};
-  if(!lesson.question||!lesson.kept){sendJson(res,400,{error:'There is nothing to keep yet.'});return;}
+  const lesson={id:id(),at:now(),question:clip(body?.question,COACHING.question),rounds:cleanRounds(body),guide:clip(body?.guide,COACHING.guide),kept:clip(body?.kept,COACHING.answer)};
+  if(!lesson.question||!lesson.kept||!lesson.guide){sendJson(res,400,{error:'There is nothing to keep yet.'});return;}
   if(!await store.save(lesson)){sendJson(res,409,{error:'He’s holding all he can. Remove an old one first.'});return;}
   sendJson(res,200,{kept:lesson.id});
  }catch(e){sendJson(res,e?.status===413||e?.status===400?e.status:503,{error:'That didn’t save. Please try again.'});}

@@ -7,6 +7,7 @@ export default function CoachHim({question,first,history,onKept,onClose}){
  const [rounds,setRounds]=useState([]); // {answer: what he said, note: what you told him}
  const [now,setNow]=useState({text:first});
  const [note,setNote]=useState('');const [state,setState]=useState('ready');const [error,setError]=useState('');const [beyond,setBeyond]=useState('');
+ const [guide,setGuide]=useState('');
  const field=useRef(null),box=useRef(null);
  useEffect(()=>{field.current?.focus();},[]);
  useEffect(()=>{box.current?.scrollIntoView?.({block:'end',behavior:'smooth'});},[now,beyond,state]);
@@ -22,15 +23,25 @@ export default function CoachHim({question,first,history,onKept,onClose}){
   }catch(x){setError(x.message);}
   setState('ready');field.current?.focus();
  }
- async function keep(){
+ // What he takes from it is a guideline in the owner's words, never the answer.
+ const askGuide=()=>{setGuide(g=>g||rounds.map(r=>r.note).join(' ').slice(0,400));setError('');setState('guide');};
+ async function keep(e){
+  e.preventDefault();if(!guide.trim())return;
   setState('keeping');setError('');
-  try{await keepCoaching({question,rounds,kept:now.text});if(rounds.length)onKept(now);setState('kept');}
-  catch(x){setError(x.message);setState('ready');}
+  try{await keepCoaching({question,rounds,kept:now.text,guide:guide.trim()});if(rounds.length)onKept(now);setState('kept');}
+  catch(x){setError(x.message);setState('guide');}
  }
  if(state==='kept')return <div className="aj-coach" ref={box} role="status">
-  <p className="aj-coach-done">Kept. He’ll have this in front of him the next time anyone asks him something.</p>
+  <p className="aj-coach-done">Got it. He’ll remember the guideline, not the answer, so he won’t repeat it word for word.</p>
   <div className="aj-coach-row"><button type="button" onClick={onClose}>Done</button><a href="#answerCheck">What you’ve taught him</a></div>
  </div>;
+ if(state==='guide'||state==='keeping')return <form className="aj-coach" ref={box} onSubmit={keep} aria-label="What he should remember">
+  <label htmlFor="aj-coach-guide">What should he remember from this, for any question?</label>
+  <textarea id="aj-coach-guide" autoFocus rows={3} maxLength={400} value={guide} onChange={e=>setGuide(e.target.value)} disabled={state==='keeping'} placeholder="Put them in the story first, then let them be the one to say it."/>
+  {error&&<p className="aj-coach-beyond" role="alert">{error}</p>}
+  <div className="aj-coach-row"><button type="submit" className="is-main" disabled={!guide.trim()||state==='keeping'}>{state==='keeping'?'Saving…':'Save it'}</button>
+   <button type="button" onClick={()=>setState('ready')} disabled={state==='keeping'}>Back</button></div>
+ </form>;
  return <form className="aj-coach" ref={box} onSubmit={tryAgain} aria-label="Coach Jeremiah">
   {rounds.map((r,i)=><p className="aj-coach-said" key={i}><b>You told him</b> {r.note}</p>)}
   {rounds.length>0&&<div className="aj-coach-try" aria-live="polite">{now.text.split(/\n+/).map((p,i)=><p key={i}>{p}</p>)}</div>}
@@ -40,8 +51,8 @@ export default function CoachHim({question,first,history,onKept,onClose}){
   {error&&<p className="aj-coach-beyond" role="alert">{error}</p>}
   <div className="aj-coach-row">
    <button type="submit" className="is-main" disabled={!note.trim()||state!=='ready'}>{state==='trying'?'He’s trying again…':'Try again'}</button>
-   <button type="button" onClick={keep} disabled={state!=='ready'}>{state==='keeping'?'Keeping…':'Keep this one'}</button>
-   <button type="button" onClick={onClose} disabled={state==='keeping'}>Close</button>
+   <button type="button" onClick={askGuide} disabled={state!=='ready'}>That’s it</button>
+   <button type="button" onClick={onClose}>Close</button>
   </div>
  </form>;
 }

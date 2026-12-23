@@ -10,3 +10,4 @@
 .nt-page .ac-taught{margin-top:36px;padding-top:28px;border-top:1px solid #122f4d28}
 .nt-page .ac-taught>p{margin:8px 0 12px;max-width:56ch;font:400 1.02rem/1.5 var(--body)}
 .nt-page .ac-remove{min-height:44px;padding:0;border:0;background:none;color:#a3221a;font-size:.95rem;font-weight:600;cursor:pointer}
+.nt-page .ac-taught summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.95rem;font-weight:600}
