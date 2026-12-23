@@ -1,6 +1,5 @@
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
 import {hasReference} from '../../core/bible/hasReference.js';
-import ComparePassages from './ComparePassages.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
 import {useSyncExternalStore,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
@@ -149,14 +148,13 @@ export default function AskJeremiahPage({onNavigate}){
   field.style.height='auto';
   field.style.height=field.scrollHeight+'px';
  },[draft,started]);
- const compare=!busy&&!voice.live&&<ComparePassages draft={draft} setDraft={setDraft} limit={passage?1550:1600} onReturn={()=>input.current?.focus()}/>;
  const composer=(<div className="aj-composer av-composer">
      {passage&&<div className="ask-attached">
       <button type="button" onClick={()=>readPassage(passage.reference,passage.translation)}>{passage.reference} · {passage.translation.toUpperCase()} ↗</button>
       <button type="button" aria-label="Dismiss passage" onClick={()=>{setPassage(null);if(draft==='What does '+passage.reference+' mean in context?')setDraft('')}}>×</button>
       <p>{passage.text}</p>
      </div>}
-     {started&&<div className="aj-extras">{compare}<button type="button" onClick={()=>copy('all',conversationText())}>{copied==='all'?'Copied':'Copy conversation'}</button></div>}
+     {started&&<div className="aj-extras"><button type="button" onClick={()=>copy('all',conversationText())}>{copied==='all'?'Copied':'Copy conversation'}</button></div>}
      <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
       <label htmlFor="aj-question" className="aj-visually-hidden">Your Bible question</label>
       <textarea id="aj-question" ref={input} rows={1} maxLength={passage?1550:1600} value={draft} placeholder={voice.live?"Just talk, or type here…":started?"Reply to Jeremiah…":"Type your question…"} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
@@ -194,7 +192,6 @@ export default function AskJeremiahPage({onNavigate}){
        <small>From your reading</small>Talk about {recent} ↗
       </button>}
       <div className="ember-tools">
-      {compare}
       {!passage&&!draft.trim()&&!voice.live&&<button type="button" className="ember-browse" onClick={()=>sheet.current?.showModal()}>
        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6"/></svg>
        Explore questions <span aria-hidden="true">›</span>
