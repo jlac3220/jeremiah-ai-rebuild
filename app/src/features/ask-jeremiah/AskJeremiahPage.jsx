@@ -1,3 +1,4 @@
+import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
 import {hasReference} from '../../core/bible/hasReference.js';
 import ComparePassages from './ComparePassages.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
@@ -63,6 +64,8 @@ export default function AskJeremiahPage({onNavigate}){
  }
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ // The owner's passkey opens typed questions too (Dec 23 2026).
+ const [confirming,setConfirming]=useState(false);const [needOwner,setNeedOwner]=useState(false);
  // Keep the conversation central even on large screens.
  const [drawerOpen,setDrawerOpen]=useState(false);
  const controller=useRef(null);
@@ -90,7 +93,7 @@ export default function AskJeremiahPage({onNavigate}){
   setPassage(null);
   const history=messages.slice(-6).map(m=>({role:m.role,text:m.text}));
   setMessages(prev=>[...prev,{id:Date.now()+'-u',role:'user',text:question}]);
-  setDraft('');setError('');setBusy(true);
+  setDraft('');setError('');setNeedOwner(false);setBusy(true);
   const request=new AbortController();controller.current=request;
   try{
    const result=await askJeremiah(question,history,request.signal);
@@ -99,14 +102,26 @@ export default function AskJeremiahPage({onNavigate}){
     status:result.status,sources:result.sources||[]
    }]);
   }catch(e){
+   if(e.name!=='AbortError'&&[401,403,503].includes(e.status)&&passkeySupported()){
+    const s=await createOwnerPasskeyClient().status().catch(()=>({}));
+    if(request.signal.aborted)return;
+    if(s.available&&s.enrolled&&!s.verified){setNeedOwner(true);setError('Confirm it’s you, and Jeremiah will answer. Your question is still here.');return;}
+   }
    if(e.name!=='AbortError')setError(e.message||'Unable to answer right now. Your question is still here.');
   }finally{
    if(controller.current===request){controller.current=null;setBusy(false);}
   }
  }
+ const again=()=>{setMessages(prev=>prev.slice(0,-1));send(lastQuestion);};
+ async function confirmOwner(){
+  setConfirming(true);
+  try{await createOwnerPasskeyClient().verify();again();}
+  catch(e){setError(passkeyProblem(e));}
+  finally{setConfirming(false);}
+ }
  function clearConversation(){
   controller.current?.abort();controller.current=null;
-  setPassage(null);setBusy(false);setMessages([]);setError('');setDraft('');
+  setPassage(null);setBusy(false);setMessages([]);setError('');setNeedOwner(false);setDraft('');
   requestAnimationFrame(()=>input.current?.focus());
  }
  const lastQuestion=[...messages].reverse().find(m=>m.role==='user')?.text;
@@ -233,7 +248,7 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </article>)}
      {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is considering your question<span className="aj-typing-dots">···</span></span></div>}
-     {error&&<div className="aj-error" role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={()=>{setMessages(prev=>prev.slice(0,-1));send(lastQuestion)}}>Try again</button></div>}
+     {error&&<div className={'aj-error'+(needOwner?' aj-confirm':'')} role="alert"><p>{error}</p><button type="button" disabled={busy||confirming} onClick={needOwner?confirmOwner:again}>{confirming?'Checking…':needOwner?'Confirm it’s me':'Try again'}</button></div>}
     </div>
     {started&&composer}
    </section>

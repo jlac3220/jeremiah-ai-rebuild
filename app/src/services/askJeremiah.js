@@ -4,6 +4,6 @@ export async function askJeremiah(question,history=[],signal) {
   body:JSON.stringify({question,history}),signal
  });
  const data=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(data.error||"Ask Jeremiah is unavailable right now.");
+ if(!response.ok)throw Object.assign(new Error(data.error||"Ask Jeremiah is unavailable right now."),{status:response.status});
  return data;
 }
