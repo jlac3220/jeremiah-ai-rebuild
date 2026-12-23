@@ -4,6 +4,7 @@
 // going as you move between screens); the flame button in BottomNav reads
 // this store and taps through it. The owner's on/off switch is in Profile.
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
+import {isMicBlocked} from './micHelp.js';
 
 export const VOICE_FLAME_KEY='jeremiah.live.voiceFlame.v1';
 const local=()=>{try{return window.localStorage;}catch{return null;}};
@@ -90,3 +91,5 @@ export function setVoiceFlame(on,storage=local()){
  setVoice({enabled:Boolean(tapHandler)&&voiceFlameOn(storage)});
  if(!on)window.dispatchEvent(new Event('jeremiah:voice-off'));
 }
+// The microphone help is said once, not on every page they open afterwards.
+if(typeof window!=='undefined')window.addEventListener?.('hashchange',()=>{if(!state.live&&isMicBlocked(state.status))setVoice({phase:'idle',status:''});});

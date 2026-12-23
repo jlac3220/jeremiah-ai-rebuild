@@ -1,0 +1,34 @@
+/* On a computer (owner, Dec 23 2026: "these are all our screens… look for
+   improvements… pc version"). The pages kept their phone shape: one narrow
+   column, half of it below the fold, both sides empty. Same 960px width and
+   the same bar and menu as he chose Dec 15; the content inside sits side by
+   side. Nothing here touches a phone or a tablet held upright. */
+@media (min-width:1100px){
+  /* Practice: the verse on the left, everything to pick from on the right. */
+  html body .app-shell.brand-surface .pwj-landing.atelier-page .pwj-body:has(>.verse-chooser){
+    display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:44px;align-items:start;max-width:var(--app-w)!important}
+  html body .app-shell.brand-surface .pwj-landing .pwj-body:has(>.verse-chooser)>*{grid-column:2;width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important}
+  html body .app-shell.brand-surface .pwj-landing .pwj-body:has(>.verse-chooser)>.atelier{grid-column:1;grid-row:1/span 4}
+  html body .app-shell.brand-surface .pwj-landing .pwj-body:has(>.verse-chooser)>.verse-chooser{border-top:0;margin-top:8px!important}
+
+  /* Bible: what to read on the left, your week and the whole Bible on the right. */
+  html body .app-shell.brand-surface .br-page.edition.ledger-open .bv-layout .br-shell{max-width:var(--app-w)!important}
+  html body .app-shell.brand-surface .edition.ledger-open .reading-log:has(>.today-reading){
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:52px;align-items:start;width:100%;max-width:var(--app-w)!important}
+  html body .app-shell.brand-surface .ledger-open .reading-log:has(>.today-reading)>*{grid-column:2;min-width:0}
+  html body .app-shell.brand-surface .ledger-open .reading-log:has(>.today-reading)>.today-reading{grid-column:1;grid-row:1/span 2}
+  html body .app-shell.brand-surface .ledger-open .reading-log:has(>.today-reading)>.book-strip{grid-column:1;grid-row:3/span 3}
+
+  /* Profile: yours on the left, settings on the right; the blue reaches the top. */
+  html body .app-shell.brand-surface .pf-page:has(.pf-hero):not(.ln-page) .ld-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  html body .app-shell.brand-surface .pf-page:has(.pf-hero):not(.ln-page) .ld-content>*{grid-column:1/-1;min-width:0}
+  html body .app-shell.brand-surface .pf-page:has(.pf-hero):not(.ln-page) .ld-content>.pf-section{grid-column:1}
+  html body .app-shell.brand-surface .pf-page:has(.pf-hero):not(.ln-page) .ld-content>.pf-settings{grid-column:2}
+
+  /* Lessons: the two courses side by side. */
+  html body .app-shell.brand-surface .ln-page.study-door .ln-courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+}
+@media (min-width:900px){
+  html body .app-shell.brand-surface .pf-page:has(.pf-hero):not(.ln-page){background:linear-gradient(#061c36 64px,transparent 64px),#fffbf2!important}
+  html body .app-shell.brand-surface .aj-page.ember{padding-top:0!important}
+}

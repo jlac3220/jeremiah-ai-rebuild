@@ -2,6 +2,7 @@ import {useSyncExternalStore} from 'react';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {flameState} from './liveFlameState.js';
 import {getVoice,subscribeVoice,tapVoice,setVoice,setVoiceFlame} from './liveVoiceStore.js';
+import {isMicBlocked,micSteps} from './micHelp.js';
 import './NavFlame.css';
 
 // The flame in the middle of the bottom menu (owner, Dec 13 2026: "Center of
@@ -17,8 +18,11 @@ const VIEW=Object.freeze({
  error:{mood:'error',label:'Try again'},
 });
 
+const quiet=()=>setVoice({phase:'idle',status:''});
+
 export default function NavFlame({onAsk,askCurrent=false}){
  const v=useSyncExternalStore(subscribeVoice,getVoice,getVoice);
+ const blocked=!v.live&&isMicBlocked(v.status);
  // Off is the still flame in color (owner, Dec 22 2026, replacing the gray).
  // The earlier rule: grayed means he isn't doing anything (Dec 14: "grayed out
  // means he isn't doing anything… he is your assistant"; "hitting it turns him
@@ -39,7 +43,15 @@ export default function NavFlame({onAsk,askCurrent=false}){
  const resting=state==='idle'; // not talking: the grayed flame
  return <div className="nf-slot">
   {/* During a call it stays out of the page's way unless there is something to say. */}
-  {(state!=='idle'&&v.status||offer)&&<div className="nf-status" role="status" aria-live="polite">
+  {blocked&&<div className="nf-status nf-mic" role="status">
+   <strong>{v.status}</strong>
+   <ol>{micSteps(v.status).map(s=><li key={s}>{s}</li>)}</ol>
+   <p className="nf-copy-row">
+    <button type="button" className="nf-copy" onClick={()=>{quiet();onAsk?.();}}>Type instead</button>
+    <button type="button" className="nf-copy nf-dismiss" onClick={quiet}>Close</button>
+   </p>
+  </div>}
+  {!blocked&&(state!=='idle'&&v.status||offer)&&<div className="nf-status" role="status" aria-live="polite">
    {state!=='idle'&&v.status&&<p>{v.status}</p>}
    {offer&&<p className="nf-copy-row">
     <button type="button" className="nf-copy" onClick={()=>{setVoice({hasTranscript:false});onAsk?.();}}>See what we said</button>
