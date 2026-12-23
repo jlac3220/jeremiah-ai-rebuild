@@ -1,4 +1,3 @@
-import { lessonTitle } from '../../core/classroom/courseGuide.js';
 import SectionMark from '../../shared/layout/SectionMark.jsx';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {Portrait} from '../../account/Portrait.jsx';
@@ -6,12 +5,13 @@ import {learnerStorage} from '../../account/learnerStorage.js';
 import { useState,useContext } from 'react';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
-import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../../core/classroom/classroomEntryIntent';
-import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
 import { loadLedger, learnedEntries, masteredEntries } from '../../core/practice/masteryEvidence';
 import { PRACTICE_NAV_ID } from '../../shared/layout/navItems';
 import { BIBLE_BOOKS } from '../../core/bible/bibleCatalog';
 import { loadReading, totals, streak, askOpenTracker } from '../../core/bible/bibleReading';
+import { practiceDays, weekOf } from '../../core/week.js';
+import { savePendingGo } from '../live/liveNavigation.js';
+import { LIVE_MOCK_PREVIEW_BUILD } from '../live/liveRoute.js';
 import { practiceEnabled } from '../practice/practiceRoute';
 import { PAGE_TIPS, resetTips } from '../../core/pageTips';
 import PageTip from '../../shared/layout/PageTip.jsx';
@@ -21,38 +21,30 @@ import './ProfilePage.css';
 
 // Profile (owner, Dec 15 2026: "work on profile"). Everything the person has
 // done across the app, not only lessons: some people may never do lessons.
-const BIBLE_LAST_KEY = 'jeremiah-bible-reader-last';
 const store = () => { try { return learnerStorage(); } catch { return null; } };
-const readJson = (key) => { try { return JSON.parse(store()?.getItem(key) || 'null'); } catch { return null; } };
 
 const Chevron = () => <span className="pf-go" aria-hidden="true">›</span>;
 
 export default function ProfilePage({ onNavigate }) {
   const family = useContext(FamilyContext);
   const data = getLearningDashboard();
-  const active = data.active;
   const withPractice = practiceEnabled();
   const ledger = withPractice ? loadLedger(store()) : null;
   const learned = ledger ? learnedEntries(ledger).length : 0;
   const mastered = ledger ? masteredEntries(ledger).length : 0;
-  const bible = readJson(BIBLE_LAST_KEY);
-  const lastRead = bible?.book && bible?.chapter ? `${bible.book} ${bible.chapter}` : null;
   const reading = loadReading();
   const readTotals = totals(reading, BIBLE_BOOKS);
   const readStreak = streak(reading);
   const [tipsReset, setTipsReset] = useState(false);
 
-  function openLesson() {
-    setClassroomEntryIntent(active.started ? CLASSROOM_ENTRY_INTENTS.RESUME : CLASSROOM_ENTRY_INTENTS.DIRECT);
-    setActiveClassroomStandardId(active.content.standardId);
-    setActiveClassroomSessionPreset(active.preset);
-    onNavigate(active.started ? ROUTES.CLASSROOM_STUDY : ROUTES.CLASSROOM);
-  }
+  const week = weekOf(practiceDays(store()), reading.days);
+  const weekDone = week.filter((d) => d.done).length;
+  const openTracker = () => { askOpenTracker(); onNavigate(ROUTES.BIBLE_SUPPORT); };
 
   const stats = [
-    withPractice && { n: learned, label: learned === 1 ? 'Verse learned' : 'Verses learned' },
-    { n: data.mastered, label: data.mastered === 1 ? 'Lesson mastered' : 'Lessons mastered' },
-    { n: lastRead || '—', label: 'Last read', text: true },
+    withPractice && { n: learned, label: learned === 1 ? 'Verse learned' : 'Verses learned', go: () => onNavigate(PRACTICE_NAV_ID) },
+    { n: readTotals.read, label: readTotals.read === 1 ? 'Chapter read' : 'Chapters read', go: openTracker },
+    { n: data.mastered, label: data.mastered === 1 ? 'Lesson mastered' : 'Lessons mastered', go: () => onNavigate(ROUTES.PROGRESS) },
   ].filter(Boolean);
 
   return <div className="ld-page ld-nav-page pf-page"><div className="ld-content">
@@ -63,59 +55,57 @@ export default function ProfilePage({ onNavigate }) {
       <div><strong>{family.active.name}</strong><small role="status">{family.status}</small></div>
       <button onClick={family.switchProfile}>Switch profile</button>
     </section> : new URLSearchParams(location.search).get('guest')==='1' && <a className="pf-row" href="/?account=1">Sign in or create an account</a>}
+    {/* Owner, Dec 22 2026: "make it nice too". What you have done, then what is
+        yours. Practice, Lessons and Bible are already in the menu below, so
+        the numbers open them instead of a second list of the same places. */}
     <section className="pf-hero" aria-labelledby="pf-hero-title">
-      <p className="pf-eyebrow">Your space</p>
-      <h2 id="pf-hero-title">Keep growing.</h2>
-      <dl className="pf-stats">
-        {stats.map((s) => <div key={s.label} className={s.text ? 'is-text' : ''}><dt>{s.label}</dt><dd>{s.n}</dd></div>)}
-      </dl>
+      <h2 id="pf-hero-title">{weekDone ? weekDone === 7 ? 'Every day this week.' : `${weekDone} ${weekDone === 1 ? 'day' : 'days'} in the Word this week.` : 'A new week in the Word.'}</h2>
+      <ol className="pf-week">{week.map((d) => <li key={d.key} className={(d.done ? 'is-done' : '') + (d.today ? ' is-today' : '')}>
+        <span aria-hidden="true">{d.letter}</span><i aria-hidden="true">{d.done ? '✓' : ''}</i>
+        <span className="sr-only">{`${d.name}${d.today ? ', today' : ''}: ${d.done ? 'done' : d.future ? 'still to come' : 'nothing marked'}`}</span></li>)}</ol>
+      <div className="pf-stats">
+        {stats.map((x) => <button type="button" key={x.label} onClick={x.go}><strong>{x.n.toLocaleString('en-US')}</strong><span>{x.label}</span></button>)}
+      </div>
     </section>
 
-    <section className="pf-section" aria-labelledby="pf-learning-title">
-      <h2 id="pf-learning-title" className="pf-h">Your learning</h2>
-      {withPractice && <button type="button" className="pf-row" onClick={() => onNavigate(PRACTICE_NAV_ID)}>
+    <section className="pf-section" aria-labelledby="pf-yours-title">
+      <h2 id="pf-yours-title" className="pf-h">Yours</h2>
+      {LIVE_MOCK_PREVIEW_BUILD && <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.NOTES)}>
+        <SectionMark kind="notes" />
+        <span className="pf-row-text"><strong>Sermon notes</strong>
+          <small>Record a sermon and keep the summary</small></span>
+        <Chevron/>
+      </button>}
+      {withPractice && <button type="button" className="pf-row" onClick={() => { savePendingGo(window.sessionStorage, { target: 'my_verses' }); onNavigate(PRACTICE_NAV_ID); }}>
         <SectionMark kind="practice" />
-        <span className="pf-row-text"><strong>Practice</strong>
-          <small>{learned ? `${learned} ${learned === 1 ? 'verse' : 'verses'} learned${mastered ? ` · ${mastered} mastered` : ''}` : 'Hide the Word in your heart'}</small></span>
+        <span className="pf-row-text"><strong>My verses</strong>
+          <small>{learned ? `${learned} learned${mastered ? ` · ${mastered} mastered` : ''}` : 'Verses you learn are kept here'}</small></span>
         <Chevron/>
       </button>}
-      {active && <button type="button" className="pf-row" onClick={openLesson}>
-        <SectionMark kind="lesson" />
-        <span className="pf-row-text"><strong>Lessons</strong>
-          <small>{active.started ? `Continue: ${lessonTitle(active.content)}` : `Start with ${lessonTitle(active.content)}`}</small></span>
+      <button type="button" className="pf-row" onClick={openTracker}>
+        <SectionMark kind="tracker" />
+        <span className="pf-row-text"><strong>Reading plan</strong>
+          <small>{readStreak > 1 ? `${readStreak} days in a row` : readTotals.read ? `${readTotals.read} of ${readTotals.total.toLocaleString('en-US')} chapters` : 'Pick a plan and check off chapters'}</small></span>
         <Chevron/>
-      </button>}
+      </button>
       <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.PROGRESS)}>
         <SectionMark kind="progress" />
         <span className="pf-row-text"><strong>Lesson progress</strong>
-          <small>{data.mastered} mastered · {data.inProgress} in progress · {data.reviewNeeded} to revisit</small></span>
-        <Chevron/>
-      </button>
-      <button type="button" className="pf-row" onClick={() => onNavigate(ROUTES.BIBLE_SUPPORT)}>
-        <SectionMark kind="bible" />
-        <span className="pf-row-text"><strong>Bible</strong>
-          <small>{lastRead ? `Pick up at ${lastRead}` : 'Start reading the King James Bible'}</small></span>
-        <Chevron/>
-      </button>
-      <button type="button" className="pf-row" onClick={() => { askOpenTracker(); onNavigate(ROUTES.BIBLE_SUPPORT); }}>
-        <SectionMark kind="tracker" />
-        <span className="pf-row-text"><strong>Reading tracker</strong>
-          <small>{readTotals.read ? `${readTotals.read} of ${readTotals.total.toLocaleString('en-US')} chapters read${readStreak ? ` · ${readStreak}-day streak` : ''}` : 'Mark chapters as you read and pick a plan'}</small></span>
+          <small>{data.mastered || data.inProgress ? `${data.mastered} mastered · ${data.inProgress} started${data.reviewNeeded ? ` · ${data.reviewNeeded} to revisit` : ''}` : 'See where you are in each course'}</small></span>
         <Chevron/>
       </button>
     </section>
 
-    {/* Always-available guide (owner, Dec 15 2026). */}
-    <section className="pf-section ld-howto" aria-labelledby="ld-howto-title">
-      <h2 id="ld-howto-title" className="pf-h">How it works</h2>
-      {PAGE_TIPS.map((t) => <details key={t.id}><summary>{t.title}</summary><p>{t.text}</p></details>)}
-      <button type="button" className="ld-link ld-howto-reset" onClick={() => { resetTips(); setTipsReset(true); }}>{tipsReset ? 'Tips will show again on each page ✓' : 'Show tips again on each page →'}</button>
-    </section>
-
-    <section className="pf-section pf-settings" aria-label="Settings">
+    <section className="pf-section pf-settings" aria-labelledby="pf-settings-title">
+      <h2 id="pf-settings-title" className="pf-h">Settings and help</h2>
       <VoiceFlameSwitch />
+      {/* Always-available guide (owner, Dec 15 2026), folded into one line. */}
+      <details className="pf-help"><summary>How the app works</summary>
+        <dl>{PAGE_TIPS.map((t) => <div key={t.id}><dt>{t.title}</dt><dd>{t.text}</dd></div>)}</dl>
+        <button type="button" className="ld-link ld-howto-reset" onClick={() => { resetTips(); setTipsReset(true); }}>{tipsReset ? 'Tips will show again on each page ✓' : 'Show tips again on each page'}</button>
+      </details>
     </section>
 
-    <p className="pf-privacy">Your progress is kept in this browser on this device. Clearing your browser data removes it.</p>
+    <p className="pf-privacy">Kept in this browser on this device. Clearing your browser data removes it.</p>
   </div></div>;
 }

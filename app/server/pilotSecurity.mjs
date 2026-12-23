@@ -55,7 +55,7 @@ function identity(req,secret=process.env.PILOT_SESSION_SECRET){
 async function reserveLimits(service,req,s,paid=false,cost=0,secret){
  const now=Date.now(),day=new Date(now).toISOString().slice(0,10),month=day.slice(0,7),prefix='{jeremiah-pilot-v1}:';
  const keys=paid?[prefix+'paid:day:'+day,prefix+'paid:month:'+month]:[prefix+service+':ip:'+identity(req,secret||process.env.PILOT_SESSION_SECRET)+':'+Math.floor(now/600000),prefix+service+':session:'+s.id+':'+Math.floor(now/3600000)];
- const args=paid?[positive('PILOT_MAX_DAILY_PROVIDER_CALLS',100,500),172800,1,positive('PILOT_MAX_MONTHLY_PROVIDER_CALLS',1000,5000),2_764_800,1]:[service==='access'?5:service==='transcribe'?60:30,660,1,service==='narration'?80:service==='transcribe'?60:service==='feedback'?10:30,3660,1];
+ const args=paid?[positive('PILOT_MAX_DAILY_PROVIDER_CALLS',100,500),172800,1,positive('PILOT_MAX_MONTHLY_PROVIDER_CALLS',1000,5000),2_764_800,1]:[service==='access'?5:service==='transcribe'||service==='sermon'?60:30,660,1,service==='narration'?80:service==='transcribe'||service==='sermon'?60:service==='feedback'?10:30,3660,1];
  if(!paid){keys.push(prefix+service+':requests:day:'+day,prefix+service+':requests:month:'+month);args.push(positive('PILOT_MAX_DAILY_SERVICE_REQUESTS',1000,5000),172800,1,positive('PILOT_MAX_MONTHLY_SERVICE_REQUESTS',10000,50000),2_764_800,1);}
  if(paid){keys.push(prefix+'spend:day:'+day,prefix+'spend:month:'+month);args.push(positive('PILOT_DAILY_BUDGET_CENTS',300,1000)*10000,172800,cost,positive('PILOT_MONTHLY_BUDGET_CENTS',1000,1000)*10000,2_764_800,cost);}
  const rejected=await redisEval(LIMIT_SCRIPT,keys,args);if(rejected)throw Object.assign(new Error('Usage limit reached. Please try again later.'),{status:429,code:'gate_limit'});

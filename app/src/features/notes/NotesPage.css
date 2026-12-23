@@ -1,0 +1,76 @@
+/* Notes and the sermon recorder. Same family as Profile: navy, ivory, gold. */
+html body .app-shell.brand-surface:has(.nt-page){background:#fffaf2}
+html body .app-shell.brand-surface .nt-page{
+ --night:#061c33;--honey:#ffd27a;--body:var(--font-body,system-ui,sans-serif);
+ background:#fffaf2!important;min-height:0;padding:0 0 24px;color:#0c2a48;
+ & .ld-content{display:block;max-width:720px;margin:0 auto;padding:0;width:100%}
+ & .ld-header.page-bar{margin:0 auto!important;width:100%!important}
+ & h2{font:700 1.3rem/1.2 var(--serif);letter-spacing:-.015em;margin:0}
+ & button{font-family:var(--body);cursor:pointer}
+ & .nt-gold{min-height:54px;width:100%;border:0;border-radius:14px;background:linear-gradient(110deg,#ffdd91,#ffc457);color:#112032;font-size:1.06rem;font-weight:700}
+ & .nt-gold:disabled{opacity:.6}
+ & .nt-problem{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#fff1ec;color:#7d1d12;font:500 .95rem/1.45 var(--body)}
+}
+.nt-page .nt-start,.nt-page .nt-live{background:linear-gradient(170deg,#0b3155,#061c33 80%);color:#fff9ee;text-align:center;box-shadow:0 0 0 100vmax #061c33;clip-path:inset(0 -100vmax)}
+.nt-page .nt-start{padding:26px 24px 28px}
+.nt-page .nt-start h2{font-size:1.75rem!important;color:#fff9ee}
+.nt-page .nt-start p{margin:8px auto 20px;max-width:32ch;font:400 1rem/1.5 var(--body);color:#dbe5ef}
+.nt-page .nt-start small{display:block;margin:18px auto 0;max-width:42ch;font:400 .82rem/1.5 var(--body);color:#b9c8d8}
+.nt-page .nt-rec{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-width:200px;min-height:62px;padding:0 30px;border:0;border-radius:99px;background:#fff9ee;color:#112032;font-size:1.15rem;font-weight:700}
+.nt-page .nt-rec i{width:20px;height:20px;border-radius:50%;background:#d3281f}
+.nt-page .nt-folder{padding:26px clamp(16px,4.6vw,26px) 30px}
+.nt-page .nt-folder h2{display:flex;align-items:center;gap:10px}
+.nt-page .nt-folder h2 svg{color:#8a5a12}
+.nt-page .nt-folder h2 span{margin-left:auto;font:600 .95rem var(--body);color:#405672;letter-spacing:0}
+.nt-page ul,.nt-page ol{list-style:none;margin:0;padding:0}
+.nt-page .nt-folder ul{margin-top:8px}
+.nt-page .nt-folder li button{display:grid;gap:4px;width:100%;padding:15px 0;border:0;border-bottom:1px solid #122f4d28;background:none;text-align:left;color:inherit}
+.nt-page .nt-folder li strong{font:700 1.16rem/1.25 var(--serif)}
+.nt-page small{font:500 .89rem/1.4 var(--body);color:#405672}
+.nt-page .nt-empty{margin:12px 0 0;font:400 1rem/1.5 var(--body);color:#405672}
+
+.nt-page .nt-live{display:flex;flex-direction:column;align-items:center;min-height:calc(100dvh - 215px);padding:34px 24px 30px}
+.nt-page .nt-on{display:flex;align-items:center;gap:9px;margin:0;font:600 1rem var(--body);color:#ffd9d2}
+.nt-page .nt-on i,.nt-pill i{width:11px;height:11px;border-radius:50%;background:#ff5a4c;animation:nt-beat 1.8s ease-in-out infinite}
+.nt-page .nt-clock{margin:10px 0 0;font:700 clamp(3.6rem,20vw,5.4rem)/1.05 var(--serif);font-variant-numeric:tabular-nums lining-nums;color:#fff9ee}
+.nt-page .nt-level{display:flex;align-items:center;justify-content:center;gap:5px;height:92px;margin:22px 0}
+.nt-page .nt-level b{width:5px;height:100%;border-radius:4px;background:var(--honey);transition:transform .16s ease-out}
+.nt-page .nt-hint{margin:0 0 24px;max-width:32ch;font:400 1rem/1.5 var(--body);color:#dbe5ef}
+.nt-page .nt-live>.nt-problem{margin:0 0 24px!important}
+.nt-page .nt-live>.nt-gold,.nt-page .nt-ask{margin-top:auto;max-width:420px;width:100%}
+.nt-page .nt-ask{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nt-page .nt-ask p{grid-column:1/-1;margin:0 0 4px;font:600 1.08rem var(--body)}
+.nt-page .nt-plain{min-height:54px;border-radius:14px;border:1px solid #ffffff66;background:none;color:#fff9ee;font-size:1rem;font-weight:600}
+
+.nt-page .nt-note{padding:8px clamp(16px,4.6vw,26px) 30px}
+.nt-page .nt-back{min-height:44px;padding:0;border:0;background:none;color:#123e64;font-size:1rem;font-weight:600}
+.nt-page .nt-title{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:4px 0;border:0;border-bottom:1px dashed #12395c40;border-radius:0;background:none;color:#0c2a48;font:700 1.62rem/1.2 var(--serif);letter-spacing:-.02em;text-overflow:ellipsis}
+.nt-page .nt-title:focus{outline:none;border-bottom:2px solid #b7791f}
+.nt-page .nt-when{margin:8px 0 0;font:500 .92rem var(--body);color:#405672}
+.nt-page .nt-gap{margin:12px 0 0;font:500 .92rem/1.45 var(--body);color:#8a3a12}
+.nt-page .nt-wait{margin:20px 0 0;padding:18px;border-radius:16px;background:#fff;border:1px solid #122f4d1f}
+.nt-page .nt-wait p{margin:0;font:500 1.02rem/1.5 var(--body)}
+.nt-page .nt-wait button{margin-top:14px}
+.nt-page .nt-note section{margin-top:26px}
+.nt-page .nt-summary{margin:8px 0 0;font:400 1.08rem/1.6 var(--body)}
+.nt-page .nt-points{margin-top:6px;counter-reset:p}
+.nt-page .nt-points li{counter-increment:p;position:relative;padding:9px 0 9px 34px;font:400 1.04rem/1.5 var(--body)}
+.nt-page .nt-points li::before{content:counter(p);position:absolute;left:2px;font:700 1.24rem/1.3 var(--serif);color:#96610f}
+.nt-page .nt-verses li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:13px 0;border-bottom:1px solid #122f4d28}
+.nt-page .nt-verses li>div{flex:1 1 170px;display:grid;gap:3px}
+.nt-page .nt-verses strong{font:700 1.14rem/1.25 var(--serif)}
+.nt-page .nt-verses span{display:flex;gap:8px}
+.nt-page :is(.nt-verses span button,.nt-tools button){min-height:44px;padding:0 16px;border:1px solid #123e6455;border-radius:12px;background:#fff;color:#0c2a48;font-size:.95rem;font-weight:600}
+.nt-page .nt-care{margin:22px 0 0;font:400 .88rem/1.5 var(--body);color:#405672}
+.nt-page .nt-player audio{display:block;width:100%;margin-top:10px}
+.nt-page .nt-player label{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font:500 .95rem var(--body)}
+.nt-page .nt-player select{min-height:44px;padding:0 10px;font-size:16px;border-radius:10px;border:1px solid #123e6455;background:#fff;color:inherit}
+.nt-page .nt-words{margin-top:22px;border-top:1px solid #122f4d28;padding-top:6px}
+.nt-page .nt-words summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font:600 1rem var(--body)}
+.nt-page .nt-words p{margin:0;font:400 1rem/1.65 var(--body);overflow-wrap:anywhere}
+.nt-page .nt-tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+html body .app-shell.brand-surface .nt-page .nt-danger{background:#a3221a;border-color:#a3221a;color:#fff}
+
+.nt-pill{position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(158px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:9px;min-height:44px;padding:0 18px;border:1px solid #ffffff40;border-radius:99px;background:#061c33;color:#fff9ee;font:600 .98rem system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px #0005;cursor:pointer;white-space:nowrap}
+@keyframes nt-beat{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.nt-page .nt-on i,.nt-pill i{animation:none}}

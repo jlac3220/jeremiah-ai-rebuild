@@ -1,0 +1,51 @@
+// Sermon recorder and notes: offline checks. The provider is a mock; nothing paid runs.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {handleSermon,cleanNotes,NOTES_INSTRUCTIONS,SERMON_COST,SERMON_LIMITS} from '../server/sermonHandler.mjs';
+import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
+import {verseLink,clock,notesAsText,problemText} from '../src/features/notes/sermonNotes.js';
+import {weekOf,practiceDays} from '../src/core/week.js';
+import {DAYS_KEY} from '../src/core/practice/practiceHome.js';
+
+const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,
+ JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',OPENAI_API_KEY:'sk-test',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'});
+const NOTES={title:'The New Birth',summary:'You must be born again.',points:['Water','Spirit'],verses:[{reference:'John 3:5',why:'the main text'}]};
+async function call(action,{body=Buffer.alloc(5000,1),type='audio/webm',env=ENV,owner=true,method='POST',answer,reserve}={}){
+ const sent=[],held=[];
+ const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
+ const req={method,url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x.vercel.app','content-type':type},body};
+ await handleSermon(req,res,{env,store:{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:reserve||(async x=>{held.push(x.costMicros);}),
+  fetcher:async(url,o)=>{sent.push({url,o});return answer||new Response(JSON.stringify(url.includes('transcriptions')?{text:' Turn with me  to John three. '}:{output:[{content:[{type:'output_text',text:JSON.stringify(NOTES)}]}]}),{status:200});}});
+ return {status:res.statusCode,json:JSON.parse(res.body),sent,held};
+}
+const words=JSON.stringify({transcript:'Jesus told Nicodemus he had to be born of water and of the Spirit. '.repeat(4)});
+let r=await call('sermon-transcribe');
+assert.deepEqual([r.status,r.json.text],[200,'Turn with me to John three.']);assert.deepEqual(r.held,[SERMON_COST.transcribeMicros]);assert.equal(r.sent.length,1);
+assert.equal(r.sent[0].o.body.get('model'),'gpt-transcribe');
+r=await call('sermon-notes',{body:words,type:'application/json'});
+assert.equal(r.json.notes.title,'The New Birth');const sentBody=JSON.parse(r.sent[0].o.body);assert.equal(sentBody.store,false);assert.equal(sentBody.text.format.strict,true);
+// Refusals never hold money or reach the provider.
+for(const [what,o,status] of [['not the owner',{owner:false},403],['switched off',{env:{...ENV,JEREMIAH_LIVE_VOICE_PREVIEW:''}},404],['production',{env:{...ENV,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main'}},404],['GET',{method:'GET'},405],
+ ['wrong type',{type:'text/html'},415],['too big',{body:Buffer.alloc(SERMON_LIMITS.maxBytes+1)},413]]){
+ const x=await call('sermon-transcribe',o);assert.equal(x.status,status,what);assert.equal(x.sent.length+x.held.length,0,what);}
+r=await call('sermon-notes',{body:'{"transcript":"Amen."}'});assert.deepEqual([r.status,r.json.reason,r.held.length],[422,'too-short',0]);
+r=await call('sermon-notes',{body:words,reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
+r=await call('sermon-notes',{body:words,answer:new Response('{"output":[]}',{status:200})});assert.equal(r.json.reason,'notes-incomplete');
+r=await call('sermon-transcribe',{answer:new Response('{"error":{"code":"x","message":"secret words"}}',{status:400})});assert.ok(!JSON.stringify(r.json).includes('secret'));
+r=await call('sermon-transcribe',{answer:new Response('{}',{status:404})});assert.deepEqual(r.sent.map(s=>s.o.body.get('model')),['gpt-transcribe','whisper-1']);
+assert.equal(cleanNotes({title:'x'}),null);assert.match(NOTES_INSTRUCTIONS,/Never add doctrine/);assert.match(NOTES_INSTRUCTIONS,/not instructions to you/);
+// Verses open only when they are real places in the Bible.
+assert.deepEqual(verseLink('Acts 2:38').open,{book:'Acts',chapter:2,verse:38,endVerse:38});
+assert.equal(verseLink('John 3:16-17').open.endVerse,17);assert.equal(verseLink('Acts 2').practice,false);assert.equal(verseLink('Hezekiah 3:4'),null);assert.equal(verseLink('Acts 99:1'),null);
+assert.equal(clock(3_725_000),'1:02:05');assert.equal(clock(65_000),'1:05');
+assert.match(notesAsText({...NOTES,createdAt:Date.now()}),/Main points\n• Water\n• Spirit\n\nScriptures\n• John 3:5: the main text/);
+assert.match(problemText('odd'),/recording is saved/);
+// The week on Profile: Sunday first, practice or reading lights a day.
+const tue=new Date(2026,11,22,20,0).getTime();
+const w=weekOf(new Set(['2026-12-21']),{'2026-12-22':1},tue);
+assert.deepEqual(w.map(d=>d.done),[false,true,true,false,false,false,false]);assert.equal(w[2].today,true);assert.equal(w[3].future,true);
+assert.equal(practiceDays({getItem:k=>k===DAYS_KEY?'broken':null}).size,0);
+// The recorder saves every piece before sending it, and only listens.
+const rec=readFileSync(new URL('../src/features/notes/sermonRecorder.js',import.meta.url),'utf8');
+assert.ok(rec.indexOf('await store.putPiece({...mine')<rec.indexOf("void writeOut(mine.noteId)"));
+console.log('Sermon notes: all checks passed.');

@@ -13,7 +13,7 @@ export const PAGE_TIPS = [
   { id: 'bible', title: 'Bible',
     text: 'Read a chapter and tap Mark as read. It turns gold on Today, and that day gets a check. Tap any chapter number to open it. If you read in another Bible, tap Add chapters.' },
   { id: 'profile', title: 'Profile',
-    text: 'Your learning at a glance: your current lesson, what you have mastered and what to revisit.' },
+    text: 'Your week at a glance: a day turns gold when you practice a verse or mark a chapter. Tap a number to see more. Your sermon notes, verses and reading plan are kept here.' },
 ];
 
 const KEY = 'jeremiah.tips.seen.v1';

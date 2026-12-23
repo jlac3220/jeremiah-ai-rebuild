@@ -1,5 +1,5 @@
 import { lessonTitle } from '../core/classroom/courseGuide.js';
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { noteActivity } from "../core/lastActivity";
 import { getLearningDashboard } from "../core/classroom/learningDashboard";
 import { ROUTES } from "./routes";
@@ -8,6 +8,7 @@ import ClassroomEntrance, { ClassroomStudyRoom } from "../features/classroom/Cla
 import ClassroomPage from "../features/classroom/ClassroomPage";
 import ProgressPage from "../features/progress/ProgressPage";
 import ProfilePage from "../features/profile/ProfilePage";
+const NotesPage = lazy(() => import("../features/notes/NotesPage.jsx"));
 import BibleSupportPage from "../features/bible-support/BibleSupportPage";
 import AskJeremiahPage from "../features/ask-jeremiah/AskJeremiahPage";
 import OG1PilotLanding from "../features/pilot/OG1PilotLanding";
@@ -57,6 +58,10 @@ export default function AppRouter({ currentRoute, onNavigate }) {
 
     case ROUTES.PROFILE:
       return <ProfilePage onNavigate={onNavigate} />;
+
+    // Sermon recordings and their notes (owner, Dec 22 2026), opened from Profile.
+    case ROUTES.NOTES:
+      return <Suspense fallback={null}><NotesPage onNavigate={onNavigate} /></Suspense>;
 
     case ROUTES.BIBLE_SUPPORT:
       return <BibleSupportPage onNavigate={onNavigate} />;
