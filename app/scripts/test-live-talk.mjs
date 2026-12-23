@@ -119,7 +119,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const at=brain.indexOf('WHAT YOU TEACH (id'),rules=brain.slice(brain.indexOf('FOCUS: A BIBLE STUDY'),at),taught=brain.slice(at);
  // Every standard is in front of him, with what it teaches, and One God is the ground.
  for(const id of corpus.audiences.adult){const s=corpus.get(id,'adult');assert.ok(taught.includes(`${id} | ${s.title} | `),id);assert.ok(taught.includes(s.statement.slice(-40)),id+' statement');}
- assert.match(rules,/THERE IS ONE GOD\. That is the first lesson/);assert.match(rules,/ANSWER THE QUESTION THEY ASKED/);assert.match(rules,/never pronounce anyone saved or lost/);assert.match(rules,/THE PERSON IS NOT AN ARGUMENT/);assert.match(rules,/TEACH IT, DO NOT JUST STATE IT/);
+ assert.match(rules,/THERE IS ONE GOD\. That is the first lesson/);assert.match(rules,/ANSWER THE QUESTION THEY ASKED/);assert.match(rules,/never pronounce anyone saved or lost/);assert.match(rules,/THE PERSON IS NOT AN ARGUMENT/);assert.match(rules,/a great step toward being born again: honor it first/);assert.match(rules,/point them plainly to the next step/);assert.match(rules,/TEACH IT, DO NOT JUST STATE IT/);
  // Principles stay few. If this fails, fix the principle or the standard; do not raise the limit.
  assert.ok(rules.length<7000,'rules are '+rules.length);assert.ok(taught.length>rules.length*4,'the standards outweigh the rules');
  // No verse shouts over the rest (Acts 2:38 once stood in this list 43 times).
