@@ -121,7 +121,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const read=JSON.parse(readStandards({ids:['NB.5.5.18','NB.5.3.18','NB.9.2.18','NB.9.3.18']})).standards;
  assert.equal(read.length,4);assert.match(JSON.stringify(read[0]),/necessary part of new-birth doctrine/);
  // A rounded answer: the passages the example leans on are all in those standards, word for word.
- assert.match(brain,/MORE THAN ONE WITNESS/);assert.match(brain,/IT IS A CONVERSATION THAT OPENS UP/);assert.match(brain,/START WITH THEM/);assert.match(brain,/WHEN NOT TO ASK/);assert.match(brain,/Do not lean on Acts 2:38 alone/);
+ assert.match(brain,/MORE THAN ONE WITNESS/);assert.match(brain,/IT IS A CONVERSATION THAT OPENS UP/);assert.match(brain,/START WITH THEM/);assert.match(brain,/WHEN NOT TO ASK/);assert.match(brain,/it is not your opening move/);
  const refs=read[0].scripture.map(v=>v.reference).join(' ');
  for(const r of ['John 3:5','Acts 2:38','Acts 22:16','Rom. 6:3','I Pet. 3:21','Mark 16:16'])assert.ok(refs.includes(r),r);
  assert.equal(checkSpoken('Paul was told in Acts 22:16, "Arise, and be baptized, and wash away thy sins."').ok,true);
@@ -135,5 +135,13 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const hg=JSON.parse(readStandards({ids:['NB.6.2.18','NB.8.3.18','NB.12.3.18']})).standards;assert.equal(hg.length,3);
  const all=JSON.stringify(hg);assert.match(all,/The goal is not the sign/);assert.match(all,/still needed prayer to receive the Holy Ghost/);
  for(const q of ['unto you, and to your children, and to all that are afar off','For they heard them speak with tongues, and magnify God.'])assert.equal(checkSpoken(`"${q}"`).ok,true,q);
+ // Owner, Dec 23 2026: "it's like his default is Acts 2:38". No verse may shout over the rest.
+ {
+  const {brainInstructions,talkCorpus}=await import('../server/liveTalkHandler.mjs');const {corpusLibrary}=await import('../prototypes/jeremiah-live/safety/conversation.mjs');
+  const lib=corpusLibrary(talkCorpus(),'adult'),mind=brainInstructions(lib),list=mind.slice(mind.indexOf('LIBRARY (id'));
+  assert.ok((list.match(/Acts 2:38/g)||[]).length<=3,'was 43');for(const e of lib)assert.ok(list.includes(e.id+' | '+e.title),e.id);
+  const refs=JSON.parse(readStandards({ids:['NB.5.1.18','NB.5.3.18','NB.5.5.18']})).standards.flatMap(x=>x.scripture.map(v=>v.reference));
+  assert.equal(new Set(refs).size,refs.length,'each passage once');assert.ok(refs.includes('Mark 16:16')&&refs.includes('Acts 2:38'));
+ }
  console.log('Plain answers: checked.');
 }
