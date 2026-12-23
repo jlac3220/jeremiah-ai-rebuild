@@ -123,7 +123,7 @@ jobs:
       - name: Validate practice-mic-setup
         run: npm run test:practice-mic-setup
       - name: Live talk and Live practice checks
-        run: npm run test:sermon-notes && npm run test:live-talk && npm run test:live-practice && npm run test:practice-banners && npm run test:voice-flame
+        run: npm run test:typed-jeremiah && npm run test:sermon-notes && npm run test:live-talk && npm run test:live-practice && npm run test:practice-banners && npm run test:voice-flame
 
       - name: Validate communication-engine
         run: npm run test:communication-engine
