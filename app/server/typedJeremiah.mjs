@@ -8,13 +8,13 @@
 // One thing typing allows that a live voice cannot: a quotation is checked
 // against the KJV wording in the standards BEFORE anyone sees it.
 import {openAIRequest,logResponseUsage} from './openaiService.mjs';
-import {brainInstructions,talkCorpus,readStandards,checkSpoken,READ_TOOL} from './liveTalkHandler.mjs';
+import {brainInstructions,talkCorpus,readStandards,readPassage,checkSpoken,MIND_TOOLS} from './liveTalkHandler.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {normalizeWords} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {TYPED_NOTE} from './jeremiahMind.mjs';
 
-const MAX_ROUNDS=4; // reading twice, answering, and one correction
+const MAX_ROUNDS=6; // standards, a passage or two, answering, and one correction
 const fail=(message,status)=>Object.assign(new Error(message),{status});
 export const mindModel=env=>env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST||'';
 // Upper bound for one call in micro-dollars (about 20,000 tokens in, 1,500
@@ -46,14 +46,14 @@ export async function answerTyped(payload,{env=process.env,fetcher=fetch,request
   const last=round===MAX_ROUNDS-1;
   const r=await request('https://api.openai.com/v1/responses',{method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.OPENAI_API_KEY},
-   body:JSON.stringify({model,store:false,instructions,input,tools:[READ_TOOL],tool_choice:last||corrected?'none':'auto',parallel_tool_calls:false,max_output_tokens:1500})},
+   body:JSON.stringify({model,store:false,instructions,input,tools:MIND_TOOLS,tool_choice:last||corrected?'none':'auto',parallel_tool_calls:false,max_output_tokens:1500})},
    {service:'ask',fetcher});
   let data;try{data=await r.json();}catch{throw fail('unreadable',503);}
   logResponseUsage('ask',data);
   const calls=(data.output||[]).filter(o=>o?.type==='function_call');
   if(calls.length){
    for(const c of calls){
-    const output=c.name==='read_standards'?readStandards(c.arguments):JSON.stringify({error:'Not available in typed chat.'});
+    const output=c.name==='read_standards'?readStandards(c.arguments):c.name==='read_passage'?readPassage(c.arguments):JSON.stringify({error:'Not available in typed chat.'});
     for(const s of JSON.parse(output).standards||[])read.set(s.id,s.title);
     input.push({type:'function_call',call_id:c.call_id,name:c.name,arguments:c.arguments},{type:'function_call_output',call_id:c.call_id,output});
    }

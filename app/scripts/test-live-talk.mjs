@@ -1,7 +1,7 @@
 // Real-time Live Jeremiah (server/liveTalkHandler.mjs): offline checks.
 // No network: the provider is a mock fetcher; nothing paid runs.
 import assert from 'node:assert/strict';
-import {handleLiveTalk,sessionConfig,readStandards,checkSpoken,brainInstructions,VOICE_INSTRUCTIONS,READ_TOOL,GO_TO_TOOL,TALK_DEFAULTS,talkCorpus} from '../server/liveTalkHandler.mjs';
+import {handleLiveTalk,sessionConfig,readStandards,checkSpoken,brainInstructions,VOICE_INSTRUCTIONS,MIND_TOOLS,GO_TO_TOOL,TALK_DEFAULTS,talkCorpus} from '../server/liveTalkHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 
 const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,
@@ -21,7 +21,7 @@ test('session config: GPT-Live voice, Ash, Responses brain with the standards li
  const c=sessionConfig(ENV);
  assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'ash');
  assert.equal(c.delegation.type,'responses');assert.equal(c.delegation.responses.model,'gpt-6-luna');
- assert.deepEqual(c.delegation.responses.tools,[READ_TOOL,GO_TO_TOOL],'read standards, and move around the app by voice');
+ assert.deepEqual(c.delegation.responses.tools,[...MIND_TOOLS,GO_TO_TOOL],'read standards and passages, and move around the app by voice');
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);
  assert.match(c.delegation.responses.instructions,/Matt\. 3:16/);
  assert.ok(c.delegation.acknowledgement_delay_ms===800,'within the provider limit');
@@ -116,17 +116,17 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const {mindInstructions}=await import('../server/jeremiahMind.mjs');
  const {readStandards,checkSpoken}=await import('../server/liveTalkHandler.mjs');
  const brain=mindInstructions('ask',{library:[]});
- assert.match(brain,/ANSWER FIRST/);assert.match(brain,/the first word is "Yes" or "No"/);assert.match(brain,/ASKED AGAIN/);
+ assert.match(brain,/yes or no first when it is one/);assert.match(brain,/Never say again what you already said/);
  // The standards it is sent to exist and say so, and the example's Scripture is exact.
  const read=JSON.parse(readStandards({ids:['NB.5.5.18','NB.5.3.18','NB.9.2.18','NB.9.3.18']})).standards;
  assert.equal(read.length,4);assert.match(JSON.stringify(read[0]),/necessary part of new-birth doctrine/);
  // A rounded answer: the passages the example leans on are all in those standards, word for word.
- assert.match(brain,/MORE THAN ONE WITNESS/);assert.match(brain,/IT IS A CONVERSATION THAT OPENS UP/);assert.match(brain,/START WITH THEM/);assert.match(brain,/WHEN NOT TO ASK/);assert.match(brain,/it is not your opening move/);
+ assert.match(brain,/A BIBLE STUDY FOR TWO/);assert.match(brain,/STAY AND THEN TRAVEL/);assert.match(brain,/START WITH THEM/);assert.match(brain,/it is not your opening move/);
  const refs=read[0].scripture.map(v=>v.reference).join(' ');
  for(const r of ['John 3:5','Acts 2:38','Acts 22:16','Rom. 6:3','I Pet. 3:21','Mark 16:16'])assert.ok(refs.includes(r),r);
  assert.equal(checkSpoken('Paul was told in Acts 22:16, "Arise, and be baptized, and wash away thy sins."').ok,true);
   // Owner's call, Dec 23 2026: "you sound a little bit robotic instead of friendly".
- assert.match(brain,/TALK LIKE A FRIEND, NOT A LESSON/);assert.match(brain,/that is a quiz/);
+ assert.match(brain,/a warm friend who loves this Book/);assert.match(brain,/Never quiz them on a verse/);
  const voice=(await import('../server/liveTalkHandler.mjs')).VOICE_INSTRUCTIONS;
  assert.match(voice,/SOUND LIKE A FRIEND/);assert.match(voice,/WHEN THEY TELL YOU HOW YOU SOUND/);assert.match(voice,/THEIR SCREEN/);
  assert.doesNotMatch(voice,/words that react to what they said, like "(Good one|Fair question)/);
@@ -142,6 +142,19 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
   assert.ok((list.match(/Acts 2:38/g)||[]).length<=3,'was 43');for(const e of lib)assert.ok(list.includes(e.id+' | '+e.title),e.id);
   const refs=JSON.parse(readStandards({ids:['NB.5.1.18','NB.5.3.18','NB.5.5.18']})).standards.flatMap(x=>x.scripture.map(v=>v.reference));
   assert.equal(new Set(refs).size,refs.length,'each passage once');assert.ok(refs.includes('Mark 16:16')&&refs.includes('Acts 2:38'));
+ }
+ // The passages themselves (owner, Dec 23 2026: "he didn't even explain any of them").
+ {
+  const {readPassage,sessionConfig:cfg}=await import('../server/liveTalkHandler.mjs');const say=x=>JSON.parse(readPassage({reference:x}));
+  assert.match(brain,/three times in Acts/);
+  for(const [where,words] of [['Acts 2:1-4','all filled with the Holy Ghost, and began to speak with other tongues'],['Acts 10:44–48','For they heard them speak with tongues, and magnify God.'],['Acts 19:1-7','they spake with tongues, and prophesied']]){
+   const x=say(where);assert.ok(x.verses.map(v=>v.kjv).join(' ').includes(words),where);assert.equal(checkSpoken(`He read "${words}"`).ok,true,where);}
+  assert.equal(say('Acts 10').verses.length,40);assert.match(say('Acts 10').more,/verse 48/);assert.equal(say('John 11:35').passage??null,say('John 11:35').verses.length?'John 11:35':null);
+  for(const bad of ['Hezekiah 3','Acts 99','','Obadiah 1:3']){const x=say(bad);assert.ok(x.verses.length===0||bad==='Obadiah 1:3',bad);}
+  assert.equal(checkSpoken('"Then Peter danced before them all with joy."').ok,false,'invented words are still caught');
+  assert.deepEqual(cfg(ENV).delegation.responses.tools.map(x=>x.name),['read_standards','read_passage','go_to']);
+  const {studyPassages}=await import('./build-study-passages.mjs');const file=(await import('../server/data/studyPassages.mjs')).default;
+  assert.deepEqual(studyPassages(),{...file},'run node scripts/build-study-passages.mjs');
  }
  console.log('Plain answers: checked.');
 }

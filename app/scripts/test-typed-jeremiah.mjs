@@ -21,7 +21,7 @@ const live=sessionConfig(env).delegation.responses,sent=r.sent[0];
 assert.equal(live.instructions,brainInstructions(corpusLibrary(talkCorpus(),'adult')));
 assert.ok(sent.instructions.startsWith(live.instructions),'Live’s instructions, unchanged, come first');
 assert.equal(sent.model,live.model);assert.deepEqual(sent.tools[0],JSON.parse(JSON.stringify(live.tools[0])));assert.equal(sent.store,false);
-assert.match(sent.instructions,/WHEN THEY ASK ABOUT THE TRINITY/);
+assert.match(sent.instructions,/THE TRINITY OR ANOTHER BELIEF/);
 // The conversation goes along, and what he read comes back without provider ids.
 assert.deepEqual(sent.input.map(i=>i.role),['user','assistant','user']);
 const items=r.sent[1].input.slice(3);assert.deepEqual(items.map(i=>i.type),['function_call','function_call_output']);assert.equal(items[0].id,undefined);
@@ -35,7 +35,7 @@ r=await run([text(bad),text(bad)]);assert.equal(r.error.status,503);
 assert.equal(misquotes(bad),true);assert.equal(misquotes(good),false);
 assert.equal(misquotes('You asked, "does god have more than one face".',[{role:'user',text:'Does God have more than one face?'}]),false);
 // Bounded: it cannot read forever.
-r=await run([call(['OG.1.1.18']),call(['OG.1.2.18']),call(['OG.1.3.18']),text(good)]);assert.equal(r.sent.length,4);assert.equal(r.sent[3].tool_choice,'none');
+r=await run([call(['OG.1.1.18']),call(['OG.1.2.18']),call(['OG.1.3.18']),call(['OG.1.4.18']),call(['OG.2.1.18']),text(good)]);assert.equal(r.sent.length,6);assert.equal(r.sent[5].tool_choice,'none');
 for(const question of ['','x'.repeat(1601)]){const x=await run([],{question});assert.equal(x.error.status,400);assert.equal(x.sent.length,0);}
 assert.equal(cleanTurns([{role:'system',text:'x'},{role:'user',text:' '},{role:'user',text:'hi'}]).length,1);
 assert.ok(typedHold('gpt-6-luna')<typedHold('something-new'));
