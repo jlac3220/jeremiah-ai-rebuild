@@ -91,7 +91,7 @@ export default function AskJeremiahPage({onNavigate}){
   if(passage&&!hasReference(question,passage.reference))question=question+' ('+passage.reference+')';
   noteActivity({kind:'ask',label:question.replace(/\s+/g,' ').slice(0,70)});
   setPassage(null);
-  const history=messages.slice(-6).map(m=>({role:m.role,text:m.text}));
+  const history=messages.slice(-12).map(m=>({role:m.role,text:m.text}));
   setMessages(prev=>[...prev,{id:Date.now()+'-u',role:'user',text:question}]);
   setDraft('');setError('');setNeedOwner(false);setBusy(true);
   const request=new AbortController();controller.current=request;

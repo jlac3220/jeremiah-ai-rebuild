@@ -1,0 +1,43 @@
+// Typed Ask runs on Live's mind. Offline: the provider is a mock, nothing paid runs.
+import assert from 'node:assert/strict';
+import {answerTyped,misquotes,cleanTurns,typedHold} from '../server/typedJeremiah.mjs';
+import {sessionConfig,brainInstructions,talkCorpus} from '../server/liveTalkHandler.mjs';
+import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
+import {readFileSync} from 'node:fs';
+const env={OPENAI_API_KEY:'k',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'};
+const text=t=>({output:[{type:'message',content:[{type:'output_text',text:t}]}]});
+const call=ids=>({output:[{type:'reasoning',id:'rs_1'},{type:'function_call',id:'fc_1',call_id:'c1',name:'read_standards',arguments:JSON.stringify({ids})}]});
+async function run(replies,payload={question:'so what about the trinity?'}){
+ const sent=[];const q=[...replies];
+ const request=async(_u,o)=>{sent.push(JSON.parse(o.body));return {ok:true,json:async()=>q.shift()};};
+ let out,error;try{out=await answerTyped(payload,{env,request});}catch(e){error=e;}
+ return {out,error,sent};
+}
+const good='There is one God, and he is not three persons. Moses said, "The LORD our God is one LORD." What stands out to you in that word one?';
+let r=await run([call(['OG.1.4.18']),text(good)],{question:'so what about the trinity?',history:[{role:'user',text:'Who is God?'},{role:'assistant',text:'There is one God.'}]});
+assert.equal(r.out.answer,good);assert.deepEqual(r.out.sources.map(s=>s.id),['OG.1.4.18']);
+// The same engine as Live: same instructions, same model, same standards tool.
+const live=sessionConfig(env).delegation.responses,sent=r.sent[0];
+assert.equal(live.instructions,brainInstructions(corpusLibrary(talkCorpus(),'adult')));
+assert.ok(sent.instructions.startsWith(live.instructions),'Live’s instructions, unchanged, come first');
+assert.equal(sent.model,live.model);assert.deepEqual(sent.tools[0],JSON.parse(JSON.stringify(live.tools[0])));assert.equal(sent.store,false);
+assert.match(sent.instructions,/WHEN THEY ASK ABOUT THE TRINITY/);
+// The conversation goes along, and what he read comes back without provider ids.
+assert.deepEqual(sent.input.map(i=>i.role),['user','assistant','user']);
+const items=r.sent[1].input.slice(3);assert.deepEqual(items.map(i=>i.type),['function_call','function_call_output']);assert.equal(items[0].id,undefined);
+assert.match(items[1].output,/a departure from it/);
+// A short reply to his question still reaches him (the old engine refused it as off-topic).
+r=await run([text('Yes. One.')],{question:"that it's one",history:[{role:'assistant',text:good}]});assert.equal(r.out.answer,'Yes. One.');
+// A wrong quotation is corrected before anyone sees it; twice wrong is never shown.
+const bad='Moses said, "The LORD our God is only a single LORD." What do you see?';
+r=await run([text(bad),text(good)]);assert.equal(r.out.answer,good);assert.equal(r.sent[1].tool_choice,'none');
+r=await run([text(bad),text(bad)]);assert.equal(r.error.status,503);
+assert.equal(misquotes(bad),true);assert.equal(misquotes(good),false);
+assert.equal(misquotes('You asked, "does god have more than one face".',[{role:'user',text:'Does God have more than one face?'}]),false);
+// Bounded: it cannot read forever.
+r=await run([call(['OG.1.1.18']),call(['OG.1.2.18']),call(['OG.1.3.18']),text(good)]);assert.equal(r.sent.length,4);assert.equal(r.sent[3].tool_choice,'none');
+for(const question of ['','x'.repeat(1601)]){const x=await run([],{question});assert.equal(x.error.status,400);assert.equal(x.sent.length,0);}
+assert.equal(cleanTurns([{role:'system',text:'x'},{role:'user',text:' '},{role:'user',text:'hi'}]).length,1);
+assert.ok(typedHold('gpt-6-luna')<typedHold('something-new'));
+assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta.url),'utf8'),/answer=answerTyped/);
+console.log('Typed Jeremiah: one mind with Live, all checks passed. Instructions are',Math.round(sent.instructions.length/4),'tokens or so.');

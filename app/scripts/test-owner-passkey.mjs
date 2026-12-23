@@ -298,7 +298,7 @@ await test('live-voice route: no passkey -> pilot closed; valid passkey -> past 
 
 // Owner, Dec 23 2026: one passkey sign-in covers talking and typing.
 await test('typed Ask: the owner passkey opens it on the Live budget; everyone else still meets the pilot gate',async()=>{
- const {handleAskJeremiah,TYPED_HOLD_MICROS}=await import('../server/askJeremiahHandler.mjs');
+ const {handleAskJeremiah}=await import('../server/askJeremiahHandler.mjs');const TYPED_HOLD_MICROS=60_000; // an unlisted model holds the most
  const saved={...process.env},realFetch=globalThis.fetch;
  for(const k of ['PILOT_SESSION_SECRET','PILOT_ACCESS_MODE','PILOT_OWNER_PASSWORD','PILOT_MODEL_PRICING_JSON','KV_REST_API_URL'])delete process.env[k];
  Object.assign(process.env,baseEnv(),{UPSTASH_REDIS_REST_URL:'https://redis.test',UPSTASH_REDIS_REST_TOKEN:'t',OPENAI_API_KEY:'k',JEREMIAH_OPENAI_MODEL_FAST:'fast-model',PILOT_DEPLOYMENT_SCOPE:'og1'});

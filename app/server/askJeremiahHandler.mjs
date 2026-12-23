@@ -2,13 +2,13 @@ import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
 import {createLiveBudget} from './liveTalkHandler.mjs';
 import { readJsonBody, sendJson } from "./httpUtils.mjs";
-import { answerAskJeremiah } from "./askJeremiahCore.mjs";
+import {answerTyped,mindModel,typedHold} from './typedJeremiah.mjs';
 
-async function handleAskJeremiahUnchecked(req,res) {
+async function handleAskJeremiahUnchecked(req,res,answer=answerTyped) {
  if(req.method!=="POST"){sendJson(res,405,{error:"Method not allowed"});return;}
  try {
   const body=await readJsonBody(req,25_000);
-  const result=await answerAskJeremiah(body);
+  const result=await answer(body);
   sendJson(res,200,result);
  } catch(error){
   const status=error?.status||503;
@@ -21,12 +21,11 @@ async function handleAskJeremiahUnchecked(req,res) {
 // owner's Live preview is on, their passkey also opens typed questions, charged
 // to the Live budget. Everyone else, and the pilot, goes through the pilot gate
 // exactly as before (verifyOwnerPasskeySession is false wherever Live is off).
-// The hold is an upper bound for one answer: 700 tokens out, a few standards in.
-export const TYPED_HOLD_MICROS=50_000;
+// One question is usually two calls (read the standards, then answer); each is held.
 export async function handleAskJeremiah(req,res,{env=process.env,store=redisPasskeyStore(redisEval),budget=createLiveBudget({env}),service=withPilotService}={}){
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  const reserve=async()=>{
-  try{await budget({costMicros:TYPED_HOLD_MICROS});}
+  try{await budget({costMicros:typedHold(mindModel(env))});}
   catch(e){throw Object.assign(new Error('Usage limit'),{status:e?.which?429:503});}
  };
  return service(req,res,'ask',()=>handleAskJeremiahUnchecked(req,res),pk.owner?{verifiedOwner:{secret:pk.secret,reserve}}:{});
