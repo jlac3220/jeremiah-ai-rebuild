@@ -1,6 +1,5 @@
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
 import {hasReference} from '../../core/bible/hasReference.js';
-import {learnerStorage} from '../../account/learnerStorage.js';
 import {useSyncExternalStore,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {ROUTES} from '../../app/routes';
