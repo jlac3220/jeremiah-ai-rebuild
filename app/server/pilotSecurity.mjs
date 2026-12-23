@@ -78,7 +78,7 @@ export const providerContextActive=()=>Boolean(context.getStore());
 export function remainingProviderTime(){return Math.max(0,Math.min(20_000,(context.getStore()?.deadline||Date.now()+20_000)-Date.now()));}
 // costMicros: a caller that prices its own request (audio transcription is
 // billed per minute, not per JSON token) passes a verified upper bound.
-export async function reserveProviderCall({body,costMicros}={}){const current=context.getStore();if(current)await reserveLimits(current.service,current.req,current.s,true,Number.isSafeInteger(costMicros)&&costMicros>0?costMicros:providerReservation(body),current.secret);}
+export async function reserveProviderCall({body,costMicros}={}){const current=context.getStore();if(typeof current?.reserve==='function'){await current.reserve({body,costMicros});return;}if(current)await reserveLimits(current.service,current.req,current.s,true,Number.isSafeInteger(costMicros)&&costMicros>0?costMicros:providerReservation(body),current.secret);}
 // Fixed, secret-free code naming why the shared gate is closed. Values and
 // lengths of secrets are never reported, only presence/threshold.
 export function gateClosedReason(req){
@@ -96,7 +96,8 @@ export function gateClosedReason(req){
 // that stands in for the owner session. Only the transcribe route passes it,
 // for the password-free isolated preview test; the closed/signing and Redis
 // limit gates still apply unchanged.
-// opts.verifiedOwner: {secret} passed ONLY by the live-voice route after it
+// opts.verifiedOwner: {secret, reserve?} passed ONLY by the live-voice and ask
+// routes (reserve: charge the Live budget instead of the pilot's) after each
 // verified the owner's passkey session server-side (ownerPasskey.mjs) on the
 // opted-in preview. It stands in for the pilot mode/session (the preview has
 // no pilot password or PILOT_SESSION_SECRET) and supplies the server-generated
@@ -105,15 +106,17 @@ export function gateClosedReason(req){
 export async function withPilotService(req,res,service,work,{onReason,exposeReason=false,trustedOwner,verifiedOwner}={}){
  let code='';const note=c=>{code=c;try{onReason?.(c);}catch{}};
  const refuse=(status,body)=>sendJson(res,status,exposeReason&&code?{...body,reason:code}:body);
- const {og1Only}=await import('./pilotCapabilities.mjs');
- if(og1Only(req)&&['ask','visuals'].includes(service)){sendJson(res,403,{error:'This evaluation provides OG.1 and its survey only.'});return;}
+ const {og1Only,pilotHostname}=await import('./pilotCapabilities.mjs');
+ const passkeyOwner=typeof verifiedOwner?.secret==='string'&&verifiedOwner.secret.length>=32;
+ // The lesson-only lock is for pilot learners. It does not apply to the owner's
+ // passkey, except on the pilot's own address, where it always does.
+ if(og1Only(req)&&(!passkeyOwner||pilotHostname(req))&&['ask','visuals'].includes(service)){sendJson(res,403,{error:'This evaluation provides OG.1 and its survey only.'});return;}
  if(!pilotEnforced())return work();
  if(req.headers?.['sec-fetch-site']==='cross-site'){sendJson(res,403,{error:'Same-origin access required.'});return;}
  const origin=req.headers?.origin;if(origin){try{if(new URL(origin).host!==req.headers.host){sendJson(res,403,{error:'Same-origin access required.'});return;}}catch{sendJson(res,403,{error:'Same-origin access required.'});return;}}
- const passkeyOwner=typeof verifiedOwner?.secret==='string'&&verifiedOwner.secret.length>=32;
  if(passkeyOwner){
   const current={id:'00000000-0000-0000-0000-0000000000ae',scope:'verify'};let reserved=false;
-  try{await reserveLimits(service,req,current,false,0,verifiedOwner.secret);reserved=true;return await context.run({service,req,s:current,secret:verifiedOwner.secret,deadline:Date.now()+45_000},work);}
+  try{await reserveLimits(service,req,current,false,0,verifiedOwner.secret);reserved=true;return await context.run({service,req,s:current,secret:verifiedOwner.secret,reserve:verifiedOwner.reserve,deadline:Date.now()+45_000},work);}
   catch(error){note(!reserved&&/^[a-z0-9_]{1,40}$/.test(error?.code||'')?error.code:reserved?'service_exception':'gate_error');res.setHeader('Retry-After',error.status===429?'600':'60');refuse(error.status===429?429:503,{error:error.status===429?error.message:'Pilot services are temporarily unavailable. Please retry shortly.'});return;}
  }
  const m=mode(req),s=session(req);

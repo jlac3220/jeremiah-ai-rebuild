@@ -296,6 +296,26 @@ await test('live-voice route: no passkey -> pilot closed; valid passkey -> past 
  }finally{for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
 });
 
+// Owner, Dec 23 2026: one passkey sign-in covers talking and typing.
+await test('typed Ask: the owner passkey opens it on the Live budget; everyone else still meets the pilot gate',async()=>{
+ const {handleAskJeremiah,TYPED_HOLD_MICROS}=await import('../server/askJeremiahHandler.mjs');
+ const saved={...process.env},realFetch=globalThis.fetch;
+ for(const k of ['PILOT_SESSION_SECRET','PILOT_ACCESS_MODE','PILOT_OWNER_PASSWORD','PILOT_MODEL_PRICING_JSON','KV_REST_API_URL'])delete process.env[k];
+ Object.assign(process.env,baseEnv(),{UPSTASH_REDIS_REST_URL:'https://redis.test',UPSTASH_REDIS_REST_TOKEN:'t',OPENAI_API_KEY:'k',JEREMIAH_OPENAI_MODEL_FAST:'fast-model',PILOT_DEPLOYMENT_SCOPE:'og1'});
+ try{
+  let provider=0;const held=[];
+  globalThis.fetch=async url=>{if(String(url).startsWith('https://redis.test'))return new Response('{"result":0}');provider++;return new Response('{"error":{}}',{status:400});};
+  const run=async(cookie,{host=HOST,budget=async x=>{held.push(x.costMicros);}}={})=>{const out={};const res={setHeader(){},writeHead(s){out.status=s;},end(b){out.body=b?JSON.parse(b):null;},set statusCode(s){out.status=s;}};
+   await handleAskJeremiah({method:'POST',url:'/api/jeremiah/ask',headers:{host,...(cookie?{cookie}:{})},body:{question:'Why is baptism necessary for salvation?'}},res,{store,budget});return out;};
+  const cookie=cookieOf(await loginAs(store,env,dev,Date.now()));
+  for(const c of [null,'jeremiah_owner_pk=e30.AAAA']){const r=await run(c);assert.ok([401,403,503].includes(r.status));}
+  assert.equal(provider+held.length,0,'nobody else spends anything');
+  await run(cookie);assert.equal(provider,1,'the owner reaches the teacher');assert.deepEqual(held,[TYPED_HOLD_MICROS],'held on the Live budget, not the pilot one');
+  const spent=await run(cookie,{budget:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.equal(spent.status,429);assert.equal(provider,1);
+  assert.equal((await run(cookie,{host:'pilot.jeremiah.app'})).status,403,'the pilot address stays lesson-only');assert.equal(provider,1);
+ }finally{globalThis.fetch=realFetch;for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
+});
+
 console.log(`owner passkey: ${n} checks passed`);
 
 // Paid approval stays closed; evidence is recorded but not an approval.

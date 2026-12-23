@@ -82,3 +82,7 @@
 .aj-talk:hover{background:#0f4c97}
 .aj-talk:focus-visible{outline:3px solid #ffca70;outline-offset:2px}
 @media(max-width:720px){.aj-talk{min-height:40px;padding:0 13px}.aj-heading-actions{gap:8px}}
+
+/* Asking who you are is not an error (Dec 23 2026). */
+html body .aj-error.aj-confirm{background:#0f2c33;color:#fff9ee;border:1px solid #ffd27a66;font-size:1rem;line-height:1.5}
+html body .aj-error.aj-confirm button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#ffd27a;color:#112032;font-size:1rem}
