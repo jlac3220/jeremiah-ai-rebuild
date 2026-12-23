@@ -121,7 +121,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const read=JSON.parse(readStandards({ids:['NB.5.5.18','NB.5.3.18','NB.9.2.18','NB.9.3.18']})).standards;
  assert.equal(read.length,4);assert.match(JSON.stringify(read[0]),/necessary part of new-birth doctrine/);
  // A rounded answer: the passages the example leans on are all in those standards, word for word.
- assert.match(brain,/A BIBLE STUDY FOR TWO/);assert.match(brain,/STAY AND THEN TRAVEL/);assert.match(brain,/START WITH THEM/);assert.match(brain,/it is not your opening move/);
+ assert.match(brain,/A BIBLE STUDY FOR TWO/);assert.match(brain,/DRAW THEM IN/);assert.match(brain,/start with the first one, where it began/);assert.match(brain,/That is their place to come in and choose/);assert.match(brain,/START WITH THEM/);assert.match(brain,/it is not your opening move/);
  const refs=read[0].scripture.map(v=>v.reference).join(' ');
  for(const r of ['John 3:5','Acts 2:38','Acts 22:16','Rom. 6:3','I Pet. 3:21','Mark 16:16'])assert.ok(refs.includes(r),r);
  assert.equal(checkSpoken('Paul was told in Acts 22:16, "Arise, and be baptized, and wash away thy sins."').ok,true);
@@ -146,7 +146,9 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  // The passages themselves (owner, Dec 23 2026: "he didn't even explain any of them").
  {
   const {readPassage,sessionConfig:cfg}=await import('../server/liveTalkHandler.mjs');const say=x=>JSON.parse(readPassage({reference:x}));
-  assert.match(brain,/three times in Acts/);
+  // Every quotation in the example is word for word, and the details are in the text.
+  const ex=brain.split('\n').find(l=>l.startsWith('EXAMPLE.'));for(const m of ex.matchAll(/"((?:they were all|For they heard|as on us)[^"]*)"/g))assert.equal(checkSpoken('"'+m[1]+'"').ok,true,m[1]);
+  assert.match(say('Acts 11:15').verses[0]?.kjv||'',/as on us at the beginning/);assert.match(say('Acts 1:4').verses[0]?.kjv||'',/wait for the promise of the Father/);
   for(const [where,words] of [['Acts 2:1-4','all filled with the Holy Ghost, and began to speak with other tongues'],['Acts 10:44–48','For they heard them speak with tongues, and magnify God.'],['Acts 19:1-7','they spake with tongues, and prophesied']]){
    const x=say(where);assert.ok(x.verses.map(v=>v.kjv).join(' ').includes(words),where);assert.equal(checkSpoken(`He read "${words}"`).ok,true,where);}
   assert.equal(say('Acts 10').verses.length,40);assert.match(say('Acts 10').more,/verse 48/);assert.equal(say('John 11:35').passage??null,say('John 11:35').verses.length?'John 11:35':null);
