@@ -96,3 +96,12 @@ assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta
  assert.deepEqual(tidyLines([{who:'jeremiah',text:'One ',verses:['Acts 2:4']},{who:'you',text:'ok'},{who:'jeremiah',text:'more.',verses:['Acts 2:4','Acts 10:46']}])[0].verses,['Acts 2:4','Acts 10:46']);
 }
 console.log('Chat: the April teacher on the standards, all checks passed. Instructions are',Math.round(sent.instructions.length/4),'tokens or so.');
+// A call says numbers as words, and he no longer opens every passage he quotes
+// (owner's screen, Dec 23 2026: no reference under it, Matthew not tappable).
+{
+ const {writeReferences}=await import('../src/core/bible/spokenReference.js');const {versesFor}=await import('../server/verseReferences.mjs');
+ for(const [a,b] of [['In Matthew twenty-eight, he told','In Matthew 28, he told'],['in Acts chapter two, verse thirty-eight, Peter','in Acts 2:38, Peter'],['First Corinthians fifteen says','1 Corinthians 15 says'],['Psalm one hundred nineteen','Psalm 119'],['in John three, Jesus','in John 3, Jesus'],['Mark two things down','Mark two things down'],['John one hundred','John one hundred'],['the two of them in Acts 2','the two of them in Acts 2'],['twenty-eight people','twenty-eight people']])assert.equal(writeReferences(a),b);
+ assert.deepEqual(versesFor('in Matthew twenty-eight, he told the apostles to baptize. That name is Jesus: in Acts 2, Peter told people to be baptized "in the name of Jesus Christ." They were carrying it out.',[]),['Acts 2:38']);
+ assert.deepEqual(versesFor('He told them to be baptized "in the name of Jesus Christ."',[]),[],'still never a guess');
+ assert.deepEqual(versesFor('Jesus answers with it in Mark twelve: "The Lord our God is one Lord." Moses said it first.',[]),['Mark 12:29']);
+}

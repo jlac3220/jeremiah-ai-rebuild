@@ -4,6 +4,7 @@
 // told without one gets the passage he read to tell it.
 import STUDY_PASSAGES from './data/studyPassages.mjs';
 import {normalizeWords} from '../prototypes/jeremiah-live/safety/scripture.mjs';
+import {writeReferences} from '../src/core/bible/spokenReference.js';
 const spell=n=>n.replace(/([a-z])\1+/g,'$1');
 const norm=t=>spell(normalizeWords(t));
 let index=null;
@@ -30,10 +31,13 @@ export function findQuotation(quote,read=[]){
 const rank=(recent,name)=>{const i=recent.indexOf(name);return i<0?99:i;};
 const COMMON=new Set('about after again because before could their there these those which while would where people jesus things every other people heard ghost'.split(' '));
 const telling=t=>new Set(normalizeWords(t).split(' ').filter(w=>w.length>4&&!COMMON.has(w)));
+// The chapters he has named so far. "Peter told them, in Acts 2, ..." says which
+// one a short quotation comes from, even when he did not stop to open it.
+const named=t=>[...t.matchAll(/((?:[1-3] )?[A-Z][a-z]+(?: of Solomon)?) (\d{1,3})(?::\d{1,3})?/g)].map(m=>`${m[1]==='Psalm'?'Psalms':m[1]} ${m[2]}`).filter(n=>STUDY_PASSAGES[n]);
 export function versesFor(text,read=[]){
  const passages=(Array.isArray(read)?read:[]).filter(p=>typeof p==='string'&&STUDY_PASSAGES[chapterOf(p)]).slice(-12);
- const said=String(text||'').slice(0,4000),out=[];
- for(const m of said.matchAll(/["\u201c]([^"\u201c\u201d]{3,400})["\u201d]/g)){const r=findQuotation(m[1],passages);if(r&&!out.includes(r))out.push(r);}
+ const said=writeReferences(String(text||'').slice(0,4000)),out=[];
+ for(const m of said.matchAll(/["\u201c]([^"\u201c\u201d]{3,400})["\u201d]/g)){const r=findQuotation(m[1],[...passages,...named(said.slice(m.index)).slice(0,1),...named(said.slice(0,m.index))]);if(r&&!out.includes(r))out.push(r);}
  if(out.length||!passages.length)return out.slice(0,3);
  const words=telling(said);let best=null,most=0;
  for(const p of [...new Set(passages)].reverse()){

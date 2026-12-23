@@ -2,6 +2,7 @@
 // and Live are one and the same… just an area for the conversation… like a
 // coffee shop"). Ask shows it, typed questions add to it, and what is said on a
 // Live call is written into it as it is said. Kept for this visit only.
+import {writeReferences} from '../../core/bible/spokenReference.js';
 const KEY='jeremiah.ask.messages.v1',KEEP=60;
 const session=()=>{try{return window.sessionStorage;}catch{return null;}};
 function restore(){
@@ -65,7 +66,7 @@ export function callLines(lines){
  if(!lines.some(l=>l.who==='you'&&l.text.trim()))return;
  let next=messages;
  call.parts.forEach((part,i)=>{
-  const said=tidyLines(lines.slice(part.from,call.parts[i+1]?.from??lines.length)).map((m,n)=>({...m,id:`${part.key}.${n}`,live:true}));
+  const said=tidyLines(lines.slice(part.from,call.parts[i+1]?.from??lines.length)).map((m,n)=>({...m,...(m.role==='assistant'?{text:writeReferences(m.text)}:{}),id:`${part.key}.${n}`,live:true}));
   const mine=m=>String(m.id).startsWith(part.key+'.');
   const at=next.findIndex(mine);
   if(at>=0){const rest=next.filter(m=>!mine(m));next=[...rest.slice(0,at),...said,...rest.slice(at)];}
