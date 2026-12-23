@@ -9,7 +9,7 @@ export const PAGE_TIPS = [
   { id: 'practice', title: 'Practice',
     text: 'Read the verse, then tap Start. Jeremiah takes you through each step: put the words in order, fill them in from memory, then say it. Your place is saved. Verses you’ve said from memory turn gold in My verses.' },
   { id: 'ask', title: 'Ask Jeremiah',
-    text: 'Type your own question, explore a topic, or tap the flame to talk when voice is available. Compare verses keeps your draft open as you read two passages. Jeremiah answers from the app’s teaching standards, and says so when a subject is not covered yet. Tap New to start over.' },
+    text: 'Type your own question, explore a topic, or tap the flame to talk when voice is available. Tap a verse under his answer to read it in the Bible. Jeremiah answers from the app’s teaching standards, and says so when a subject is not covered yet. Tap New to start over.' },
   { id: 'bible', title: 'Bible',
     text: 'Read a chapter and tap Mark as read. It turns gold on Today, and that day gets a check. Tap any chapter number to open it. If you read in another Bible, tap Add chapters.' },
   { id: 'profile', title: 'Profile',

@@ -44,7 +44,7 @@ html body .app-shell.brand-surface:has(:is(.fire-home,.study-door,.ember,.atelie
 .app-shell.brand-surface .pwj.atelier-page .atelier {background:linear-gradient(180deg,#380f1e 18%,#170f20 100%);min-height:calc(var(--room) + 28px)}
 html body .app-shell.brand-surface:has(.atelier-page){--area-bg:#170f20}
 html body .app-shell.brand-surface:has(.ember){--area-bg:#03161d}
-.ember .ember-tools button,.ember .compare-toggle{color:var(--honey)}
+.ember .ember-tools button{color:var(--honey)}
 /* Lessons */
 html body .app-shell.brand-surface:has(.study-door){background:#fffaf2}
 html body .app-shell.brand-surface .study-door.ln-page {

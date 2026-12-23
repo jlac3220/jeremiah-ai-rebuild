@@ -51,7 +51,6 @@ html body .app-shell.brand-surface .ember.is-started{
  & .aj-composer::after{display:none}
  & .aj-composer form{border-color:#3d5c63;border-radius:28px}
  & .aj-composer form button:disabled{background:#24434b!important;color:#9db6ba;opacity:1;box-shadow:none!important}
- & .compare{margin:0;text-align:left}
 }
 @keyframes aj-breathe{50%{transform:scale(1.1);filter:brightness(1.3)}}
 @media(max-width:720px){html body .app-shell.brand-surface .ember.is-started{
