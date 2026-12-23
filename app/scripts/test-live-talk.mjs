@@ -120,6 +120,10 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  // The standards it is sent to exist and say so, and the example's Scripture is exact.
  const read=JSON.parse(readStandards({ids:['NB.5.5.18','NB.5.3.18','NB.9.2.18','NB.9.3.18']})).standards;
  assert.equal(read.length,4);assert.match(JSON.stringify(read[0]),/necessary part of new-birth doctrine/);
- assert.equal(checkSpoken('Peter told them to be baptized "for the remission of sins."').ok,true);
+ // A rounded answer: the passages the example leans on are all in those standards, word for word.
+ assert.match(brain,/MORE THAN ONE WITNESS/);assert.match(brain,/IT IS A CONVERSATION THAT OPENS UP/);assert.match(brain,/WHEN THEY ANSWER YOUR QUESTION/);assert.match(brain,/WHEN NOT TO ASK/);assert.match(brain,/Do not lean on Acts 2:38 alone/);
+ const refs=read[0].scripture.map(v=>v.reference).join(' ');
+ for(const r of ['John 3:5','Acts 2:38','Acts 22:16','Rom. 6:3','I Pet. 3:21','Mark 16:16'])assert.ok(refs.includes(r),r);
+ assert.equal(checkSpoken('Paul was told in Acts 22:16, "Arise, and be baptized, and wash away thy sins."').ok,true);
  console.log('Plain answers: checked.');
 }
