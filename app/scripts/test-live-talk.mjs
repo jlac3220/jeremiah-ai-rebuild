@@ -146,6 +146,12 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  // The passages themselves (owner, Dec 23 2026: "he didn't even explain any of them").
  {
   const {readPassage,sessionConfig:cfg}=await import('../server/liveTalkHandler.mjs');const say=x=>JSON.parse(readPassage({reference:x}));
+  // Owner, Dec 23 2026: "just not sure why he jumped to Acts 2."
+  assert.match(brain,/STAY ON THE QUESTION THEY ASKED/);const about=brain.split('\n').find(l=>l.startsWith('WHEN THEY ASK WHETHER WHAT THEY BELIEVE'));assert.doesNotMatch(about,/Acts 2/);
+  const mark=say('Mark 12:28-34').verses.map(v=>v.kjv).join(' ');
+  for(const words of ['Hear, O Israel; The Lord our God is one Lord','for there is one God; and there is none other but he']){assert.ok(about.includes(words)&&mark.includes(words),words);assert.equal(checkSpoken(`"${words}"`).ok,true,words);}
+  assert.match(mark,/not far from the kingdom of God/);assert.match(say('John 17:3').verses[0].kjv,/the only true God/);
+  assert.equal(JSON.parse(readStandards({ids:['OG.1.5.18','OG.10.1.18']})).standards.length,2);
   // Every quotation in the example is word for word, and the details are in the text.
   const ex=brain.split('\n').find(l=>l.startsWith('EXAMPLE.'));for(const m of ex.matchAll(/"((?:they were all|For they heard|as on us)[^"]*)"/g))assert.equal(checkSpoken('"'+m[1]+'"').ok,true,m[1]);
   assert.match(say('Acts 11:15').verses[0]?.kjv||'',/as on us at the beginning/);assert.match(say('Acts 1:4').verses[0]?.kjv||'',/wait for the promise of the Father/);
