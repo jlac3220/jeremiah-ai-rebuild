@@ -1,3 +1,4 @@
+import {micProblem} from './micHelp.js';
 // Real-time Live Jeremiah, browser side (server: server/liveTalkHandler.mjs).
 // One continuous GPT-Live call over WebRTC: the microphone goes up, Jeremiah's
 // voice comes down, and the data channel carries transcripts and the brain's
@@ -153,7 +154,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   phase('connecting');onStatus('Starting… allow the microphone.');
   let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
-  catch(e){if(!ended)cleanup(e?.name==='NotFoundError'?'No microphone was found.':e?.name==='NotReadableError'?'Another app is using the microphone.':'Microphone permission is needed to talk.','error');return;}
+  catch(e){if(!ended)cleanup(micProblem(e),'error');return;}
   // They may have left while the permission box was up: never keep a live
   // microphone, or open a call, that no screen is showing.
   if(ended){stream.getTracks().forEach(t=>t.stop());return;}

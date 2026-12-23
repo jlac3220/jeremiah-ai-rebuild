@@ -17,3 +17,9 @@
 .app-nav .nf-off .nf-presence{filter:grayscale(1);opacity:.75}
 .nf-label-off{color:#64748B}
 .nf-label-current{color:#0051C1}
+/* How to turn the microphone on, in place of a dead end. */
+.app-nav .nf-status.nf-mic{width:min(340px,calc(100vw - 32px));max-width:none;padding:16px 18px;border:1px solid #ffca7f66;border-radius:16px;text-align:left;font-size:.92rem;line-height:1.45}
+.nf-mic strong{display:block;font-size:1rem}
+.nf-mic ol{margin:8px 0 14px;padding-left:20px;font-weight:500}
+.nf-mic li+li{margin-top:4px}
+.app-nav .nf-mic .nf-copy{min-height:40px;padding:0 16px;font-size:.88rem}

@@ -70,6 +70,9 @@ export default function HomePage({onNavigate}) {
  const candidates={bible,lesson,practice:memory,ask:last?.kind==='ask'&&hasConversation()?last:null};
  const recent=last&&Object.hasOwn(candidates,last.kind)?candidates[last.kind]:null;
  const resume=recent||lesson||bible||(!last&&memory);
+ // One Continue on Home (owner, Dec 23 2026: "the option to continue on the
+ // homepage… there are 2"). It is the last thing they had open; lessons and
+ // reading each offer their own on their page.
  const detail={
   lesson:'Lessons: '+title+' · '+percent+'%',
   ask:'Ask Jeremiah: '+(recent?.kind==='ask'&&recent.label?recent.label:'Previous conversation'),
@@ -117,11 +120,9 @@ export default function HomePage({onNavigate}) {
        <span className="fire-tile-copy"><strong>{label}</strong><span>{detail}</span></span>
      </button>)}
     </section>
-    {active?.started&&resume?.kind!=='lesson'&&<button className="fire-last" onClick={()=>openLesson()}>{active.mastered?'Review':'Continue'} {title} · {percent}% →</button>}
     {withPractice&&!!(mastered||streak||due)&&<button className="fire-last" onClick={()=>onNavigate(PRACTICE_NAV_ID)}>
      {[due&&due+' ready for review',streak&&streak+'-day streak',mastered&&mastered+' mastered'].filter(Boolean).join(' · ')} →
     </button>}
-    {lastRead?.book&&resume?.kind!=='bible'&&<button className="fire-last" onClick={resumeReading}>Keep reading · {lastRead.book} {lastRead.chapter} →</button>}
     <footer className="hm-close">
      <strong>The Apostles’ Doctrine</strong>
      <span className="hm-close-sub">A Pentecostal Experience</span>
