@@ -4,6 +4,7 @@ import {copyText} from '../ask-jeremiah/copyText.js';
 import {createOwnerPasskeyClient,passkeyProblem} from './ownerPasskeyClient.js';
 import {ANSWER_QUESTIONS,readRight} from './answerQuestions.js';
 import '../notes/NotesPage.css';
+import CoachingList from './CoachingList.jsx';
 import './AnswerCheck.css';
 
 // Owner only, preview builds only. Asks Jeremiah every question fresh, through
@@ -51,6 +52,7 @@ export default function AnswerCheck({onBack}){
    <ol className="ac-list">{results.map((r,i)=><li key={i}><h3>{r.ask}</h3><p>{r.answer}</p>
     <small>{r.verses.length>0&&<b>{r.verses.join('; ')}</b>}{r.right!==null&&<span className={r.right?'':'is-off'}>{mark(r.right)}</span>}<span>{r.seconds}s</span></small></li>)}</ol>
    {state==='running'&&<p role="status">Asking: {ANSWER_QUESTIONS[results.length]?.ask}</p>}
+   {state!=='running'&&<CoachingList/>}
   </div>
  </div></div>;
 }

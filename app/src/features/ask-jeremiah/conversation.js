@@ -28,6 +28,7 @@ export function addMessage(message){
  if(call)call.parts.push({key:`${call.id}.${call.parts.length}`,from:call.lines.length});
  return id;
 }
+export const updateMessage=(id,patch)=>change(messages.map(m=>m.id===id?{...m,...patch}:m));
 export const removeMessage=id=>change(messages.filter(m=>m.id!==id));
 export function clearConversation(){change([]);if(call)call.parts=[{key:`${call.id}.${call.parts.length}`,from:call.lines.length}];}
 // What the other way of talking needs to know: who said it, and the words.

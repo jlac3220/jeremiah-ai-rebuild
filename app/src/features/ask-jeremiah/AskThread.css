@@ -35,6 +35,20 @@ html body .app-shell.brand-surface .ember.is-started{
  & .aj-extras{display:flex;align-items:center;justify-content:space-between;gap:16px}
  & .aj-extras>button{margin-left:auto}
  & .aj-message--assistant .aj-flag{margin-top:10px;font:400 .92rem/1.45 var(--font-body);color:#ffc9a3}
+ & .aj-coach{margin-top:14px;padding:18px;border:1px solid #ffd27a66;border-radius:18px;background:#0b2a33}
+ & .aj-coach label{display:block;font:600 1rem/1.4 var(--font-body);color:var(--said)}
+ & .aj-coach textarea{display:block;width:100%;margin-top:10px;padding:12px 14px;border:1px solid #4a7078;border-radius:12px;background:#041d24;color:var(--said);font:400 1rem/1.5 var(--font-body);resize:vertical}
+ & .aj-coach textarea::placeholder{color:#9db6ba}
+ & .aj-coach .aj-coach-said{margin:0 0 12px;font:400 .95rem/1.5 var(--font-body);color:var(--soft)}
+ & .aj-coach .aj-coach-said b{color:var(--lit-word)}
+ & .aj-coach-try{margin:0 0 18px;padding-bottom:18px;border-bottom:1px solid #ffffff22}
+ & .aj-coach .aj-coach-beyond{margin:0 0 14px;font:400 .98rem/1.5 var(--font-body);color:#ffc9a3}
+ & .aj-coach textarea+.aj-coach-beyond{margin:12px 0 0}
+ & .aj-coach .aj-coach-done{font:400 1.02rem/1.5 var(--font-body)}
+ & .aj-coach-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:14px}
+ & .aj-coach-row :is(button,a){display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;text-decoration:none;font:600 .96rem var(--font-body);color:var(--lit-word)}
+ & .aj-coach-row .is-main{padding:0 20px;border-radius:12px;background:#ffca7f!important;color:#062428}
+ & .aj-coach-row button:disabled{opacity:.55;cursor:default}
  & .aj-sources{margin-top:0;padding:0;border:0}
  & .aj-sources summary{display:inline-flex;align-items:center;min-height:44px;list-style:none;font:500 .92rem var(--font-body);color:var(--soft)}
  & .aj-sources summary::-webkit-details-marker{display:none}

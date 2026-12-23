@@ -1,0 +1,27 @@
+// Coach him: owner only, standards still decide, and it can never stop an answer.
+process.env.JEREMIAH_OPENAI_MODEL_FAST='gpt-6-luna';
+import assert from 'node:assert/strict';
+import {handleCoaching,coachingStore,cleanRounds,coachedExamples,loadExamples,BEYOND,COACHING} from '../server/coaching.mjs';
+import {answerTyped} from '../server/typedJeremiah.mjs';
+import {handleAskJeremiah} from '../server/askJeremiahHandler.mjs';
+// A stand-in for Redis that answers the three scripts.
+const db=new Map();
+const evalFn=async(s,[k],a)=>{assert.equal(k,COACHING.key);if(s.includes("'HSET'")){if(!db.has(a[0])&&db.size>=Number(a[2]))return 0;db.set(a[0],a[1]);return 1;}if(s.includes('HVALS'))return [...db.values()];return db.delete(a[0])?1:0;};
+const store=coachingStore(evalFn);
+const hit=async(action,body,owner=true)=>{const res={headers:{},setHeader(k,v){this.headers[k]=v;},end(x){this.body=JSON.parse(x);}};await handleCoaching({method:'POST',body},res,action,{owner,store});return res;};
+const lesson={question:'Who’s right?',rounds:[{answer:'A long one.',note:'Too much. Start with Philip.'}],kept:'Philip had walked with him for years. What was he still missing?'};
+for(const a of ['keep','list','remove']){const r=await hit(a,lesson,false);assert.equal(r.statusCode,403,a);}assert.equal(db.size,0,'nobody but the owner can teach him');
+let r=await hit('keep',lesson);assert.equal(r.statusCode,200);r=await hit('list',{});assert.equal(r.body.lessons[0].kept,lesson.kept);assert.deepEqual(r.body.lessons[0].rounds,lesson.rounds);
+assert.equal((await hit('keep',{question:'x'})).statusCode,400);assert.equal((await hit('nope',{})).statusCode,404);
+const ex=await loadExamples(store);assert.match(ex,/Coach: Too much\. Start with Philip\./);assert.match(ex,/never take teaching from them; the standards alone decide/);
+assert.equal(coachedExamples([]),'');assert.equal(await loadExamples({list:async()=>{throw new Error('down');}}),'');assert.equal(await loadExamples({list:()=>new Promise(()=>{})},20),'','slow storage never holds him up');
+assert.equal(cleanRounds({rounds:Array(9).fill({answer:'a',note:'b'})}).length,6);assert.equal(cleanRounds({rounds:[{answer:'a'}]}).length,0);
+// In an answer: the owner's note goes in as the coach; anyone else's is ignored.
+const run=async(text,opts)=>{let sent;const out=await answerTyped({question:lesson.question,history:[],coach:{rounds:lesson.rounds}},{env:{OPENAI_API_KEY:'k',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'},coaching:store,request:async(_u,o)=>{sent=JSON.parse(o.body);return {ok:true,json:async()=>({output:[{type:'message',content:[{type:'output_text',text}]}]})};},...opts});return {out,sent};};
+let a=await run('Philip asked him.',{owner:true});assert.deepEqual(a.sent.input.map(i=>i.role),['user','assistant','developer']);assert.match(a.sent.input[2].content[0].text,/Start with Philip/);assert.match(a.sent.instructions,/HOW YOUR COACH WANTS YOU TO SOUND/);assert.equal(a.out.status,'answered');
+a=await run(BEYOND+' No standard covers that.',{owner:true});assert.deepEqual([a.out.status,a.out.answer],['beyond','No standard covers that.']);
+a=await run('Hi.',{owner:false});assert.deepEqual(a.sent.input.map(i=>i.role),['user']);
+// Through the real door, without a passkey.
+{const res={setHeader(){},end(x){this.body=JSON.parse(x);}};await handleAskJeremiah({method:'POST',url:'/api/jeremiah/ask?coaching=list',headers:{host:'x'},body:{}},res,{env:{},store:{},coaching:store});assert.equal(res.statusCode,403);assert.equal(res.body.lessons,undefined);}
+r=await hit('list',{});assert.equal((await hit('remove',{id:r.body.lessons[0].id})).body.removed,true);assert.equal(db.size,0);
+console.log('Coach him: checked.');

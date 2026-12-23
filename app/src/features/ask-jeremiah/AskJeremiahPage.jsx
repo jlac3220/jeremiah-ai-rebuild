@@ -5,9 +5,10 @@ import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
-import {addMessage,clearConversation as clearTalk,conversationText,getConversation,removeMessage,subscribeConversation} from './conversation.js';
+import {addMessage,clearConversation as clearTalk,conversationText,getConversation,removeMessage,subscribeConversation,updateMessage} from './conversation.js';
 import {verseLink} from '../notes/sermonNotes.js';
 import {copyText} from './copyText.js';
+import CoachHim from './CoachHim.jsx';
 import {getVoice,setVoice,subscribeVoice,tapVoice,tellJeremiah} from '../live/liveVoiceStore.js';
 import {flameState} from '../live/liveFlameState.js';
 import './AskJeremiahPage.css';
@@ -112,6 +113,14 @@ export default function AskJeremiahPage({onNavigate}){
    if(controller.current===request){controller.current=null;setBusy(false);}
   }
  }
+ // Coach him is for the signed-in owner only; the server checks again.
+ const [owner,setOwner]=useState(false);const [coaching,setCoaching]=useState(null);
+ const answered=messages.some(m=>m.role==='assistant');
+ useEffect(()=>{
+  if(owner||!answered||!voice.ready||!passkeySupported())return undefined;
+  let on=true;createOwnerPasskeyClient().status().then(s=>{if(on&&s?.verified)setOwner(true);}).catch(()=>{});
+  return()=>{on=false;};
+ },[owner,answered,voice.ready,messages.length]);
  const again=()=>{const last=[...getConversation()].reverse().find(m=>m.role==='user');if(!last)return;removeMessage(last.id);send(last.text);};
  async function confirmOwner(){
   setConfirming(true);
@@ -225,7 +234,7 @@ export default function AskJeremiahPage({onNavigate}){
      </dialog>
     </section>}
     <div ref={thread} onScroll={e=>{const t=e.currentTarget;following.current=t.scrollHeight-t.scrollTop-t.clientHeight<90;}} hidden={!started} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live={voice.live?'off':'polite'} aria-relevant="additions">
-     {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
+     {messages.map((message,at)=><article className={'aj-message aj-message--'+message.role} key={message.id}>
       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
       <div className="aj-message-body">
        <span className="aj-visually-hidden">{message.role==='assistant'?'Jeremiah: ':'You: '}</span>
@@ -238,7 +247,11 @@ export default function AskJeremiahPage({onNavigate}){
        {message.verses?.length>0&&<div className="aj-verses">{message.verses.map(r=>{const v=verseLink(r);return v?<button type="button" key={r} onClick={()=>readPassage(v.open)} aria-label={'Read '+r+' in the Bible'}>{r.replace('-','–')}</button>:<span key={r}>{r}</span>;})}</div>}
        {message.flag&&<p className="aj-flag">{message.flag}</p>}
        {message.role==='assistant'&&<div className="aj-under"><button type="button" onClick={()=>copy(message.id,message.text+(message.verses?.length?'\n'+message.verses.join('; ')+' (KJV)':''))}>{copied===message.id?'Copied':'Copy'}</button>
+       {owner&&!voice.live&&messages[at-1]?.role==='user'&&coaching!==message.id&&<button type="button" onClick={()=>setCoaching(message.id)}>Coach him</button>}
        {message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Where this comes from</summary><ul className="aj-source-list">{message.sources.map(source=><li key={source.id}>{source.title}</li>)}</ul></details>}</div>}
+       {owner&&coaching===message.id&&messages[at-1]?.role==='user'&&<CoachHim question={messages[at-1].text} first={message.text}
+        history={messages.slice(0,at-1).slice(-12).map(m=>({role:m.role,text:m.text}))}
+        onKept={r=>updateMessage(message.id,r)} onClose={()=>setCoaching(null)}/>}
       </div>
      </article>)}
      {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is opening the Word…</span></div>}

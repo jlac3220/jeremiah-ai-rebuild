@@ -1,0 +1,58 @@
+// Coach him (owner, Dec 23 2026: "yes or no is a little too simple"). The owner
+// tells Jeremiah what was off, he tries again, and the owner keeps the one that
+// is right. What is kept is shown to him before every typed answer, as examples
+// of how to talk, never of what to teach: the standards stay the only source.
+//
+// Owner only, by the same passkey as Live. Saved in the app's Redis with no end
+// date. Only what the owner chooses to keep is stored.
+import {redisEval} from './pilotSecurity.mjs';
+import {readJsonBody,sendJson} from './httpUtils.mjs';
+
+export const COACHING=Object.freeze({key:'{jeremiah-pilot-v1}:coaching:v1',most:200,shown:6,rounds:6,note:600,answer:1600,question:1600});
+const clip=(s,n)=>typeof s==='string'?s.replace(/[ \t]+/g,' ').trim().slice(0,n):'';
+const SAVE=`if redis.call('HEXISTS',KEYS[1],ARGV[1])==0 and redis.call('HLEN',KEYS[1])>=tonumber(ARGV[3]) then return 0 end
+redis.call('HSET',KEYS[1],ARGV[1],ARGV[2]) return 1`;
+export function coachingStore(evalFn=redisEval){
+ return {
+  save:async l=>Number(await evalFn(SAVE,[COACHING.key],[l.id,JSON.stringify(l),String(COACHING.most)]))===1,
+  list:async()=>{const rows=await evalFn("return redis.call('HVALS',KEYS[1])",[COACHING.key],[]);
+   return (Array.isArray(rows)?rows:[]).map(r=>{try{return JSON.parse(r);}catch{return null;}}).filter(l=>l?.id&&l.kept).sort((a,b)=>b.at-a.at);},
+  remove:async id=>Number(await evalFn("return redis.call('HDEL',KEYS[1],ARGV[1])",[COACHING.key],[id]))===1,
+ };
+}
+// Rounds of coaching sent back with a question: what he said, then the note.
+export function cleanRounds(coach){
+ return (Array.isArray(coach?.rounds)?coach.rounds:[]).slice(-COACHING.rounds)
+  .map(r=>({answer:clip(r?.answer,COACHING.answer),note:clip(r?.note,COACHING.note)})).filter(r=>r.answer&&r.note);
+}
+export const BEYOND='NOT IN THE STANDARDS:';
+export const coachNote=note=>`This is your coach, not the person you are talking to. He owns this app, he teaches this doctrine, and he is training you. He says about the reply above:\n"${note}"\nGive that same person your reply again, changed the way he asks. Do more than trim it: understand what he wants and say it fresh. Write only the new reply. Do not thank him, mention coaching, or explain. The standards still decide what you teach and Scripture is still word for word. If doing what he asks would mean teaching something no standard teaches, or bending what one says, do not do it: write ${BEYOND} and then tell him in one or two sentences what the standards do not cover.`;
+
+// The newest kept ones, for the front of his mind.
+export function coachedExamples(lessons){
+ const L=lessons.slice(0,COACHING.shown);if(!L.length)return '';
+ return ['HOW YOUR COACH WANTS YOU TO SOUND. These are replies he kept, with what he told you to get there. Learn the manner from them: how long, how warm, how you open, how you leave room. Never reuse their wording, their scenes or their questions, and never take teaching from them; the standards alone decide that.',
+  ...L.map(l=>[`They said: ${clip(l.question,300)}`,...(l.rounds||[]).map(r=>`Coach: ${clip(r.note,300)}`),`Kept: ${clip(l.kept,900)}`].join('\n'))].join('\n\n');
+}
+// Coaching must never be the reason he cannot answer.
+export async function loadExamples(store=coachingStore(),ms=1200){
+ let timer;
+ try{return coachedExamples(await Promise.race([store.list(),new Promise((_,no)=>{timer=setTimeout(()=>no(new Error('slow')),ms);})]));}
+ catch{return '';}finally{clearTimeout(timer);}
+}
+
+// ?coaching=keep | list | remove, on the ask door. `owner` is already checked.
+export async function handleCoaching(req,res,action,{owner,store=coachingStore(),now=Date.now,id=()=>now().toString(36)+Math.random().toString(36).slice(2,8)}={}){
+ if(!owner){sendJson(res,403,{error:'Confirm it’s you first.'});return;}
+ if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed'});return;}
+ try{
+  if(action==='list'){sendJson(res,200,{lessons:await store.list()});return;}
+  const body=await readJsonBody(req,60_000);
+  if(action==='remove'){sendJson(res,200,{removed:await store.remove(clip(body?.id,40))});return;}
+  if(action!=='keep'){sendJson(res,404,{error:'Not found.'});return;}
+  const lesson={id:id(),at:now(),question:clip(body?.question,COACHING.question),rounds:cleanRounds(body),kept:clip(body?.kept,COACHING.answer)};
+  if(!lesson.question||!lesson.kept){sendJson(res,400,{error:'There is nothing to keep yet.'});return;}
+  if(!await store.save(lesson)){sendJson(res,409,{error:'He’s holding all he can. Remove an old one first.'});return;}
+  sendJson(res,200,{kept:lesson.id});
+ }catch(e){sendJson(res,e?.status===413||e?.status===400?e.status:503,{error:'That didn’t save. Please try again.'});}
+}

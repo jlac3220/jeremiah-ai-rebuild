@@ -3,12 +3,13 @@ import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
 import {createLiveBudget} from './liveTalkHandler.mjs';
 import { readJsonBody, sendJson } from "./httpUtils.mjs";
 import {answerTyped,mindModel,typedHold} from './typedJeremiah.mjs';
+import {coachingStore,handleCoaching} from './coaching.mjs';
 
-async function handleAskJeremiahUnchecked(req,res,answer=answerTyped) {
+async function handleAskJeremiahUnchecked(req,res,{answer=answerTyped,owner=false,coaching}={}) {
  if(req.method!=="POST"){sendJson(res,405,{error:"Method not allowed"});return;}
  try {
-  const body=await readJsonBody(req,25_000);
-  const result=await answer(body);
+  const body=await readJsonBody(req,60_000);
+  const result=await answer(body,{owner,coaching});
   sendJson(res,200,result);
  } catch(error){
   const status=error?.status||503;
@@ -22,11 +23,13 @@ async function handleAskJeremiahUnchecked(req,res,answer=answerTyped) {
 // to the Live budget. Everyone else, and the pilot, goes through the pilot gate
 // exactly as before (verifyOwnerPasskeySession is false wherever Live is off).
 // One question is usually two calls (read the standards, then answer); each is held.
-export async function handleAskJeremiah(req,res,{env=process.env,store=redisPasskeyStore(redisEval),budget=createLiveBudget({env}),service=withPilotService}={}){
+export async function handleAskJeremiah(req,res,{env=process.env,store=redisPasskeyStore(redisEval),budget=createLiveBudget({env}),service=withPilotService,coaching=coachingStore(redisEval),answer}={}){
  const pk=await verifyOwnerPasskeySession(req,{env,store});
+ const coach=new URL(req.url||'/','http://x').searchParams.get('coaching');
+ if(coach!==null){await handleCoaching(req,res,coach,{owner:pk.owner===true,store:coaching});return;}
  const reserve=async()=>{
   try{await budget({costMicros:typedHold(mindModel(env))});}
   catch(e){throw Object.assign(new Error('Usage limit'),{status:e?.which?429:503});}
  };
- return service(req,res,'ask',()=>handleAskJeremiahUnchecked(req,res),pk.owner?{verifiedOwner:{secret:pk.secret,reserve}}:{});
+ return service(req,res,'ask',()=>handleAskJeremiahUnchecked(req,res,{owner:pk.owner===true,coaching,...(answer?{answer}:{})}),pk.owner?{verifiedOwner:{secret:pk.secret,reserve}}:{});
 }

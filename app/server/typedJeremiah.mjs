@@ -13,6 +13,7 @@ import {normalizeWords} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 import {versesFor} from './verseReferences.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
+import {BEYOND,cleanRounds,coachNote,loadExamples} from './coaching.mjs';
 
 const MAX_ROUNDS=6; // standards, a passage or two, answering, and one correction
 const fail=(message,status)=>Object.assign(new Error(message),{status});
@@ -36,14 +37,18 @@ export function misquotes(answer,turns=[]){
 
 const wholeVerse=reference=>(JSON.parse(readPassage({reference})).verses||[]).map(v=>v.kjv).join(' ');
 
-export async function answerTyped(payload,{env=process.env,fetcher=fetch,request=openAIRequest}={}){
+export async function answerTyped(payload,{env=process.env,fetcher=fetch,request=openAIRequest,owner=false,coaching}={}){
  const question=String(payload?.question||'').trim();
  if(!question||question.length>1600)throw fail('question',400);
  const model=mindModel(env);
  if(!env.OPENAI_API_KEY||!model)throw fail('not configured',503);
  const corpus=talkCorpus(),turns=[...cleanTurns(payload.history),{role:'user',text:question}];
  const input=turns.map(say),read=new Map(),opened=[];let corrected=false;
- const instructions=aprilInstructions(corpusLibrary(corpus,'adult'),keyVerses(corpus,words=>checkSpoken(`"${words}"`).ok,wholeVerse));
+ // The owner's coaching on this one reply. Only his passkey can send it.
+ const rounds=owner?cleanRounds(payload.coach):[];
+ for(const r of rounds)input.push(say({role:'assistant',text:r.answer}),{role:'developer',content:[{type:'input_text',text:coachNote(r.note)}]});
+ const examples=await loadExamples(coaching);
+ const instructions=aprilInstructions(corpusLibrary(corpus,'adult'),keyVerses(corpus,words=>checkSpoken(`"${words}"`).ok,wholeVerse))+(examples?'\n\n'+examples:'');
  for(let round=0;round<MAX_ROUNDS;round++){
   const last=round===MAX_ROUNDS-1;
   const r=await request('https://api.openai.com/v1/responses',{method:'POST',
@@ -63,6 +68,7 @@ export async function answerTyped(payload,{env=process.env,fetcher=fetch,request
   }
   const answer=textOf(data).replace(/<[^>]*>/g,'').slice(0,1600);
   if(!answer)throw fail('empty',503);
+  if(rounds.length&&answer.startsWith(BEYOND))return {status:'beyond',source:'openai',answer:answer.slice(BEYOND.length).trim(),verses:[],sources:[]};
   if(misquotes(answer,turns)){
    if(corrected||last)throw fail('misquote',503);
    corrected=true;
