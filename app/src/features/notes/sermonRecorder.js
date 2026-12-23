@@ -163,7 +163,7 @@ export async function makeNotes(id){
   if(text.trim().length<80)throw Object.assign(new Error(),{reason:'too-short'});
   const {notes}=await post('sermon-notes',JSON.stringify({transcript:text}),'application/json');
   const now=await store.getNote(id);
-  await save({...notes,title:now?.renamed?now.title:notes.title,state:'done',reason:''});
+  await save({...notes,title:now?.renamed?now.title:notes.title,preacher:now?.preacherTyped?now.preacher:notes.preacher||now?.preacher||'',state:'done',reason:''});
  }catch(e){await save({state:'saved',reason:e?.reason||'storage'}).catch(()=>{});}
  finally{set({working:null});}
 }

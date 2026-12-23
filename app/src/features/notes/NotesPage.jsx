@@ -3,9 +3,9 @@ import {ROUTES} from '../../app/routes';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {openAppPlace,parseGoTo} from '../live/liveNavigation.js';
 import {createOwnerPasskeyClient,passkeyProblem} from '../live/ownerPasskeyClient.js';
-import {deleteNote,deletePieces,getPieces,listNotes,putNote} from './notesStore.js';
+import {deleteNote,deletePieces,getNote,getPieces,listNotes,putNote} from './notesStore.js';
 import {finishSermon,getRecorder,makeNotes,noteChanged,recoverNotes,startSermon,subscribeRecorder} from './sermonRecorder.js';
-import {clock,dayOf,lengthOf,notesAsText,problemText,verseLink} from './sermonNotes.js';
+import {clock,dayOf,lengthOf,notesAsText,preachersOf,problemText,verseLink} from './sermonNotes.js';
 import './NotesPage.css';
 
 // Notes (owner, Dec 22 2026: "record and then summary in notes in a folder in
@@ -25,7 +25,7 @@ export default function NotesPage({onNavigate}){
  const show=id=>{remember(id);setOpenId(id);window.scrollTo(0,0);};
  const note=notes?.find(n=>n.id===openId);
  const body=r.recording?<Recording r={r} onFinish={async()=>{const id=await finishSermon();if(id)show(id);}}/>
-  :note?<Note key={note.id} note={note} working={r.working===note.id} onBack={()=>show(null)} onNavigate={onNavigate}/>
+  :note?<Note key={note.id} note={note} known={preachersOf(notes)} working={r.working===note.id} onBack={()=>show(null)} onNavigate={onNavigate}/>
   :<Folder notes={notes} r={r} failed={failed} onOpen={show}/>;
  return <div className="ld-page ld-nav-page pf-page nt-page"><div className="ld-content">
   <header className="ld-header page-bar">
@@ -51,6 +51,7 @@ function Folder({notes,r,failed,onOpen}){
     :notes&&!saved.length?<p className="nt-empty">Your sermon notes will be here.</p>
     :<ul>{saved.map(n=><li key={n.id}><button type="button" onClick={()=>onOpen(n.id)}>
      <strong>{n.title}</strong>
+     {n.preacher&&<span>{n.preacher}</span>}
      <small>{dayOf(n.createdAt)} · {lengthOf(n.ms)}{r.working===n.id?' · writing notes…':n.state!=='done'?' · notes not made yet':n.verses?.length?` · ${n.verses.length} ${n.verses.length===1?'scripture':'scriptures'}`:''}</small>
     </button></li>)}</ul>}
   </section>
@@ -73,7 +74,7 @@ function Recording({r,onFinish}){
  </section>;
 }
 
-function Note({note:n,working,onBack,onNavigate}){
+function Note({note:n,known,working,onBack,onNavigate}){
  const [busy,setBusy]=useState(false);const [problem,setProblem]=useState('');
  const [copied,setCopied]=useState(false);const [removing,setRemoving]=useState(false);
  const [pieces,setPieces]=useState([]);
@@ -90,8 +91,11 @@ function Note({note:n,working,onBack,onNavigate}){
  async function rename(e){
   const title=e.target.value.trim().slice(0,120);
   if(!title){e.target.value=n.title;return;}
-  if(title!==n.title){await putNote({...n,title,renamed:true});noteChanged();}
+  if(title!==n.title){await change({title,renamed:true});}
  }
+ // Read the note again first: Jeremiah may have written to it meanwhile.
+ async function change(patch){const now=await getNote(n.id);if(now){await putNote({...now,...patch});noteChanged();}}
+ const setPreacher=name=>{const preacher=name.replace(/\s+/g,' ').trim().slice(0,80);if(preacher!==(n.preacher||''))void change({preacher,preacherTyped:Boolean(preacher)});};
  async function share(){
   const text=notesAsText(n);
   if(navigator.share)try{await navigator.share({title:n.title,text});return;}catch(e){if(e?.name==='AbortError')return;}
@@ -103,6 +107,9 @@ function Note({note:n,working,onBack,onNavigate}){
  return <article className="nt-note">
   <button type="button" className="nt-back" onClick={onBack}>‹ Sermons</button>
   <input className="nt-title" aria-label="Title" key={n.title} defaultValue={n.title} onBlur={rename} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} maxLength={120}/>
+  <label className="nt-preacher"><span>Preacher</span>
+   <input key={n.preacher||''} defaultValue={n.preacher||''} placeholder="Add a name" autoCapitalize="words" autoComplete="off" maxLength={80} onBlur={e=>setPreacher(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/></label>
+  {!n.preacher&&known.length>0&&<div className="nt-known" role="group" aria-label="Preachers you’ve added before">{known.map(p=><button type="button" key={p} onMouseDown={e=>e.preventDefault()} onClick={()=>setPreacher(p)}>{p}</button>)}</div>}
   <p className="nt-when">{dayOf(n.createdAt)} · {lengthOf(n.ms)}</p>
   {(n.gaps?.length>0||n.cutShort)&&<p className="nt-gap">{n.cutShort?'The app closed while recording, so the end is missing.':`Part was missed at ${n.gaps.slice(0,4).map(s=>clock(s*1000)).join(', ')}, when the screen locked or another app took the microphone.`}</p>}
 

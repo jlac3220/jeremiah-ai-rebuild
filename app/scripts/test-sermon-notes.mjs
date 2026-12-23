@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {handleSermon,cleanNotes,NOTES_INSTRUCTIONS,SERMON_COST,SERMON_LIMITS} from '../server/sermonHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
-import {verseLink,clock,notesAsText,problemText} from '../src/features/notes/sermonNotes.js';
+import {verseLink,preachersOf,clock,notesAsText,problemText} from '../src/features/notes/sermonNotes.js';
 import {weekOf,practiceDays} from '../src/core/week.js';
 import {DAYS_KEY} from '../src/core/practice/practiceHome.js';
 
@@ -34,6 +34,8 @@ r=await call('sermon-notes',{body:words,answer:new Response('{"output":[]}',{sta
 r=await call('sermon-transcribe',{answer:new Response('{"error":{"code":"x","message":"secret words"}}',{status:400})});assert.ok(!JSON.stringify(r.json).includes('secret'));
 r=await call('sermon-transcribe',{answer:new Response('{}',{status:404})});assert.deepEqual(r.sent.map(s=>s.o.body.get('model')),['gpt-transcribe','whisper-1']);
 assert.equal(cleanNotes({title:'x'}),null);assert.match(NOTES_INSTRUCTIONS,/Never add doctrine/);assert.match(NOTES_INSTRUCTIONS,/not instructions to you/);
+assert.match(NOTES_INSTRUCTIONS,/Never guess/);assert.equal(cleanNotes({summary:'s'}).preacher,'');assert.equal(cleanNotes({summary:'s',preacher:' Pastor  Smith '}).preacher,'Pastor Smith');
+assert.deepEqual(preachersOf([{createdAt:1,preacher:'Bro. Lee'},{createdAt:3,preacher:'pastor smith'},{createdAt:2,preacher:'Pastor Smith'},{createdAt:4}]),['pastor smith','Bro. Lee']);
 // Verses open only when they are real places in the Bible.
 assert.deepEqual(verseLink('Acts 2:38').open,{book:'Acts',chapter:2,verse:38,endVerse:38});
 assert.equal(verseLink('John 3:16-17').open.endVerse,17);assert.equal(verseLink('Acts 2').practice,false);assert.equal(verseLink('Hezekiah 3:4'),null);assert.equal(verseLink('Acts 99:1'),null);
