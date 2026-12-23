@@ -36,5 +36,5 @@ export function answerParts(answer){
  // and something was said before it.
  const cut=/^([\s\S]*[.!?]["\u201d]?)\s+([^\s][^.!?]*(?:[\u201c"][^"\u201c\u201d]*["\u201d][^.!?]*)*\?["\u201d]?)$/.exec(last);
  const lines=cut?[...paragraphs.slice(0,-1),cut[1],cut[2]]:paragraphs;
- return lines.map((text,i)=>({question:i===lines.length-1&&i>0&&/\?["\u201d]?$/.test(text),parts:lineParts(text)}));
+ return lines.map((text,i)=>({question:i===lines.length-1&&/\?["\u201d]?$/.test(text),parts:lineParts(text)}));
 }

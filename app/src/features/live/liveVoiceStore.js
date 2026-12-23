@@ -56,9 +56,10 @@ export function flamePlace(hash=typeof window==='undefined'?'':window.location.h
 // about that area").
 const HELLO=Object.freeze({home:'Hi! What’s on your mind?',chat:'Hi! What would you like to talk about?',lessons:'Hi! Want to start your lesson, or do you have a question?',
  bible:'Hi! Want to open a chapter, or do you have a question?',progress:'Hi! Want to go to your lesson, or do you have a question?',profile:'Hi! Can I help you find something?'});
-export const flameOpening=({page,chapter:c,next:n}={},v=null)=>v?`Want to practice ${v}, or do you have a question about it?`
+export const flameOpening=({page,chapter:c,next:n}={},v=null,talked=false)=>v?`Want to practice ${v}, or do you have a question about it?`
  :page==='bible'&&c?`Hi! Do you have a question about ${c}?`
  :page==='bible'&&n?`Hi! Want to ${n.resume?'pick up in':'read'} ${n.label}, or do you have a question?`
+ :page==='chat'&&talked?'Let’s keep going. What’s on your mind?'
  :HELLO[page]||'';
 // Anything playing (Listen, a clip) stops when he starts to talk.
 export const VOICE_START_EVENT='jeremiah:voice-start';
@@ -76,18 +77,13 @@ export const setVoiceBusy=fn=>{busy=fn||null;};
 export const voiceBusy=()=>Boolean(busy);
 export function tapVoice(){if(busy)busy();else if(borrowed)borrowed.onTap();else tapHandler?.();}
 
-// The words of the last conversation, for "Copy transcript" by the flame.
+// Something typed during a call, for him to know about.
+let teller=()=>{};
+export const registerTell=fn=>{teller=fn||(()=>{});};
+export const tellJeremiah=text=>teller(text);
+// The words of the last call as he holds them (tests and older pages).
 export function registerTranscript(fn){transcriptSource=fn||(()=>'');}
 export const voiceTranscript=()=>transcriptSource()||'';
-export async function copyVoiceTranscript(){
- const t=voiceTranscript();
- if(!t)return false;
- try{await navigator.clipboard.writeText(t);return true;}
- catch{
-  const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';
-  document.body.append(a);a.select();let done=false;try{done=document.execCommand('copy');}catch{/* unsupported */}a.remove();return done;
- }
-}
 
 export function setVoiceFlame(on,storage=local()){
  try{if(on)storage?.removeItem(VOICE_FLAME_KEY);else storage?.setItem(VOICE_FLAME_KEY,'off');}catch{/* optional */}

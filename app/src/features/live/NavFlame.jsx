@@ -1,7 +1,7 @@
-import {useState,useSyncExternalStore} from 'react';
+import {useSyncExternalStore} from 'react';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {flameState} from './liveFlameState.js';
-import {getVoice,subscribeVoice,tapVoice,copyVoiceTranscript,setVoice,setVoiceFlame} from './liveVoiceStore.js';
+import {getVoice,subscribeVoice,tapVoice,setVoice,setVoiceFlame} from './liveVoiceStore.js';
 import './NavFlame.css';
 
 // The flame in the middle of the bottom menu (owner, Dec 13 2026: "Center of
@@ -19,7 +19,6 @@ const VIEW=Object.freeze({
 
 export default function NavFlame({onAsk,askCurrent=false}){
  const v=useSyncExternalStore(subscribeVoice,getVoice,getVoice);
- const [copied,setCopied]=useState(false);
  // Off is the still flame in color (owner, Dec 22 2026, replacing the gray).
  // The earlier rule: grayed means he isn't doing anything (Dec 14: "grayed out
  // means he isn't doing anything… he is your assistant"; "hitting it turns him
@@ -33,16 +32,17 @@ export default function NavFlame({onAsk,askCurrent=false}){
   </button>
   <span className={'nf-label nf-label-off'+(!v.ready&&askCurrent?' nf-label-current':'')}>{v.ready?'Jeremiah':'Ask Jeremiah'}</span>
  </div>;
- async function copy(){if(await copyVoiceTranscript()){setCopied(true);setTimeout(()=>setCopied(false),1800);}}
+ // What was said is in Ask, to read again or copy; no need to offer it there.
+ const offer=v.hasTranscript&&!v.live&&!askCurrent;
  const state=flameState(v.phase,v.live);
  const view=VIEW[state]||VIEW.idle;
  const resting=state==='idle'; // not talking: the grayed flame
  return <div className="nf-slot">
   {/* During a call it stays out of the page's way unless there is something to say. */}
-  {(state!=='idle'&&v.status||(v.hasTranscript&&!v.live))&&<div className="nf-status" role="status" aria-live="polite">
+  {(state!=='idle'&&v.status||offer)&&<div className="nf-status" role="status" aria-live="polite">
    {state!=='idle'&&v.status&&<p>{v.status}</p>}
-   {v.hasTranscript&&!v.live&&<p className="nf-copy-row">
-    <button type="button" className="nf-copy" onClick={copy}>{copied?'Copied ✓':'Copy transcript'}</button>
+   {offer&&<p className="nf-copy-row">
+    <button type="button" className="nf-copy" onClick={()=>{setVoice({hasTranscript:false});onAsk?.();}}>See what we said</button>
     <button type="button" className="nf-copy nf-dismiss" aria-label="Dismiss" onClick={()=>setVoice({hasTranscript:false})}>✕</button>
    </p>}
   </div>}

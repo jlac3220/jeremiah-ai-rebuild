@@ -55,7 +55,7 @@ const budgetMessage=which=>which==='month'?'This month’s Live budget is used u
 // idleEndMs: end the call by itself after this long with nobody talking
 //   (Ask, owner Dec 13: "kicks on until conversation ends by silence or
 //   pushing the flame"). 0 = never.
-export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,page=null,chapter=null,next=null,continues=false,opening='',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
+export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{},onEnded=()=>{},mode='talk',verse=null,page=null,chapter=null,next=null,continues=false,history=[],onTeaching=()=>{},opening='',localTools=null,checkLines=true,speakFirst=false,tapToTalk=true,silenceMs=1800,noSpeechMs=8000,isComplete=null,idleEndMs=0,startedStatus='Live. Just talk; you can interrupt him anytime.'}={}){
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
  let lastActivity=0,idleWatch=null,startWatch=null,dropWatch=null,openWatch=null,closing=false,wake=null,missedHolds=0;
@@ -92,7 +92,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
    // Always answer him: a tool that fails silently would leave him waiting.
    try{output=await localTools.run(item.name,item.arguments);}catch{output=JSON.stringify({error:'unavailable'});}
   }else{
-   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});}
+   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});if(r.ok&&item.name==='read_standards')onTeaching();}
    catch{output=JSON.stringify({error:'unavailable'});}
   }
   pending.push({type:'function_call_output',call_id:item.call_id,output});
@@ -129,6 +129,9 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  function note(content){
   if(!ended&&dc?.readyState==='open')dc.send(JSON.stringify({type:'session.thinking.append',event_id:'where',delegation_id:null,content:String(content).slice(0,300)}));
  }
+ // Something that happened on the screen that he should know about, such as a
+ // question they typed. Up to 500 tokens (live-conversations guide).
+ const tell=content=>{if(!ended&&dc?.readyState==='open')dc.send(JSON.stringify({type:'session.thinking.append',event_id:'where',delegation_id:null,content:String(content).slice(0,1400)}));};
  // A phone that locks its screen drops the call, so keep it awake meanwhile.
  async function keepAwake(){
   try{const w=await navigator.wakeLock?.request('screen');if(ended)w?.release?.();else wake=w||null;}catch{/* optional */}
@@ -171,7 +174,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
   if(ended)return;
   onStatus('Connecting to Jeremiah…');
-  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(next?.reference?{next:next.reference}:{}),...(continues?{continues:true}:{})});
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(next?.reference?{next:next.reference}:{}),...(continues?{continues:true}:{}),...(history.length?{history}:{})});
   // Left while it was connecting: the provider ends a call nobody joins.
   if(ended)return;
   if(!r.ok){
@@ -273,5 +276,5 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   return said.join(' ').trim();
  }
  const transcript=()=>lines.filter(l=>l.text.trim()).map(l=>(l.who==='you'?'YOU':'JEREMIAH')+'\n'+l.text.trim()+(l.flag?'\n⚠ '+l.flag:'')).join('\n\n');
- return Object.freeze({start,end,note,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
+ return Object.freeze({start,end,note,tell,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
 }
