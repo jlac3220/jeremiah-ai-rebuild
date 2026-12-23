@@ -131,7 +131,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  assert.match(voice,/SOUND LIKE A FRIEND/);for(const x of [voice,brain]){assert.match(x,/PEOPLE DO NOT TALK LIKE THAT/);assert.doesNotMatch(x,/or "Yeah, I hear you/);}assert.match(voice,/WHEN THEY TELL YOU HOW YOU SOUND/);assert.match(voice,/THEIR SCREEN/);
  assert.doesNotMatch(voice,/words that react to what they said, like "(Good one|Fair question)/);
  // Owner's call, Dec 23 2026: "am I saved?" answered like a policy (5/10).
- assert.match(brain,/WHEN IT IS ABOUT THEIR OWN SOUL/);assert.match(brain,/never tell them they are saved or that they are lost/);assert.match(voice,/WHEN IT IS ABOUT THEM/);
+ assert.match(brain,/WHEN IT IS ABOUT THEIR OWN SOUL/);assert.match(brain,/never pronounce them saved or lost/);assert.match(brain,/never use it to avoid telling them what the Bible says/);assert.match(voice,/WHEN IT IS ABOUT THEM/);
  const hg=JSON.parse(readStandards({ids:['NB.6.2.18','NB.8.3.18','NB.12.3.18']})).standards;assert.equal(hg.length,3);
  const all=JSON.stringify(hg);assert.match(all,/The goal is not the sign/);assert.match(all,/still needed prayer to receive the Holy Ghost/);
  for(const q of ['unto you, and to your children, and to all that are afar off','For they heard them speak with tongues, and magnify God.'])assert.equal(checkSpoken(`"${q}"`).ok,true,q);
@@ -147,9 +147,12 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  {
   const {readPassage,sessionConfig:cfg}=await import('../server/liveTalkHandler.mjs');const say=x=>JSON.parse(readPassage({reference:x}));
   // Owner, Dec 23 2026: "just not sure why he jumped to Acts 2."
-  assert.match(brain,/STAY ON THE QUESTION THEY ASKED/);const about=brain.split('\n').find(l=>l.startsWith('WHEN THEY ASK WHETHER WHAT THEY BELIEVE'));assert.doesNotMatch(about,/Acts 2/);
+  assert.match(brain,/STAY WITH THE QUESTION AND DO NOT DODGE IT/);const about=brain.split('\n').find(l=>l.startsWith('DOES WHAT I BELIEVE ABOUT GOD MATTER'));assert.doesNotMatch(about,/Acts 2/);
+  // The owner's doctrine, in Jesus' own words, exact and opened in its setting.
+  const john8=say('John 8:21-30').verses.map(v=>v.kjv).join(' ');
+  for(const words of ['if ye believe not that I am he, ye shall die in your sins','Who art thou?']){assert.ok(about.includes(words)&&john8.includes(words),words);assert.equal(checkSpoken(`"${words}"`).ok,true,words);}
+  assert.match(john8,/spake to them of the Father/);assert.match(john8,/many believed on him/);assert.match(about,/never as a threat/);assert.match(about,/Do not tell them it makes no difference/);
   const mark=say('Mark 12:28-34').verses.map(v=>v.kjv).join(' ');
-  for(const words of ['Hear, O Israel; The Lord our God is one Lord','for there is one God; and there is none other but he']){assert.ok(about.includes(words)&&mark.includes(words),words);assert.equal(checkSpoken(`"${words}"`).ok,true,words);}
   assert.match(mark,/not far from the kingdom of God/);assert.match(say('John 17:3').verses[0].kjv,/the only true God/);
   assert.equal(JSON.parse(readStandards({ids:['OG.1.5.18','OG.10.1.18']})).standards.length,2);
   // Every quotation in the example is word for word, and the details are in the text.
