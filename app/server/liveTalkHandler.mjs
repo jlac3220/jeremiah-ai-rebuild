@@ -170,8 +170,11 @@ export function readStandards(args,{corpus=talkCorpus(),max=TALK_DEFAULTS.maxRea
  try{const a=typeof args==='string'?JSON.parse(args):args;ids=Array.isArray(a?.ids)?a.ids:[];}catch{ids=[];}
  const found=[...new Set(ids.filter(x=>typeof x==='string').slice(0,12))].map(id=>corpus.get(id,'adult')).filter(Boolean).slice(0,max);
  if(!found.length)return JSON.stringify({standards:[],note:'No published standard with those ids. Use ids from the LIBRARY, or say it is not something you teach.'});
+ // Standards in one domain carry the same Scripture. Give each passage once, or
+ // the same few verses arrive three times and he reaches for them every time.
+ const given=new Set();const once=v=>!given.has(v.reference)&&given.add(v.reference);
  return JSON.stringify({standards:found.map(s=>({id:s.id,title:s.title,statement:s.statement,scope:s.scope,focus:s.focus,anchor:s.anchor,
-  scripture:s.scripture.map(v=>({reference:v.reference,kjv:v.excerpt})),vocabulary:s.vocabulary.map(v=>({term:v.term,definition:v.definition}))}))});
+  scripture:s.scripture.filter(once).map(v=>({reference:v.reference,kjv:v.excerpt})),vocabulary:s.vocabulary.map(v=>({term:v.term,definition:v.definition}))}))});
 }
 
 // ---------------- after-the-fact check ----------------
