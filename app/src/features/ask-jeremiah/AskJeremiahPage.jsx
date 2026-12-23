@@ -13,6 +13,8 @@ import './AskJeremiahPage.css';
 import {noteActivity,takeDiscovery} from '../../core/lastActivity';
 import './AskRedesign.css';
 import './AskPremium.css';
+import './AskThread.css';
+import {answerParts} from './answerParts.js';
 import PageTip from '../../shared/layout/PageTip.jsx';
 
 const SESSION_KEY='jeremiah.ask.messages.v1';
@@ -242,12 +244,17 @@ export default function AskJeremiahPage({onNavigate}){
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
       <div className="aj-message-body">
-       {message.role==='assistant'&&<div className="aj-message-byline">JEREMIAH</div>}
-       <p>{message.text}</p>
-       {message.role==='assistant'&&message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Explore the teaching sources</summary><div className="aj-source-list">{message.sources.map(source=><span key={source.id} className="aj-source" title={source.title}>{source.title} · {source.id}</span>)}</div></details>}
+       <span className="aj-visually-hidden">{message.role==='assistant'?'Jeremiah: ':'You: '}</span>
+       {message.role==='assistant'
+        ?answerParts(message.text).map((line,i)=><p key={i} className={line.question?'aj-asks':undefined}>{line.parts.map((part,n)=>
+         part.type==='quote'?<q key={n} className="aj-word">{part.text}</q>
+         :part.type==='reference'?<button type="button" key={n} className="aj-ref" onClick={()=>readPassage(part.open)} aria-label={'Read '+part.reference+' in the Bible'}>{part.text}</button>
+         :part.text)}</p>)
+        :<p>{message.text}</p>}
+       {message.role==='assistant'&&message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Where this comes from</summary><ul className="aj-source-list">{message.sources.map(source=><li key={source.id}>{source.title}</li>)}</ul></details>}
       </div>
      </article>)}
-     {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is considering your question<span className="aj-typing-dots">···</span></span></div>}
+     {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is opening the Word…</span></div>}
      {error&&<div className={'aj-error'+(needOwner?' aj-confirm':'')} role="alert"><p>{error}</p><button type="button" disabled={busy||confirming} onClick={needOwner?confirmOwner:again}>{confirming?'Checking…':needOwner?'Confirm it’s me':'Try again'}</button></div>}
     </div>
     {started&&composer}

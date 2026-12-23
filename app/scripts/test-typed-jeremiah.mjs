@@ -40,4 +40,14 @@ for(const question of ['','x'.repeat(1601)]){const x=await run([],{question});as
 assert.equal(cleanTurns([{role:'system',text:'x'},{role:'user',text:' '},{role:'user',text:'hi'}]).length,1);
 assert.ok(typedHold('gpt-6-luna')<typedHold('something-new'));
 assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta.url),'utf8'),/answer=answerTyped/);
+// On the screen: his question on its own line, Scripture lit, references open the Bible.
+{
+ const {answerParts}=await import('../src/features/ask-jeremiah/answerParts.js');
+ const lines=answerParts('In Deuteronomy 6:4 Moses said, "The LORD our God is one LORD." See 1 Peter 3:21 and Hezekiah 3:1. When you hear "one," what comes to mind?');
+ assert.equal(lines.length,2);assert.deepEqual(lines.map(l=>l.question),[false,true]);
+ assert.deepEqual(lines[0].parts.filter(p=>p.type==='reference').map(p=>p.reference),['Deuteronomy 6:4','1 Peter 3:21']);
+ assert.deepEqual(lines[0].parts[1].open,{book:'Deuteronomy',chapter:6,verse:4,endVerse:4});
+ assert.deepEqual(lines.flatMap(l=>l.parts).filter(p=>p.type==='quote').map(p=>p.text),['"The LORD our God is one LORD."']);
+ for(const t of [good,'Yes, it is.','What do you mean?','A\n\nB. C? D.'])assert.equal(answerParts(t).flatMap(l=>l.parts.map(p=>p.text)).join('').replace(/\s/g,''),t.replace(/\s/g,''),'no word is lost');
+}
 console.log('Typed Jeremiah: one mind with Live, all checks passed. Instructions are',Math.round(sent.instructions.length/4),'tokens or so.');

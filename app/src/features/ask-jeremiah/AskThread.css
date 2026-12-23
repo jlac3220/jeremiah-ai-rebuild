@@ -1,0 +1,54 @@
+/* The conversation (owner, Dec 23 2026: "can we improve that look?").
+   His words sit on the page, not in boxes. One thing is lit: the Word. What he
+   asks you stands on its own line, so it is clear whose turn it is. */
+html body .app-shell.brand-surface .ember.is-started{
+ padding:0!important;
+ --lit-word:#ffd27a;--said:#fff9ee;--soft:#a9c0c4;--column:700px;
+ & .av-frame{max-width:none!important;width:100%;padding:0;margin:0}
+ & .av-chat{width:100%;max-width:none;padding:0;height:calc(100dvh - 84px - env(safe-area-inset-bottom,0px))!important;max-height:none;min-height:0;margin:0;border:0!important;border-radius:0!important;outline:0;box-shadow:none!important;overflow:hidden}
+ & .aj-thread{flex:1;min-height:0;overflow-y:auto;padding:34px 24px 40px;border:0;scrollbar-width:thin;scrollbar-color:#2c4a52 transparent}
+ & .aj-thread>*{scroll-margin-block-end:32px;width:100%;max-width:var(--column);margin-inline:auto}
+ & .aj-message{display:block;margin-bottom:34px}
+ & .aj-message--user{display:flex;justify-content:flex-end;margin-bottom:26px}
+ & .aj-message .aj-message-body{border:0;box-shadow:none}
+ & .aj-message--user .aj-message-body{max-width:82%;padding:11px 18px;border-radius:20px 20px 5px 20px;background:#173f4a!important}
+ & .aj-message--user p{margin:0;font:400 1.04rem/1.5 var(--font-body);color:var(--said)}
+ & .aj-message--assistant{position:relative;padding-left:54px}
+ & .aj-message--assistant .aj-message-mark{position:absolute;left:0;top:1px;width:36px;height:36px;border-radius:50%;background:none}
+ & .aj-message-mark :is(img,svg){width:32px;height:32px;object-fit:contain}
+ & .aj-message--assistant .aj-message-body{padding:0;border-radius:0;background:none!important}
+ & .aj-message--assistant p{margin:0;max-width:62ch;font:400 1.2rem/1.68 var(--serif);color:var(--said);text-wrap:pretty}
+ & .aj-message--assistant p+p{margin-top:14px}
+ & .aj-word{quotes:none;color:var(--lit-word)}
+ & .aj-word::before,& .aj-word::after{content:none}
+ & .aj-ref{display:inline;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ffd27a8c;text-decoration-thickness:1.5px;text-underline-offset:4px}
+ & .aj-ref:hover{text-decoration-color:var(--lit-word);color:var(--lit-word)}
+ & .aj-message--assistant .aj-asks{margin-top:20px;font-size:1.36rem;line-height:1.42;font-weight:700;letter-spacing:-.01em}
+ & .aj-sources{margin-top:12px;padding:0;border:0}
+ & .aj-sources summary{display:inline-flex;align-items:center;min-height:44px;list-style:none;font:500 .92rem var(--font-body);color:var(--soft)}
+ & .aj-sources summary::-webkit-details-marker{display:none}
+ & .aj-sources summary::after{content:"";width:7px;height:7px;margin:-3px 0 0 9px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+ & .aj-sources[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+ & .aj-sources summary:hover{color:var(--said)}
+ & .aj-source-list{display:block;list-style:none;margin:0;padding:0}
+ & .aj-source-list li{padding:4px 0;font:400 .96rem/1.45 var(--font-body);color:#d3e0e1}
+ & .aj-typing{gap:18px;margin-bottom:20px;font:400 1.08rem/1.5 var(--serif);color:var(--soft)}
+ & .aj-typing .aj-message-mark{width:36px;height:36px;background:none;border-radius:50%;animation:aj-breathe 1.9s ease-in-out infinite}
+ & .aj-error{padding:18px 20px;border-radius:16px;font-size:1rem}
+ & .page-bar{flex:none;width:100%;margin:0!important;border-radius:0!important}
+ & .aj-composer{position:static;flex:none;width:100%;max-width:calc(var(--column) + 48px);margin:0 auto;padding:0 24px 22px;border:0}
+ & .aj-composer::after{display:none}
+ & .aj-composer form{border-color:#3d5c63;border-radius:28px}
+ & .aj-composer form button:disabled{background:#24434b!important;color:#9db6ba;opacity:1;box-shadow:none!important}
+ & .compare{margin:0;text-align:left}
+}
+@keyframes aj-breathe{50%{transform:scale(1.1);filter:brightness(1.3)}}
+@media(max-width:720px){html body .app-shell.brand-surface .ember.is-started{
+ & .aj-thread{padding:22px 18px 28px}
+ & .aj-message--assistant{padding-left:0}
+ & .aj-message--assistant .aj-message-mark{position:static;display:grid;width:30px;height:30px;margin:0 0 6px -4px}
+ & .aj-message--assistant p{font-size:1.16rem;line-height:1.62}
+ & .aj-message--assistant .aj-asks{font-size:1.28rem}
+ & .aj-composer{padding:0 14px 24px}
+}}
+@media(prefers-reduced-motion:reduce){html body .app-shell.brand-surface .ember.is-started .aj-typing .aj-message-mark{animation:none}}
