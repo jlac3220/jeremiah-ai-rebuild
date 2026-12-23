@@ -130,5 +130,10 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const voice=(await import('../server/liveTalkHandler.mjs')).VOICE_INSTRUCTIONS;
  assert.match(voice,/SOUND LIKE A FRIEND/);assert.match(voice,/WHEN THEY TELL YOU HOW YOU SOUND/);assert.match(voice,/THEIR SCREEN/);
  assert.doesNotMatch(voice,/words that react to what they said, like "(Good one|Fair question)/);
+ // Owner's call, Dec 23 2026: "am I saved?" answered like a policy (5/10).
+ assert.match(brain,/WHEN IT IS ABOUT THEIR OWN SOUL/);assert.match(brain,/never tell them they are saved or that they are lost/);assert.match(voice,/WHEN IT IS ABOUT THEM/);
+ const hg=JSON.parse(readStandards({ids:['NB.6.2.18','NB.8.3.18','NB.12.3.18']})).standards;assert.equal(hg.length,3);
+ const all=JSON.stringify(hg);assert.match(all,/The goal is not the sign/);assert.match(all,/still needed prayer to receive the Holy Ghost/);
+ for(const q of ['unto you, and to your children, and to all that are afar off','For they heard them speak with tongues, and magnify God.'])assert.equal(checkSpoken(`"${q}"`).ok,true,q);
  console.log('Plain answers: checked.');
 }
