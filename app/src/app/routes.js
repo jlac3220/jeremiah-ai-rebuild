@@ -9,6 +9,7 @@ export const ROUTES = {
   PROGRESS: "progress",
   PROFILE: "profile",
   NOTES: "notes",
+  ANSWER_CHECK: "answerCheck",
   BIBLE_SUPPORT: "bibleSupport",
   ASK_JEREMIAH: "askJeremiah",
   PILOT: "pilot",

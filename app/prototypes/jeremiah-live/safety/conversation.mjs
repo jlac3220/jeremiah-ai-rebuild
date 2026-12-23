@@ -46,7 +46,7 @@ export function corpusLibrary(corpus,audience){
  if(byAud.has(audience))return byAud.get(audience);
  const ids=corpus.audiences?.[audience]||[];
  const list=Object.freeze(ids.map(id=>corpus.get(id,audience)).filter(Boolean).map(s=>Object.freeze({
-  id:s.id,title:s.title,
+  id:s.id,title:s.title,statement:s.statement||'',
   passages:[...new Set([...(s.scripture||[]).map(v=>v.reference),...(s.textReferences||[]).map(r=>r.raw)].filter(Boolean))].join('; '),
  })));
  byAud.set(audience,list);

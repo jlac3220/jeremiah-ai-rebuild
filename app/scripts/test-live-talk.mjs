@@ -110,62 +110,35 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  if(!b.includes('talk-off'))throw new Error('404 should name the talk-off reason: '+b);
  if(/sk-|OPENAI|BUDGET_CENTS/.test(b))throw new Error('404 must not reveal secrets: '+b);
  console.log('ok - switched-off link names its reason and branch');}
-// Owner's call, Dec 22 2026: "Why is baptism necessary for salvation" got "not a
-// meaningless ceremony or something that earns salvation" before any yes.
+// The mind (owner, Dec 23 2026: "you keep patching instead of fixing… he has to be
+// able to look at the standards and give a good answer… there is One God").
 {
- const {mindInstructions}=await import('../server/jeremiahMind.mjs');
- const {readStandards,checkSpoken}=await import('../server/liveTalkHandler.mjs');
- const brain=mindInstructions('ask',{library:[]});
- assert.match(brain,/yes or no first when it is one/);assert.match(brain,/Never say again what you already said/);
- // The standards it is sent to exist and say so, and the example's Scripture is exact.
- const read=JSON.parse(readStandards({ids:['NB.5.5.18','NB.5.3.18','NB.9.2.18','NB.9.3.18']})).standards;
- assert.equal(read.length,4);assert.match(JSON.stringify(read[0]),/necessary part of new-birth doctrine/);
- // A rounded answer: the passages the example leans on are all in those standards, word for word.
- assert.match(brain,/A BIBLE STUDY FOR TWO/);assert.match(brain,/DRAW THEM IN/);assert.match(brain,/start with the first one, where it began/);assert.match(brain,/That is their place to come in and choose/);assert.match(brain,/START WITH THEM/);assert.match(brain,/it is not your opening move/);
- const refs=read[0].scripture.map(v=>v.reference).join(' ');
- for(const r of ['John 3:5','Acts 2:38','Acts 22:16','Rom. 6:3','I Pet. 3:21','Mark 16:16'])assert.ok(refs.includes(r),r);
- assert.equal(checkSpoken('Paul was told in Acts 22:16, "Arise, and be baptized, and wash away thy sins."').ok,true);
-  // Owner's call, Dec 23 2026: "you sound a little bit robotic instead of friendly".
- assert.match(brain,/a warm friend who loves this Book/);assert.match(brain,/Never quiz them on a verse/);
- const voice=(await import('../server/liveTalkHandler.mjs')).VOICE_INSTRUCTIONS;
- assert.match(voice,/SOUND LIKE A FRIEND/);for(const x of [voice,brain]){assert.match(x,/PEOPLE DO NOT TALK LIKE THAT/);assert.doesNotMatch(x,/or "Yeah, I hear you/);}assert.match(voice,/WHEN THEY TELL YOU HOW YOU SOUND/);assert.match(voice,/THEIR SCREEN/);
- assert.doesNotMatch(voice,/words that react to what they said, like "(Good one|Fair question)/);
- // Owner's call, Dec 23 2026: "am I saved?" answered like a policy (5/10).
- assert.match(brain,/WHEN IT IS ABOUT THEIR OWN SOUL/);assert.match(brain,/never pronounce them saved or lost/);assert.match(brain,/never use it to avoid telling them what the Bible says/);assert.match(voice,/WHEN IT IS ABOUT THEM/);
- const hg=JSON.parse(readStandards({ids:['NB.6.2.18','NB.8.3.18','NB.12.3.18']})).standards;assert.equal(hg.length,3);
- const all=JSON.stringify(hg);assert.match(all,/The goal is not the sign/);assert.match(all,/still needed prayer to receive the Holy Ghost/);
- for(const q of ['unto you, and to your children, and to all that are afar off','For they heard them speak with tongues, and magnify God.'])assert.equal(checkSpoken(`"${q}"`).ok,true,q);
- // Owner, Dec 23 2026: "it's like his default is Acts 2:38". No verse may shout over the rest.
- {
-  const {brainInstructions,talkCorpus}=await import('../server/liveTalkHandler.mjs');const {corpusLibrary}=await import('../prototypes/jeremiah-live/safety/conversation.mjs');
-  const lib=corpusLibrary(talkCorpus(),'adult'),mind=brainInstructions(lib),list=mind.slice(mind.indexOf('LIBRARY (id'));
-  assert.ok((list.match(/Acts 2:38/g)||[]).length<=3,'was 43');for(const e of lib)assert.ok(list.includes(e.id+' | '+e.title),e.id);
-  const refs=JSON.parse(readStandards({ids:['NB.5.1.18','NB.5.3.18','NB.5.5.18']})).standards.flatMap(x=>x.scripture.map(v=>v.reference));
-  assert.equal(new Set(refs).size,refs.length,'each passage once');assert.ok(refs.includes('Mark 16:16')&&refs.includes('Acts 2:38'));
- }
- // The passages themselves (owner, Dec 23 2026: "he didn't even explain any of them").
- {
-  const {readPassage,sessionConfig:cfg}=await import('../server/liveTalkHandler.mjs');const say=x=>JSON.parse(readPassage({reference:x}));
-  // Owner, Dec 23 2026: "just not sure why he jumped to Acts 2."
-  assert.match(brain,/STAY WITH THE QUESTION AND DO NOT DODGE IT/);const about=brain.split('\n').find(l=>l.startsWith('DOES WHAT I BELIEVE ABOUT GOD MATTER'));assert.doesNotMatch(about,/Acts 2/);
-  // The owner's doctrine, in Jesus' own words, exact and opened in its setting.
-  const john8=say('John 8:21-30').verses.map(v=>v.kjv).join(' ');
-  for(const words of ['if ye believe not that I am he, ye shall die in your sins','Who art thou?']){assert.ok(about.includes(words)&&john8.includes(words),words);assert.equal(checkSpoken(`"${words}"`).ok,true,words);}
-  assert.match(john8,/spake to them of the Father/);assert.match(john8,/many believed on him/);assert.match(about,/never as a threat/);assert.match(about,/Do not tell them it makes no difference/);
-  const mark=say('Mark 12:28-34').verses.map(v=>v.kjv).join(' ');
-  assert.match(mark,/not far from the kingdom of God/);assert.match(say('John 17:3').verses[0].kjv,/the only true God/);
-  assert.equal(JSON.parse(readStandards({ids:['OG.1.5.18','OG.10.1.18']})).standards.length,2);
-  // Every quotation in the example is word for word, and the details are in the text.
-  const ex=brain.split('\n').find(l=>l.startsWith('EXAMPLE.'));for(const m of ex.matchAll(/"((?:they were all|For they heard|as on us)[^"]*)"/g))assert.equal(checkSpoken('"'+m[1]+'"').ok,true,m[1]);
-  assert.match(say('Acts 11:15').verses[0]?.kjv||'',/as on us at the beginning/);assert.match(say('Acts 1:4').verses[0]?.kjv||'',/wait for the promise of the Father/);
-  for(const [where,words] of [['Acts 2:1-4','all filled with the Holy Ghost, and began to speak with other tongues'],['Acts 10:44–48','For they heard them speak with tongues, and magnify God.'],['Acts 19:1-7','they spake with tongues, and prophesied']]){
-   const x=say(where);assert.ok(x.verses.map(v=>v.kjv).join(' ').includes(words),where);assert.equal(checkSpoken(`He read "${words}"`).ok,true,where);}
-  assert.equal(say('Acts 10').verses.length,40);assert.match(say('Acts 10').more,/verse 48/);assert.equal(say('John 11:35').passage??null,say('John 11:35').verses.length?'John 11:35':null);
-  for(const bad of ['Hezekiah 3','Acts 99','','Obadiah 1:3']){const x=say(bad);assert.ok(x.verses.length===0||bad==='Obadiah 1:3',bad);}
-  assert.equal(checkSpoken('"Then Peter danced before them all with joy."').ok,false,'invented words are still caught');
-  assert.deepEqual(cfg(ENV).delegation.responses.tools.map(x=>x.name),['read_standards','read_passage','go_to']);
-  const {studyPassages}=await import('./build-study-passages.mjs');const file=(await import('../server/data/studyPassages.mjs')).default;
-  assert.deepEqual(studyPassages(),{...file},'run node scripts/build-study-passages.mjs');
- }
- console.log('Plain answers: checked.');
+ const {readStandards,readPassage,checkSpoken,brainInstructions,talkCorpus,VOICE_INSTRUCTIONS:voice,sessionConfig:cfg}=await import('../server/liveTalkHandler.mjs');
+ const {corpusLibrary}=await import('../prototypes/jeremiah-live/safety/conversation.mjs');
+ const corpus=talkCorpus(),lib=corpusLibrary(corpus,'adult'),brain=brainInstructions(lib);
+ const at=brain.indexOf('WHAT YOU TEACH (id'),rules=brain.slice(brain.indexOf('FOCUS: A BIBLE STUDY'),at),taught=brain.slice(at);
+ // Every standard is in front of him, with what it teaches, and One God is the ground.
+ for(const id of corpus.audiences.adult){const s=corpus.get(id,'adult');assert.ok(taught.includes(`${id} | ${s.title} | `),id);assert.ok(taught.includes(s.statement.slice(-40)),id+' statement');}
+ assert.match(rules,/THERE IS ONE GOD\. That is the first lesson/);assert.match(rules,/ANSWER THE QUESTION THEY ASKED/);assert.match(rules,/never pronounce anyone saved or lost/);assert.match(rules,/THE PERSON IS NOT AN ARGUMENT/);assert.match(rules,/TEACH IT, DO NOT JUST STATE IT/);
+ // Principles stay few. If this fails, fix the principle or the standard; do not raise the limit.
+ assert.ok(rules.length<7000,'rules are '+rules.length);assert.ok(taught.length>rules.length*4,'the standards outweigh the rules');
+ // No verse shouts over the rest (Acts 2:38 once stood in this list 43 times).
+ const passagesOnly=taught.split('\n').map(l=>l.split(' | ').at(-1)).join('\n');assert.ok((passagesOnly.match(/Acts 2:38/g)||[]).length<=3);
+ const refs=JSON.parse(readStandards({ids:['NB.5.1.18','NB.5.3.18','NB.5.5.18']})).standards.flatMap(x=>x.scripture.map(v=>v.reference));assert.equal(new Set(refs).size,refs.length,'each passage once');
+ // The passages, whole and KJV; his one example is exact.
+ const say=x=>JSON.parse(readPassage({reference:x}));
+ for(const [where,words] of [['Acts 2:1-4','all filled with the Holy Ghost, and began to speak with other tongues'],['Acts 10:44–48','For they heard them speak with tongues, and magnify God.'],['John 8:21-30','if ye believe not that I am he, ye shall die in your sins'],['Mark 12:28-34','The Lord our God is one Lord']]){assert.ok(say(where).verses.map(v=>v.kjv).join(' ').includes(words),where);assert.equal(checkSpoken(`He read "${words}"`).ok,true,where);}
+ assert.equal(checkSpoken('"they were all filled with the Holy Ghost, and began to speak with other tongues."').ok,true);
+ assert.equal(say('Acts 10').verses.length,40);assert.match(say('Acts 10').more,/verse 48/);for(const bad of ['Hezekiah 3','Acts 99',''])assert.equal(say(bad).verses.length,0,bad);
+ assert.equal(checkSpoken('"Then Peter danced before them all with joy."').ok,false,'invented words are still caught');
+ assert.deepEqual(cfg(ENV).delegation.responses.tools.map(x=>x.name),['read_standards','read_passage','go_to']);
+ const {studyPassages}=await import('./build-study-passages.mjs');assert.deepEqual(studyPassages(),{...(await import('../server/data/studyPassages.mjs')).default},'run node scripts/build-study-passages.mjs');
+ // The voice and the mind sound like one man, from one paragraph.
+ const sound=x=>x.split('\n').filter(l=>l.startsWith('HOW YOU SOUND'));assert.equal(sound(voice).length,1);assert.deepEqual(sound(voice),sound(brain));assert.match(voice,/THEIR SCREEN/);
+ // The whole-picture check points at real standards and gives him no answers.
+ const {ANSWER_QUESTIONS,readRight}=await import('../src/features/live/answerQuestions.js');
+ assert.equal(ANSWER_QUESTIONS.length,20);
+ for(const x of ANSWER_QUESTIONS){assert.deepEqual(Object.keys(x),['ask','from']);for(const f of x.from||[])assert.ok(corpus.audiences.adult.some(id=>id.startsWith(f)),f);assert.ok(!brain.includes(x.ask));}
+ assert.equal(readRight({from:['OG.1.']},[{id:'OG.15.1.18'}]),false);assert.equal(readRight({from:['OG.3.2']},[{id:'OG.3.2.18'}]),true);assert.equal(readRight({from:null},[]),true);assert.equal(readRight({from:[]},[]),null);
+ console.log('The mind: standards first, checked.');
 }
