@@ -1,9 +1,10 @@
 // Writes server/data/studyPassages.mjs: the full KJV text of every chapter that
-// Jeremiah's standards cite, so he can open a passage and tell it as it is
+// Jeremiah's standards and teaching notes cite, so he can open a passage and tell it as it is
 // written (owner, Dec 23 2026: "teaching a Bible study", not "making points").
 // Run again when the standards change: node scripts/build-study-passages.mjs
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {talkCorpus} from '../server/liveTalkHandler.mjs';
+import NOTES from '../server/data/teachingNotes.mjs';
 import {BIBLE_BOOKS,findBibleBook} from '../src/core/bible/bibleCatalog.js';
 const dir=new URL('../public/bible/',import.meta.url);
 const books=readdirSync(dir).filter(f=>/^chunk-\d+\.json$/.test(f)).sort().flatMap(f=>JSON.parse(readFileSync(new URL(f,dir),'utf8')));
@@ -14,6 +15,8 @@ export function citedChapters(){
   const s=corpus.get(id,'adult');
   for(const r of [...s.references,...(s.textReferences||[])]){const b=r.valid&&findBibleBook(r.book);if(b&&r.chapter<=b.chapters)cited.add(b.name+' '+r.chapter);}
  }
+ // And every chapter the owner's teaching notes point to.
+ for(const n of NOTES)for(const m of (n.refs+'; '+n.text).matchAll(/((?:[1-3] )?[A-Z][a-z]+) (\d+)(?::\d+)?/g)){const b=BIBLE_BOOKS.find(x=>x.name===m[1]||(m[1]==='Psalm'&&x.name==='Psalms'));if(b&&Number(m[2])<=b.chapters)cited.add(b.name+' '+Number(m[2]));}
  return cited;
 }
 export function studyPassages(){

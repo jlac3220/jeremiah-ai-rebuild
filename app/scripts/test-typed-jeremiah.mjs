@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {answerTyped,misquotes,cleanTurns,typedHold} from '../server/typedJeremiah.mjs';
 import {sessionConfig,talkCorpus,checkSpoken} from '../server/liveTalkHandler.mjs';
 import {OFTEN,TEACHER_WORDS} from '../server/aprilJeremiah.mjs';
+import NOTES from '../server/data/teachingNotes.mjs';
 import {readFileSync} from 'node:fs';
 const env={OPENAI_API_KEY:'k',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'};
 const text=t=>({output:[{type:'message',content:[{type:'output_text',text:t}]}]});
@@ -25,7 +26,9 @@ const live=sessionConfig(env).delegation.responses,sent=r.sent[0];
  assert.ok(TEACHER_WORDS.split(/\s+/).length<520);assert.doesNotMatch(TEACHER_WORDS,/["\u201c]/,'no sample lines for him to recite');
  for(const id of corpus.audiences.adult)assert.ok(t.includes(corpus.get(id,'adult').statement.slice(-40)),id);
  assert.match(t,/READ THE ROOM/);assert.match(t,/never say whether anyone is saved or lost/);assert.match(t,/great step toward being born again/);assert.match(t,/988/);assert.match(t,/you are an AI teaching character/);
- const keys=t.slice(t.indexOf('KEY VERSES'),t.indexOf('WHAT YOU TEACH (id')).split('\n').filter(l=>/: "/.test(l));
+ for(const n of NOTES){assert.ok(t.includes(n.text),n.id);for(const m of n.text.matchAll(/"([^"]{4,})"(?=[\s,.;:)\-]|$)/g))assert.ok(!checkSpoken(m[0]).issues.includes('quote-not-approved')||/^\s|^Father, Son|^trinity/.test(m[1]),n.id+' quotes the KJV exactly: '+m[1]);}
+ assert.ok(!NOTES.some(n=>['oneness-4','spirit-1','questions-2','questions-4','questions-5','living-1','living-2','spirit-4'].includes(n.id)),'the owner said not to use these');assert.match(t,/The standards are your only source of doctrine, always\./);assert.match(t,/they never add to the standards/);
+ const keys=t.slice(t.indexOf('KEY VERSES'),t.indexOf('NOTES, a guide')).split('\n').filter(l=>/: "/.test(l));
  assert.ok(keys.length>=35,'key verses: '+keys.length);for(const ref of OFTEN)assert.ok(keys.some(l=>l.startsWith(ref+': ')),ref);
  for(const l of keys)assert.equal(checkSpoken(l.slice(l.indexOf('"'))).ok,true,l);
 }
