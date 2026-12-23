@@ -28,7 +28,7 @@ const live=sessionConfig(env).delegation.responses,sent=r.sent[0];
  assert.match(t,/READ THE ROOM/);assert.match(t,/never say whether anyone is saved or lost/);assert.match(t,/great step toward being born again/);assert.match(t,/988/);assert.match(t,/you are an AI teaching character/);
  for(const n of NOTES){assert.ok(t.includes(n.text),n.id);for(const m of n.text.matchAll(/"([^"]{4,})"(?=[\s,.;:)\-]|$)/g))assert.ok(!checkSpoken(m[0]).issues.includes('quote-not-approved')||/^\s|^Father, Son|^trinity/.test(m[1]),n.id+' quotes the KJV exactly: '+m[1]);}
  assert.ok(!NOTES.some(n=>['oneness-4','spirit-1','questions-2','questions-4','questions-5','living-1','living-2','spirit-4'].includes(n.id)),'the owner said not to use these');assert.match(t,/The standards are your only source of doctrine, always\./);assert.match(t,/they never add to the standards/);
- const keys=t.slice(t.indexOf('KEY VERSES'),t.indexOf('NOTES, a guide')).split('\n').filter(l=>/: "/.test(l));
+ const keys=t.slice(t.indexOf('KEY VERSES'),t.indexOf('NOTES, a guide to')).split('\n').filter(l=>/: "/.test(l));
  assert.ok(keys.length>=35,'key verses: '+keys.length);for(const ref of OFTEN)assert.ok(keys.some(l=>l.startsWith(ref+': ')),ref);
  for(const l of keys)assert.equal(checkSpoken(l.slice(l.indexOf('"'))).ok,true,l);
 }

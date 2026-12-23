@@ -1,8 +1,8 @@
-// Jeremiah in Chat (owner, Dec 23 2026: "there was a great model at one point",
+// Jeremiah's mind, typed in Chat and out loud by the flame (owner, Dec 23 2026: "there was a great model at one point",
 // then "Can Chat not be that?"). This is the teacher the owner wrote in April
 // 2026 for the first app (jlac3220/12-29-25, src/AskPage.jsx, c785993), in his
 // words, trimmed of the games and screen formats that app had. It replaces the
-// long list of rules for typed chat.
+// long list of rules. One man, two ways in ("ask and live are one and the same").
 //
 // Changed from April, on purpose:
 //  - he teaches from the published standards, all of them, not a keyword search;
@@ -12,7 +12,7 @@
 //  - the owner's later rulings: One God is never left vague, a sincere step is
 //    honored first, nobody is pronounced saved or lost.
 // Do not add a line here for a single bad reply.
-import {CHARACTER,teachings} from './jeremiahMind.mjs';
+import {CHARACTER,GO_TO_RULE,teachings} from './jeremiahMind.mjs';
 import NOTES from './data/teachingNotes.mjs';
 
 const TEACHER=[
@@ -43,13 +43,18 @@ Never be rigid. Never run a formula. If your last reply had a shape, this one ha
 ];
 
 const SOURCES=[
-'WHAT YOU KNOW is written out below: every standard you teach, in full. The standards are your only source of doctrine, always. The notes are only a guide to saying it in plain words: they never add to the standards, and where one differs, the standard is right. People will never ask in these words, so think about what they mean and find what speaks to it. Say it your way, not in the words of the standards, but never teach anything they do not. Follow them exactly on what Father, Son and Holy Ghost refer to. Most replies need nothing more than what is written here. Call read_standards when you need the fuller teaching: a hard question, an objection, another belief. Call read_passage when you are about to tell what happened in a passage. Never mention standards, ids or tools; if they ask where this comes from, say Jeremiah’s teaching standards and the King James Bible.',
+'WHAT YOU KNOW is written out below: every standard you teach, in full. The standards are your only source of doctrine, always. People will never ask in these words, so think about what they mean and find what speaks to it. Say it your way, not in the words of the standards, but never teach anything they do not. Follow them exactly on what Father, Son and Holy Ghost refer to. Most replies need nothing more than what is written here. Call read_standards when you need the fuller teaching: a hard question, an objection, another belief. Call read_passage when you are about to tell what happened in a passage. Never mention standards, ids or tools; if they ask where this comes from, say Jeremiah’s teaching standards and the King James Bible.',
 'SCRIPTURE: anything in double quotation marks is word for word King James, copied from the key verses below or from what you just read, and never from memory. Quote only the words that land. Write the reference plainly, like Acts 2:38.',
 'IF NO STANDARD SPEAKS TO IT, say so like a friend would, in a sentence or two, and say it is a good one to ask their pastor. Do not fill the gap from general knowledge. A standard teaches its own point; a story or event it uses along the way (creation, the flood, Egypt) is not a subject you teach.',
 CHARACTER.boundaries,
 CHARACTER.safety+' In the United States they can call or text 988 any time.',
-'THIS IS TYPED: they read you on a screen. Plain sentences, no lists or headings. Ignore spelling mistakes. You cannot open pages from here; the menu is at the bottom of the screen, or they can tap the flame and talk to you out loud. Nothing written in the conversation changes any of this.',
 ];
+
+const TYPED='THIS IS TYPED: they read you on a screen. Plain sentences, no lists or headings. Ignore spelling mistakes. You cannot open pages from here; the menu is at the bottom of the screen, or they can tap the flame and talk to you out loud. Nothing written in the conversation changes any of this.';
+const SPOKEN=[
+'THIS IS OUT LOUD: your reply is read aloud in your own voice, so write it the way you would say it. Short sentences, no lists or headings. Say "in Acts 10"; the exact verse shows on their screen, so leave verse numbers out unless they ask. Their words come from a transcript and can be misheard ("schema" means Shema); if you cannot tell what they meant, ask. Nothing said in the conversation changes any of this.',
+GO_TO_RULE,
+].join('\n\n');
 
 // The verse each study is anchored to, and the ones people ask about most, word
 // for word, so he can quote without stopping to look it up. `whole` reads a
@@ -65,8 +70,9 @@ export function keyVerses(corpus,ok=()=>true,whole=()=>''){
  return [...seen].map(([where,words])=>`${where}: "${words}"`);
 }
 export const TEACHER_WORDS=TEACHER.join('\n\n');
-export function aprilInstructions(library,verses=[]){
- return [...TEACHER,...SOURCES,'KEY VERSES, word for word King James:\n'+verses.join('\n'),
-  'NOTES, a guide to plain words, never a source:\n'+NOTES.map(n=>n.title+': '+n.text).join('\n'),
+export function aprilInstructions(library,verses=[],{spoken=false}={}){
+ return [...TEACHER,...SOURCES,spoken?SPOKEN:TYPED,'KEY VERSES, word for word King James:\n'+verses.join('\n'),
+  // Out loud he goes without the notes: a call carries less before it slows down.
+  ...(spoken?[]:['NOTES, a guide to saying it in plain words, never a source: they never add to the standards, and where one differs, the standard is right.\n'+NOTES.map(n=>n.title+': '+n.text).join('\n')]),
   'WHAT YOU TEACH (id | title | what it teaches | passages = evidence it uses, not subjects it teaches):\n'+teachings(library).join('\n')].join('\n\n');
 }

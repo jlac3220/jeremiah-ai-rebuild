@@ -1,18 +1,15 @@
 // Typed Ask Jeremiah (Chat). Same model setting, same published standards and
-// the same tools as Live. Since Dec 23 2026 he is the teacher the owner wrote in
-// April (aprilJeremiah.mjs: "Can Chat not be that?"). Live still uses
-// jeremiahMind.mjs; if the owner prefers this one, Live moves to it, so there is
-// one Jeremiah again ("ask and live are one and the same").
+// the same tools and mind as Live (aprilJeremiah.mjs), and the same coaching.
 //
 // One thing typing allows that a live voice cannot: a quotation is checked
 // against the KJV wording in the standards BEFORE anyone sees it.
 import {openAIRequest,logResponseUsage} from './openaiService.mjs';
-import {talkCorpus,readStandards,readPassage,checkSpoken,MIND_TOOLS} from './liveTalkHandler.mjs';
+import {hisVerses,talkCorpus,readStandards,readPassage,checkSpoken,MIND_TOOLS} from './liveTalkHandler.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {normalizeWords} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 import {versesFor} from './verseReferences.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
-import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
+import {aprilInstructions} from './aprilJeremiah.mjs';
 import {BEYOND,cleanRounds,coachNote,loadExamples} from './coaching.mjs';
 
 const MAX_ROUNDS=6; // standards, a passage or two, answering, and one correction
@@ -35,8 +32,6 @@ export function misquotes(answer,turns=[]){
   .some(m=>checkSpoken(`"${m[1]}"`).issues.includes('quote-not-approved')&&!theirs.includes(normalizeWords(m[1])));
 }
 
-const wholeVerse=reference=>(JSON.parse(readPassage({reference})).verses||[]).map(v=>v.kjv).join(' ');
-
 export async function answerTyped(payload,{env=process.env,fetcher=fetch,request=openAIRequest,owner=false,coaching}={}){
  const question=String(payload?.question||'').trim();
  if(!question||question.length>1600)throw fail('question',400);
@@ -48,7 +43,7 @@ export async function answerTyped(payload,{env=process.env,fetcher=fetch,request
  const rounds=owner?cleanRounds(payload.coach):[];
  for(const r of rounds)input.push(say({role:'assistant',text:r.answer}),{role:'developer',content:[{type:'input_text',text:coachNote(r.note)}]});
  const examples=await loadExamples(coaching);
- const instructions=aprilInstructions(corpusLibrary(corpus,'adult'),keyVerses(corpus,words=>checkSpoken(`"${words}"`).ok,wholeVerse))+(examples?'\n\n'+examples:'');
+ const instructions=aprilInstructions(corpusLibrary(corpus,'adult'),hisVerses())+(examples?'\n\n'+examples:'');
  for(let round=0;round<MAX_ROUNDS;round++){
   const last=round===MAX_ROUNDS-1;
   const r=await request('https://api.openai.com/v1/responses',{method:'POST',

@@ -74,18 +74,17 @@ ok('the flame: preview builds only; on unless switched off in Profile',()=>{
 });
 ok('a standard teaches its claim; its passages and events are evidence, not subjects (owner, Dec 13: creation vs evolution)',()=>{
  const b=brainInstructions([]);
- assert.match(b,/WHAT A STANDARD TEACHES/);
+ assert.match(b,/A standard teaches its own point; a story or event it uses along the way/);
  assert.match(b,/passages = evidence it uses, not subjects it teaches/);
  assert.doesNotMatch(b,/Creation and evolution aren/);
 });
 ok('one Jeremiah (owner, Dec 13): every area starts from the same core; only the focus differs',()=>{
  for(const f of FOCUS_NAMES){
   assert.ok(voiceInstructions(f).startsWith(CORE.voice.join('\n')),'voice core first: '+f);
-  assert.ok(mindInstructions(f).startsWith(CORE.brain.join('\n')),'mind core first: '+f);
-  assert.match(mindInstructions(f),/FOCUS: /);
  }
  // A core rule reaches every area at once, Practice included.
  for(const text of [VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS])for(const rule of [/SCRIPTURE ONLY FROM YOUR BACKEND/,/BACKGROUND VOICES/,/SAFETY:/,/ONE JEREMIAH/])assert.match(text,rule);
- for(const text of [brainInstructions([]),practiceBrainInstructions()])for(const rule of [/WHAT A STANDARD TEACHES/,/PARTLY COVERED/,/Apostolic Oneness Pentecostal/,/MOVING AROUND/])assert.match(text,rule);
+ assert.ok(mindInstructions('practice').startsWith(CORE.brain.join('\n')));assert.throws(()=>mindInstructions('ask'));
+ for(const text of [practiceBrainInstructions()])for(const rule of [/WHAT A STANDARD TEACHES/,/PARTLY COVERED/,/Apostolic Oneness Pentecostal/,/MOVING AROUND/])assert.match(text,rule);
 });
 console.log(`Live voice checks passed (${passed})`);

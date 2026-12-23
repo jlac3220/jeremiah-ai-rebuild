@@ -30,6 +30,8 @@ import {parseStandardReference} from '../src/core/practice/standardsPractice.js'
 import {BIBLE_BOOKS,findBibleBook} from '../src/core/bible/bibleCatalog.js';
 import {parseReadingReference} from '../src/features/live/liveNavigation.js';
 import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
+import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
+import {loadExamples} from './coaching.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {versesFor} from './verseReferences.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
@@ -85,7 +87,11 @@ export {CHARACTER};
 export const VOICE_INSTRUCTIONS=voiceInstructions('ask');
 export const PRACTICE_VOICE_INSTRUCTIONS=voiceInstructions('practice');
 export const practiceBrainInstructions=()=>mindInstructions('practice');
-export const brainInstructions=library=>mindInstructions('ask',{library});
+// The same teacher as Chat (owner, Dec 23 2026: "ask and live are one and the same").
+let verses=null;
+export const hisVerses=()=>verses||(verses=keyVerses(talkCorpus(),words=>checkSpoken(`"${words}"`).ok,
+ reference=>(JSON.parse(readPassage({reference})).verses||[]).map(v=>v.kjv).join(' ')));
+export const brainInstructions=library=>aprilInstructions(library,hisVerses(),{spoken:true});
 const noArgs=Object.freeze({type:'object',additionalProperties:false,properties:{},required:[]});
 export const PRACTICE_TOOLS=Object.freeze([
  Object.freeze({type:'function',name:'get_step',description:'What to do now for the current passage: hear it, build it phrase by phrase, fade, or final test. Gives the exact words to say, if any.',parameters:noArgs,strict:true}),
@@ -161,7 +167,7 @@ export function pageContext(page,chapter,next){
  return pageNote(page,real(chapter),real(next));
 }
 
-export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false,where='',history=[]}={}){
+export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false,where='',history=[],coached=''}={}){
  const brainModel=env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST;
  if(!brainModel)throw Object.assign(new Error('missing_brain_model'),{status:503,code:'missing_brain_model'});
  if(mode==='practice')return {
@@ -187,7 +193,7 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
   ...(earlier.length?{input:earlier}:{}),
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:verse?brainInstructions(library)+'\n'+practiceVerseMind(verse):where?brainInstructions(library)+'\n'+where:brainInstructions(library),tools:[...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
+   model:brainModel,instructions:[brainInstructions(library),coached,verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:[...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
  };
 }
@@ -258,7 +264,7 @@ function refuseHold(res,action,e){
  sendJson(res,used?429:503,used?{ok:false,reason:'budget',which:e.which}:{ok:false,reason:e?.code==='budget'?'budget-not-set':'budget-check'});
 }
 
-export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly}={}){
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,coaching}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // Off for this deployment: say which check failed and on which branch, so the
  // owner can tell a wrong link from a setting (owner, Dec 15 2026). Reason codes
@@ -297,7 +303,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let cfg;
  // 'practice' = Live practice (memorization only); anything else = Live talk.
  const mode=body?.mode==='practice'?'practice':'talk';
- try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history,coached:mode==='talk'?await loadExamples(coaching):''});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}
