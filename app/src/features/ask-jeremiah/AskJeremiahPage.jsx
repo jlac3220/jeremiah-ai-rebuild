@@ -8,6 +8,7 @@ import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import {addMessage,clearConversation as clearTalk,conversationText,getConversation,removeMessage,subscribeConversation} from './conversation.js';
+import {verseLink} from '../notes/sermonNotes.js';
 import {copyText} from './copyText.js';
 import {getVoice,setVoice,subscribeVoice,tapVoice,tellJeremiah} from '../live/liveVoiceStore.js';
 import {flameState} from '../live/liveFlameState.js';
@@ -98,7 +99,7 @@ export default function AskJeremiahPage({onNavigate}){
   try{
    const result=await askJeremiah(question,history,request.signal);
    if(!request.signal.aborted){
-    addMessage({role:'assistant',text:result.answer,status:result.status,sources:result.sources||[]});
+    addMessage({role:'assistant',text:result.answer,status:result.status,verses:result.verses||[],sources:result.sources||[]});
     // On a call, he should know what was just typed and answered on the screen.
     tellJeremiah('On their screen they typed: "'+question.slice(0,500)+'" and your written answer was: "'+result.answer.slice(0,800)+'" Do not read it out; carry on from it.');
    }
@@ -249,8 +250,9 @@ export default function AskJeremiahPage({onNavigate}){
          :part.type==='reference'?<button type="button" key={n} className="aj-ref" onClick={()=>readPassage(part.open)} aria-label={'Read '+part.reference+' in the Bible'}>{part.text}</button>
          :part.text)}</p>)
         :<p>{message.text}</p>}
+       {message.verses?.length>0&&<div className="aj-verses">{message.verses.map(r=>{const v=verseLink(r);return v?<button type="button" key={r} onClick={()=>readPassage(v.open)} aria-label={'Read '+r+' in the Bible'}>{r.replace('-','–')}</button>:<span key={r}>{r}</span>;})}</div>}
        {message.flag&&<p className="aj-flag">{message.flag}</p>}
-       {message.role==='assistant'&&<div className="aj-under"><button type="button" onClick={()=>copy(message.id,message.text)}>{copied===message.id?'Copied':'Copy'}</button>
+       {message.role==='assistant'&&<div className="aj-under"><button type="button" onClick={()=>copy(message.id,message.text+(message.verses?.length?'\n'+message.verses.join('; ')+' (KJV)':''))}>{copied===message.id?'Copied':'Copy'}</button>
        {message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Where this comes from</summary><ul className="aj-source-list">{message.sources.map(source=><li key={source.id}>{source.title}</li>)}</ul></details>}</div>}
       </div>
      </article>)}

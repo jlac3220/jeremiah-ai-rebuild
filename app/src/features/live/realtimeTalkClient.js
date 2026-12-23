@@ -59,6 +59,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  let pc=null,dc=null,mic=null,audio=null,timer=null,extendTimer=null,ended=true,muted=false;
  let talking=false,talkTail=null,talkWatch=null,talkStartedAt=0,turnText='',completeAt=0;
  let lastActivity=0,idleWatch=null,startWatch=null,dropWatch=null,openWatch=null,closing=false,wake=null,missedHolds=0;
+ const opened=[]; // passages he has read on this call, for the verse under his words
  let lines=[];let current=null;let speakTimer=null;let lastHeardAt=0;
  const pending=[];let flushTimer=null;
  const emit=()=>onLines(lines.map(l=>({...l})));
@@ -84,7 +85,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   if(!line||!line.text.trim()||line.checked)return;
   line.checked=true;
   if(!checkLines)return;
-  try{const r=await post('talk-check',{text:line.text});if(r.ok&&r.json?.ok===false){line.flag=flagText(r.json.issues||[]);emit();}}catch{/* check is best-effort */}
+  try{const r=await post('talk-check',{text:line.text,read:opened.slice(-12)});if(r.ok&&r.json?.verses?.length){line.verses=r.json.verses;emit();}if(r.ok&&r.json?.ok===false){line.flag=flagText(r.json.issues||[]);emit();}}catch{/* check is best-effort */}
  }
  async function runTool(item){
   let output;
@@ -92,7 +93,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
    // Always answer him: a tool that fails silently would leave him waiting.
    try{output=await localTools.run(item.name,item.arguments);}catch{output=JSON.stringify({error:'unavailable'});}
   }else{
-   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});if(r.ok&&item.name==='read_standards')onTeaching();}
+   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});if(r.ok&&item.name==='read_standards')onTeaching();if(r.ok&&item.name==='read_passage'){try{const p=JSON.parse(output).passage;if(p)opened.push(p);}catch{/* none */}}}
    catch{output=JSON.stringify({error:'unavailable'});}
   }
   pending.push({type:'function_call_output',call_id:item.call_id,output});

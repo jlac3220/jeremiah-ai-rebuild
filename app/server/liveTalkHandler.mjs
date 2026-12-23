@@ -31,6 +31,7 @@ import {BIBLE_BOOKS,findBibleBook} from '../src/core/bible/bibleCatalog.js';
 import {parseReadingReference} from '../src/features/live/liveNavigation.js';
 import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
+import {versesFor} from './verseReferences.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
 import {parseReferences,referenceSupported,quotationSpans,normalizeWords,containsWords,countCitationAttempts} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 
@@ -286,7 +287,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  if(action==='talk-check'){
   const r=checkSpoken(body?.text);
   if(!r.ok)log({action,issues:r.issues});
-  sendJson(res,200,{ok:true,...r});return;
+  sendJson(res,200,{ok:true,...r,verses:versesFor(body?.text,body?.read)});return;
  }
  if(action!=='talk-session'){sendJson(res,404,{error:'Not found.'});return;}
 

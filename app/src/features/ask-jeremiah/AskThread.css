@@ -24,6 +24,10 @@ html body .app-shell.brand-surface .ember.is-started{
  & .aj-ref{display:inline;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ffd27a8c;text-decoration-thickness:1.5px;text-underline-offset:4px}
  & .aj-ref:hover{text-decoration-color:var(--lit-word);color:var(--lit-word)}
  & .aj-message--assistant .aj-asks{margin-top:20px;font-size:1.36rem;line-height:1.42;font-weight:700;letter-spacing:-.01em}
+ & .aj-verses{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px}
+ & .aj-verses :is(button,span){min-height:44px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;color:var(--lit-word);font:700 1.02rem var(--serif)}
+ & .aj-verses button:hover{text-decoration:underline;text-underline-offset:4px}
+ & .aj-verses+.aj-under{margin-top:0}
  & .aj-under{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:22px;margin-top:10px}
  & .aj-under>button,& .aj-extras>button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;font:500 .92rem var(--font-body);color:var(--soft)}
  & .aj-under>button:hover,& .aj-extras>button:hover{color:var(--said)}
