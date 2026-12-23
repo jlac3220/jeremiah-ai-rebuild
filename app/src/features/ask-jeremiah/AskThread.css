@@ -24,7 +24,14 @@ html body .app-shell.brand-surface .ember.is-started{
  & .aj-ref{display:inline;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ffd27a8c;text-decoration-thickness:1.5px;text-underline-offset:4px}
  & .aj-ref:hover{text-decoration-color:var(--lit-word);color:var(--lit-word)}
  & .aj-message--assistant .aj-asks{margin-top:20px;font-size:1.36rem;line-height:1.42;font-weight:700;letter-spacing:-.01em}
- & .aj-sources{margin-top:12px;padding:0;border:0}
+ & .aj-under{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:22px;margin-top:10px}
+ & .aj-under>button,& .aj-extras>button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;font:500 .92rem var(--font-body);color:var(--soft)}
+ & .aj-under>button:hover,& .aj-extras>button:hover{color:var(--said)}
+ & .aj-composer .aj-extras>button{width:auto;height:auto;white-space:nowrap}
+ & .aj-extras{display:flex;align-items:center;justify-content:space-between;gap:16px}
+ & .aj-extras>button{margin-left:auto}
+ & .aj-message--assistant .aj-flag{margin-top:10px;font:400 .92rem/1.45 var(--font-body);color:#ffc9a3}
+ & .aj-sources{margin-top:0;padding:0;border:0}
  & .aj-sources summary{display:inline-flex;align-items:center;min-height:44px;list-style:none;font:500 .92rem var(--font-body);color:var(--soft)}
  & .aj-sources summary::-webkit-details-marker{display:none}
  & .aj-sources summary::after{content:"";width:7px;height:7px;margin:-3px 0 0 9px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}

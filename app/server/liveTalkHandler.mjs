@@ -28,7 +28,8 @@ import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGa
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {parseStandardReference} from '../src/core/practice/standardsPractice.js';
 import {parseReadingReference} from '../src/features/live/liveNavigation.js';
-import {CHARACTER,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
+import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
+import {cleanTurns,turnItem} from './turns.mjs';
 import {parseReferences,referenceSupported,quotationSpans,normalizeWords,containsWords,countCitationAttempts} from '../prototypes/jeremiah-live/safety/scripture.mjs';
 
 export const TALK_DEFAULTS=Object.freeze({
@@ -132,7 +133,7 @@ export function pageContext(page,chapter,next){
  return pageNote(page,real(chapter),real(next));
 }
 
-export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false,where=''}={}){
+export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false,where='',history=[]}={}){
  const brainModel=env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST;
  if(!brainModel)throw Object.assign(new Error('missing_brain_model'),{status:503,code:'missing_brain_model'});
  if(mode==='practice')return {
@@ -150,9 +151,12 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
   }},
  };
  library=library||corpusLibrary(talkCorpus(),'adult');
+ // What they have already said to each other, typed or out loud (startup only).
+ const earlier=cleanTurns(history).map(turnItem);
  return {
   model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,
-  instructions:verse?VOICE_INSTRUCTIONS+'\n'+practiceVerseVoice(verse):where?VOICE_INSTRUCTIONS+'\n'+where:VOICE_INSTRUCTIONS,
+  instructions:(verse?VOICE_INSTRUCTIONS+'\n'+practiceVerseVoice(verse):where?VOICE_INSTRUCTIONS+'\n'+where:VOICE_INSTRUCTIONS)+(earlier.length?'\n'+SAME_TABLE:''),
+  ...(earlier.length?{input:earlier}:{}),
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
    model:brainModel,instructions:verse?brainInstructions(library)+'\n'+practiceVerseMind(verse):where?brainInstructions(library)+'\n'+where:brainInstructions(library),tools:[READ_TOOL,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
@@ -259,7 +263,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let cfg;
  // 'practice' = Live practice (memorization only); anything else = Live talk.
  const mode=body?.mode==='practice'?'practice':'talk';
- try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next)});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}
@@ -276,6 +280,10 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
    if(!r.ok&&cfg.speech_eagerness&&/speech_eagerness/.test(String(data?.error?.param||'')+' '+String(data?.error?.message||''))){
     log({action,note:'speech_eagerness refused'});
     const {speech_eagerness:_,...plain}=cfg;await open(plain);
+   }
+   if(!r.ok&&cfg.input&&r.status===400){
+    log({action,note:'earlier conversation refused'});
+    const {input:_,...plain}=cfg;await open(plain);
    }
   }catch{log({action,status:502,reason:'network'});sendJson(res,502,{ok:false,reason:'provider-unreachable'});return;}
   if(!r.ok||typeof data?.transport?.sdp!=='string'){

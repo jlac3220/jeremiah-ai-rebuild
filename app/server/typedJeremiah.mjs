@@ -11,6 +11,7 @@ import {openAIRequest,logResponseUsage} from './openaiService.mjs';
 import {brainInstructions,talkCorpus,readStandards,checkSpoken,READ_TOOL} from './liveTalkHandler.mjs';
 import {corpusLibrary} from '../prototypes/jeremiah-live/safety/conversation.mjs';
 import {normalizeWords} from '../prototypes/jeremiah-live/safety/scripture.mjs';
+import {cleanTurns,turnItem} from './turns.mjs';
 import {TYPED_NOTE} from './jeremiahMind.mjs';
 
 const MAX_ROUNDS=4; // reading twice, answering, and one correction
@@ -21,11 +22,8 @@ export const mindModel=env=>env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPE
 const HOLDS=Object.freeze({'gpt-6-luna':5_000,'gpt-6.1-terra':30_000,'gpt-6.2-sol':60_000});
 export const typedHold=model=>HOLDS[model]||60_000;
 
-export function cleanTurns(history){
- return (Array.isArray(history)?history:[]).filter(t=>['user','assistant'].includes(t?.role)&&typeof t.text==='string'&&t.text.trim())
-  .slice(-12).map(t=>({role:t.role,text:t.text.trim().slice(0,1200)}));
-}
-const say=t=>({role:t.role,content:[{type:t.role==='assistant'?'output_text':'input_text',text:t.text}]});
+export {cleanTurns};
+const say=turnItem;
 const textOf=d=>(d?.output||[]).flatMap(o=>o?.content||[]).filter(c=>c?.type==='output_text').map(c=>c.text||'').join('').trim();
 
 // A quotation that is neither exact KJV from the standards nor the learner's own words.

@@ -50,4 +50,22 @@ assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta
  assert.deepEqual(lines.flatMap(l=>l.parts).filter(p=>p.type==='quote').map(p=>p.text),['"The LORD our God is one LORD."']);
  for(const t of [good,'Yes, it is.','What do you mean?','A\n\nB. C? D.'])assert.equal(answerParts(t).flatMap(l=>l.parts.map(p=>p.text)).join('').replace(/\s/g,''),t.replace(/\s/g,''),'no word is lost');
 }
+// One conversation, talking or typing (owner, Dec 23 2026: "like a coffee shop").
+{
+ const {tidyLines,startCall,callLines,addMessage,getConversation,clearConversation,recentTurns}=await import('../src/features/ask-jeremiah/conversation.js');
+ const y=t=>({who:'you',text:t}),j=t=>({who:'jeremiah',text:t});
+ // His real, talked-over answer (Dec 22): the sentence comes back whole.
+ const messy=[j('Yes. The apostles '),j('teach'),y('Yeah'),j('baptism as a necessary,'),y('So'),j('commanded'),y('yes'),j(' part of responding to the gospel.'),y('ok'),j('Good.')];
+ assert.deepEqual(tidyLines(messy).map(m=>m.text),['Yes. The apostles teach baptism as a necessary, commanded part of responding to the gospel.','Yeah So yes ok','Good.']);
+ const count=a=>a.map(m=>m.text).join(' ').split(/\s+/).filter(Boolean).sort().join();assert.equal(count(tidyLines(messy)),count(messy),'no word is lost');
+ startCall();const said=[j('Hi!')];callLines(said);assert.equal(getConversation().length,0,'a tap by mistake leaves nothing');
+ said.push(y('what is'));callLines(said);said[1].text+=' the Shema?';said.push(j('One '));callLines(said);
+ addMessage({role:'user',text:'typed'});said[2].text+='God.';callLines(said);said.push(y('ok'));callLines(said);
+ assert.deepEqual(recentTurns().map(m=>m.text),['Hi!','what is the Shema?','One God.','typed','ok'],'typing in the middle keeps its place');
+ clearConversation();said.push(j('Next.'));callLines(said);assert.deepEqual(getConversation().map(m=>m.text),['Next.'],'New really clears it');
+ // The next call starts with it in hand; with nothing said, the call is as before.
+ const c=sessionConfig(env,{history:[{role:'user',text:'typed'},{role:'assistant',text:'One God.'},{role:'system',text:'x'}]});
+ assert.deepEqual(c.input,[{role:'user',content:[{type:'input_text',text:'typed'}]},{role:'assistant',content:[{type:'output_text',text:'One God.'}]}]);
+ assert.match(c.instructions,/THIS IS THE SAME CONVERSATION/);assert.equal(sessionConfig(env).input,undefined);assert.equal(sessionConfig(env,{mode:'practice',history:[{role:'user',text:'x'}]}).input,undefined);
+}
 console.log('Typed Jeremiah: one mind with Live, all checks passed. Instructions are',Math.round(sent.instructions.length/4),'tokens or so.');

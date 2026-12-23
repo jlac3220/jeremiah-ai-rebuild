@@ -7,7 +7,9 @@ import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import {ROUTES} from '../../app/routes';
 import {askJeremiah} from '../../services/askJeremiah';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
-import {getVoice,subscribeVoice,tapVoice} from '../live/liveVoiceStore.js';
+import {addMessage,clearConversation as clearTalk,conversationText,getConversation,removeMessage,subscribeConversation} from './conversation.js';
+import {copyText} from './copyText.js';
+import {getVoice,setVoice,subscribeVoice,tapVoice,tellJeremiah} from '../live/liveVoiceStore.js';
 import {flameState} from '../live/liveFlameState.js';
 import './AskJeremiahPage.css';
 import {noteActivity,takeDiscovery} from '../../core/lastActivity';
@@ -17,7 +19,6 @@ import './AskThread.css';
 import {answerParts} from './answerParts.js';
 import PageTip from '../../shared/layout/PageTip.jsx';
 
-const SESSION_KEY='jeremiah.ask.messages.v1';
 // General topics to start from (owner, Dec 14 2026: "think about topics that
 // are more general .. one god / born again / tongues / etc"). Each suggests a
 // plain question; Jeremiah answers from the standards as always.
@@ -41,14 +42,11 @@ const TOPICS=[
  {label:'The Shema',question:'What is the Shema in Deuteronomy 6:4?',
   reference:'Deuteronomy 6:4',words:'Hear, O Israel: The LORD our God is one LORD:',follow:'How did Jesus connect this verse to loving God?'},
 ];
-function restoreConversation(){
- try{
-  const saved=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'[]');
-  return Array.isArray(saved)?saved.filter(m=>['user','assistant'].includes(m.role)&&typeof m.text==='string').slice(-30):[];
- }catch{return [];}
-}
 export default function AskJeremiahPage({onNavigate}){
- const [messages,setMessages]=useState(restoreConversation);
+ // Talking or typing, it is one conversation (conversation.js).
+ const messages=useSyncExternalStore(subscribeConversation,getConversation,getConversation);
+ const [copied,setCopied]=useState('');
+ async function copy(id,text){if(await copyText(text)){setCopied(id);setTimeout(()=>setCopied(c=>c===id?'':c),1800);}}
  const [draft,setDraft]=useState('');
  const [passage,setPassage]=useState(null);
  useEffect(()=>{
@@ -76,16 +74,16 @@ export default function AskJeremiahPage({onNavigate}){
  const phase=flameState(voice.phase,voice.live);
  const liveLabel=({connecting:'Connecting…',speaking:'Speaking',listening:'Listening',talking:'Listening',thinking:'Thinking…',error:'Try again'})[phase];
  const canTalk=voice.enabled&&voice.ready;
- const thread=useRef(null);
+ const thread=useRef(null);const following=useRef(true);
  const input=useRef(null);
- useEffect(()=>{try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(messages.slice(-30)));}catch{/* session storage optional */}},[messages]);
  useEffect(()=>{
   const conversation=thread.current;
   if(!conversation)return;
-  conversation.scrollTop=messages.length?conversation.scrollHeight:0;
-  // On phones the whole page scrolls (no inner box): bring the newest message into view.
+  // While he talks the words keep coming: follow them, unless they have
+  // scrolled up to read something.
+  if(voice.live){if(following.current)conversation.scrollTop=conversation.scrollHeight;return;}
   try{if(messages.length||busy||error)conversation.lastElementChild?.scrollIntoView({block:'end',behavior:'smooth'});else window.scrollTo(0,0);}catch{/* older browsers */}
- },[messages,busy,error]);
+ },[messages,busy,error,voice.live]);
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function send(text){
   let question=String(text||'').trim();
@@ -94,15 +92,16 @@ export default function AskJeremiahPage({onNavigate}){
   noteActivity({kind:'ask',label:question.replace(/\s+/g,' ').slice(0,70)});
   setPassage(null);
   const history=messages.slice(-12).map(m=>({role:m.role,text:m.text}));
-  setMessages(prev=>[...prev,{id:Date.now()+'-u',role:'user',text:question}]);
+  following.current=true;addMessage({role:'user',text:question});
   setDraft('');setError('');setNeedOwner(false);setBusy(true);
   const request=new AbortController();controller.current=request;
   try{
    const result=await askJeremiah(question,history,request.signal);
-   if(!request.signal.aborted)setMessages(prev=>[...prev,{
-    id:Date.now()+'-a',role:'assistant',text:result.answer,
-    status:result.status,sources:result.sources||[]
-   }]);
+   if(!request.signal.aborted){
+    addMessage({role:'assistant',text:result.answer,status:result.status,sources:result.sources||[]});
+    // On a call, he should know what was just typed and answered on the screen.
+    tellJeremiah('On their screen they typed: "'+question.slice(0,500)+'" and your written answer was: "'+result.answer.slice(0,800)+'" Do not read it out; carry on from it.');
+   }
   }catch(e){
    if(e.name!=='AbortError'&&[401,403,503].includes(e.status)&&passkeySupported()){
     const s=await createOwnerPasskeyClient().status().catch(()=>({}));
@@ -114,7 +113,7 @@ export default function AskJeremiahPage({onNavigate}){
    if(controller.current===request){controller.current=null;setBusy(false);}
   }
  }
- const again=()=>{setMessages(prev=>prev.slice(0,-1));send(lastQuestion);};
+ const again=()=>{const last=[...getConversation()].reverse().find(m=>m.role==='user');if(!last)return;removeMessage(last.id);send(last.text);};
  async function confirmOwner(){
   setConfirming(true);
   try{await createOwnerPasskeyClient().verify();again();}
@@ -123,10 +122,9 @@ export default function AskJeremiahPage({onNavigate}){
  }
  function clearConversation(){
   controller.current?.abort();controller.current=null;
-  setPassage(null);setBusy(false);setMessages([]);setError('');setNeedOwner(false);setDraft('');
+  setPassage(null);setBusy(false);clearTalk();setVoice({hasTranscript:false});setError('');setNeedOwner(false);setDraft('');
   requestAnimationFrame(()=>input.current?.focus());
  }
- const lastQuestion=[...messages].reverse().find(m=>m.role==='user')?.text;
  const started=messages.length>0;
  const [recent]=useState(()=>{
   try{
@@ -157,10 +155,10 @@ export default function AskJeremiahPage({onNavigate}){
       <button type="button" aria-label="Dismiss passage" onClick={()=>{setPassage(null);if(draft==='What does '+passage.reference+' mean in context?')setDraft('')}}>×</button>
       <p>{passage.text}</p>
      </div>}
-     {started&&compare}
+     {started&&<div className="aj-extras">{compare}<button type="button" onClick={()=>copy('all',conversationText())}>{copied==='all'?'Copied':'Copy conversation'}</button></div>}
      <form onSubmit={event=>{event.preventDefault();send(draft)}} aria-label="Ask a question">
       <label htmlFor="aj-question" className="aj-visually-hidden">Your Bible question</label>
-      <textarea id="aj-question" ref={input} rows={1} maxLength={passage?1550:1600} value={draft} placeholder={started?"Reply to Jeremiah…":"Type your question…"} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
+      <textarea id="aj-question" ref={input} rows={1} maxLength={passage?1550:1600} value={draft} placeholder={voice.live?"Just talk, or type here…":started?"Reply to Jeremiah…":"Type your question…"} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft)}}} disabled={busy}/>
       <button type="submit" disabled={busy||!draft.trim()} aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg></button>
      </form>
     </div>);
@@ -240,7 +238,7 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </dialog>
     </section>}
-    <div ref={thread} hidden={!started} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+    <div ref={thread} onScroll={e=>{const t=e.currentTarget;following.current=t.scrollHeight-t.scrollTop-t.clientHeight<90;}} hidden={!started} className="aj-thread" tabIndex={0} role="log" aria-label="Conversation" aria-live={voice.live?'off':'polite'} aria-relevant="additions">
      {messages.map(message=><article className={'aj-message aj-message--'+message.role} key={message.id}>
       {message.role==='assistant'&&<span className="aj-message-mark" aria-hidden="true"><BrandFlame/></span>}
       <div className="aj-message-body">
@@ -251,7 +249,9 @@ export default function AskJeremiahPage({onNavigate}){
          :part.type==='reference'?<button type="button" key={n} className="aj-ref" onClick={()=>readPassage(part.open)} aria-label={'Read '+part.reference+' in the Bible'}>{part.text}</button>
          :part.text)}</p>)
         :<p>{message.text}</p>}
-       {message.role==='assistant'&&message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Where this comes from</summary><ul className="aj-source-list">{message.sources.map(source=><li key={source.id}>{source.title}</li>)}</ul></details>}
+       {message.flag&&<p className="aj-flag">{message.flag}</p>}
+       {message.role==='assistant'&&<div className="aj-under"><button type="button" onClick={()=>copy(message.id,message.text)}>{copied===message.id?'Copied':'Copy'}</button>
+       {message.sources?.length>0&&<details className="aj-sources" aria-label="Teaching sources"><summary>Where this comes from</summary><ul className="aj-source-list">{message.sources.map(source=><li key={source.id}>{source.title}</li>)}</ul></details>}</div>}
       </div>
      </article>)}
      {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is opening the Word…</span></div>}
