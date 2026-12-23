@@ -126,13 +126,6 @@ export default function AskJeremiahPage({onNavigate}){
   requestAnimationFrame(()=>input.current?.focus());
  }
  const started=messages.length>0;
- const [recent]=useState(()=>{
-  try{
-   const c=JSON.parse(learnerStorage().getItem('jeremiah-bible-reader-last'));
-   if(c?.book&&c.chapter)return c.book+' '+c.chapter+(c.verse?':'+c.verse:'');
-  }catch{/* no reading history */}
-  return null;
- });
  const [topic,setTopic]=useState(TOPICS[0]);
  const [expanded,setExpanded]=useState(false);
  const visibleTopics=expanded?TOPICS:TOPICS.slice(0,2).includes(topic)
@@ -150,7 +143,7 @@ export default function AskJeremiahPage({onNavigate}){
  },[draft,started]);
  const composer=(<div className="aj-composer av-composer">
      {passage&&<div className="ask-attached">
-      <button type="button" onClick={()=>readPassage(passage.reference,passage.translation)}>{passage.reference} · {passage.translation.toUpperCase()} ↗</button>
+      <button type="button" onClick={()=>readPassage(passage.reference,passage.translation)}>{passage.reference} · {passage.translation.toUpperCase()} ↗︎</button>
       <button type="button" aria-label="Dismiss passage" onClick={()=>{setPassage(null);if(draft==='What does '+passage.reference+' mean in context?')setDraft('')}}>×</button>
       <p>{passage.text}</p>
      </div>}
@@ -176,7 +169,7 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </div>
     </header>
-    {!started&&<section className={'ember-room'+(recent?' has-reading':'')+(passage||draft.trim()?' has-subject':'')} aria-label="Start a conversation">
+    {!started&&<section className={'ember-room'+(passage||draft.trim()?' has-subject':'')} aria-label="Start a conversation">
      {!passage&&<button type="button" className={'ember-call '+(voice.live?'is-live':'')}
        onClick={()=>canTalk?tapVoice():input.current?.focus()} disabled={phase==='connecting'}
        aria-label={canTalk?(voice.live?'End voice conversation':'Start voice conversation'):'Type a question'}>
@@ -187,10 +180,6 @@ export default function AskJeremiahPage({onNavigate}){
      </button>}
      {passage&&<h2>Let’s talk about<br/>{passage.reference}</h2>}
      <div className="ember-foot">
-      {!passage&&!draft.trim()&&!voice.live&&recent&&<button type="button" className="ember-recent"
-       onClick={()=>suggest('Can we talk about '+recent+'?')}>
-       <small>From your reading</small>Talk about {recent} ↗
-      </button>}
       <div className="ember-tools">
       {!passage&&!draft.trim()&&!voice.live&&<button type="button" className="ember-browse" onClick={()=>sheet.current?.showModal()}>
        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6"/></svg>
@@ -211,7 +200,7 @@ export default function AskJeremiahPage({onNavigate}){
       <div className="ask-passage" key={topic.reference+topic.label} aria-live="polite">
        <button type="button" className="ask-read" onClick={()=>readPassage(topic.reference)} aria-label={'Read '+topic.reference+' in the Bible'}>
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
-        {topic.reference} <small>KJV</small> <span aria-hidden="true">↗</span>
+        {topic.reference} <small>KJV</small> <span aria-hidden="true">↗︎</span>
        </button>
        <blockquote>“{topic.words}”</blockquote>
        {[topic.question,topic.follow].map(q=><button type="button" className="ask-angle" key={q} onClick={()=>suggest(q+' ('+topic.reference+')')}>
