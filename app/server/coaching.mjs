@@ -9,6 +9,7 @@
 import {redisEval} from './pilotSecurity.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
 import {openAIRequest,logResponseUsage} from './openaiService.mjs';
+import {tidyGuide} from './data/coachingFixes.mjs';
 
 export const COACHING=Object.freeze({key:'{jeremiah-pilot-v1}:coaching:v1',most:200,shown:20,rounds:6,note:2000,guide:400,answer:1600,question:1600});
 const clip=(s,n)=>typeof s==='string'?s.replace(/[ \t]+/g,' ').trim().slice(0,n):'';
@@ -18,7 +19,7 @@ export function coachingStore(evalFn=redisEval){
  return {
   save:async l=>Number(await evalFn(SAVE,[COACHING.key],[l.id,JSON.stringify(l),String(COACHING.most)]))===1,
   list:async()=>{const rows=await evalFn("return redis.call('HVALS',KEYS[1])",[COACHING.key],[]);
-   return (Array.isArray(rows)?rows:[]).map(r=>{try{return JSON.parse(r);}catch{return null;}}).filter(l=>l?.id&&l.kept).sort((a,b)=>b.at-a.at);},
+   return (Array.isArray(rows)?rows:[]).map(r=>{try{return JSON.parse(r);}catch{return null;}}).filter(l=>l?.id&&l.kept).map(l=>{const guide=tidyGuide(l.guide);return guide===l.guide?l:{...l,guide,tidied:true};}).sort((a,b)=>b.at-a.at);},
   remove:async id=>Number(await evalFn("return redis.call('HDEL',KEYS[1],ARGV[1])",[COACHING.key],[id]))===1,
  };
 }
@@ -72,13 +73,17 @@ export async function handleCoaching(req,res,action,{owner,store=coachingStore()
  if(!owner){sendJson(res,403,{error:'Confirm it’s you first.'});return;}
  if(req.method!=='POST'){sendJson(res,405,{error:'Method not allowed'});return;}
  try{
-  if(action==='list'){sendJson(res,200,{lessons:await store.list()});return;}
+  if(action==='list'){
+   const lessons=await store.list();
+   for(const l of lessons)if(l.tidied){delete l.tidied;await store.save(l);}
+   sendJson(res,200,{lessons});return;
+  }
   const body=await readJsonBody(req,60_000);
   if(action==='remove'){sendJson(res,200,{removed:await store.remove(clip(body?.id,40))});return;}
   if(action==='edit'){
    const l=(await store.list()).find(x=>x.id===clip(body?.id,40)),guide=clip(body?.guide,COACHING.guide);
    if(!l||!guide){sendJson(res,400,{error:'There is nothing to change.'});return;}
-   await store.save({...l,guide});sendJson(res,200,{guide});return;
+   delete l.tidied;await store.save({...l,guide});sendJson(res,200,{guide});return;
   }
   if(action!=='keep'){sendJson(res,404,{error:'Not found.'});return;}
   const lesson={id:id(),at:now(),question:clip(body?.question,COACHING.question),rounds:cleanRounds(body),guide:clip(body?.guide,COACHING.guide),kept:clip(body?.kept,COACHING.answer)};
