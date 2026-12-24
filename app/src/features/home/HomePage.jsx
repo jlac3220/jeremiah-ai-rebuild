@@ -1,10 +1,10 @@
 import { lessonTitle } from '../../core/classroom/courseGuide.js';
-import {discoveryForDay} from '../../data/curriculum/dailyDiscovery.js';
+import {discoveryForDay,verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import {parseStandardReference,verifiedItemFor} from '../../core/practice/standardsPractice.js';
 import {loadKjvChapter,buildPassageItem} from '../../core/practice/passageSource.js';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
 import LessonStudy from '../live/LessonStudy.jsx';
-import {studyLine} from '../../core/practice/lessonLink.js';
+import {lessonVerses,studyLine} from '../../core/practice/lessonLink.js';
 import {useContext,useRef,useEffect,useState} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
@@ -83,6 +83,7 @@ export default function HomePage({onNavigate}) {
  };
  const lessonOne=data.standards.find(s=>s.content.standardId==='OG.1.LESSON.18')?.state;
  const week=withPractice&&lessonOne?studyLine(lessonOne,store()):'';
+ const weekArt=week&&verseArt(lessonVerses(lessonOne)[0]);
  const tiles=[
   ['ask','Ask Jeremiah','Talk through a Bible question.',ROUTES.ASK_JEREMIAH],
   ['lesson','Lessons','Learn what you believe and why.',ROUTES.CLASSROOM],
@@ -119,7 +120,9 @@ export default function HomePage({onNavigate}) {
      </svg>
     </button>}
     {week&&<LessonStudy state={lessonOne} className="fire-week">
-     <strong>Review this week</strong><span>{week}</span><i aria-hidden="true">›</i>
+     {weekArt&&<img src={weekArt.src} alt="" style={{objectPosition:weekArt.focal.split(' ')[0]+' 6%',...(/isaiah/.test(weekArt.src)?{left:'-11%'}:{})}}/>}
+     <span className="fire-invite"><strong>Review this week</strong><span>{week}</span></span>
+     <svg className="fire-resume-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
     </LessonStudy>}
     <section className="fire-tiles" aria-label="Explore Jeremiah">
      {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
