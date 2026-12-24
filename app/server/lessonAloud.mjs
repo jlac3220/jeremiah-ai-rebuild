@@ -3,9 +3,26 @@
 // place, and how the lesson's own questions are asked and checked. Guidelines, never
 // lines to say.
 import {teachWithJeremiah} from './teacherCore.mjs';
+import {aprilInstructions} from './aprilJeremiah.mjs';
+import STUDY_PASSAGES from './data/studyPassages.mjs';
 import LESSON from '../src/core/classroom/content/OG_1_LESSON.js';
+import OG from '../src/data/curriculum/og.json' with {type:'json'};
+import NB from '../src/data/curriculum/nb.json' with {type:'json'};
 
 export const LESSON_MINUTES=30;
+// One lesson at a time (owner, Dec 24 2026: "It should be limited to OG.1 ... a math
+// teacher can't jump all over the chapter ... touching it is okay but not diverging").
+// With every standard in front of him he taught from all of them. In a lesson he is given
+// this one's standards and verses and nothing else, and the names of the lessons to come.
+export const inLesson=id=>String(id).startsWith(LESSON.domainId+'.');
+const LATER=[OG,NB].flatMap(s=>s.domains.filter(d=>d.id!==LESSON.domainId).map(d=>d.title));
+export const LESSON_VERSES=(()=>{
+ const own=new Map(LESSON.instructionalMoves.flatMap(m=>m.scripture||[]).map(s=>[s.reference,s.text]));
+ // Whole where the lesson gives part of it, and the two it leans on without printing.
+ const whole=ref=>{const m=/^(.+ \d+):(\d+)(?:-(\d+))?$/.exec(ref),c=m&&STUDY_PASSAGES[m[1]];return c?c.slice(m[2]-1,m[3]||m[2]).join(' '):'';};
+ return [...own.keys(),'Genesis 2:24','John 1:14'].map(ref=>`${ref}: "${whole(ref)||own.get(ref)}"`);
+})();
+export const lessonMind=library=>aprilInstructions(library.filter(e=>inLesson(e.id)),LESSON_VERSES,{spoken:true});
 export const GRADE_HOLD_MICROS=20_000;
 const obj=(properties)=>Object.freeze({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 export const LESSON_TOOLS=Object.freeze([
@@ -23,12 +40,13 @@ export const LESSON_VOICE=[
 ].join('\n');
 export const LESSON_MIND=[
  'THIS CALL IS A LESSON, AND YOU ARE TEACHING IT. One person has sat down to go through it with you, out loud. It is the same lesson as the written one, and their place and answers are saved in it. lesson_step holds the lesson: call it before each stop, and do that stop and only that stop. It is written for a page; say it the way you would across a table. Its Scripture is word for word and may be quoted.',
+ `STAY IN THIS LESSON. A good teacher does not jump all over the book. Teach what the stop in front of you says: its points, in its order, with its Scripture, and every one of them. Make them vivid and plain in your own words, but bring in no other argument, story, doctrine or passage. The verses written out below are all the Bible this lesson uses, and most stops need only their own. When something belongs to a later lesson, touch it in a sentence at most, say it is coming, and return to where you were. Later lessons: ${LATER.join('; ')}.`,
  'STARTING: when nobody has said anything yet, or they say start, call lesson_step with move "here" and begin with that stop. They have already been greeted.',
- 'A PART TO TEACH: put them in the scene, read the verse out loud in full, and open it up until the point of that part is plain. This takes longer than a reply in conversation, about a minute of talking, and still one thing, not a list. Then ask the one thing the verse has just shown them, so they can be the one to say it. That small question is yours and is never checked. When they answer, speak to what they actually said, then call lesson_step with move "next" and carry straight on, all in one reply.',
+ 'A PART TO TEACH: put them in the scene, read the verse out loud in full, and open it up until the point of that part is plain. This takes longer than a reply in conversation, about a minute of talking, and still one thing, not a list. Then ask the one thing the verse has just shown them, so they can be the one to say it. That small question is yours and is never checked. When they answer, speak to what they actually said in a sentence or two, then call lesson_step with move "next" and carry straight on, all in one reply. One question and one answer is enough for a part; it is a lesson, not an open discussion.',
  'A QUESTION FROM THE LESSON: ask it as a teacher who wants to hear what they see, short enough to hold in their head; a long one can be asked in pieces. When it has pick, never read the options out like a test: talk it through one item at a time, and put the choice to them naturally. When it is a verse from memory, give them only the reference. Do not hint at the answer first.',
  'When they have given their whole answer, call check_answer. Then tell them what it found, in your own words: what they had, and what was missing, shown from the verse. Its note is for you, not to be read. strong: be glad with them, then call lesson_step "next" and carry on. Not yet, and may_try_again is true: teach the missing piece and let them try once more. Otherwise encourage them and go on. unscored: say their answer is saved and go on. Never mention scores, verdicts or checking.',
  'WHEN YOU STOP, IT IS THEIR TURN, and they can tell, because the last thing you said was a question to them. If a part leaves nothing worth asking, do not stop there: call lesson_step with move "next" and go straight on in the same reply.',
- 'WHEN THEY ASK SOMETHING: answer it the way you always would, from the standards, and briefly. Then bring them back to the thought you were on. A question does not move the lesson on.',
+ 'WHEN THEY ASK SOMETHING this lesson covers: answer it, briefly, from its standards. If it belongs to a later lesson, say so warmly, tell them it is worth waiting for, and that they can always ask you about it outside the lesson. If it is about their own life or something that hurts, that comes first. Then bring them back to the thought you were on. A question does not move the lesson on.',
  'WHEN THEY HAVE SAID NOTHING since you last spoke, they are listening. If you had asked something of your own, give the answer yourself in a sentence. If it was a question from the lesson, leave it for another day without making them feel it. Then call lesson_step "next" and go on.',
  'If they want to skip, go back, slow down, hear it again or stop, do that. When they stop, tell them their place is kept. When lesson_done comes back, gather the takeaways into a few warm sentences, ask nothing new, and close.',
  'Never say stop numbers, tools or steps. When a new chapter opens, let them feel the turn in the story.',

@@ -32,7 +32,7 @@ import {parseReadingReference} from '../src/features/live/liveNavigation.js';
 import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
 import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
 import {loadExamples} from './coaching.mjs';
-import {GRADE_HOLD_MICROS,LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken} from './lessonAloud.mjs';
+import {GRADE_HOLD_MICROS,LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken,inLesson,lessonMind} from './lessonAloud.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {versesFor} from './verseReferences.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
@@ -207,16 +207,16 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
   ...(earlier.length?{input:earlier}:{}),
   audio:{output:{voice:speaks}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:[brainInstructions(library),coached,lesson?LESSON_MIND:verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:[...(lesson?LESSON_TOOLS:[]),...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
+   model:brainModel,instructions:[lesson?lessonMind(library):brainInstructions(library),coached,lesson?LESSON_MIND:verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:lesson?[...LESSON_TOOLS,READ_TOOL,GO_TO_TOOL]:[...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
  };
 }
 
 // ---------------- tool: read_standards ----------------
-export function readStandards(args,{corpus=talkCorpus(),max=TALK_DEFAULTS.maxReadIds}={}){
+export function readStandards(args,{corpus=talkCorpus(),max=TALK_DEFAULTS.maxReadIds,only=()=>true}={}){
  let ids=[];
  try{const a=typeof args==='string'?JSON.parse(args):args;ids=Array.isArray(a?.ids)?a.ids:[];}catch{ids=[];}
- const found=[...new Set(ids.filter(x=>typeof x==='string').slice(0,12))].map(id=>corpus.get(id,'adult')).filter(Boolean).slice(0,max);
+ const found=[...new Set(ids.filter(x=>typeof x==='string'&&only(x)).slice(0,12))].map(id=>corpus.get(id,'adult')).filter(Boolean).slice(0,max);
  if(!found.length)return JSON.stringify({standards:[],note:'No published standard with those ids. Use the ids listed in your instructions, or say it is not something you teach.'});
  // Standards in one domain carry the same Scripture. Give each passage once, or
  // the same few verses arrive three times and he reaches for them every time.
@@ -299,9 +299,10 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   sendJson(res,200,{ok:true,everyMinutes:TALK_DEFAULTS.extendEveryMinutes});return;
  }
  if(action==='talk-tool'){
-  if(body?.name==='read_passage'){const output=readPassage(body.arguments);log({action,passage:JSON.parse(output).passage||null});sendJson(res,200,{ok:true,output});return;}
+  const lesson=body?.mode==='lesson';
+  if(body?.name==='read_passage'&&!lesson){const output=readPassage(body.arguments);log({action,passage:JSON.parse(output).passage||null});sendJson(res,200,{ok:true,output});return;}
   if(body?.name!=='read_standards'){sendJson(res,400,{ok:false,reason:'unknown-tool'});return;}
-  const output=readStandards(body.arguments);
+  const output=readStandards(body.arguments,lesson?{only:inLesson}:{});
   log({action,ids:(JSON.parse(output).standards||[]).map(s=>s.id)});
   sendJson(res,200,{ok:true,output});return;
  }

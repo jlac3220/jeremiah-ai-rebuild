@@ -116,7 +116,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
    // Always answer him: a tool that fails silently would leave him waiting.
    try{output=await localTools.run(item.name,item.arguments);}catch{output=JSON.stringify({error:'unavailable'});}
   }else{
-   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});if(r.ok&&item.name==='read_standards')onTeaching();if(r.ok&&item.name==='read_passage'){try{const p=JSON.parse(output).passage;if(p)opened.push(p);}catch{/* none */}}}
+   try{const r=await post('talk-tool',{name:item.name,arguments:item.arguments,mode});output=r.ok?r.json.output:JSON.stringify({error:'unavailable'});if(r.ok&&item.name==='read_standards')onTeaching();if(r.ok&&item.name==='read_passage'){try{const p=JSON.parse(output).passage;if(p)opened.push(p);}catch{/* none */}}}
    catch{output=JSON.stringify({error:'unavailable'});}
   }
   pending.push({type:'function_call_output',call_id:item.call_id,output});
