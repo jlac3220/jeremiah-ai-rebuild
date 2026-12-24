@@ -16,7 +16,8 @@ export default function RecordLines(){
    while(!total||kept.length<total){
     if(total)setStep(`Recording… ${Math.round(kept.length/total*100)}%`);
     const r=await fetch(`/api/jeremiah/live-voice?action=lines-read&part=${kept.length+1}`,{method:'POST',credentials:'same-origin'}).catch(()=>null);
-    if(!r?.ok)throw new Error(WHY[(await r?.json().catch(()=>null))?.reason]||'He stopped partway. Tap Keep going and he’ll pick up from there.');
+    const no=r?.ok?null:await r?.json().catch(()=>null);
+    if(!r?.ok)throw new Error((WHY[no?.reason]&&WHY[no.reason]+(no.code?` (${no.code})`:''))||'He stopped partway. Tap Keep going and he’ll pick up from there.');
     const part=await r.blob().catch(()=>{throw new Error('The connection dropped. Tap Keep going and he’ll pick up from there.');});
     kept.push(part);total=Number(r.headers.get('X-Parts'))||total;unsure+=Number(r.headers.get('X-Unsure'))||0;cost+=(Number(r.headers.get('X-Cost'))||0)/1e6;
     if(gone.current)return;

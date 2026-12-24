@@ -83,19 +83,19 @@ console.log('Sermon notes: all checks passed.');
  for(const l of lines)assert.ok(H.saidTheLine(l,l),l);
  for(const [l,h,ok] of [['Say Isaiah chapter forty five, verse twenty two.','Say Isaiah 45:22.',true],['From First Corinthians chapter eight, verses four to six, say the words we learned.','From 1 Corinthians 8:4-6, say the words we learned.',true],['Is one Lord.','Is one word.',false],['It begins: Repent,','It begins, repent.',true],['Hear, O Israel.','Hear, oh Israel.',true],['Listen: One Lord, one faith, one baptism,','Listen, one Lord, one baptism.',false],['Now you say it.','Now you say it. Thank you.',false]])assert.equal(H.saidTheLine(l,h),ok,h);
  const {READER_MODEL}=await import('../server/cedarReader.mjs');
- const go=async(part,{owner=true,bad='',drop='',fail='',now=Date.parse('2026-12-24')}={})=>{
+ const go=async(part,{owner=true,bad='',drop='',fail='',only='',now=Date.parse('2026-12-24')}={})=>{
   const said=[],heard=[],res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};let dropped=false;
   class Socket{constructor(url,o){assert.ok(url.endsWith('?model='+READER_MODEL));assert.match(o.headers.Authorization,/^Bearer /);setTimeout(()=>this.onopen());}
    send(x){const e=JSON.parse(x),say=o=>setTimeout(()=>this.onmessage({data:JSON.stringify(o)}));
     if(e.type==='session.update'){assert.equal(e.session.audio.output.voice,'cedar');say({type:'session.updated'});}
-    if(e.type==='conversation.item.create')this.line=e.item.content[0].text.split('\n')[1];
+    if(e.type==='conversation.item.create'){const t=e.item.content[0].text;this.line=[...lines].sort((a,b)=>b.length-a.length).find(l=>t.includes(l));}
     if(e.type==='response.create'){said.push(this.line);
-     if(fail){say({type:'response.done',response:{status:'failed',status_details:{error:{code:fail}}}});return;}
+     if(fail&&(!only||this.line===only)){say({type:'response.done',response:{status:'failed',status_details:{error:{code:fail}}}});return;}
      if(this.line===drop&&!dropped){dropped=true;setTimeout(()=>this.onclose());return;}
      say({type:'response.output_audio.delta',delta:Buffer.alloc(48000).toString('base64')});say({type:'response.done',response:{status:'completed',usage:{input_tokens:300,output_token_details:{audio_tokens:100,text_tokens:10}}}});heard.push(this.line);}}
    close(){}}
   // The clips are silence here, so the listener is told each line in the order it was said.
-  await handleBibleRead({method:'POST',url:`/api/jeremiah/live-voice?action=lines-read&part=${part}`,headers:{host:'x.vercel.app'}},res,{env:ENV,now,store:{},Socket,isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async()=>{},
+  await handleBibleRead({method:'POST',url:`/api/jeremiah/live-voice?action=lines-read&part=${part}`,headers:{host:'x.vercel.app'}},res,{env:ENV,now,store:{},Socket,pause:async()=>{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async()=>{},
    fetcher:async(u,o)=>{assert.ok(u.includes('transcriptions'));assert.ok(o.body.get('file').size>1000);const x=heard.shift();return Response.json({text:x===bad?'something else':x});}});return {res,said};};
  const all=[];for(let p=1;p<=parts.length;p++){const {res}=await go(p);assert.equal(res.statusCode,200);assert.equal(res.headers['X-Unsure'],'0');assert.equal(res.headers['X-Cost'],String(parts[p-1].length*(300*4+100*64+10*24)));all.push(res.body);}
  const back=H.untagged(Buffer.concat(all));assert.deepEqual(back.map(c=>c.line),lines.map(H.lineKey));assert.ok(back.every(c=>c.ok&&c.bytes[0]===255));
@@ -103,6 +103,9 @@ console.log('Sermon notes: all checks passed.');
  r=await go(1,{drop:lines[2]});assert.equal(r.res.statusCode,200);assert.equal(r.said.length,parts[0].length+1,'a dropped connection costs one line, not the part');
  assert.equal(H.saidTheLine('Very close. Listen, then try again.','Sure! Very close. Listen, then try again.'),false,'an added word never passes');
  assert.equal((await go(1,{owner:false})).res.statusCode,403);assert.equal((await go(99)).res.statusCode,400);assert.equal((await go(1,{now:Date.parse('2027-01-07')})).res.statusCode,200,'still records after Jan 6');
+ // The first real run stopped dead on one refused line (owner, Dec 24 2026).
+ r=await go(1,{fail:'content_filter',only:lines[4]});assert.equal(r.res.statusCode,200);assert.equal(r.res.headers['X-Unsure'],'1');{const c=H.untagged(r.res.body);assert.equal(c.length,parts[0].length);assert.equal(c[4].bytes.length,0);assert.equal(c[4].why,'content_filter');assert.ok(c[5].bytes.length>0);}
+ r=await go(1,{fail:'server_error'});assert.equal(r.res.statusCode,502);assert.deepEqual(JSON.parse(r.res.body),{ok:false,reason:'provider-refused',code:'server_error'});
  r=await go(1,{fail:'insufficient_quota'});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');assert.equal(r.said.length,parts[0].length,'a spending limit is not retried');
 }
 

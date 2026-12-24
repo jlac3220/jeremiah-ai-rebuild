@@ -41,7 +41,7 @@ export const readingParts=(verses,turns=TURNS)=>[0,...turns].map((from,i)=>verse
 
 const log=o=>{try{console.log(JSON.stringify({event:'bible-read',...o}));}catch{/* logging only */}};
 
-export async function handleBibleRead(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createRecordingBudget({env}),isOwnerReq=ownerOnly,Socket=globalThis.WebSocket,now=Date.now()}={}){
+export async function handleBibleRead(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createRecordingBudget({env}),isOwnerReq=ownerOnly,Socket=globalThis.WebSocket,pause,now=Date.now()}={}){
  const query=new URL(req.url||'/','http://x').searchParams,n=Number(query.get('part'));
  if(!voicePreviewGate(env,req).enabled||!['bible-read','bible-check','lines-read'].includes(query.get('action'))){sendJson(res,404,{ok:false,reason:'off'});return;}
  if(req.method!=='POST'){sendJson(res,405,{ok:false,reason:'method'});return;}
@@ -63,10 +63,10 @@ export async function handleBibleRead(req,res,{env=process.env,store=redisPasske
   const refused=async r=>{const code=String((await r.json().catch(()=>null))?.error?.code||'');log({part:n,check,status:r.status,code:code.slice(0,60)});sendJson(res,502,{ok:false,reason:/limit|quota/.test(code)?'provider-limit':'provider-refused'});};
   if(lines){
    try{
-    const made=await recordLines(parts[n-1],{fetcher,key:env.OPENAI_API_KEY,Socket}),off=made.filter(m=>!m.ok).length,cost=made.reduce((t,m)=>t+m.cost,0),mp3=Buffer.concat(made.map(m=>m.mp3));
+    const made=await recordLines(parts[n-1],{fetcher,key:env.OPENAI_API_KEY,Socket,pause}),off=made.filter(m=>!m.ok).length,cost=made.reduce((t,m)=>t+m.cost,0),mp3=Buffer.concat(made.map(m=>m.mp3));
     res.statusCode=200;res.setHeader('Content-Type','audio/mpeg');res.setHeader('Cache-Control','no-store');res.setHeader('X-Parts',String(parts.length));res.setHeader('X-Unsure',String(off));res.setHeader('X-Cost',String(cost));
-    res.end(mp3);log({lines:n,status:200,off,cost,bytes:mp3.length});
-   }catch(e){const code=String(e.code||'').slice(0,60);log({lines:n,status:502,code:code||e.message});sendJson(res,502,{ok:false,reason:/limit|quota/.test(code)?'provider-limit':code?'provider-refused':'provider-unreachable'});}
+    res.end(mp3);log({lines:n,status:200,off,cost,missing:made.filter(m=>m.why).map(m=>m.why.code||m.why.message),bytes:mp3.length});
+   }catch(e){const code=String(e.code||'').slice(0,60);log({lines:n,status:502,code:code||e.message});sendJson(res,502,{ok:false,reason:/quota|spend|billing/.test(code)?'provider-limit':code?'provider-refused':'provider-unreachable',code});}
    return;
   }
   if(check){
