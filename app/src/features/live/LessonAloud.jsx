@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {verseArt} from '../../data/curriculum/dailyDiscovery.js';
-import {CHAPTERS,CONTENT,createLessonGuide,isDone,openQuestions,stopFor} from '../../core/classroom/spokenLesson.js';
+import {CHAPTERS,CONTENT,createLessonGuide,goOnFrom,isDone,openQuestions,restingAfter,STOPS,stopFor} from '../../core/classroom/spokenLesson.js';
 import {getLearningDashboard} from '../../core/classroom/learningDashboard.js';
 import {getStandardProgress,saveLearningState} from '../../core/classroom/learningEngine.js';
 import {restartTeaching} from '../../core/classroom/teacherLedEngine.js';
@@ -24,6 +24,8 @@ const local=()=>{try{return window.localStorage;}catch{return null;}};
 const NAME=lessonTitle({domainId:CONTENT.domainId});
 const HELLO=`Hi! This is lesson one, ${NAME}. Stop me any time you have a question. Let’s open the Bible.`;
 const BACK='Welcome back. Let’s pick up where you left off.';
+const NUMBER=['','one','two','three','four','five'];
+const OPENS=n=>`This is chapter ${NUMBER[n]}, ${CHAPTERS[n]}. Let’s open the Bible.`;
 const AFTER_CONFIRM_MS=2600;
 const LISTENED_MS=700,SMALL_MS=15000,LESSON_MS=30000; // quiet before he goes on: nothing asked, his own question, the lesson's
 const ALONE=10;                                        // times he went on with no word from them: the room may be empty
@@ -71,6 +73,10 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   clearTimeout(quiet.current);
   const {who,text=''}=last();
   if(who!=='jeremiah')return;
+  // Between chapters: once he has closed it, wait for their choice, then hang up. Never on into the next.
+  if(guide.current.resting()&&begun.current&&his().said>asks.current.said+40){
+   quiet.current=setTimeout(()=>{if(talk.current===t&&t.isLive()&&!t.isTalking())t.end();},askedIn(text)?25000:5000);return;
+  }
   const wait=!begun.current?1500:!askedIn(text)?LISTENED_MS:guide.current.now().check?LESSON_MS:SMALL_MS;
   quiet.current=setTimeout(()=>{
    if(talk.current!==t||!t.isLive()||t.isTalking())return;
@@ -84,19 +90,20 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   if(voiceBusy()){setNote('A sermon is recording, so Jeremiah can’t listen here. Finish the recording first.');return;}
   setNeedOwner(false);setNote('');talk.current?.close();clearTimeout(quiet.current);
   if(isDone(saved.current))keep(restartTeaching(CONTENT,saved.current));
+  const after=restingAfter(saved.current);if(after)keep(goOnFrom(saved.current));
   const fresh=stopFor(saved.current).at===1;
   callTapMode.current=tapMode;alone.current=0;begun.current=false;doneSaid.current=false;keepWords(true);lines.current=[];mark.current=0;markAt.current=0;asks.current={asked:0,said:0};marks.current=[];talkId.current={id:Date.now().toString(36),began:Date.now()};
   const t=createTalk({
-   mode:'lesson',speakFirst:true,opening:fresh?HELLO:BACK,tapToTalk:tapMode,idleEndMs:120000,checkLines:false,silenceMs:2600,startedStatus:'',
+   mode:'lesson',speakFirst:true,opening:fresh?HELLO:after?OPENS(after+1):BACK,tapToTalk:tapMode,idleEndMs:120000,checkLines:false,silenceMs:2600,startedStatus:'',
    localTools:{names:['lesson_step','check_answer','go_to'],run:async(name,args)=>{
     if(name!=='go_to'){
-     begun.current=true;const out=await guide.current.run(name,args),at=guide.current.now().at;
+     begun.current=true;const out=await guide.current.run(name,args),rest=guide.current.resting(),at=rest?'end of '+rest:guide.current.now().at;
      // Their answer starts when a stop first comes up, never again when he looks at it twice.
      if(markAt.current!==at){
       markAt.current=at;mark.current=lines.current.length;asks.current=his();const s=guide.current.now();
-      marks.current.push({at:mark.current,title:guide.current.isDone()?'The end':`${CHAPTERS[s.chapter]}: ${s.move.title}`,question:Boolean(s.check),verses:s.scripture.map(v=>v.reference),
+      marks.current.push({at:mark.current,title:guide.current.isDone()?'The end':rest?`End of chapter ${rest}, ${CHAPTERS[rest]}`:`${CHAPTERS[s.chapter]}: ${s.move.title}`,question:Boolean(s.check)&&!rest,verses:s.scripture.map(v=>v.reference),
        // What the page shows: a verse while he teaches, the question when he asks one.
-       ...(s.check||guide.current.isDone()?{}:{shown:s.scripture[0].reference})});
+       ...(s.check||rest||guide.current.isDone()?{}:{shown:s.scripture[0].reference})});
      }
      if(name==='check_answer'){try{const f=JSON.parse(out);if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,note:f.teacher_note}});}catch{/* only for the record */}}
      if(guide.current.isDone())doneSaid.current=true;
@@ -146,20 +153,22 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  useEffect(()=>{flame.current?.set({phase:phase==='listening'&&!theirs?'speaking':phase,live});},[phase,live,theirs]);
 
  const done=isDone(state),stop=stopFor(state),recall=stop.check&&stop.move.interaction?.type==='scripture_recall',percent=getStandardProgress(CONTENT,state);
+ const rest=restingAfter(state);
  const left=done?openQuestions(state):0;
- const verse=stop.scripture[0],art=verseArt(stop.scene);
- const label=live?(callTapMode.current&&view==='listening'?'Tap to answer':LINE[view]):busy?'One moment…':done?'Go through it again':stop.at>1?'Keep going':'Start the lesson';
+ const verse=stop.scripture[0],art=verseArt(rest?STOPS.findLast(s=>s.chapter===rest).scene:stop.scene);
+ const label=live?(callTapMode.current&&view==='listening'?'Tap to answer':LINE[view]):busy?'One moment…':done?'Go through it again':rest?`Go on to chapter ${rest+1}`:stop.at>1?'Keep going':'Start the lesson';
  return <main className="aloud" aria-label="Lesson one with Jeremiah">
   {art&&<img key={art.src} className="aloud-scene" src={art.src} alt="" style={{objectPosition:look(art.src)+' 0%'}}/>}
   <header className="aloud-top">
    <div>{percent}% complete</div>
    <progress max="100" value={percent} aria-label="Lesson progress"/>
    {(done||stop.chapter>0)&&<div className="aloud-name">{NAME}</div>}
-   <p>{!done&&stop.chapter?`Chapter ${stop.chapter} of ${CHAPTERS.length-1}`:'Lesson 1'}</p>
-   <h1>{done?'You finished it':stop.chapter?CHAPTERS[stop.chapter]:NAME}</h1>
+   <p>{!done&&stop.chapter?rest?`Chapter ${rest} finished`:`Chapter ${stop.chapter} of ${CHAPTERS.length-1}`:'Lesson 1'}</p>
+   <h1>{done?'You finished it':stop.chapter?CHAPTERS[rest||stop.chapter]:NAME}</h1>
   </header>
   <section className="aloud-words" aria-live="polite">
-   {done?<><p>{CONTENT.completionSummary}</p>{left>0&&<p className="aloud-left">{left===1?'One question was':`${left} questions were`} left unanswered.</p>}</>:recall?<p>Say {stop.move.interaction.reference} from memory.</p>
+   {done?<><p>{CONTENT.completionSummary}</p>{left>0&&<p className="aloud-left">{left===1?'One question was':`${left} questions were`} left unanswered.</p>}</>
+    :rest?<><p>{CONTENT.takeaways[rest-1]}</p><p className="aloud-left">{live?'Next':'Your place is kept. Next'}: {CHAPTERS[rest+1]}</p></>:recall?<p>Say {stop.move.interaction.reference} from memory.</p>
     :stop.check?<p className="is-question">{stop.move.title}</p>
     :<blockquote>{verse.kjv}<cite>{verse.reference}</cite></blockquote>}
   </section>
@@ -171,7 +180,8 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    </button>}
   <footer className="aloud-foot">
    {note&&!live&&<p className="aloud-note" role="alert">{note}</p>}
-   {live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<div><button type="button" onClick={readIt}>Read it instead</button><LessonTalks key={phase}/></div>}
+   {live&&rest?<div><button type="button" onClick={()=>{clearTimeout(quiet.current);guide.current.goOn();talk.current?.goOn();}}>Next chapter</button><button type="button" onClick={()=>talk.current?.end()}>Stop here</button></div>
+    :live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<div><button type="button" onClick={readIt}>Read it instead</button><LessonTalks key={phase}/></div>}
    {!live&&<label><input type="checkbox" checked={tapMode} onChange={e=>{setTapMode(e.target.checked);setTapToTalk(local(),e.target.checked);}}/> Noisy room? Listen only when I tap</label>}
   </footer>
  </main>;

@@ -40,18 +40,27 @@ export function stopFor(state){
  const sub=state.experience?.aloud?.move===state.currentMoveId?state.experience.aloud.sub:0;
  return here[Math.min(sub,here.length-1)]||STOPS[0];
 }
+// Each chapter ends, like one week's lesson (owner, Dec 24 2026: "that way people feel
+// like there is a conclusion"). The number of the chapter just finished, until they go on.
+export function restingAfter(state){
+ const a=state.experience?.aloud;
+ return !isDone(state)&&a?.rest&&a.move===state.currentMoveId?a.rest:0;
+}
+export const goOnFrom=state=>restingAfter(state)?updateLearningExperience(state,{aloud:null}):state;
 const TRIES=2;
 
 // getState/setState hold the written lesson's own saved state. said() resolves to what
 // the person has said since the question. asked() is whether he has put a question to
 // them since this stop came up. grade() is the lesson's checker.
 export function createLessonGuide({getState,setState,said=async()=>'',asked=()=>true,grade=async()=>null}){
- let tries=0,silent=0,spoke=true,held=0;
+ let tries=0,silent=0,spoke=true,held=0,opened=false;
  const now=()=>stopFor(getState());
  const change=f=>setState(f(getState()));
  const place=s=>({stop:s.at,chapter:CHAPTERS[s.chapter],new_chapter:s.at===1||STOPS[s.at-2].chapter!==s.chapter});
  function show(s=now()){
   if(isDone(getState()))return {lesson_done:true,takeaways:LESSON.takeaways};
+  const rest=restingAfter(getState());
+  if(rest&&s.at===now().at)return {chapter_done:CHAPTERS[rest],stop:s.at,takeaway:LESSON.takeaways[rest-1],next_chapter:CHAPTERS[rest+1],next_chapter_asks:LESSON.lessonChapters[rest].question};
   if(!s.check)return {...place(s),kind:'teach',scripture:s.scripture,teach:s.teach};
   const m=s.move,i=m.interaction,recall=i?.type==='scripture_recall';
   const pick=(id,question,options)=>({id,question,options:options.map(o=>({id:o.id,label:o.label}))});
@@ -69,15 +78,21 @@ export function createLessonGuide({getState,setState,said=async()=>'',asked=()=>
   else{if(!spoke)silent++;change(x=>skipTeachingMove(x,LESSON));}
   // Someone only listening is asked once, then taught, not questioned into silence.
   while(silent>0&&!isDone(getState())&&now().check)change(x=>skipTeachingMove(x,LESSON));
+  const to=now().chapter;
+  if(!isDone(getState())&&s.chapter>0&&to>s.chapter)change(x=>updateLearningExperience(x,{aloud:{move:now().move.id,sub:0,rest:to-1}}));
   spoke=false;
  }
  function step(a){
   const s=now();
+  // They tapped to go on: whatever he asks for, the new chapter starts at its beginning.
+  if(opened){opened=false;return show();}
   // Handed the next question, he answered it himself and closed the lesson (Dec 24 2026).
   // A question is theirs first; only their asking to skip lets it go by unasked.
   if(a.move==='next'&&a.from===s.at&&s.check&&getState().experience?.teachingDecision?.moveId!==s.move.id&&!asked()&&!(spoke&&held===s.at)){
    held=s.at;return {...show(),not_asked_yet:'They have not heard this question. Ask it now and stop. Only if they just told you to skip it, call next again.'};
   }
+  // Between chapters, going on is their choice: never because the room was quiet.
+  if(a.move==='next'&&restingAfter(getState())){if(spoke){spoke=false;change(goOnFrom);}return show();}
   if(a.move==='next'&&a.from===s.at&&!isDone(getState())){held=0;forward();}
   else if(a.move==='back'&&a.from===s.at&&s.at>1)return {...show(STOPS[s.at-2]),again:true,stop:s.at};
   return show();
@@ -98,6 +113,6 @@ export function createLessonGuide({getState,setState,said=async()=>'',asked=()=>
    ...(saved.itemResults?{results:saved.itemResults.map(r=>({item:r.id,right:r.correct,why:r.message}))}:{}),...(saved.recallDifferences?.length?{words_off:saved.recallDifferences}:{}),
    ...(i?.type==='scripture_recall'?{kjv:i.expectedText}:{}),may_try_again:!['strong','unscored'].includes(saved.verdict)&&tries<TRIES};
  }
- return Object.freeze({names:Object.freeze(['lesson_step','check_answer']),now,isDone:()=>isDone(getState()),heard:()=>{spoke=true;silent=0;},
+ return Object.freeze({names:Object.freeze(['lesson_step','check_answer']),now,isDone:()=>isDone(getState()),resting:()=>restingAfter(getState()),goOn:()=>{opened=true;change(goOnFrom);},heard:()=>{spoke=true;silent=0;},
   run:async(name,args)=>{let a={};try{a=typeof args==='string'?JSON.parse(args):args||{};}catch{/* he is shown where he is */}return JSON.stringify(name==='check_answer'?await check(a):step(a));}});
 }

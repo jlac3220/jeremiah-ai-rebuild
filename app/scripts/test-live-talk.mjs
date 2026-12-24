@@ -174,8 +174,9 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
   w.step=async(move,from)=>JSON.parse(await w.g.run('lesson_step',{move,from}));w.check=async(from,picks=[],helped=false)=>JSON.parse(await w.g.run('check_answer',JSON.stringify({from,picks,helped})));w.say=t=>{w.words=t;w.g.heard();};return w;};
  // Straight through, answering everything well: the written lesson is complete, with its own credit.
  const w=make();let r=await w.step('here',0);assert.equal(r.kind,'teach');assert.equal((await w.step('next',1)).stop,2);assert.equal((await w.step('next',1)).stop,2,'asked twice, he does not skip');
- for(let n=0;n<80&&!r.lesson_done;n++){
+ const ends=[];for(let n=0;n<80&&!r.lesson_done;n++){
   r=await w.step('here',0);if(r.lesson_done)break;
+  if(r.chapter_done){ends.push(r.chapter_done);assert.ok(r.takeaway&&r.next_chapter&&r.next_chapter_asks);assert.equal((await w.step('next',r.stop)).chapter_done,r.chapter_done,'never on by himself');w.say('Yes, go on.');r=await w.step('next',r.stop);assert.equal(r.kind,'teach');assert.ok(r.new_chapter);continue;}
   if(r.kind!=='teach'){
    assert.ok(!JSON.stringify(r).includes('"answer"'),'he never holds the answer key');
    const m=S.STOPS[r.stop-1].move,i=m.interaction;w.say(i?.expectedText?`Okay, ${i.expectedText}`:'One God, one in number, and nobody beside him.');
@@ -184,6 +185,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
   }
   r=await w.step('next',r.stop);
  }
+ assert.deepEqual(ends,L.lessonChapters.slice(0,4).map(c=>c.title),'each chapter closes');
  assert.ok(r.lesson_done&&r.takeaways.length);assert.equal(w.state.currentMoveId,'complete');assert.equal(getStandardProgress(L,w.state),100);assert.ok(w.state.milestones.complete);
  assert.deepEqual(Object.keys(w.state.experience.standardEvidence).sort(),L.lessonChapters.map(c=>c.standardId).sort());assert.equal(w.state.completedMoveIds.length,steps.length);
  assert.ok(w.graded.every(([id])=>L.instructionalMoves.find(m=>m.id===id).type==='free_response'),'only open answers go to the checker');
@@ -199,10 +201,10 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const m=make({currentMoveId:'shema-recite'});r=await m.step('here',0);assert.equal(r.kind,'say_from_memory');assert.ok(!JSON.stringify(r).includes('Hear, O'));
  m.say('Hear O Israel the Lord our God is one God');c=await m.check(7);assert.notEqual(c.verdict,'strong');m.say('um, here oh Israel, the Lord our God is one Lord');c=await m.check(7);assert.equal(c.verdict,'strong');
  // Only listening: asked once, then taught to the end. Nothing is marked done but the teaching.
- const z=make();r=await z.step('here',0);let asked=0;for(let n=0;n<60&&!r.lesson_done;n++){if(r.kind!=='teach')asked++;r=await z.step('next',r.stop);}
+ const z=make();r=await z.step('here',0);let asked=0;for(let n=0;n<60&&!r.lesson_done;n++){if(r.chapter_done){z.g.goOn();const first=r.stop;r=await z.step('next',r.stop);assert.equal(r.stop,first,'the new chapter from its start');continue;}if(r.kind!=='teach')asked++;r=await z.step('next',r.stop);}
  assert.equal(asked,1);assert.ok(r.lesson_done);assert.ok(z.state.completedMoveIds.every(id=>L.instructionalMoves.find(x=>x.id===id).type==='teach'));assert.ok(z.state.experience.skippedMoveIds.length>10);
  // His own lesson, Dec 24 2026: listening most of the way the count crept to 26%, then leapt to 100%.
- {const y=make();let p=0,top=0;r=await y.step('here',0);while(!r.lesson_done){r=await y.step('next',r.stop);const n=getStandardProgress(L,y.state);assert.ok(n>=p,'never backward');if(!r.lesson_done)top=n;p=n;}assert.ok(top>=80,'near the end it says so: '+top);assert.equal(p,100);assert.ok(S.openQuestions(y.state)>10);assert.equal(S.openQuestions(w.state),0);}
+ {const y=make();let p=0,top=0;r=await y.step('here',0);while(!r.lesson_done){if(r.chapter_done){assert.equal(S.restingAfter(y.state),S.CHAPTERS.indexOf(r.chapter_done));y.g.goOn();}r=await y.step('next',r.stop);const n=getStandardProgress(L,y.state);assert.ok(n>=p,'never backward');if(!r.lesson_done)top=n;p=n;}assert.ok(top>=80,'near the end it says so: '+top);assert.equal(p,100);assert.ok(S.openQuestions(y.state)>10);assert.equal(S.openQuestions(w.state),0);}
  // Handed the next question, he may not answer it himself and close.
  {const w2={state:{...createLearningState(L,'direct'),currentMoveId:'devotion-try'}};let put=false;const g=S.createLessonGuide({getState:()=>w2.state,setState:x=>{w2.state=x;},asked:()=>put});const next=async n=>JSON.parse(await g.run('lesson_step',{move:'next',from:n}));
   r=JSON.parse(await g.run('lesson_step',{move:'here',from:0}));assert.equal(r.stop,32);
