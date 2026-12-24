@@ -70,10 +70,12 @@ export function LessonRows({ domains, onPick }){
 
 // Only the two lesson entrances use this treatment. Keep LessonCard available
 // for Progress and use the same course/session selection as the lesson player.
+const LESSON_ONE='OG.1.LESSON.18';
+const aloudOn=()=>LIVE_MOCK_PREVIEW_BUILD&&!isStandalonePilot();
 function FeaturedLesson({study,lesson,onGo,inCourse=false}){
   const domain=study.domains.find(d=>d.id===lesson.content.domainId);
   const anchor=splitAnchor(domain?.anchor);
-  const shema=lesson.content.standardId==='OG.1.LESSON.18';
+  const shema=lesson.content.standardId===LESSON_ONE;
   const title=lessonTitle(lesson.content);
   // Use the lesson's own supporting passage, including Eden in New Birth 1.
   const parallel=shema&&lesson.content.brain?.requiredScripture?.find(s=>s.reference==='Mark 12:29');
@@ -91,7 +93,7 @@ function FeaturedLesson({study,lesson,onGo,inCourse=false}){
       </details>}
       {lesson.started&&!lesson.mastered&&<div className="study-percent"><progress max="100" value={percent} aria-label="Lesson progress"/>{percent}% complete</div>}
       <button type="button" onClick={onGo}>{lesson.mastered?'Revisit lesson':lesson.started?'Continue lesson':'Begin lesson'} <span aria-hidden="true">→</span></button>
-      {shema&&LIVE_MOCK_PREVIEW_BUILD&&!isStandalonePilot()&&<button type="button" className="study-aloud" onClick={()=>{window.location.hash='lesson-aloud';}}>Take it out loud with Jeremiah</button>}
+      {shema&&aloudOn()&&<button type="button" className="study-aloud" onClick={()=>{window.location.hash='lesson-aloud';}}>Take it out loud with Jeremiah</button>}
     </div>
   </article>;
 }
@@ -182,6 +184,12 @@ export default function ClassroomEntrance({ onNavigate }) {
         <span className="ln-summary">{done} of {total} mastered</span>
       </div>
       <div className="ln-courses">
+       {/* Under the lesson itself when that is the one they are on. */}
+       {aloudOn()&&current?.content.standardId!==LESSON_ONE&&<button type="button" className="pf-row" onClick={()=>{window.location.hash='lesson-aloud';}}>
+        <img className="course-art" alt="" src={practiceArt('Mark 12:29')?.src}/>
+        <span className="pf-row-text"><strong>Lesson one, out loud</strong><small>Jeremiah teaches it. Just talk or listen.</small></span>
+        <span className="pf-go" aria-hidden="true">›</span>
+       </button>}
        {courses.map(({study,lessons,mastered,started})=>{
         const cover=practiceArt(({OG:'Deuteronomy 6:4',NB:'John 3:5'})[study.id]);
         return <button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
