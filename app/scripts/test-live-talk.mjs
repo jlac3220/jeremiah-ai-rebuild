@@ -181,7 +181,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  assert.deepEqual(c.delegation.responses.tools,[LESSON_TOOL,...MIND_TOOLS,GO_TO_TOOL]);assert.ok(!sessionConfig(ENV).delegation.responses.tools.includes(LESSON_TOOL));
  assert.ok(!/[\u201c]/.test(LESSON_MIND+LESSON_VOICE),'no lines to say');
  let out;const res={setHeader(){},writeHead(s){this.statusCode=s;},end(b){out=JSON.parse(b);}};
- await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action=talk-session',headers:{host:'x'},body:{sdp:SDP,mode:'lesson'}},res,{env:ENV,store:{},isOwnerReq:()=>true,reserve:async()=>{},service:async(_a,_b,_c,w)=>w(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({session:{id:'s'},transport:{sdp:'v=0'}})})});
+ await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action=talk-session',headers:{host:'x'},body:{sdp:SDP,mode:'lesson'}},res,{env:ENV,store:{},isOwnerReq:()=>true,lessonReserve:async()=>{},service:async(_a,_b,_c,w)=>w(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({session:{id:'s'},transport:{sdp:'v=0'}})})});
  assert.equal(out.maxMinutes,LESSON_MINUTES);
  console.log('ok - lesson one out loud: the same lesson, his place kept, never skipped');
 }
