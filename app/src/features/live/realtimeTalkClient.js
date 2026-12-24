@@ -1,4 +1,5 @@
 import {micProblem} from './micHelp.js';
+import {trialVoice} from './hisVoice.js';
 // Real-time Live Jeremiah, browser side (server: server/liveTalkHandler.mjs).
 // One continuous GPT-Live call over WebRTC: the microphone goes up, Jeremiah's
 // voice comes down, and the data channel carries transcripts and the brain's
@@ -176,7 +177,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,10000);pc.addEventListener('icegatheringstatechange',()=>{if(pc?.iceGatheringState==='complete'){clearTimeout(t);res();}});});
   if(ended)return;
   onStatus('Connecting to Jeremiah…');
-  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(next?.reference?{next:next.reference}:{}),...(continues?{continues:true}:{}),...(history.length?{history}:{})});
+  const r=await post('talk-session',{sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(next?.reference?{next:next.reference}:{}),...(continues?{continues:true}:{}),...(history.length?{history}:{}),...(trialVoice()?{voice:trialVoice()}:{})});
   // Left while it was connecting: the provider ends a call nobody joins.
   if(ended)return;
   if(!r.ok){

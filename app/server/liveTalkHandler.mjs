@@ -54,6 +54,9 @@ export const TALK_DEFAULTS=Object.freeze({
  maxReadIds:4,
 });
 
+// The owner is choosing a voice by ear (src/features/live/hisVoice.js). Only these.
+export const TRIAL_VOICES=Object.freeze(['cedar','meridian','cinder','ash']);
+
 // ---------------- Live budget (separate from the pilot's) ----------------
 // Day and month counters of held dollars, in their own Redis keys, so Live
 // testing can never spend the pilot learners' allowance. Limits are Vercel
@@ -167,7 +170,8 @@ export function pageContext(page,chapter,next){
  return pageNote(page,real(chapter),real(next));
 }
 
-export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false,where='',history=[],coached=''}={}){
+export function sessionConfig(env=process.env,{library,mode='talk',verse=null,continues=false,where='',history=[],coached='',voice=''}={}){
+ const speaks=TRIAL_VOICES.includes(voice)?voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice;
  const brainModel=env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST;
  if(!brainModel)throw Object.assign(new Error('missing_brain_model'),{status:503,code:'missing_brain_model'});
  if(mode==='practice')return {
@@ -176,7 +180,7 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
   // People stop to remember in the middle of a verse. "low" makes him wait
   // longer before taking a turn (live-conversations guide; startup only).
   speech_eagerness:'low',
-  audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
+  audio:{output:{voice:speaks}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
    model:brainModel,instructions:practiceBrainInstructions(),tools:[...PRACTICE_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,
    // Room for a long verse plus the model's own thinking: 300 ran out on Acts
@@ -194,7 +198,7 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
   // far as "Is there only a" before he answered over her.
   speech_eagerness:'low',
   ...(earlier.length?{input:earlier}:{}),
-  audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
+  audio:{output:{voice:speaks}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
    model:brainModel,instructions:[brainInstructions(library),coached,verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:[...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
@@ -306,7 +310,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let cfg;
  // 'practice' = Live practice (memorization only); anything else = Live talk.
  const mode=body?.mode==='practice'?'practice':'talk';
- try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history,coached:mode==='talk'?await loadExamples(coaching):''});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history,voice:body?.voice,coached:mode==='talk'?await loadExamples(coaching):''});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}

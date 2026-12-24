@@ -1,7 +1,8 @@
 // Real-time Live Jeremiah (server/liveTalkHandler.mjs): offline checks.
 // No network: the provider is a mock fetcher; nothing paid runs.
 import assert from 'node:assert/strict';
-import {handleLiveTalk,sessionConfig,readStandards,checkSpoken,brainInstructions,VOICE_INSTRUCTIONS,MIND_TOOLS,GO_TO_TOOL,TALK_DEFAULTS,talkCorpus} from '../server/liveTalkHandler.mjs';
+import {handleLiveTalk,sessionConfig,readStandards,checkSpoken,brainInstructions,VOICE_INSTRUCTIONS,MIND_TOOLS,GO_TO_TOOL,TALK_DEFAULTS,TRIAL_VOICES,talkCorpus} from '../server/liveTalkHandler.mjs';
+import {VOICES} from '../src/features/live/hisVoice.js';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 
 const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,
@@ -20,6 +21,8 @@ function call(action,body,{env=ENV,owner=true,fetcher,reserve=async()=>{}}={}){
 test('session config: GPT-Live voice, Ash, Responses brain with the standards library and one read tool',()=>{
  const c=sessionConfig(ENV);
  assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'ash');
+ for(const v of TRIAL_VOICES)for(const mode of ['talk','practice'])assert.equal(sessionConfig(ENV,{mode,voice:v}).audio.output.voice,v);
+ assert.equal(sessionConfig(ENV,{voice:'nope'}).audio.output.voice,'ash');assert.deepEqual(VOICES.map(v=>v.id),[...TRIAL_VOICES]);
  assert.equal(c.delegation.type,'responses');assert.equal(c.delegation.responses.model,'gpt-6-luna');
  assert.deepEqual(c.delegation.responses.tools,[...MIND_TOOLS,GO_TO_TOOL],'read standards and passages, and move around the app by voice');
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);
