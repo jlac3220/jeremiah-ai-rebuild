@@ -15,9 +15,30 @@ import glob, json, os, re, subprocess, sys
 import numpy as np, soundfile as sf
 from kokoro_onnx import Kokoro
 
-VOICE, SPEED, GAP = 'am_michael', 0.92, 0.42
+VOICE, SPEED = 'am_michael', 0.9
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'public', 'bible-audio')
+# How the King James is read (owner, Dec 23 2026: "He doesn't pronounce old English
+# correct sometimes"): old verbs from their root, names, and words like "saith".
+SAY = json.load(open(os.path.join(HERE, 'kjv-pronunciation.json')))
+WORD = re.compile(r"[A-Za-z\u00e6\u00c6]+")
+# "Blessed are the meek" has two beats; "he blessed them" has one.
+def blessed(text, m):
+    after = text[m.end():].lstrip().split(' ')[0].strip(',.;:').lower()
+    adjective = m.group()[0].isupper() or (after not in ('him', 'them', 'me', 'thee', 'us', 'her', 'it', 'god', 'abraham', 'isaac', 'jacob', 'joseph', 'his', 'and', 'the') )
+    return ('blˈɛsᵻd', 'blˈɛst') if m.group().lower() == 'blessed' else ('kˈɜːsᵻd', 'kˈɜːst'), adjective
+def phonemes(k, text):
+    out, at, held = [], 0, None
+    for m in WORD.finditer(text):
+        w = m.group().lower(); p = SAY.get(w)
+        if w in ('blessed', 'cursed'):
+            (two, one), adj = blessed(text, m); p = two if adj else one
+        if not p: continue
+        if text[at:m.start()].strip(): out.append(k.tokenizer.phonemize(text[at:m.start()], 'en-us').strip())
+        out.append(p); at = m.end()
+    if text[at:].strip(): out.append(k.tokenizer.phonemize(text[at:], 'en-us').strip())
+    s = ' '.join(x for x in out if x)
+    return re.sub(r"\s+([,.;:!?'\u2019)])", r'\1', s)
 
 def spoken(t):
     t = re.sub(r'\{[^}]*:[^}]*\}', '', t)          # margin notes
@@ -38,8 +59,11 @@ def main(models, name, chapters):
         parts, starts, at = [], [], 0.3
         parts.append(np.zeros(int(24000 * at), 'float32'))
         for verse in book['chapters'][ch - 1]:
-            s, sr = k.create(spoken(verse), voice=VOICE, speed=SPEED, lang='en-us')
-            s = np.concatenate([trim(s), np.zeros(int(sr * GAP), 'float32')])
+            text = spoken(verse)
+            s, sr = k.create(phonemes(k, text), voice=VOICE, speed=SPEED, is_phonemes=True)
+            # A verse that stops mid-sentence leads on; a finished one gets a breath.
+            gap = .62 if re.search(r'[.?!][\u2019\')]*$', text) else .3 if text[-1:] in ':;' else .16
+            s = np.concatenate([trim(s), np.zeros(int(sr * gap), 'float32')])
             starts.append(round(at, 2)); at += len(s) / sr; parts.append(s)
         folder = os.path.join(OUT, name.replace(' ', '')); os.makedirs(folder, exist_ok=True)
         wav = os.path.join(folder, f'{ch}.wav'); sf.write(wav, np.concatenate(parts), 24000)
