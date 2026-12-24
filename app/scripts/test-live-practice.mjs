@@ -33,7 +33,7 @@ test('one Jeremiah: practice uses the same voice and the same character lines as
  const p=sessionConfig(ENV,{mode:'practice'}),t=sessionConfig(ENV);
  assert.equal(p.audio.output.voice,'ash');assert.equal(p.audio.output.voice,t.audio.output.voice);assert.equal(p.model,t.model);
  for(const k of ['who','plainWords','noRambling','mishear','boundaries','safety'])assert.ok(PRACTICE_VOICE_INSTRUCTIONS.includes(CHARACTER[k]),k);
- for(const v of Object.values(CHARACTER))assert.ok(VOICE_INSTRUCTIONS.includes(v));
+ for(const k of ['conviction','boundaries','safety'])assert.ok(VOICE_INSTRUCTIONS.includes(CHARACTER[k]),k);
 });
 test('practice session: memorization-only voice, coaching brain, four no-argument tools, no standards library',()=>{
  const c=sessionConfig(ENV,{mode:'practice'});

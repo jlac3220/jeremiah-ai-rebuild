@@ -28,18 +28,21 @@ test('session config: GPT-Live voice, Ash, Responses brain with the standards li
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);
  assert.match(c.delegation.responses.instructions,/Matt\. 3:16/);
  assert.ok(c.delegation.acknowledgement_delay_ms===800,'within the provider limit');
- assert.match(VOICE_INSTRUCTIONS,/Never say "let me think"/);
+ assert.match(VOICE_INSTRUCTIONS,/Never say you are thinking or checking/);
  // Dec 12 iPhone run: evolution vs creation got a filler, then silence.
- assert.match(VOICE_INSTRUCTIONS,/NEVER GO SILENT/);
+ assert.match(VOICE_INSTRUCTIONS,/If nothing comes back, say you lost your train of thought/);
  // Dec 12 iPhone run: a rambling greeting that invented a day for Jeremiah.
  assert.match(VOICE_INSTRUCTIONS,/Never describe your own day/);
- assert.match(VOICE_INSTRUCTIONS,/NO RAMBLING/);
+ // Dec 23, the first call by someone new: "it just wasn't flowing". Short, with
+ // the three policies OpenAI's guide names; a television is not an interruption.
+ for(const h of ['Backchannel policy:','Interruption policy:','Delegation policy:'])assert.ok(VOICE_INSTRUCTIONS.includes(h),h);
+ assert.match(VOICE_INSTRUCTIONS,/television .* is not an interruption: finish what you are saying/);
+ assert.ok(VOICE_INSTRUCTIONS.split(/\s+/).length<720,'keep it short');
  // Dec 12 iPhone run: the voice answered a Trinity comparison itself, as an outsider.
- assert.match(VOICE_INSTRUCTIONS,/Never answer any of these from your own knowledge/);
+ assert.match(VOICE_INSTRUCTIONS,/never say a verse, a Bible fact or a teaching it did not give you/);
  assert.match(VOICE_INSTRUCTIONS,/never as one view among others/);
  assert.match(c.delegation.responses.instructions,/CONFIDENT IN THE DOCTRINE/);
  assert.doesNotMatch(c.delegation.responses.instructions,/NOT_COVERED/);
- assert.match(VOICE_INSTRUCTIONS,/friend/);assert.match(VOICE_INSTRUCTIONS,/coach/);assert.match(VOICE_INSTRUCTIONS,/filler/);
  assert.equal(sessionConfig({...ENV,JEREMIAH_LIVE_TALK_VOICE:'cinder'}).audio.output.voice,'cinder');
  assert.throws(()=>sessionConfig({...ENV,JEREMIAH_OPENAI_MODEL_FAST:''}),/missing_brain_model/);
 });
@@ -125,7 +128,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  // One man: the call and Chat start from the owner's own words.
  const {TEACHER_WORDS}=await import('../server/aprilJeremiah.mjs');assert.ok(brain.startsWith(TEACHER_WORDS));
  assert.match(rules,/There is one God, and who he is matters/);assert.match(rules,/never say whether anyone is saved or lost/);assert.match(rules,/a great step toward being born again/);assert.match(rules,/THIS IS OUT LOUD/);assert.match(rules,/call go_to with that place/);assert.match(rules,/only source of doctrine, always/);
- assert.ok(!/THIS IS TYPED|NOTES, a guide/.test(brain));assert.match(voice,/even one word\. Never answer any of these from your own knowledge/);
+ assert.ok(!/THIS IS TYPED|NOTES, a guide/.test(brain));assert.match(voice,/even in one word/);
  assert.match(cfg(ENV,{coached:'- Start in the story.'}).delegation.responses.instructions,/- Start in the story\./);
  assert.ok(brain.length<58000,'a call carries '+brain.length);
  // Principles stay few. If this fails, fix the principle or the standard; do not raise the limit.
@@ -141,7 +144,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  assert.equal(checkSpoken('"Then Peter danced before them all with joy."').ok,false,'invented words are still caught');
  assert.deepEqual(cfg(ENV).delegation.responses.tools.map(x=>x.name),['read_standards','read_passage','go_to']);
  const {studyPassages}=await import('./build-study-passages.mjs');assert.deepEqual(studyPassages(),{...(await import('../server/data/studyPassages.mjs')).default},'run node scripts/build-study-passages.mjs');
- const sound=x=>x.split('\n').filter(l=>l.startsWith('HOW YOU SOUND'));assert.equal(sound(voice).length,1);assert.match(voice,/THEIR SCREEN/);
+ assert.equal(voice.split('Delegation policy:').length,2);assert.match(voice,/written in Ask Jeremiah in the app/);
  // The whole-picture check points at real standards and gives him no answers.
  const {ANSWER_QUESTIONS,readRight}=await import('../src/features/live/answerQuestions.js');
  assert.equal(ANSWER_QUESTIONS.length,20);

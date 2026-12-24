@@ -36,12 +36,12 @@ ok('every page: he knows where they are; the Bible chapter is parsed, everything
  for(const b of BIBLE_BOOKS)assert.ok(pageContext('bible',null,b.name+' 1').includes('Next up'),b.name);
  for(const page of ['lessons','progress'])assert.match(pageContext(page),/target my_lesson/);
  assert.equal(flameOpening({page:null}),'');assert.match(flameOpening({page:'bible',chapter:'John 3'}),/question about John 3/);assert.match(flameOpening({page:'lessons'}),/start your lesson/);assert.match(flameOpening({},'John 1:1'),/practice John 1:1/);
- assert.match(VOICE_INSTRUCTIONS,/never open with "Yeah"/);
+ assert.match(VOICE_INSTRUCTIONS,/one short, warm hello, and nothing before it/);
  // Owner's call, Dec 22 2026: a plain yes first, and no filler that sounds like an answer.
- assert.match(VOICE_INSTRUCTIONS,/PLAIN ANSWER FIRST/);assert.match(VOICE_INSTRUCTIONS,/A filler must never sound like an answer/);assert.doesNotMatch(VOICE_INSTRUCTIONS,/like "Yeah\."/);
+ assert.match(VOICE_INSTRUCTIONS,/Put nothing in front of it and nothing after it/);assert.match(VOICE_INSTRUCTIONS,/never make a sound that could be taken for an answer/);assert.doesNotMatch(VOICE_INSTRUCTIONS,/like "Yeah\."/);
 });
 ok('the voice delegates moving around; the brain knows the new places',()=>{
- assert.match(VOICE_INSTRUCTIONS,/MOVING AROUND THE APP/);
+ assert.match(VOICE_INSTRUCTIONS,/or when they want to open, read, start or practice something/);
  const b=brainInstructions([]);
  assert.match(b,/read_bible/);assert.match(b,/start or continue their lesson/);
 });
@@ -78,12 +78,12 @@ ok('a standard teaches its claim; its passages and events are evidence, not subj
  assert.match(b,/passages = evidence it uses, not subjects it teaches/);
  assert.doesNotMatch(b,/Creation and evolution aren/);
 });
-ok('one Jeremiah (owner, Dec 13): every area starts from the same core; only the focus differs',()=>{
- for(const f of FOCUS_NAMES){
+ok('one Jeremiah (owner, Dec 13): every area keeps the same core',()=>{
+ for(const f of FOCUS_NAMES.filter(f=>f!=='ask')){
   assert.ok(voiceInstructions(f).startsWith(CORE.voice.join('\n')),'voice core first: '+f);
  }
  // A core rule reaches every area at once, Practice included.
- for(const text of [VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS])for(const rule of [/SCRIPTURE ONLY FROM YOUR BACKEND/,/BACKGROUND VOICES/,/SAFETY:/,/ONE JEREMIAH/])assert.match(text,rule);
+ for(const text of [VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS])for(const rule of [/SCRIPTURE ONLY FROM YOUR BACKEND/,/other people talking/,/SAFETY:/,/BOUNDARIES:/,/CONVICTION:/,/one Jeremiah/i])assert.match(text,rule);
  assert.ok(mindInstructions('practice').startsWith(CORE.brain.join('\n')));assert.throws(()=>mindInstructions('ask'));
  for(const text of [practiceBrainInstructions()])for(const rule of [/WHAT A STANDARD TEACHES/,/PARTLY COVERED/,/Apostolic Oneness Pentecostal/,/MOVING AROUND/])assert.match(text,rule);
 });
