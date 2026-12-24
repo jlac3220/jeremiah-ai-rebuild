@@ -14,7 +14,7 @@ import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGa
 import {isModelRetired} from './modelRetirement.mjs';
 import {sendJson} from './httpUtils.mjs';
 import {saidItAll} from './saidItAll.mjs';
-import {LINES_HOLD_MICROS,lineParts,recordLines} from './hisLines.mjs';
+import {LINES_HOLD_MICROS,lineParts,lineSet,recordLines} from './hisLines.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
 
 export {saidItAll};
@@ -64,9 +64,9 @@ export async function handleBibleRead(req,res,{env=process.env,store=redisPasske
   if(lines){
    try{
     const made=await recordLines(parts[n-1],{fetcher,key:env.OPENAI_API_KEY,Socket,pause}),off=made.filter(m=>!m.ok).length,cost=made.reduce((t,m)=>t+m.cost,0),mp3=Buffer.concat(made.map(m=>m.mp3));
-    res.statusCode=200;res.setHeader('Content-Type','audio/mpeg');res.setHeader('Cache-Control','no-store');res.setHeader('X-Parts',String(parts.length));res.setHeader('X-Unsure',String(off));res.setHeader('X-Cost',String(cost));
+    res.statusCode=200;res.setHeader('Content-Type','audio/mpeg');res.setHeader('Cache-Control','no-store');res.setHeader('X-Parts',String(parts.length));res.setHeader('X-Unsure',String(off));res.setHeader('X-Cost',String(cost));res.setHeader('X-Set',lineSet());
     res.end(mp3);log({lines:n,status:200,off,cost,missing:made.filter(m=>m.why).map(m=>m.why.code||m.why.message),bytes:mp3.length});
-   }catch(e){const code=String(e.code||'').slice(0,60);log({lines:n,status:502,code:code||e.message});sendJson(res,502,{ok:false,reason:/quota|spend|billing/.test(code)?'provider-limit':code?'provider-refused':'provider-unreachable',code});}
+   }catch(e){const code=String(e.code||'').slice(0,60);log({lines:n,status:502,code:code||e.message,says:e.says||''});sendJson(res,502,{ok:false,reason:/quota|spend|billing/.test(code)?'provider-limit':code?'provider-refused':'provider-unreachable',code,says:e.says||''});}
    return;
   }
   if(check){

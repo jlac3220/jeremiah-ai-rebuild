@@ -15,6 +15,7 @@ export const LINES_HOLD_MICROS=120_000; // eight lines, about a minute at 8 cent
 
 export const hisLines=()=>{const t=authoredNarrationTexts();return [...new Set([...t.lesson,...t.practice])];};
 export const lineParts=(lines=hisLines())=>Array.from({length:Math.ceil(lines.length/PER_PART)},(_,i)=>lines.slice(i*PER_PART,(i+1)*PER_PART));
+export const lineSet=()=>lineKey(hisLines().join('\n')).slice(0,16);
 export const lineKey=text=>createHash('sha256').update(text).digest('hex');
 
 // What was heard comes back as "Isaiah 44:6" or "1 Corinthians"; the line spells it out.
@@ -69,9 +70,9 @@ export async function recordLine(text,{fetcher,key,Socket,pause=wait}){
  if(!bytes)return {ok:false,cost,why,mp3:tagged(Buffer.alloc(0),{line:lineKey(text),ok:false,why:String(why?.code||why?.message||'').replace(/[^\w .-]/g,'').slice(0,60)})};
  return {ok,cost,mp3:tagged(bytes,{line:lineKey(text),ok})};
 }
-// All eight at once: a phone gives up on a request that stays silent too long.
 export async function recordLines(lines,o){
- const made=await Promise.all(lines.map(l=>recordLine(l,o)));
+ const made=[];
+ for(let i=0;i<lines.length;i+=4)made.push(...await Promise.all(lines.slice(i,i+4).map(l=>recordLine(l,o))));
  // One line can be missing. All of them missing means the service is down.
  if(made.every(m=>m.why))throw made[0].why;
  return made;

@@ -90,7 +90,7 @@ console.log('Sermon notes: all checks passed.');
     if(e.type==='session.update'){assert.equal(e.session.audio.output.voice,'cedar');say({type:'session.updated'});}
     if(e.type==='conversation.item.create'){const t=e.item.content[0].text;this.line=[...lines].sort((a,b)=>b.length-a.length).find(l=>t.includes(l));}
     if(e.type==='response.create'){said.push(this.line);
-     if(fail&&(!only||this.line===only)){say({type:'response.done',response:{status:'failed',status_details:{error:{code:fail}}}});return;}
+     if(fail&&(!only||this.line===only)){say({type:'response.done',response:{status:'failed',status_details:{error:{code:fail,message:'Try later'}}}});return;}
      if(this.line===drop&&!dropped){dropped=true;setTimeout(()=>this.onclose());return;}
      say({type:'response.output_audio.delta',delta:Buffer.alloc(48000).toString('base64')});say({type:'response.done',response:{status:'completed',usage:{input_tokens:300,output_token_details:{audio_tokens:100,text_tokens:10}}}});heard.push(this.line);}}
    close(){}}
@@ -105,8 +105,8 @@ console.log('Sermon notes: all checks passed.');
  assert.equal((await go(1,{owner:false})).res.statusCode,403);assert.equal((await go(99)).res.statusCode,400);assert.equal((await go(1,{now:Date.parse('2027-01-07')})).res.statusCode,200,'still records after Jan 6');
  // The first real run stopped dead on one refused line (owner, Dec 24 2026).
  r=await go(1,{fail:'content_filter',only:lines[4]});assert.equal(r.res.statusCode,200);assert.equal(r.res.headers['X-Unsure'],'1');{const c=H.untagged(r.res.body);assert.equal(c.length,parts[0].length);assert.equal(c[4].bytes.length,0);assert.equal(c[4].why,'content_filter');assert.ok(c[5].bytes.length>0);}
- r=await go(1,{fail:'server_error'});assert.equal(r.res.statusCode,502);assert.deepEqual(JSON.parse(r.res.body),{ok:false,reason:'provider-refused',code:'server_error'});
- r=await go(1,{fail:'insufficient_quota'});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');assert.equal(r.said.length,parts[0].length,'a spending limit is not retried');
+ r=await go(1,{fail:'server_error'});assert.equal(r.res.statusCode,502);assert.deepEqual(JSON.parse(r.res.body),{ok:false,reason:'provider-refused',code:'server_error',says:'Try later'});
+ r=await go(1,{fail:'insufficient_quota'});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');assert.equal(r.said.length,4,'a spending limit is not retried');
 }
 
 // Recording spends its own allowance, never the talking one.
