@@ -2,7 +2,7 @@ import {setFlameChapter} from '../live/liveVoiceStore.js';
 import LogRange from './LogRange.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
 import {BrandFlame} from '../../shared/brand/BrandLogo';
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ROUTES } from "../../app/routes";
 import {
@@ -27,6 +27,8 @@ import { parseStandardReference, verifiedItemFor } from "../../core/practice/sta
 import { chooseDiscovery, noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
 import ChapterPages from './ChapterPages.jsx';
+import ListenBar from './ListenBar.jsx';
+import {getListen,subscribeListen} from './bibleListen.js';
 import ReadingTracker, {nextReading} from "./ReadingTracker.jsx";
 import {
   loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
@@ -116,6 +118,20 @@ export default function BibleSupportPage({ onNavigate }) {
 
   const currentBook = BIBLE_BOOKS[bookIndex] || BIBLE_BOOKS[0];
   const chapterRead = isRead(reading, currentBook.name, chapter);
+  // The verse being read aloud lights up and stays in view, unless they have
+  // just scrolled somewhere themselves.
+  const heard = useSyncExternalStore(subscribeListen, getListen, getListen);
+  const heardVerse = heard.book === currentBook.name && heard.chapter === chapter && (heard.playing || heard.loading) ? heard.verse : null;
+  const touched = useRef(0);
+  useEffect(() => {
+    const moved = () => { touched.current = Date.now(); };
+    window.addEventListener("wheel", moved, {passive:true}); window.addEventListener("touchmove", moved, {passive:true});
+    return () => { window.removeEventListener("wheel", moved); window.removeEventListener("touchmove", moved); };
+  }, []);
+  useEffect(() => {
+    if (!heardVerse || paged || focusVerse || Date.now() - touched.current < 6000) return;
+    verseRefs.current[heardVerse]?.scrollIntoView({behavior:"smooth", block:"center"});
+  }, [heardVerse, paged, focusVerse]);
   // So the Jeremiah flame knows which chapter "this" means.
   const openChapter = view === "read" ? `${currentBook.name} ${chapter}` : null;
   useEffect(() => { setFlameChapter(openChapter); return () => setFlameChapter(null); }, [openChapter]);
@@ -538,6 +554,7 @@ export default function BibleSupportPage({ onNavigate }) {
           </h1>
           <LogRange compact reading={reading} setReading={setReading} book={currentBook.name} chapter={chapter}/>
         </div>
+        {translationId==="kjv" && !focusVerse && <ListenBar book={currentBook.name} chapter={chapter} read={chapterRead} onFinished={()=>markChapter()} onNext={goNext}/>}
 
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}
@@ -589,7 +606,7 @@ export default function BibleSupportPage({ onNavigate }) {
           </section>
         ) : !error && paged && chapterVerses.length ? (
           <ChapterPages key={currentBook.osis+chapter+translationId} verses={chapterVerses} fontSize={fontSize}
-           highlight={highlightVerse} end={highlightEnd} focus={focusOn}
+           highlight={highlightVerse} end={highlightEnd} focus={focusOn} heard={heardVerse}
            label={`${currentBook.name} chapter ${chapter}, ${activeTranslation.name}`}
            onTurn={verse=>{pageStart.current=verse;engagedPage.current=true;readingAt(verse)}}
            onLast={setLastLeaf} previous={goPrevious} next={tryNext} canPrev={canGoPrev} canNext={canGoNext}
@@ -609,7 +626,7 @@ export default function BibleSupportPage({ onNavigate }) {
                   ref={(element) => {
                     verseRefs.current[item.verse] = element;
                   }}
-                  className={highlighted ? "is-highlighted" : ""}
+                  className={[highlighted && !heardVerse && "is-highlighted", heardVerse===item.verse && "is-heard"].filter(Boolean).join(" ")}
                   role="button" tabIndex={0}
                   onClick={() => { if (!window.getSelection()?.toString()) focusOn(item); }}
                   onKeyDown={event => {

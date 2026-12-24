@@ -13,7 +13,7 @@ export function makeLeaves(heights,limit){
  return pages;
 }
 
-export default function ChapterPages({verses,fontSize,highlight,end,focus,onTurn,onLast,
+export default function ChapterPages({verses,fontSize,highlight,end,heard,focus,onTurn,onLast,
   previous,next,canPrev,canNext,label,read,mark,undo,showProgress}){
  const measuring=useRef(null),body=useRef(null),finger=useRef(null);
  const [pages,setPages]=useState([]);
@@ -33,6 +33,8 @@ export default function ChapterPages({verses,fontSize,highlight,end,focus,onTurn
   return ()=>observer.disconnect();
  },[verses,fontSize]);
  useLayoutEffect(()=>{if(highlight){setAnchor(highlight);setMoved(false)}},[highlight]);
+ // Read aloud: the page turns with him.
+ useLayoutEffect(()=>{if(heard){setAnchor(heard);setMoved(true);}},[heard]);
  useLayoutEffect(()=>{onLast(last)},[last,onLast]);
  useLayoutEffect(()=>{if(body.current)body.current.scrollTop=0},[page]);
  function turn(d){
@@ -46,7 +48,7 @@ export default function ChapterPages({verses,fontSize,highlight,end,focus,onTurn
   const opening=v.verse===1?'':undefined;
   const content=<><sup>{v.verse}</sup><span>{v.text}</span></>;
   return measure?<div data-opening={opening} className="folio-line" key={v.verse}>{content}</div>:
-   <button type="button" data-opening={opening} key={v.verse} className={'folio-line'+(selected?' is-selected':'')}
+   <button type="button" data-opening={opening} key={v.verse} className={'folio-line'+(selected?' is-selected':'')+(heard===v.verse?' is-heard':'')}
      onClick={()=>focus(v)}>{content}</button>;
  }
  return <section className="folio" aria-label={label}

@@ -128,3 +128,19 @@ html body .page-bar .br-size-toggle.is-open{background:#fff;color:#0c3a8f}
 html body .br-topbar.page-bar .br-top-title small span{display:none}
 /* With the long name gone the bar title is the same width everywhere, so the "?" and Aa keep their phone positions. */
 @media (min-width:681px){html body .br-topbar.page-bar > .page-tip-q{left:calc(50% + 62px)}}
+
+/* Listen: the bar, and the verse being read aloud. */
+.br-page .bl-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 18px;margin:6px auto 10px;padding:0 16px;max-width:640px}
+.br-page .bl-play{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 20px 0 16px;border:0;border-radius:23px;background:#0c2a48;color:#fff;font:650 1rem var(--font-body,inherit);cursor:pointer}
+.br-page .bl-play svg{color:#ffca7f}
+.br-page .bl-keep{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:#24425f;font:500 .92rem var(--font-body,inherit);cursor:pointer}
+.br-page .bl-keep input{width:19px;height:19px;margin:0;accent-color:#0b4a9e}
+.br-page .bl-bar p{flex-basis:100%;margin:0;text-align:center;color:#24425f;font-size:.95rem}
+.app-shell.brand-surface .br-page .br-scripture p.is-heard{background:#ffdf78}
+.br-page .folio-line.is-heard span{background:#ffdf78;box-shadow:0 0 0 3px #ffdf78}
+.br-page .br-scripture p,.br-page .folio-line span{transition:background-color .35s}
+@media (prefers-reduced-motion:reduce){.br-page .br-scripture p,.br-page .folio-line span{transition:none}}
+/* While he reads, Pause stays within reach as the page follows him. */
+.br-page .bl-bar.is-playing{position:sticky;top:112px;z-index:5;pointer-events:none}
+.br-page .bl-bar.is-playing .bl-play{pointer-events:auto;box-shadow:0 4px 14px #0c2a4840}
+.br-page .bl-bar.is-playing .bl-keep{visibility:hidden}
