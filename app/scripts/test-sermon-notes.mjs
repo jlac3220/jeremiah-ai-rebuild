@@ -58,15 +58,16 @@ console.log('Sermon notes: all checks passed.');
 {
  const {handleBibleRead,readingParts,READER,READ_HOLD_MICROS}=await import('../server/bibleReadHandler.mjs');
  const {default:P}=await import('../server/data/studyPassages.mjs');const parts=readingParts(P['John 3']);
- assert.equal(parts.join(' '),P['John 3'].join(' '),'every word, in order');assert.ok(parts.every(p=>p.length<1500&&/[.?!]$/.test(p)));assert.ok(parts.length>=4&&parts.length<=9);
- const go=async(part,{owner=true,env=ENV,answer,reserve,heard,now=Date.parse('2026-12-24')}={})=>{const sent=[],held=[],res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
-  await handleBibleRead({method:'POST',url:'/api/jeremiah/live-voice?action=bible-read&text=evil&part='+part,headers:{host:'x.vercel.app'}},res,{env,now,store:{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:reserve||(async x=>{held.push(x.costMicros);}),fetcher:async(u,o)=>{if(u.includes('transcriptions')){assert.equal(o.body.get('prompt'),null);return Response.json({text:heard??parts[part-1]});}sent.push(JSON.parse(o.body));return answer||new Response(Buffer.alloc(5000,1),{status:200});}});return {res,sent,held};};
- const {saidItAll}=await import('../server/bibleReadHandler.mjs');
+ assert.equal(parts.join(' '),P['John 3'].join(' '),'every word, in order');assert.ok(parts.every(p=>p.length<4096&&/[.?!]$/.test(p)));assert.equal(parts.length,2);assert.match(parts[1],/^After these things came Jesus/);
+ const go=async(part,{owner=true,env=ENV,answer,heard,action='bible-read',now=Date.parse('2026-12-24')}={})=>{const sent=[],held=[],res={headers:{},chunks:[],setHeader(k,v){this.headers[k]=v;},write(c){this.chunks.push(c);},end(b){this.body=b;}};
+  await handleBibleRead({method:'POST',url:`/api/jeremiah/live-voice?action=${action}&text=evil&part=${part}`,headers:{host:'x.vercel.app','content-type':'audio/mpeg'},body:Buffer.alloc(5000,1)},res,{env,now,store:{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async x=>{held.push(x.costMicros);},
+   fetcher:async(u,o)=>{sent.push(u);if(u.includes('transcriptions')){assert.equal(o.body.get('prompt'),null);return answer||Response.json({text:heard??parts[part-1]});}const b=JSON.parse(o.body);assert.equal(b.input,parts[part-1]);assert.equal(b.voice,'cedar');assert.equal(b.model,READER.model);return answer||new Response(Buffer.alloc(5000,1),{status:200});}});return {res,sent,held};};
+ const {saidItAll,CHECK_HOLD_MICROS}=await import('../server/bibleReadHandler.mjs');
  for(const p of parts){assert.ok(saidItAll(p,p));assert.ok(saidItAll(p,p.toUpperCase().replace(/JUDAEA/g,'Judea').replace(/SAITH/g,'says').replace(/UNTO/g,'on to')));}
- assert.equal(saidItAll(parts[1],parts[1].replace(': so is every one that is born of the Spirit.','.')),false,'what he really dropped');
- assert.equal(saidItAll(parts[1],parts[1]+' Thank you for listening'),false);assert.equal(saidItAll(parts[3],parts[3].replace('his only begotten Son','his Son')),true,'two words are for the ear; the page check catches runs');
- let r=await go(1);assert.equal(r.res.statusCode,200);assert.equal(r.res.headers['Content-Type'],'audio/mpeg');assert.equal(r.res.headers['X-Parts'],String(parts.length));assert.equal(r.sent[0].input,parts[0]);assert.equal(r.sent[0].voice,'cedar');assert.equal(r.sent[0].model,READER.model);assert.deepEqual(r.held,[READ_HOLD_MICROS]);
- for(const [part,o,status] of [[1,{owner:false},403],[99,{},400],['x',{},400],[1,{env:{...ENV,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main'}},404],[1,{now:Date.parse('2027-01-07')},503]]){r=await go(part,o);assert.equal(r.res.statusCode,status);assert.equal(r.sent.length+r.held.length,0);}
- assert.equal((await go(1)).res.headers['X-Checked'],'yes');r=await go(2,{heard:'The wind bloweth where it listeth.'});assert.equal(r.res.statusCode,422);assert.equal(JSON.parse(r.res.body).reason,'words');
+ const short=parts[0].replace(': so is every one that is born of the Spirit.','.');assert.equal(saidItAll(parts[0],short),false,'what he really dropped');assert.equal(saidItAll(parts[0],parts[0]+' Thank you for listening'),false);
+ let r=await go(1);assert.equal(r.res.statusCode,200);assert.equal(r.res.headers['Content-Type'],'audio/mpeg');assert.equal(r.res.headers['X-Parts'],'2');assert.equal(Buffer.concat(r.res.chunks).length,5000);assert.deepEqual(r.held,[READ_HOLD_MICROS]);
+ r=await go(1,{action:'bible-check'});assert.equal(r.res.statusCode,200);assert.deepEqual(r.held,[CHECK_HOLD_MICROS]);
+ r=await go(1,{action:'bible-check',heard:short});assert.equal(r.res.statusCode,422);assert.equal(JSON.parse(r.res.body).reason,'words');
+ for(const action of ['bible-read','bible-check'])for(const [part,o,status] of [[1,{owner:false},403],[99,{},400],['x',{},400],[1,{env:{...ENV,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main'}},404],[1,{now:Date.parse('2027-01-07')},503]]){r=await go(part,{...o,action});assert.equal(r.res.statusCode,status);assert.equal(r.sent.length+r.held.length,0);}
  r=await go(1,{answer:new Response('{"error":{"code":"project_spend_limit_exceeded"}}',{status:429})});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');
 }
