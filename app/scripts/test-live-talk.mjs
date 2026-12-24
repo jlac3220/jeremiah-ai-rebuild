@@ -160,30 +160,58 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  assert.match(sent.delegation.responses.instructions,/- Start inside the story\./);assert.ok(!sent.delegation.responses.instructions.includes('An answer he liked'));
  console.log('ok - coaching reaches a call, as guidelines only');
 }
-// Lesson one out loud (owner, Dec 24 2026).
+// Lesson one out loud (owner, Dec 24 2026: "just like the lesson", "it should use the same stuff").
 {
- const S=await import('../src/core/classroom/spokenLesson.js');const {LESSON_MIND,LESSON_MINUTES,LESSON_TOOL,LESSON_VOICE}=await import('../server/lessonAloud.mjs');
- const {default:LESSON}=await import('../src/core/classroom/content/OG_1_LESSON.js');
- // Same lesson as the one they read: every taught paragraph is there, in order, and every verse is the lesson's.
- const read=LESSON.instructionalMoves.filter(m=>m.type==='teach').flatMap(m=>m.teaching),said=S.PARTS.flatMap(p=>p.teach);
- const pageOnly=/^(Your place is saved|Read all six)/;assert.equal(said.length,read.filter(t=>!pageOnly.test(t)).length);
- assert.ok(S.PARTS.every(p=>p.scripture.length&&p.scripture.every(v=>v.kjv)));assert.ok(!/picture:|below|screen/i.test(said.join(' ')));assert.equal(S.CHAPTERS.length,6);
- assert.deepEqual([...new Set(S.PARTS.map(p=>p.chapter))],[0,1,2,3,4,5]);
- const places=[],g=S.createLessonGuide({onPlace:p=>places.push(p)}),go=(move,from)=>g.step(JSON.stringify({move,from}));
- assert.equal(go('here',0).part,1);assert.equal(go('next',1).part,2);assert.equal(go('next',1).part,2,'asked twice, he does not skip a part');
- assert.equal(go('back',2).part,1);assert.equal(g.step('not json').part,1);for(let i=1;i<S.PARTS.length;i++)go('next',i);
- assert.equal(go('here',0).part,S.PARTS.length);assert.equal(go('next',S.PARTS.length).lesson_done,true);assert.ok(g.finished());assert.deepEqual(places.at(-1),{at:S.PARTS.length,done:true});
- g.jump(S.firstOf(4));assert.equal(go('here',0).chapter,'Explain the difference');assert.ok(go('here',0).new_chapter);
- const box={v:{},getItem(k){return this.v[k]??null;},setItem(k,x){this.v[k]=x;}};S.savePlace(box,{at:5,done:false});assert.equal(S.readPlace(box).at,5);box.v[S.PLACE_KEY]='{"at":99}';assert.equal(S.readPlace(box).at,1);
- const c=sessionConfig(ENV,{mode:'lesson',coached:'COACHED'});
- assert.equal(c.audio.output.voice,'cedar');assert.ok(c.instructions.endsWith(LESSON_VOICE)&&c.instructions.startsWith(VOICE_INSTRUCTIONS));
- assert.ok(c.delegation.responses.instructions.includes('COACHED')&&c.delegation.responses.instructions.endsWith(LESSON_MIND));
- assert.deepEqual(c.delegation.responses.tools,[LESSON_TOOL,...MIND_TOOLS,GO_TO_TOOL]);assert.ok(!sessionConfig(ENV).delegation.responses.tools.includes(LESSON_TOOL));
- assert.ok(!/[\u201c]/.test(LESSON_MIND+LESSON_VOICE),'no lines to say');
- let out;const res={setHeader(){},writeHead(s){this.statusCode=s;},end(b){out=JSON.parse(b);}};
- await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action=talk-session',headers:{host:'x'},body:{sdp:SDP,mode:'lesson'}},res,{env:ENV,store:{},isOwnerReq:()=>true,lessonReserve:async()=>{},service:async(_a,_b,_c,w)=>w(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({session:{id:'s'},transport:{sdp:'v=0'}})})});
- assert.equal(out.maxMinutes,LESSON_MINUTES);
- console.log('ok - lesson one out loud: the same lesson, his place kept, never skipped');
+ const S=await import('../src/core/classroom/spokenLesson.js');const {LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken}=await import('../server/lessonAloud.mjs');
+ const {createLearningState,getStandardProgress}=await import('../src/core/classroom/learningEngine.js');const L=S.CONTENT;
+ // The written lesson's steps, all of them, in its order, with every taught paragraph that is not about the page.
+ const steps=L.instructionalMoves.filter(m=>m.type!=='complete').map(m=>m.id);assert.deepEqual([...new Set(S.STOPS.map(s=>s.move.id))],steps);
+ const read=L.instructionalMoves.filter(m=>m.type==='teach').flatMap(m=>m.teaching),told=S.STOPS.flatMap(s=>s.teach||[]);
+ assert.equal(told.length,read.filter(t=>!/^(Your place is saved|Read all six)/.test(t)).length);assert.ok(!/picture:|below|screen/i.test(told.join(' ')));assert.ok(S.STOPS.every(s=>s.scripture.length&&s.scripture.every(v=>v.kjv)));
+ const make=(start={})=>{const w={state:{...createLearningState(L,'direct'),...start},words:'',verdict:'strong',graded:[]};
+  w.g=S.createLessonGuide({getState:()=>w.state,setState:s=>{w.state=s;},said:async()=>{const t=w.words;w.words='';return t;},grade:async(id,a)=>{w.graded.push([id,a.text]);if(w.verdict==='down')throw new Error('x');const m=L.instructionalMoves.find(x=>x.id===id);return {verdict:w.verdict,source:'openai',teacherMessage:'Note.',evidenceObserved:m.evidenceIds,misconceptionIds:[]};}});
+  w.step=async(move,from)=>JSON.parse(await w.g.run('lesson_step',{move,from}));w.check=async(from,picks=[],helped=false)=>JSON.parse(await w.g.run('check_answer',JSON.stringify({from,picks,helped})));w.say=t=>{w.words=t;w.g.heard();};return w;};
+ // Straight through, answering everything well: the written lesson is complete, with its own credit.
+ const w=make();let r=await w.step('here',0);assert.equal(r.kind,'teach');assert.equal((await w.step('next',1)).stop,2);assert.equal((await w.step('next',1)).stop,2,'asked twice, he does not skip');
+ for(let n=0;n<80&&!r.lesson_done;n++){
+  r=await w.step('here',0);if(r.lesson_done)break;
+  if(r.kind!=='teach'){
+   assert.ok(!JSON.stringify(r).includes('"answer"'),'he never holds the answer key');
+   const m=S.STOPS[r.stop-1].move,i=m.interaction;w.say(i?.expectedText?`Okay, ${i.expectedText}`:'One God, one in number, and nobody beside him.');
+   const c=await w.check(r.stop,(r.pick||[]).map(p=>({item:p.id,option:i?.type==='match'?i.items.find(x=>x.id===p.id).answer:i?.type==='reasoning'?i.answer[p.id]:m.expectedChoiceIds[0]})));
+   assert.equal(c.verdict,'strong',m.id);assert.equal(c.may_try_again,false);
+  }
+  r=await w.step('next',r.stop);
+ }
+ assert.ok(r.lesson_done&&r.takeaways.length);assert.equal(w.state.currentMoveId,'complete');assert.equal(getStandardProgress(L,w.state),100);assert.ok(w.state.milestones.complete);
+ assert.deepEqual(Object.keys(w.state.experience.standardEvidence).sort(),L.lessonChapters.map(c=>c.standardId).sort());assert.equal(w.state.completedMoveIds.length,steps.length);
+ assert.ok(w.graded.every(([id])=>L.instructionalMoves.find(m=>m.id===id).type==='free_response'),'only open answers go to the checker');
+ // Picks up exactly where the page left off, and a weak answer gets one more try before going on without credit.
+ const v=make({currentMoveId:'shema-try'});r=await v.step('here',0);assert.equal(r.kind,'question');assert.equal(r.chapter,'The Shema');
+ v.verdict='weak';v.say('Not sure.');let c=await v.check(r.stop);assert.equal(c.may_try_again,true);v.say('Still not sure.');c=await v.check(r.stop);assert.equal(c.may_try_again,false);
+ assert.equal((await v.step('next',r.stop)).stop,r.stop+1);assert.ok(!v.state.completedMoveIds.includes('shema-try'));assert.equal(v.state.experience.drafts['shema-try'].responseText,'Still not sure.');
+ // Help first is not credit; a checker that is down never invents a grade; nothing said is not an answer.
+ const h=make({currentMoveId:'shema-try'});h.say('One in number.');c=await h.check(8,[],true);assert.equal(c.verdict,'partial');assert.ok(c.had_help);assert.ok(!h.state.completedMoveIds.includes('shema-try'));
+ const d=make({currentMoveId:'shema-try'});d.verdict='down';d.say('One in number.');c=await d.check(8);assert.equal(c.verdict,'unscored');assert.ok(!d.state.completedMoveIds.includes('shema-try'));
+ const q=make({currentMoveId:'shema-try'});assert.equal((await q.check(8)).nothing_heard,true);assert.equal(q.graded.length,0);
+ // From memory: word for word, and he is not handed the verse beforehand.
+ const m=make({currentMoveId:'shema-recite'});r=await m.step('here',0);assert.equal(r.kind,'say_from_memory');assert.ok(!JSON.stringify(r).includes('Hear, O'));
+ m.say('Hear O Israel the Lord our God is one God');c=await m.check(7);assert.notEqual(c.verdict,'strong');m.say('um, here oh Israel, the Lord our God is one Lord');c=await m.check(7);assert.equal(c.verdict,'strong');
+ // Only listening: asked once, then taught to the end. Nothing is marked done but the teaching.
+ const z=make();r=await z.step('here',0);let asked=0;for(let n=0;n<60&&!r.lesson_done;n++){if(r.kind!=='teach')asked++;r=await z.step('next',r.stop);}
+ assert.equal(asked,1);assert.ok(r.lesson_done);assert.ok(z.state.completedMoveIds.every(id=>L.instructionalMoves.find(x=>x.id===id).type==='teach'));assert.ok(z.state.experience.skippedMoveIds.length>10);
+ // Going back repeats without undoing anything.
+ const k=make();await k.step('next',1);r=await k.step('back',2);assert.ok(r.again&&r.stop===2&&/four places/.test(r.teach[0]));assert.equal((await k.step('here',0)).stop,2);
+ // The call.
+ const conf=sessionConfig(ENV,{mode:'lesson',coached:'COACHED'});assert.equal(conf.audio.output.voice,'cedar');assert.ok(conf.instructions.startsWith(VOICE_INSTRUCTIONS)&&conf.instructions.endsWith(LESSON_VOICE));
+ assert.ok(conf.delegation.responses.instructions.includes('COACHED')&&conf.delegation.responses.instructions.endsWith(LESSON_MIND));assert.deepEqual(conf.delegation.responses.tools,[...LESSON_TOOLS,...MIND_TOOLS,GO_TO_TOOL]);assert.ok(!/[\u201c]/.test(LESSON_MIND+LESSON_VOICE),'no lines to say');
+ const call=async(action,body,o={})=>{let out;const res={setHeader(){},writeHead(s){this.statusCode=s;},end(b){out=JSON.parse(b);}};await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x'},body},res,{env:ENV,store:{},isOwnerReq:()=>true,lessonReserve:async()=>{},service:async(_a,_b,_c,f)=>f(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({session:{id:'s'},transport:{sdp:'v=0'}})}),...o});return {s:res.statusCode,out};};
+ assert.equal((await call('talk-session',{sdp:SDP,mode:'lesson'})).out.maxMinutes,LESSON_MINUTES);
+ let sent;const grade=b=>gradeSpoken(b,{grade:async p=>{sent=p;return {verdict:'strong'};}});
+ let x=await call('talk-grade',{moveId:'shema-try',text:' One. ',state:{completedMoveIds:['learn',5]}},{grade});assert.equal(x.s,200);assert.equal(sent.standardId,L.standardId);assert.equal(sent.learnerResponse.text,'One.');assert.deepEqual(sent.learnerState.completedMoveIds,['learn']);
+ for(const bad of [{moveId:'nope',text:'x'},{moveId:'shema-guide',text:'x'},{moveId:'shema-try',text:' '}])assert.equal((await call('talk-grade',bad,{grade})).s,400);
+ assert.equal((await call('talk-grade',{moveId:'shema-try',text:'x'},{grade,isOwnerReq:()=>false})).s,403);
+ console.log('ok - lesson one out loud is the written lesson: same steps, checker, credit and place');
 }
 // A lesson never spends his talking allowance, from the first minute to the last.
 {

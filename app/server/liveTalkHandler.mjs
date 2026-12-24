@@ -32,7 +32,7 @@ import {parseReadingReference} from '../src/features/live/liveNavigation.js';
 import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
 import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
 import {loadExamples} from './coaching.mjs';
-import {LESSON_MIND,LESSON_MINUTES,LESSON_TOOL,LESSON_VOICE} from './lessonAloud.mjs';
+import {GRADE_HOLD_MICROS,LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken} from './lessonAloud.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {versesFor} from './verseReferences.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
@@ -207,7 +207,7 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
   ...(earlier.length?{input:earlier}:{}),
   audio:{output:{voice:speaks}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:[brainInstructions(library),coached,lesson?LESSON_MIND:verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:[...(lesson?[LESSON_TOOL]:[]),...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
+   model:brainModel,instructions:[brainInstructions(library),coached,lesson?LESSON_MIND:verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:[...(lesson?LESSON_TOOLS:[]),...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
  };
 }
@@ -278,7 +278,7 @@ function refuseHold(res,action,e){
  sendJson(res,used?429:503,used?{ok:false,reason:'budget',which:e.which}:{ok:false,reason:e?.code==='budget'?'budget-not-set':'budget-check'});
 }
 
-export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching}={}){
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching,grade=gradeSpoken}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // Off for this deployment: say which check failed and on which branch, so the
  // owner can tell a wrong link from a setting (owner, Dec 15 2026). Reason codes
@@ -304,6 +304,15 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   const output=readStandards(body.arguments);
   log({action,ids:(JSON.parse(output).standards||[]).map(s=>s.id)});
   sendJson(res,200,{ok:true,output});return;
+ }
+ // An answer to one of the lesson's own questions, for the lesson's own checker.
+ if(action==='talk-grade'){
+  const hold=async()=>{try{await lessonReserve({costMicros:GRADE_HOLD_MICROS});}catch(e){throw Object.assign(new Error('Usage limit'),{status:e?.which?429:503});}};
+  await service(req,res,'teach',async()=>{
+   try{const decision=await grade(body);log({action,move:body.moveId,verdict:decision.verdict,source:decision.source});sendJson(res,200,{ok:true,decision});}
+   catch(e){log({action,status:e?.status||503});sendJson(res,e?.status===400?400:503,{ok:false,reason:e?.status===400?'answer':'unavailable'});}
+  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret,reserve:hold}}:{})});
+  return;
  }
  if(action==='talk-check'){
   const r=checkSpoken(body?.text);
