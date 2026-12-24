@@ -5,6 +5,7 @@
 // anything else. Nothing is stored: the owner keeps the recording.
 //   ?action=bible-read&part=N             -> audio/mpeg as it is made, with X-Parts
 //   ?action=bible-check&part=N (the audio) -> {ok} or 422 'words'
+//   ?action=lines-read&part=N             -> eight lesson and Practice lines (hisLines.mjs)
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {ownerOnly,readAudioBody} from './practiceTranscribeHandler.mjs';
 import {createLiveBudget} from './liveTalkHandler.mjs';
@@ -12,7 +13,11 @@ import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {isModelRetired} from './modelRetirement.mjs';
 import {sendJson} from './httpUtils.mjs';
+import {saidItAll} from './saidItAll.mjs';
+import {LINES_HOLD_MICROS,lineParts,recordLines} from './hisLines.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
+
+export {saidItAll};
 
 export const READ_CHAPTER='John 3';
 export const READER=Object.freeze({model:'gpt-4o-mini-tts',voice:'cedar',instructions:[
@@ -29,36 +34,20 @@ export const CHECK_HOLD_MICROS=15_000; // $0.0045 a minute
 // Where the story itself turns, and nowhere else. In eight parts he set a new pace
 // at each join and the owner heard it (Dec 24 2026, "verse 9 is still slightly
 // noticeable"). After 3:21 the talk with Nicodemus is over.
-// A new take starts slowly and finds its pace after a line or two, so each later part
-// begins two verses early. Those two are cut away before anyone hears them.
-const TURNS=[21],LEAD=2;
-export const readingParts=(verses,turns=TURNS)=>[0,...turns].map((from,i)=>verses.slice(Math.max(0,from-(from?LEAD:0)),turns[i]).join(' '));
+// He opens a new part slowly, and at a new scene that is right (owner, Dec 24 2026:
+// it sounded "like a new story"). Join with a real breath; never stretch his voice.
+const TURNS=[21];
+export const readingParts=(verses,turns=TURNS)=>[0,...turns].map((from,i)=>verses.slice(from,turns[i]).join(' '));
 
-// Word for word. His first John 3 left out "so is every one that is born of the
-// Spirit" (Dec 24 2026), so every part is written back out and compared with the
-// verse. Spelling differs (Judea, says); a run of missing or extra words does not pass.
-const words=t=>t.toLowerCase().replace(/[\u2018\u2019']/g,'').match(/[a-z\u00e6]+/g)||[];
-export function saidItAll(text,heard){
- const a=words(text),b=words(heard),n=a.length,m=b.length,t=Array.from({length:n+1},()=>new Uint16Array(m+1));
- for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)t[i][j]=a[i]===b[j]?t[i+1][j+1]+1:Math.max(t[i+1][j],t[i][j+1]);
- let i=0,j=0,lost=0,extra=0;
- const gap=()=>lost-extra>=3||extra-lost>=3||lost>=7;
- while(i<n||j<m){
-  if(i<n&&j<m&&a[i]===b[j]){if(gap())return false;lost=extra=0;i++;j++;}
-  else if(j>=m||(i<n&&t[i+1][j]>=t[i][j+1])){lost++;i++;}
-  else{extra++;j++;}
- }
- return !gap()&&t[0][0]>=n*.85;
-}
 const log=o=>{try{console.log(JSON.stringify({event:'bible-read',...o}));}catch{/* logging only */}};
 
 export async function handleBibleRead(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,now=Date.now()}={}){
  const query=new URL(req.url||'/','http://x').searchParams,n=Number(query.get('part'));
- if(!voicePreviewGate(env,req).enabled||!['bible-read','bible-check'].includes(query.get('action'))){sendJson(res,404,{ok:false,reason:'off'});return;}
+ if(!voicePreviewGate(env,req).enabled||!['bible-read','bible-check','lines-read'].includes(query.get('action'))){sendJson(res,404,{ok:false,reason:'off'});return;}
  if(req.method!=='POST'){sendJson(res,405,{ok:false,reason:'method'});return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
- const parts=readingParts(STUDY_PASSAGES[READ_CHAPTER]);
+ const lines=query.get('action')==='lines-read',parts=lines?lineParts():readingParts(STUDY_PASSAGES[READ_CHAPTER]);
  if(!Number.isInteger(n)||n<1||n>parts.length){sendJson(res,400,{ok:false,reason:'part'});return;}
  if(isModelRetired(READER.model,now)){sendJson(res,503,{ok:false,reason:'retired'});return;}
  if(!env.OPENAI_API_KEY){sendJson(res,503,{ok:false,reason:'missing_api_key'});return;}
@@ -69,9 +58,17 @@ export async function handleBibleRead(req,res,{env=process.env,store=redisPasske
   if(audio.length<2000){sendJson(res,400,{ok:false,reason:'body'});return;}
  }
  await service(req,res,'sermon',async()=>{
-  try{await reserve({costMicros:check?CHECK_HOLD_MICROS:READ_HOLD_MICROS});}
+  try{await reserve({costMicros:lines?LINES_HOLD_MICROS:check?CHECK_HOLD_MICROS:READ_HOLD_MICROS});}
   catch(e){const used=e?.code==='budget'&&e.which;sendJson(res,used?429:503,{ok:false,reason:used?'budget':'budget-check'});return;}
   const refused=async r=>{const code=String((await r.json().catch(()=>null))?.error?.code||'');log({part:n,check,status:r.status,code:code.slice(0,60)});sendJson(res,502,{ok:false,reason:/limit|quota/.test(code)?'provider-limit':'provider-refused'});};
+  if(lines){
+   try{
+    const made=await recordLines(parts[n-1],{fetcher,auth}),off=made.filter(m=>!m.ok).length,mp3=Buffer.concat(made.map(m=>m.mp3));
+    res.statusCode=200;res.setHeader('Content-Type','audio/mpeg');res.setHeader('Cache-Control','no-store');res.setHeader('X-Parts',String(parts.length));res.setHeader('X-Unsure',String(off));
+    res.end(mp3);log({lines:n,status:200,off,bytes:mp3.length});
+   }catch(e){if(e.response){await refused(e.response);return;}log({lines:n,status:502});sendJson(res,502,{ok:false,reason:'provider-unreachable'});}
+   return;
+  }
   if(check){
    // No hint of the verse goes with it, or the check could fill in the gap itself.
    try{
