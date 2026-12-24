@@ -58,7 +58,7 @@
     "test:live-e2e": "node prototypes/jeremiah-live/test-e2e.mjs",
     "test:live-safety": "node prototypes/jeremiah-live/test-safety.mjs",
     "test:live-conversation": "node prototypes/jeremiah-live/test-conversation.mjs",
-    "test:live-talk": "node scripts/test-live-minutes.mjs && node scripts/test-live-talk.mjs && node scripts/test-realtime-client.mjs",
+    "test:live-talk": "node scripts/test-voice-feedback.mjs && node scripts/test-live-minutes.mjs && node scripts/test-live-talk.mjs && node scripts/test-realtime-client.mjs",
     "test:typed-jeremiah": "node scripts/test-typed-jeremiah.mjs && node scripts/test-coaching.mjs",
     "test:sermon-notes": "node scripts/test-sermon-notes.mjs",
     "test:bible-listen": "node scripts/test-bible-listen.mjs",

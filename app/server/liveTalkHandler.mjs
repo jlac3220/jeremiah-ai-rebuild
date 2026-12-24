@@ -16,6 +16,8 @@
 //   talk-session  {sdp,mode,verse,page,chapter,next,continues} -> {sdp, sessionId, maxMinutes}
 //   talk-extend   {sessionId}      -> hold a few more minutes; how many seconds are left
 //   talk-end      {sessionId}      -> give back the minutes not used
+//   talk-feedback {lines,minutes}  -> save what they chose to send about the app (server/voiceFeedback.mjs);
+//                                     talk-feedback-list and -remove are the owner's
 //   talk-minutes  {}               -> this month's Live minutes (server/liveMinutes.mjs)
 //   talk-tool     {name,arguments} -> {output}
 //   talk-check    {text}           -> {ok, issues[]}
@@ -36,6 +38,7 @@ import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
 import {loadExamples} from './coaching.mjs';
 import {GRADE_HOLD_MICROS,LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken,inLesson,lessonMind} from './lessonAloud.mjs';
 import {closeWhenOver,createLiveMinutes,hangUp,keepGoing} from './liveMinutes.mjs';
+import {FEEDBACK_MINUTES,SUMMARY_HOLD_MICROS,feedbackSession,feedbackStore,summarize,takeFeedback} from './voiceFeedback.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {versesFor} from './verseReferences.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
@@ -185,6 +188,7 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
  const speaks=TRIAL_VOICES.includes(voice)?voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice;
  const brainModel=env.JEREMIAH_LIVE_TALK_BRAIN_MODEL||env.JEREMIAH_OPENAI_MODEL_FAST;
  if(!brainModel)throw Object.assign(new Error('missing_brain_model'),{status:503,code:'missing_brain_model'});
+ if(mode==='feedback')return feedbackSession({model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,voice:speaks,brainModel,delayMs:TALK_DEFAULTS.ackDelayMs});
  if(mode==='practice')return {
   model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,
   instructions:continues?PRACTICE_VOICE_INSTRUCTIONS+'\n'+PRACTICE_CONTINUES:PRACTICE_VOICE_INSTRUCTIONS,
@@ -282,7 +286,7 @@ function refuseHold(res,action,e){
  sendJson(res,used?429:503,used?{ok:false,reason:'budget',which:e.which}:{ok:false,reason:e?.code==='budget'?'budget-not-set':'budget-check'});
 }
 
-export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching,grade=gradeSpoken,minutes=createLiveMinutes({evalFn:redisEval}),background=keepGoing,Socket=globalThis.WebSocket}={}){
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching,grade=gradeSpoken,minutes=createLiveMinutes({evalFn:redisEval}),background=keepGoing,feedback=feedbackStore(),sum=summarize,Socket=globalThis.WebSocket}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // Off for this deployment: say which check failed and on which branch, so the
  // owner can tell a wrong link from a setting (owner, Dec 15 2026). Reason codes
@@ -298,10 +302,26 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  const reserve=body?.mode==='lesson'?lessonReserve:talkReserve;
  // Whose minutes these are. Live is the owner's alone for now: counted, with no monthly
  // limit. Someone signed in gets their own name here and their plan's seconds.
- const person='owner',limit=null;
+ // Telling him about the app is a favor, so it is counted apart from their minutes.
+ const person=body?.mode==='feedback'?'owner:feedback':'owner',limit=null;
  const watch=(id,ends)=>background(closeWhenOver({minutes,id,ends,key:env.OPENAI_API_KEY,Socket,log}));
  if(action==='talk-minutes'){
   try{const u=await minutes.used(person);sendJson(res,200,{ok:true,...u,limit});}catch{sendJson(res,503,{ok:false,reason:'minutes-check'});}
+  return;
+ }
+ if(action==='talk-feedback-list'||action==='talk-feedback-remove'){
+  try{
+   if(action==='talk-feedback-list')sendJson(res,200,{ok:true,items:await feedback.list()});
+   else sendJson(res,200,{ok:true,removed:await feedback.remove(String(body?.id||'').slice(0,40))});
+  }catch{sendJson(res,503,{ok:false,reason:'feedback-store'});}
+  return;
+ }
+ if(action==='talk-feedback'){
+  const hold=()=>talkReserve({costMicros:SUMMARY_HOLD_MICROS});
+  await service(req,res,'teach',async()=>{
+   try{const r=await takeFeedback(body,{store:feedback,sum:lines=>sum(lines,{env,fetcher})});log({action,notes:r.notes});sendJson(res,200,{ok:true,...r});}
+   catch(e){log({action,status:e?.status||503});sendJson(res,e?.status||503,{ok:false,reason:e?.status===400?'empty':e?.status===409?'full':'feedback-store'});}
+  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret,reserve:hold}}:{})});
   return;
  }
  if(action==='talk-end'){
@@ -352,13 +372,13 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let cfg;
  // 'practice' = Live practice (memorization only); 'lesson' = he leads lesson one;
  // anything else = Live talk.
- const mode=['practice','lesson'].includes(body?.mode)?body.mode:'talk';
- try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history,voice:body?.voice,coached:mode!=='practice'?await loadExamples(coaching):''});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ const mode=['practice','lesson','feedback'].includes(body?.mode)?body.mode:'talk';
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history,voice:body?.voice,coached:['talk','lesson'].includes(mode)?await loadExamples(coaching):''});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}
   catch(e){refuseHold(res,action,e);return;}
-  const longest=mode==='lesson'?LESSON_MINUTES:TALK_DEFAULTS.maxMinutes;
+  const longest=mode==='lesson'?LESSON_MINUTES:mode==='feedback'?FEEDBACK_MINUTES:TALK_DEFAULTS.maxMinutes;
   let held;
   try{held=await minutes.start({person,limit,cap:60*(body?.short===true?TALK_DEFAULTS.shortMinutes:longest)});}
   catch(e){const out=e?.code==='minutes';log({action,status:out?429:503,code:out?'minutes':'minutes-check'});sendJson(res,out?429:503,{ok:false,reason:out?'minutes':'minutes-check'});return;}

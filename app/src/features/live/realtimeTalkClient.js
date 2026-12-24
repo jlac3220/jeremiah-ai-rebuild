@@ -245,7 +245,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   if(!callId)return;
   const sessionId=callId;callId=null;
   // Also sent as the page closes, so it must not depend on the page staying.
-  void fetch(API+'talk-end',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId})}).catch(()=>{});
+  void fetch(API+'talk-end',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId,...(mode==='feedback'?{mode}:{})})}).catch(()=>{});
  }
  const onLeave=()=>{if(!ended){send({type:'session.close'});cleanup('');}};
  // Only send a mute/unmute when it actually changes: a repeated one may be

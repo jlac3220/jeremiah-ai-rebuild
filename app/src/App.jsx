@@ -6,7 +6,7 @@ import AppShell from "./app/AppShell";
 import RouteErrorBoundary from "./app/RouteErrorBoundary";
 import BottomNav from './shared/layout/BottomNav';
 import { PRACTICE_NAV_ID } from './shared/layout/navItems';
-import {isLiveMockRoute,isLiveVoiceRoute,isLiveTalkRoute,isLessonAloudRoute,isRetiredPracticeRoute,LIVE_MOCK_PREVIEW_BUILD} from './features/live/liveRoute.js';
+import {isLiveMockRoute,isLiveVoiceRoute,isLiveTalkRoute,isLessonAloudRoute,isTellRoute,isRetiredPracticeRoute,LIVE_MOCK_PREVIEW_BUILD} from './features/live/liveRoute.js';
 
 const PracticeWithJeremiah=lazy(()=>import('./features/practice/PracticeWithJeremiah.jsx'));
 const JeremiahLiveMock=lazy(()=>import('./features/live/JeremiahLiveMock.jsx'));
@@ -14,6 +14,7 @@ const JeremiahVoicePreview=lazy(()=>import('./features/live/JeremiahVoicePreview
 const JeremiahRealtimeTalk=lazy(()=>import('./features/live/JeremiahRealtimeTalk.jsx'));
 // The Jeremiah flame's call: preview builds only, so production never loads it.
 const LessonAloud=lazy(()=>import('./features/live/LessonAloud.jsx'));
+const TellJeremiah=lazy(()=>import('./features/live/TellJeremiah.jsx'));
 const RecordingPill=lazy(()=>import('./features/notes/RecordingPill.jsx'));
 const LiveVoiceController=lazy(()=>import('./features/live/LiveVoiceController.jsx'));
 
@@ -26,20 +27,23 @@ export default function App() {
   const [liveVoice,setLiveVoice]=useState(()=>!pilot&&isLiveVoiceRoute());
   const [liveTalk,setLiveTalk]=useState(()=>!pilot&&isLiveTalkRoute());
   const [aloud,setAloud]=useState(()=>!pilot&&isLessonAloudRoute());
+  const [tell,setTell]=useState(()=>!pilot&&isTellRoute());
   useEffect(()=>{
     if(pilot)return undefined;
-    const sync=()=>{if(isRetiredPracticeRoute()){window.location.replace('#practice');return;}setPractice(isPracticeRoute());setLiveMock(isLiveMockRoute());setLiveVoice(isLiveVoiceRoute());setLiveTalk(isLiveTalkRoute());setAloud(isLessonAloudRoute());};
+    const sync=()=>{if(isRetiredPracticeRoute()){window.location.replace('#practice');return;}setPractice(isPracticeRoute());setLiveMock(isLiveMockRoute());setLiveVoice(isLiveVoiceRoute());setLiveTalk(isLiveTalkRoute());setAloud(isLessonAloudRoute());setTell(isTellRoute());};
     if(isRetiredPracticeRoute())sync();
     window.addEventListener('hashchange',sync);
     return ()=>window.removeEventListener('hashchange',sync);
   },[pilot]);
   if(pilot)return <OG1EvaluationApp/>;
-  return <><AppScreen practice={practice} liveMock={liveMock} liveVoice={liveVoice} liveTalk={liveTalk} aloud={aloud}/>{LIVE_MOCK_PREVIEW_BUILD&&<Suspense fallback={null}><LiveVoiceController/><RecordingPill/></Suspense>}</>;
+  return <><AppScreen practice={practice} liveMock={liveMock} liveVoice={liveVoice} liveTalk={liveTalk} aloud={aloud} tell={tell}/>{LIVE_MOCK_PREVIEW_BUILD&&<Suspense fallback={null}><LiveVoiceController/><RecordingPill/></Suspense>}</>;
 }
 
 // One screen at a time; the Jeremiah flame's call (LiveVoiceController) stays
 // mounted beside it, so it keeps going as you move around.
-function AppScreen({practice,liveMock,liveVoice,liveTalk,aloud}){
+function AppScreen({practice,liveMock,liveVoice,liveTalk,aloud,tell}){
+  if(tell)return <div className="app-shell brand-surface"><div className="app-main has-nav"><RouteErrorBoundary key="tell-jeremiah" name="Feedback"><Suspense fallback={null}><TellJeremiah/></Suspense></RouteErrorBoundary></div>
+    <BottomNav currentRoute="profile" onNavigate={route=>{window.location.hash=route;window.scrollTo(0,0);}}/></div>;
   if(aloud)return <div className="app-shell brand-surface"><div className="app-main has-nav"><RouteErrorBoundary key="lesson-aloud" name="Lesson"><Suspense fallback={null}><LessonAloud/></Suspense></RouteErrorBoundary></div>
     <BottomNav currentRoute="classroom" onNavigate={route=>{window.location.hash=route;window.scrollTo(0,0);}}/></div>;
   if(liveTalk)return <RouteErrorBoundary key="live-talk" name="Jeremiah Live"><Suspense fallback={null}><JeremiahRealtimeTalk/></Suspense></RouteErrorBoundary>;

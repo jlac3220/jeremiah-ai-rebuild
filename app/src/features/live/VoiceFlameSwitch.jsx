@@ -19,6 +19,7 @@ export default function VoiceFlameSwitch(){
    <h3>Talk to Jeremiah anywhere</h3>
    <p>The flame in the menu. Tap it and say where to go or what to ask. The microphone is only on after you tap.</p>
    <LiveMinutes live={v.live}/>
+   <p><a className="ld-link" href="#tell-jeremiah">Tell Jeremiah what you think of the app</a></p>
    {model&&<p>Teaching model: <strong>{model}</strong><br/><a className="ld-link" href="#answerCheck">Check his answers</a></p>}
   </div>
   <label className="vfs-toggle">
