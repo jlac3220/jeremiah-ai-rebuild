@@ -19,7 +19,7 @@ export default async function handler(req,res){
  // `?action=sermon-*`: recorded sermons to text and notes (server/sermonHandler.mjs).
  if(action.startsWith('sermon-')){await handleSermon(req,res);return;}
  // `?action=bible-read`: Jeremiah reads a chapter (server/bibleReadHandler.mjs).
- if(action==='bible-read'||action==='bible-check'||action==='lines-read'){await handleBibleRead(req,res);return;}
+ if(action==='bible-read'||action==='bible-check'||action==='lines-read'||action==='voice-compare'){await handleBibleRead(req,res);return;}
  if(action.startsWith('passkey-')){await handleOwnerPasskey(req,res,{store:redisPasskeyStore(redisEval)});return;}
  await handleLiveVoice(req,res);
 }

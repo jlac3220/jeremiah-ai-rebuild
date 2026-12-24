@@ -1,3 +1,4 @@
+// Off the page until the owner picks the recording model (CompareReaders.jsx).
 import {useEffect,useRef,useState} from 'react';
 import {requestWakeLock} from '../practice/practiceVoice.js';
 

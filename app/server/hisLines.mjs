@@ -31,7 +31,9 @@ export const spelled=t=>String(t).toLowerCase().replace(/\b1(?:st)? (corinthians
 export function saidTheLine(text,heard){
  const a=spelled(text),b=spelled(heard),row=new Uint16Array(b.length+1);
  for(const w of a){let diag=0;for(let j=1;j<=b.length;j++){const up=row[j];row[j]=w===b[j-1]?diag+1:Math.max(up,row[j-1]);diag=up;}}
- const same=row[b.length],room=a.length<5?0:a.length<12?1:2;
+ const same=row[b.length],room=a.length<5?0:a.length<12?1:Math.max(2,Math.round(a.length*.06));
+ // Added talk comes before or after ("Sure!", "Thank you"), so more words there never pass.
+ if(b.length>a.length&&(b[0]!==a[0]||b.at(-1)!==a.at(-1)))return false;
  return a.length-same<=room&&b.length-same<=room&&saidItAll(a.join(' '),b.join(' '));
 }
 

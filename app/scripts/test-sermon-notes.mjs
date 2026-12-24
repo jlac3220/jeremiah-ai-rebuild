@@ -93,3 +93,28 @@ console.log('Sermon notes: all checks passed.');
  assert.equal((await go(1,{owner:false})).res.statusCode,403);assert.equal((await go(99)).res.statusCode,400);assert.equal((await go(1,{now:Date.parse('2027-01-07')})).res.statusCode,503);
  assert.equal(JSON.parse((await go(1,{answer:()=>new Response('{"error":{"code":"project_spend_limit_exceeded"}}',{status:429})})).res.body).reason,'provider-limit');
 }
+
+// Side by side with the models that come after Jan 6. The new ones speak over a live
+// connection: the script goes in once the session is set, and the sound comes back as WAV.
+{
+ const {handleBibleRead}=await import('../server/bibleReadHandler.mjs');const V=await import('../server/voiceCompare.mjs');
+ assert.equal(V.PIECES.length,3);assert.match(V.PIECES[1],/^Jesus answered, Verily, verily.*canst not tell.*born of the Spirit\.$/);
+ const go=async(q,{owner=true,heard,done={status:'completed',usage:{input_tokens:300,output_token_details:{audio_tokens:600,text_tokens:50}}},now=Date.parse('2026-12-24')}={})=>{
+  const sent=[],res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
+  class Socket{constructor(url,o){this.url=url;assert.match(o.headers.Authorization,/^Bearer /);assert.ok(!url.includes('sk-'));sent.push(url);setTimeout(()=>this.onopen());}
+   send(x){const e=JSON.parse(x);sent.push(e);const say=o=>setTimeout(()=>this.onmessage({data:JSON.stringify(o)}));
+    if(e.type==='session.update')say({type:'session.updated'});
+    if(e.type==='response.create'){say({type:'response.output_audio.delta',delta:Buffer.alloc(4800).toString('base64')});say({type:'response.done',response:done});}}
+   close(){}}
+  const piece=V.PIECES[Number(/part=(\d)/.exec(q)?.[1])-1];
+  await handleBibleRead({method:'POST',url:'/api/jeremiah/live-voice?action=voice-compare&'+q,headers:{host:'x.vercel.app'}},res,{env:ENV,now,store:{},Socket,isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async()=>{},
+   fetcher:async(u,o)=>u.includes('transcriptions')?Response.json({text:heard??piece}):(assert.equal(JSON.parse(o.body).input,piece),new Response(Buffer.alloc(3000,1)))});return {res,sent};};
+ let r=await go('with=new&part=2');assert.equal(r.res.statusCode,200);assert.equal(r.res.headers['Content-Type'],'audio/wav');assert.equal(r.res.body.length,4844);assert.equal(r.res.headers['X-Said'],'yes');assert.equal(r.res.headers['X-Cost'],String(300*.6+600*20+50*2.4));
+ assert.ok(r.sent[0].endsWith('?model=gpt-realtime-2.1-mini'));assert.equal(r.sent[1].session.audio.output.voice,'cedar');assert.ok(r.sent[2].item.content[0].text.includes(V.PIECES[1]));
+ assert.ok((await go('with=full&part=1')).sent[0].endsWith('?model=gpt-realtime-2.1'));
+ assert.equal((await go('with=new&part=3',{heard:'Sure! Very close. Listen, then try again.'})).res.headers['X-Said'],'no','an added word is reported');
+ r=await go('with=now&part=1');assert.equal(r.res.headers['Content-Type'],'audio/mpeg');assert.equal(r.sent.length,0);
+ r=await go('with=new&part=1',{done:{status:'failed',status_details:{error:{code:'insufficient_quota'}}}});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');
+ assert.equal((await go('with=new&part=1',{now:Date.parse('2027-01-07')})).res.statusCode,200,'still works after Jan 6');assert.equal((await go('with=now&part=1',{now:Date.parse('2027-01-07')})).res.statusCode,503);
+ for(const [q,o,s] of [['with=evil&part=1',{},400],['with=new&part=9',{},400],['with=new&part=1',{owner:false},403]])assert.equal((await go(q,o)).res.statusCode,s);
+}
