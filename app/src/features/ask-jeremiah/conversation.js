@@ -46,7 +46,8 @@ export function tidyLines(lines){
  const unfinished=s=>!/[.!?\u2026]["\u201d\u2019']?$/.test(s.trim());
  const joins=(a,b)=>/^[\s,.;:!?]/.test(b)?a+b.replace(/\s+/g,' '):a.replace(/\s+$/,'')+' '+b.trim();
  for(const l of lines){
-  const text=l.text.replace(/\s+/g,' ');if(!text.trim())continue;
+  // The transcript also notes sounds, "[sigh ]": those are not their words.
+  const text=l.text.replace(/\[[^\]]{0,24}(\]|$)/g,' ').replace(/\s+/g,' ');if(!text.trim())continue;
   const role=l.who==='you'?'user':'assistant';
   const last=out.at(-1);
   if(last?.role===role){last.text=joins(last.text,text);extras(last,l);last.ended=l.ended;continue;}

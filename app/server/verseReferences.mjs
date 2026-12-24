@@ -34,11 +34,25 @@ const telling=t=>new Set(normalizeWords(t).split(' ').filter(w=>w.length>4&&!COM
 // The chapters he has named so far. "Peter told them, in Acts 2, ..." says which
 // one a short quotation comes from, even when he did not stop to open it.
 const named=t=>[...t.matchAll(/((?:[1-3] )?[A-Z][a-z]+(?: of Solomon)?) (\d{1,3})(?::\d{1,3})?/g)].map(m=>`${m[1]==='Psalm'?'Psalms':m[1]} ${m[2]}`).filter(n=>STUDY_PASSAGES[n]);
+// Told in his own words with the chapter named ("Romans 10, where Paul says..."):
+// the one verse there that shares the most of that sentence, or nothing.
+function toldFrom(said){
+ const out=[];
+ for(const sentence of said.split(/(?<=[.!?])\s+/))for(const name of named(sentence).slice(0,1)){
+  const given=Number(sentence.split(name)[1]?.match(/^:(\d+)/)?.[1]);
+  if(given){if(STUDY_PASSAGES[name][given-1]&&!out.includes(`${name}:${given}`))out.push(`${name}:${given}`);continue;}
+  const words=new Set(norm(sentence).split(' ').filter(w=>w.length>3&&!COMMON.has(w)));
+  const scored=STUDY_PASSAGES[name].map((v,i)=>({n:new Set(norm(v).split(' ').filter(w=>words.has(w))).size,verse:i+1})).sort((a,b)=>b.n-a.n);
+  if(scored[0].n>=3&&scored[0].n>(scored[1]?.n||0)&&!out.includes(`${name}:${scored[0].verse}`))out.push(`${name}:${scored[0].verse}`);
+ }
+ return out.slice(0,2);
+}
 export function versesFor(text,read=[]){
  const passages=(Array.isArray(read)?read:[]).filter(p=>typeof p==='string'&&STUDY_PASSAGES[chapterOf(p)]).slice(-12);
  const said=writeReferences(String(text||'').slice(0,4000)),out=[];
  for(const m of said.matchAll(/["\u201c]([^"\u201c\u201d]{3,400})["\u201d]/g)){const r=findQuotation(m[1],[...passages,...named(said.slice(m.index)).slice(0,1),...named(said.slice(0,m.index))]);if(r&&!out.includes(r))out.push(r);}
- if(out.length||!passages.length)return out.slice(0,3);
+ if(out.length)return out.slice(0,3);
+ const told=toldFrom(said);if(told.length||!passages.length)return told;
  const words=telling(said);let best=null,most=0;
  for(const p of [...new Set(passages)].reverse()){
   const [name,range]=[chapterOf(p),p.split(':')[1]||''],[from,to]=range.split('-').map(Number);

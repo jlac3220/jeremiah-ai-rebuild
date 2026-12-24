@@ -72,6 +72,7 @@ assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta
  let at=0;const t=(l,ms=300)=>({...l,began:at+=ms,ended:at+=200});
  const over=[t(j('Hi! What would you like to talk about')),t(y('Is there')),t(j('?')),t(y(' only one God')),t(j('Right. Yes, there\u2019s only one'),2000),t(y('Is')),t(j(' God.')),t(y(' there')),t(j('Deuteronomy says so.')),t(y(' only a')),t(j('Say it again?'),3000)];
  assert.deepEqual(tidyLines(over).map(m=>m.text),['Hi! What would you like to talk about?','Is there only one God','Right. Yes, there\u2019s only one God.','Is there only a','Deuteronomy says so. Say it again?']);
+ assert.deepEqual(tidyLines([y('[sigh ]Everything else'),j('Ok.'),y('[chuckle]'),y('[sob ]I just [unint')]).map(m=>m.text),['Everything else','Ok.','I just'],'sounds are not words');
  // Really cut off: what he says next is its own reply.
  assert.deepEqual(tidyLines([t(j('It was at')),t(y('wait, who was there?')),t(j('Peter was.'),2500)]).map(m=>m.text),['It was at','wait, who was there?','Peter was.']);
  const count=a=>a.map(m=>m.text).join(' ').split(/\s+/).filter(Boolean).sort().join();assert.equal(count(tidyLines(messy)),count(messy),'no word is lost');
@@ -110,4 +111,12 @@ console.log('Chat: the April teacher on the standards, all checks passed. Instru
  assert.deepEqual(versesFor('in Matthew twenty-eight, he told the apostles to baptize. That name is Jesus: in Acts 2, Peter told people to be baptized "in the name of Jesus Christ." They were carrying it out.',[]),['Acts 2:38']);
  assert.deepEqual(versesFor('He told them to be baptized "in the name of Jesus Christ."',[]),[],'still never a guess');
  assert.deepEqual(versesFor('Jesus answers with it in Mark twelve: "The Lord our God is one Lord." Moses said it first.',[]),['Mark 12:29']);
+}
+// Told in his own words, with only the chapter named (a real call, Dec 23).
+{
+ const {versesFor}=await import('../server/verseReferences.mjs');
+ assert.deepEqual(versesFor('A lot of people get that from Romans 10, where Paul says that if you say Jesus is Lord and believe in your heart that God raised him from the dead, you’ll be saved. Acts 2 is next.',['Acts 2:37-41']),['Romans 10:9']);
+ assert.deepEqual(versesFor('Acts 2 tells us about three thousand people were baptized in a single day.'),['Acts 2:41']);
+ assert.deepEqual(versesFor('In Acts 2 we see it.'),[]);assert.deepEqual(versesFor('It is one God (Deuteronomy 6:4).'),['Deuteronomy 6:4']);
+ const {voiceInstructions}=await import('../server/jeremiahMind.mjs');assert.ok(!/Well, now|Acts 19, okay/.test(voiceInstructions('ask')),'no sample fillers for him to recite');
 }
