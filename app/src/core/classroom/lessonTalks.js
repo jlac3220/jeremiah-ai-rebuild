@@ -35,6 +35,6 @@ export function versesLine(p){
 }
 const FOUND={strong:'counted',partial:'partly there',weak:'not yet',unscored:'saved, not graded'};
 export function talkText(t){
- return [`Lesson one, out loud. ${new Date(t.began).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}, ${t.minutes} min`,
+ return [`Lesson 1, One God: The Confession Through Scripture, out loud. ${new Date(t.began).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}, ${t.minutes} min`,
   ...t.parts.map(p=>[`== ${p.title}${p.question?' (lesson question)':''}`,...p.lines.map(l=>(l.who==='you'?'ME: ':'JEREMIAH: ')+l.text),...(versesLine(p)?[`[${versesLine(p)}]`]:[]),...(p.checks||[]).map(c=>`[Checker: ${FOUND[c.verdict]||c.verdict}. ${c.note||''}]`)].join('\n'))].join('\n\n');
 }

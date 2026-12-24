@@ -455,6 +455,8 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .aloud-top progress::-webkit-progress-bar {background:#ffffff3d}
 .aloud-top progress::-webkit-progress-value {background:#ffc454;border-radius:4px}
 .aloud-top progress::-moz-progress-bar {background:#ffc454}
+.aloud-top>.aloud-name {height:auto;margin:10px 0 0;text-align:center}
+.aloud-top>.aloud-name + p {margin-top:calc(19svh - 32px)}
 .aloud-top p {margin:19svh 0 4px;text-align:center;font:650 .92rem/1.2 var(--font-body);color:#ffdb95}
 .aloud-top h1 {margin:0;text-align:center;font:700 clamp(1.75rem,7.4vw,2.5rem)/1.1 var(--serif);color:#fff8ea;text-shadow:0 2px 18px #0009}
 .aloud-words {flex:1;display:grid;align-content:center;width:min(100%,540px);min-height:100px;text-align:center;text-shadow:0 1px 14px #000c}

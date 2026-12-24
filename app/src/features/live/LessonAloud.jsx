@@ -6,6 +6,7 @@ import {getStandardProgress,saveLearningState} from '../../core/classroom/learni
 import {restartTeaching} from '../../core/classroom/teacherLedEngine.js';
 import {enterLesson} from '../classroom/ClassroomEntrance.jsx';
 import {buildTalk,keepTalk} from '../../core/classroom/lessonTalks.js';
+import {lessonTitle} from '../../core/classroom/courseGuide.js';
 import {tidyLines} from '../ask-jeremiah/conversation.js';
 import LessonTalks from './LessonTalks.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
@@ -19,7 +20,9 @@ import {borrowFlame,voiceBusy} from './liveVoiceStore.js';
 // leads; the person can answer, ask, or only listen. It looks like Ask: the lesson's
 // picture behind him, and the flame that talks.
 const local=()=>{try{return window.localStorage;}catch{return null;}};
-const HELLO='Hi! This is lesson one, One God. Stop me any time you have a question. Let’s open the Bible.';
+// The lesson's own name, the one on the written page.
+const NAME=lessonTitle({domainId:CONTENT.domainId});
+const HELLO=`Hi! This is lesson one, ${NAME}. Stop me any time you have a question. Let’s open the Bible.`;
 const BACK='Welcome back. Let’s pick up where you left off.';
 const AFTER_CONFIRM_MS=2600;
 const LISTENED_MS=700,SMALL_MS=15000,LESSON_MS=30000; // quiet before he goes on: nothing asked, his own question, the lesson's
@@ -151,8 +154,9 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   <header className="aloud-top">
    <div>{percent}% complete</div>
    <progress max="100" value={percent} aria-label="Lesson progress"/>
-   <p>{done?'Lesson one':stop.chapter?`Chapter ${stop.chapter} of ${CHAPTERS.length-1}`:'Lesson one'}</p>
-   <h1>{done?'You finished it':stop.chapter?CHAPTERS[stop.chapter]:'One God'}</h1>
+   {(done||stop.chapter>0)&&<div className="aloud-name">{NAME}</div>}
+   <p>{!done&&stop.chapter?`Chapter ${stop.chapter} of ${CHAPTERS.length-1}`:'Lesson 1'}</p>
+   <h1>{done?'You finished it':stop.chapter?CHAPTERS[stop.chapter]:NAME}</h1>
   </header>
   <section className="aloud-words" aria-live="polite">
    {done?<><p>{CONTENT.completionSummary}</p>{left>0&&<p className="aloud-left">{left===1?'One question was':`${left} questions were`} left unanswered.</p>}</>:recall?<p>Say {stop.move.interaction.reference} from memory.</p>
