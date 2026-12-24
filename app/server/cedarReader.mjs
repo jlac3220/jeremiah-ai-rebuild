@@ -46,7 +46,7 @@ export function readAloud(text,{key,go=0,Socket=globalThis.WebSocket,timeoutMs=6
    else if(e.type==='response.done'){
     const r=e.response||{};
     if(r.status!=='completed'||!pcm.length)end(reject,refused(r.status_details?.error?.code||r.status_details?.error?.type||r.status_details?.reason||(pcm.length?r.status:'no_audio'),r.status_details?.error?.message));
-    else end(resolve,{bytes:mp3(Buffer.concat(pcm)),cost:costMicros(r.usage)});
+    else{const all=Buffer.concat(pcm);end(resolve,{pcm:all,get bytes(){return mp3(all);},cost:costMicros(r.usage)});}
    }
   };
   ws.onerror=()=>end(reject,new Error('unreachable'));ws.onclose=()=>end(reject,new Error('closed'));

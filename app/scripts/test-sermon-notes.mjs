@@ -115,3 +115,20 @@ console.log('Sermon notes: all checks passed.');
  assert.deepEqual(calls[0],[['{jeremiah-recording-v1}:spend:day:2026-12-24','{jeremiah-recording-v1}:spend:month:2026-12'],[5_000_000,172800,120000,20_000_000,2_764_800,120000]]);
  assert.ok(calls[1][0].every(k=>k.startsWith('{jeremiah-live-v1}')));assert.equal(calls[1][1][0],10_000_000);
 }
+
+// One answer, three ways: the same recording in the first two, and fresh words that can teach nothing.
+{
+ const W=await import('../server/answerWays.mjs');const {default:P}=await import('../server/data/studyPassages.mjs');const {default:L}=await import('../src/core/classroom/content/OG_1_LESSON.js');
+ for(const s of L.instructionalMoves.flatMap(m=>m.scripture||[]).filter(s=>['Luke 22:42','1 Timothy 2:5'].includes(s.reference)))assert.ok(W.ANSWER.includes(s.text.replace(/;$/,'')),s.reference+' word for word');
+ assert.ok(P['1 Timothy 2'][4].startsWith('For there is one God'));
+ const tone=(secs,a)=>Buffer.from(Int16Array.from({length:24000*secs},(_,i)=>i<2400||i>24000*secs-2400?0:a*32767*Math.sin(i/9)).buffer);
+ const one=W.join([tone(1,.3)]),two=W.join([tone(1,.3),tone(1,.05)]);assert.ok(two.length>one.length*2,'with a breath between');
+ const go=async(way,body,o={})=>{const said=[],res={setHeader(){},writeHead(c){this.statusCode=c;},end(b){this.body=JSON.parse(b);}};
+  class Socket{constructor(){setTimeout(()=>this.onopen());}send(x){const e=JSON.parse(x),say=v=>setTimeout(()=>this.onmessage({data:JSON.stringify(v)}));if(e.type==='session.update')say({type:'session.updated'});if(e.item)said.push(e.item.content[0].text);if(e.type==='response.create'){say({type:'response.output_audio.delta',delta:tone(1,.2).toString('base64')});say({type:'response.done',response:{status:'completed',usage:{input_tokens:1,output_token_details:{audio_tokens:10}}}});}}close(){}}
+  await W.handleAnswerWays({method:'POST',url:'/api/jeremiah/live-voice?action=answer-ways&way='+way,headers:{host:'x.vercel.app'},body},res,{env:{...ENV,JEREMIAH_OPENAI_MODEL_FAST:'m'},store:{},Socket,isOwnerReq:()=>true,reserve:async()=>{},service:async(_a,_b,_c,w)=>w(),answer:async()=>({answer:'He prayed as a man. "Not my will."'}),
+   fetcher:async(_u,o2)=>{const b=JSON.parse(o2.body);assert.equal(b.instructions,W.AROUND);assert.match(b.input[0].content[0].text,/who was he/);return Response.json({output:[{content:[{type:'output_text',text:'{"before":"That garden has stayed with you.","after":"Is that what you were after?"}'}]}]});},...o});return {res,said};};
+ let r=await go('recorded',{question:W.ASKED});assert.equal(r.res.statusCode,200);const [a,b]=r.res.body.clips;assert.deepEqual([a.id,b.id,a.wait],['set','mixed',0]);assert.equal(r.said.filter(x=>x.includes(W.ANSWER)).length,1,'the answer is recorded once and used twice');
+ assert.deepEqual(b.words.map(w=>Boolean(w.made)),[true,false,true]);assert.equal(b.words[1].text,W.ANSWER);assert.ok(Buffer.from(b.audio,'base64')[0]===255);
+ r=await go('fresh',{question:W.ASKED});assert.equal(r.res.body.clips[0].id,'fresh');assert.ok(!r.said[0].includes('"'));
+ assert.equal((await go('recorded',{question:' '})).res.statusCode,400);assert.equal((await go('other',{question:'x'})).res.statusCode,404);assert.equal((await go('recorded',{question:'x'},{isOwnerReq:()=>false})).res.statusCode,403);
+}
