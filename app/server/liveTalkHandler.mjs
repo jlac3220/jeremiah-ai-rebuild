@@ -190,6 +190,9 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
  return {
   model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,
   instructions:(verse?VOICE_INSTRUCTIONS+'\n'+practiceVerseVoice(verse):where?VOICE_INSTRUCTIONS+'\n'+where:VOICE_INSTRUCTIONS)+(earlier.length?'\n'+SAME_TABLE:''),
+  // People feel for their words out loud too. Someone new (Dec 23 2026) got as
+  // far as "Is there only a" before he answered over her.
+  speech_eagerness:'low',
   ...(earlier.length?{input:earlier}:{}),
   audio:{output:{voice:env.JEREMIAH_LIVE_TALK_VOICE||TALK_DEFAULTS.voice}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
@@ -319,7 +322,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
    // A helpful extra must never be the reason a call will not start.
    if(!r.ok&&cfg.speech_eagerness&&/speech_eagerness/.test(String(data?.error?.param||'')+' '+String(data?.error?.message||''))){
     log({action,note:'speech_eagerness refused'});
-    const {speech_eagerness:_,...plain}=cfg;await open(plain);
+    delete cfg.speech_eagerness;await open(cfg);
    }
    if(!r.ok&&cfg.input&&r.status===400){
     log({action,note:'earlier conversation refused'});

@@ -70,8 +70,8 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
  function add(who,delta){
   lastActivity=Date.now();
   if(who==='you'){lastHeardAt=Date.now();if(talking){turnText+=delta;if(!completeAt&&isComplete?.(turnText))completeAt=Date.now();}}
-  if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null};lines.push(current);}
-  current.text+=delta;emit();
+  if(!current||current.who!==who){if(current?.who==='jeremiah')finishJeremiah();current={who,text:'',flag:null,began:Date.now()};lines.push(current);}
+  current.text+=delta;current.ended=Date.now();emit();
   // He started answering while the mic was still open (the server heard the
   // end of their turn first): in Ask that means they are done, so close the
   // mic now. In practice, recitations wait for the done signal anyway.

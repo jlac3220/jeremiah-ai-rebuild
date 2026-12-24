@@ -85,7 +85,7 @@ test('practice waits longer through pauses; if that setting is refused the call 
  const r=await call('talk-session',{sdp:SDP,mode:'practice',continues:true},{fetcher:picky});
  assert.equal(r.status,200);assert.deepEqual(sent.map(x=>x.speech_eagerness),['low',undefined]);
  assert.match(sent[0].instructions,/no greeting and no introduction/);
- assert.equal(sessionConfig(ENV).speech_eagerness,undefined);
+ assert.equal(sessionConfig(ENV).speech_eagerness,'low','talking: he waits for the end of a sentence too');
  let n=0;const other=async()=>{n++;return new Response(JSON.stringify({error:{code:'nope'}}),{status:400});};
  assert.equal((await call('talk-session',{sdp:SDP,mode:'practice'},{fetcher:other})).status,502);assert.equal(n,1,'other refusals are not retried');
 });

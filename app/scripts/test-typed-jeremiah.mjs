@@ -68,6 +68,12 @@ assert.match(readFileSync(new URL('../server/askJeremiahHandler.mjs',import.meta
  // His real, talked-over answer (Dec 22): the sentence comes back whole.
  const messy=[j('Yes. The apostles '),j('teach'),y('Yeah'),j('baptism as a necessary,'),y('So'),j('commanded'),y('yes'),j(' part of responding to the gospel.'),y('ok'),j('Good.')];
  assert.deepEqual(tidyLines(messy).map(m=>m.text),['Yes. The apostles teach baptism as a necessary, commanded part of responding to the gospel.','Yeah So yes ok','Good.']);
+ // A first-timer's real call (Dec 23), both talking at once: each sentence whole.
+ let at=0;const t=(l,ms=300)=>({...l,began:at+=ms,ended:at+=200});
+ const over=[t(j('Hi! What would you like to talk about')),t(y('Is there')),t(j('?')),t(y(' only one God')),t(j('Right. Yes, there\u2019s only one'),2000),t(y('Is')),t(j(' God.')),t(y(' there')),t(j('Deuteronomy says so.')),t(y(' only a')),t(j('Say it again?'),3000)];
+ assert.deepEqual(tidyLines(over).map(m=>m.text),['Hi! What would you like to talk about?','Is there only one God','Right. Yes, there\u2019s only one God.','Is there only a','Deuteronomy says so. Say it again?']);
+ // Really cut off: what he says next is its own reply.
+ assert.deepEqual(tidyLines([t(j('It was at')),t(y('wait, who was there?')),t(j('Peter was.'),2500)]).map(m=>m.text),['It was at','wait, who was there?','Peter was.']);
  const count=a=>a.map(m=>m.text).join(' ').split(/\s+/).filter(Boolean).sort().join();assert.equal(count(tidyLines(messy)),count(messy),'no word is lost');
  startCall();const said=[j('Hi!')];callLines(said);assert.equal(getConversation().length,0,'a tap by mistake leaves nothing');
  said.push(y('what is'));callLines(said);said[1].text+=' the Shema?';said.push(j('One '));callLines(said);

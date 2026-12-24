@@ -49,13 +49,18 @@ export function tidyLines(lines){
   const text=l.text.replace(/\s+/g,' ');if(!text.trim())continue;
   const role=l.who==='you'?'user':'assistant';
   const last=out.at(-1);
-  if(last?.role===role){last.text=joins(last.text,text);extras(last,l);continue;}
+  if(last?.role===role){last.text=joins(last.text,text);extras(last,l);last.ended=l.ended;continue;}
   const his=role==='assistant'&&out.at(-2)?.role==='assistant'?out.at(-2):null;
-  if(his&&unfinished(his.text)&&/^\s*[a-z,;"\u201c]/.test(text)){his.text=joins(his.text,text);extras(his,l);continue;}
-  const m={role,text};extras(m,l);out.push(m);
+  // Still the same breath, whatever the next word is ("there's only one" / "God.").
+  const soon=(m,ms)=>l.began-m.ended<ms;
+  if(his&&(/^\s*[.,;:!?]/.test(text)||unfinished(his.text)&&(/^\s*[a-z"\u201c]/.test(text)||soon(his,1500)))){his.text=joins(his.text,text);extras(his,l);his.ended=l.ended;continue;}
+  // Theirs too, when he spoke before they were done ("Is there" / "only a").
+  const theirs=role==='user'&&out.at(-2)?.role==='user'?out.at(-2):null;
+  if(theirs&&unfinished(theirs.text)&&/^\s*[a-z]/.test(text)&&soon(theirs,4000)){theirs.text=joins(theirs.text,text);theirs.ended=l.ended;continue;}
+  const m={role,text,ended:l.ended};extras(m,l);out.push(m);
  }
  // Two of theirs can now sit side by side; keep them as one.
- return out.map(m=>({...m,text:m.text.trim()}));
+ return out.map(m=>{const said={...m,text:m.text.trim()};delete said.ended;return said;});
 }
 let call=null;
 export function startCall(){const id='live'+Date.now().toString(36)+(++count);call={id,lines:[],parts:[{key:id+'.0',from:0}]};}
