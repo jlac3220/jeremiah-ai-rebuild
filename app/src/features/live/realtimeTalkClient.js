@@ -79,8 +79,27 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   // end of their turn first): in Ask that means they are done, so close the
   // mic now. In practice, recitations wait for the done signal anyway.
   if(who==='jeremiah'&&talking&&!isComplete)talkEnd();
-  if(who==='jeremiah'){phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(()=>{finishJeremiah();if(!muted&&!talking)phase('listening');},1800);}
+  if(who==='jeremiah'){phase('speaking');clearTimeout(speakTimer);speakTimer=setTimeout(doneSpeaking,1800);}
   else phase(talking||!tapToTalk?'user-speaking':'listening');
+ }
+ // His words can be written out ahead of his voice (the screen flashed "listening" while
+ // he was still teaching: owner, Dec 24 2026). So he is done when the sound has stopped,
+ // where the browser can tell us; the cap is for a line that never falls quiet.
+ function doneSpeaking(){
+  const now=Date.now();
+  if(!ended&&now-loudAt<900&&now-(current?.ended||0)<90000){speakTimer=setTimeout(doneSpeaking,400);return;}
+  finishJeremiah();if(!muted&&!talking)phase('listening');
+ }
+ let loudAt=0,energy=null,ear=null;
+ function hearHim(){
+  clearInterval(ear);energy=null;loudAt=0;
+  ear=setInterval(async()=>{
+   if(ended||!pc?.getStats){clearInterval(ear);return;}
+   try{for(const s of (await pc.getStats()).values())if(s.type==='inbound-rtp'&&s.kind==='audio'&&Number.isFinite(s.totalAudioEnergy)){
+    if(energy!==null&&s.totalAudioEnergy-energy>4e-5)loudAt=Date.now(); // about 1% of full volume, over 400 ms
+    energy=s.totalAudioEnergy;
+   }}catch{/* the written words are the fallback */}
+  },400);
  }
  async function finishJeremiah(){
   clearTimeout(speakTimer);
@@ -112,7 +131,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
     if(Date.now()-lastActivity>=idleEndMs){onStatus('Ended after a quiet moment. Tap the flame to talk again.');end();}
    },1000);}
    if(tapToTalk&&!talking)setMic(false);
-   phase('listening');onStatus(startedStatus);clearTimeout(startWatch);if(speakFirst)speakFirstNow();
+   phase('listening');onStatus(startedStatus);clearTimeout(startWatch);hearHim();if(speakFirst)speakFirstNow();
   }
   else if(m.type==='session.input_transcript.delta'&&m.delta)add('you',m.delta);
   else if(m.type==='session.output_transcript.delta'&&m.delta)add('jeremiah',m.delta);

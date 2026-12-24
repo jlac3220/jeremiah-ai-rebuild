@@ -15,14 +15,17 @@ const local=()=>{try{return window.localStorage;}catch{return null;}};
 const HELLO='Hi! This is lesson one, One God. Stop me any time you have a question. Let’s open the Bible.';
 const BACK='Welcome back. Let’s pick up where we left off.';
 const AFTER_CONFIRM_MS=2600;
-const LISTENED_MS=6000,ASKED_MS=15000; // quiet before he goes on by himself
+const LISTENED_MS=700,ASKED_MS=15000; // quiet before he goes on by himself
+// He asked them something, even if he added a word after it.
+const askedIn=text=>text.slice(-140).includes('?');
 const ALONE=6;                         // parts with no word from them: the room may be empty
-const LINE={idle:'He’ll teach it out loud. Answer him, ask him anything, or just listen.',connecting:'Connecting to Jeremiah…',speaking:'Jeremiah is teaching. Talk any time.',listening:'He’s listening.',talking:'Listening…',thinking:'One moment…',error:''};
+const LINE={idle:'He’ll teach it out loud. Answer him, ask him anything, or just listen.',connecting:'Connecting to Jeremiah…',speaking:'Jeremiah is teaching. Just listen, or stop him any time.',listening:'He asked you something. Answer him, or stay quiet and he’ll go on.',talking:'Listening…',thinking:'Jeremiah is teaching. Just listen, or stop him any time.',error:''};
 
 export default function LessonAloud({createTalk=createRealtimeTalk}){
  const [place,setPlace]=useState(()=>readPlace(local()));
  const [phase,setPhase]=useState('idle');const [note,setNote]=useState('');
  const [needOwner,setNeedOwner]=useState(false);const [busy,setBusy]=useState(false);
+ const [theirs,setTheirs]=useState(false); // it is their turn: he asked
  const [tapMode,setTapMode]=useState(()=>tapToTalkOn(local()));
  const talk=useRef(null),guide=useRef(null),callTapMode=useRef(tapMode),quiet=useRef(null),alone=useRef(0),begun=useRef(false),last=useRef({}),started=useRef(place.at>1);
  const move=p=>{savePlace(local(),p);setPlace(p);};
@@ -35,7 +38,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   clearTimeout(quiet.current);
   const {who,text=''}=last.current;
   if(who!=='jeremiah')return;
-  const wait=!begun.current?1500:/\?\W*$/.test(text)?ASKED_MS:LISTENED_MS;
+  const wait=!begun.current?1500:askedIn(text)?ASKED_MS:LISTENED_MS;
   quiet.current=setTimeout(()=>{
    if(talk.current!==t||!t.isLive()||t.isTalking())return;
    if(guide.current.finished()){t.end();return;}
@@ -56,7 +59,10 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
     return JSON.stringify(goToResult(go));
    }},
    onLines:l=>{const x=l.at(-1);if(!x||talk.current!==t)return;if(x.who==='you'&&x.text.trim())alone.current=0;last.current={who:x.who,text:x.text.trim()};},
-   onPhase:p=>{if(talk.current!==t)return;setPhase(p);clearTimeout(quiet.current);if(p==='listening')whenQuiet(t);},
+   onPhase:p=>{if(talk.current!==t)return;setPhase(p);clearTimeout(quiet.current);setTheirs(p==='listening'&&begun.current&&last.current.who==='jeremiah'&&askedIn(last.current.text||''));if(p==='listening')whenQuiet(t);
+    // They spoke and he let it pass (an "mm-hmm", a cough): do not leave them in silence.
+    if(p==='user-speaking'&&begun.current)quiet.current=setTimeout(()=>{if(talk.current===t&&t.isLive()&&!t.isTalking())t.goOn();},12000);
+   },
    onStatus:s=>{if(talk.current===t&&/^(Problem|Tap the flame if|Ended after|Time limit|Today|This month)/.test(s))setNote(s);},
    onEnded:msg=>{
     if(talk.current!==t)return;
@@ -70,7 +76,9 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   setBusy(true);
   try{await createOwnerPasskeyClient().verify();setNeedOwner(false);connect();}catch(e){setNote(passkeyProblem(e));}finally{setBusy(false);}
  }
- const live=!['idle','ended','error'].includes(phase),state=flameState(phase,live);
+ const live=!['idle','ended','error'].includes(phase),spoke=flameState(phase,live);
+ // Between parts he is still teaching, so nothing should look like a turn they missed.
+ const state=spoke==='listening'&&!theirs?'speaking':spoke;
  function tap(){
   const t=talk.current;
   if(live&&t?.isLive()){if(!callTapMode.current)t.end();else if(t.isTalking())t.talkEnd();else t.talkStart();return;}
@@ -83,7 +91,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   const give=borrowFlame(()=>tapRef.current());flame.current=give;
   return ()=>{give.release();clearTimeout(quiet.current);const t=talk.current;talk.current=null;t?.close();};
  },[]);
- useEffect(()=>{flame.current?.set({phase,live});},[phase,live]);
+ useEffect(()=>{flame.current?.set({phase:phase==='listening'&&!theirs?'speaking':phase,live});},[phase,live,theirs]);
 
  const part=PARTS[place.at-1],verse=part.scripture[0],art=verseArt(verse.reference);
  return <main className="pwj atelier-page lesson-aloud"><section className="ml ml-guided atelier hands-free" aria-label="Lesson one with Jeremiah">
@@ -98,7 +106,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    <blockquote className="ml-verse">{verse.kjv}<cite>{verse.reference}</cite></blockquote>
   </div>
   <div className="ml-coach"><span className="ml-coach-who">Jeremiah</span>
-   <p role="status">{live?(callTapMode.current&&state==='listening'?'Your turn. Tap the button to talk.':LINE[state]):place.done?'You can go through it again, or pick a chapter.':place.at>1?'Your place is saved.':LINE.idle}</p>
+   <p role="status">{live?(callTapMode.current&&state==='listening'?'He asked you something. Tap the button to answer, or he’ll go on.':LINE[state]):place.done?'You can go through it again, or pick a chapter.':place.at>1?'Your place is saved.':LINE.idle}</p>
    {note&&!live&&<p className="ml-note" role="alert">{note}</p>}</div>
   <div className="ml-actions">
    {needOwner?passkeySupported()?<button type="button" className="ml-go" disabled={busy} onClick={verifyOwner}>Confirm it’s you (passkey)</button>:<p className="ml-note">This browser can’t use passkeys. Use Safari or a current Chrome.</p>
