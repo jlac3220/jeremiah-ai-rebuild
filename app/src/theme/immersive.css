@@ -443,6 +443,11 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .verse-dots {display:flex;gap:5px;margin-top:2px}
 .verse-dots i {width:9px;height:9px;border-radius:50%;border:1.5px solid #6b2b10}
 .verse-dots .on {background:#6b2b10}
+/* Lesson one out loud (owner, Dec 24 2026). */
+.lesson-aloud .atelier-caption h1 {margin:0;font:700 clamp(1.7rem,7vw,2.3rem)/1.1 var(--serif);color:#fff8ea}
+.lesson-aloud .ml-verse cite {display:block;margin-top:14px;font:650 .95rem/1.2 var(--font-body);color:#ffdb95}
+.pwj .lesson-chapters button {width:100%;min-height:44px;margin-top:-6px;border:0;background:none;color:#e6cfc4;font:650 .95rem/1 var(--font-body);cursor:pointer}
+.pwj .lesson-chapters .is-now button {color:#ffdb95}
 /* The big ones (owner, Dec 24 2026). */
 .main-verses .verse-tiles button {position:relative;min-height:66px}
 .main-verses .verse-tiles .is-new {border-style:dashed}

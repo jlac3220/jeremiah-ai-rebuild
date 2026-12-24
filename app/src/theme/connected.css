@@ -90,6 +90,7 @@ html body .app-shell.brand-surface .study-door.ln-page {
 .study-anchor cite{display:block;font:550 .85rem var(--font-body);margin-top:6px}
 .study-feature .study-lead>button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:50px;width:100%;font:720 1rem var(--font-body);cursor:pointer;margin:10px 0 0}
 .study-lead>button span{font-size:1.35rem}
+.app-shell.brand-surface .study-feature .study-lead>button.study-aloud{background:transparent!important;color:#ffdb95!important;border:1px solid #f0c88a80!important;box-shadow:none!important}
 .study-percent{display:flex;gap:16px;align-items:center;font:550 .84rem var(--font-body);margin:4px 0 16px}
 .study-percent progress{flex:1;height:6px;accent-color:var(--honey)}
 @media(max-height:640px){

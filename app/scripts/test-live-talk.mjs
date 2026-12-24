@@ -160,3 +160,28 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  assert.match(sent.delegation.responses.instructions,/- Start inside the story\./);assert.ok(!sent.delegation.responses.instructions.includes('An answer he liked'));
  console.log('ok - coaching reaches a call, as guidelines only');
 }
+// Lesson one out loud (owner, Dec 24 2026).
+{
+ const S=await import('../src/core/classroom/spokenLesson.js');const {LESSON_MIND,LESSON_MINUTES,LESSON_TOOL,LESSON_VOICE}=await import('../server/lessonAloud.mjs');
+ const {default:LESSON}=await import('../src/core/classroom/content/OG_1_LESSON.js');
+ // Same lesson as the one they read: every taught paragraph is there, in order, and every verse is the lesson's.
+ const read=LESSON.instructionalMoves.filter(m=>m.type==='teach').flatMap(m=>m.teaching),said=S.PARTS.flatMap(p=>p.teach);
+ const pageOnly=/^(Your place is saved|Read all six)/;assert.equal(said.length,read.filter(t=>!pageOnly.test(t)).length);
+ assert.ok(S.PARTS.every(p=>p.scripture.length&&p.scripture.every(v=>v.kjv)));assert.ok(!/picture:|below|screen/i.test(said.join(' ')));assert.equal(S.CHAPTERS.length,6);
+ assert.deepEqual([...new Set(S.PARTS.map(p=>p.chapter))],[0,1,2,3,4,5]);
+ const places=[],g=S.createLessonGuide({onPlace:p=>places.push(p)}),go=(move,from)=>g.step(JSON.stringify({move,from}));
+ assert.equal(go('here',0).part,1);assert.equal(go('next',1).part,2);assert.equal(go('next',1).part,2,'asked twice, he does not skip a part');
+ assert.equal(go('back',2).part,1);assert.equal(g.step('not json').part,1);for(let i=1;i<S.PARTS.length;i++)go('next',i);
+ assert.equal(go('here',0).part,S.PARTS.length);assert.equal(go('next',S.PARTS.length).lesson_done,true);assert.ok(g.finished());assert.deepEqual(places.at(-1),{at:S.PARTS.length,done:true});
+ g.jump(S.firstOf(4));assert.equal(go('here',0).chapter,'Explain the difference');assert.ok(go('here',0).new_chapter);
+ const box={v:{},getItem(k){return this.v[k]??null;},setItem(k,x){this.v[k]=x;}};S.savePlace(box,{at:5,done:false});assert.equal(S.readPlace(box).at,5);box.v[S.PLACE_KEY]='{"at":99}';assert.equal(S.readPlace(box).at,1);
+ const c=sessionConfig(ENV,{mode:'lesson',coached:'COACHED'});
+ assert.equal(c.audio.output.voice,'cedar');assert.ok(c.instructions.endsWith(LESSON_VOICE)&&c.instructions.startsWith(VOICE_INSTRUCTIONS));
+ assert.ok(c.delegation.responses.instructions.includes('COACHED')&&c.delegation.responses.instructions.endsWith(LESSON_MIND));
+ assert.deepEqual(c.delegation.responses.tools,[LESSON_TOOL,...MIND_TOOLS,GO_TO_TOOL]);assert.ok(!sessionConfig(ENV).delegation.responses.tools.includes(LESSON_TOOL));
+ assert.ok(!/[\u201c]/.test(LESSON_MIND+LESSON_VOICE),'no lines to say');
+ let out;const res={setHeader(){},writeHead(s){this.statusCode=s;},end(b){out=JSON.parse(b);}};
+ await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action=talk-session',headers:{host:'x'},body:{sdp:SDP,mode:'lesson'}},res,{env:ENV,store:{},isOwnerReq:()=>true,reserve:async()=>{},service:async(_a,_b,_c,w)=>w(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({session:{id:'s'},transport:{sdp:'v=0'}})})});
+ assert.equal(out.maxMinutes,LESSON_MINUTES);
+ console.log('ok - lesson one out loud: the same lesson, his place kept, never skipped');
+}

@@ -32,6 +32,7 @@ import {parseReadingReference} from '../src/features/live/liveNavigation.js';
 import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoice,practiceVerseMind,PRACTICE_CONTINUES,pageNote,PAGE_NAMES} from './jeremiahMind.mjs';
 import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
 import {loadExamples} from './coaching.mjs';
+import {LESSON_MIND,LESSON_MINUTES,LESSON_TOOL,LESSON_VOICE} from './lessonAloud.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {versesFor} from './verseReferences.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
@@ -194,17 +195,17 @@ export function sessionConfig(env=process.env,{library,mode='talk',verse=null,co
  };
  library=library||corpusLibrary(talkCorpus(),'adult');
  // What they have already said to each other, typed or out loud (startup only).
- const earlier=cleanTurns(history).map(turnItem);
+ const lesson=mode==='lesson',earlier=lesson?[]:cleanTurns(history).map(turnItem);
  return {
   model:env.JEREMIAH_LIVE_TALK_MODEL||TALK_DEFAULTS.model,
-  instructions:(verse?VOICE_INSTRUCTIONS+'\n'+practiceVerseVoice(verse):where?VOICE_INSTRUCTIONS+'\n'+where:VOICE_INSTRUCTIONS)+(earlier.length?'\n'+SAME_TABLE:''),
+  instructions:lesson?VOICE_INSTRUCTIONS+'\n\n'+LESSON_VOICE:(verse?VOICE_INSTRUCTIONS+'\n'+practiceVerseVoice(verse):where?VOICE_INSTRUCTIONS+'\n'+where:VOICE_INSTRUCTIONS)+(earlier.length?'\n'+SAME_TABLE:''),
   // People feel for their words out loud too. Someone new (Dec 23 2026) got as
   // far as "Is there only a" before he answered over her.
   speech_eagerness:'low',
   ...(earlier.length?{input:earlier}:{}),
   audio:{output:{voice:speaks}},
   delegation:{type:'responses',acknowledgement_delay_ms:TALK_DEFAULTS.ackDelayMs,responses:{
-   model:brainModel,instructions:[brainInstructions(library),coached,verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:[...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
+   model:brainModel,instructions:[brainInstructions(library),coached,lesson?LESSON_MIND:verse?practiceVerseMind(verse):where].filter(Boolean).join('\n\n'),tools:[...(lesson?[LESSON_TOOL]:[]),...MIND_TOOLS,GO_TO_TOOL],tool_choice:'auto',parallel_tool_calls:false,max_output_tokens:1500,
   }},
  };
 }
@@ -312,9 +313,10 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  if(typeof sdp!=='string'||sdp.length>65536||!/^v=0\r?\n/.test(sdp)||!/^m=audio /m.test(sdp)||!/^m=application /m.test(sdp)){sendJson(res,400,{ok:false,reason:'sdp'});return;}
  if(!env.OPENAI_API_KEY){sendJson(res,503,{ok:false,reason:'missing_api_key'});return;}
  let cfg;
- // 'practice' = Live practice (memorization only); anything else = Live talk.
- const mode=body?.mode==='practice'?'practice':'talk';
- try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history,voice:body?.voice,coached:mode==='talk'?await loadExamples(coaching):''});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
+ // 'practice' = Live practice (memorization only); 'lesson' = he leads lesson one;
+ // anything else = Live talk.
+ const mode=['practice','lesson'].includes(body?.mode)?body.mode:'talk';
+ try{cfg=sessionConfig(env,{mode,verse:practiceVerse(body?.verse),continues:body?.continues===true,where:pageContext(body?.page,body?.chapter,body?.next),history:body?.history,voice:body?.voice,coached:mode!=='practice'?await loadExamples(coaching):''});}catch(e){sendJson(res,503,{ok:false,reason:e.code||'config'});return;}
  await service(req,res,'live-voice',async()=>{
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}
@@ -345,6 +347,6 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
    sendJson(res,502,{ok:false,reason:'provider-refused',providerStatus:r.status,code,param});return;
   }
   log({action,status:200,mode,model:cfg.model,voice:cfg.audio.output.voice});
-  sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:data.session?.id||null,maxMinutes:TALK_DEFAULTS.maxMinutes,extendEveryMinutes:TALK_DEFAULTS.extendEveryMinutes});
+  sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:data.session?.id||null,maxMinutes:mode==='lesson'?LESSON_MINUTES:TALK_DEFAULTS.maxMinutes,extendEveryMinutes:TALK_DEFAULTS.extendEveryMinutes});
  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
 }

@@ -1,3 +1,5 @@
+import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
+import {isStandalonePilot} from '../pilot/standalonePilot.js';
 import { courseOutline, lessonPassage, lessonTitle } from '../../core/classroom/courseGuide.js';
 import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
 import { ROUTES } from '../../app/routes';
@@ -89,6 +91,7 @@ function FeaturedLesson({study,lesson,onGo,inCourse=false}){
       </details>}
       {lesson.started&&!lesson.mastered&&<div className="study-percent"><progress max="100" value={percent} aria-label="Lesson progress"/>{percent}% complete</div>}
       <button type="button" onClick={onGo}>{lesson.mastered?'Revisit lesson':lesson.started?'Continue lesson':'Begin lesson'} <span aria-hidden="true">→</span></button>
+      {shema&&LIVE_MOCK_PREVIEW_BUILD&&!isStandalonePilot()&&<button type="button" className="study-aloud" onClick={()=>{window.location.hash='lesson-aloud';}}>Take it out loud with Jeremiah</button>}
     </div>
   </article>;
 }

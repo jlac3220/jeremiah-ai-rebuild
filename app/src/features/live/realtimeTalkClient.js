@@ -279,5 +279,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   return said.join(' ').trim();
  }
  const transcript=()=>lines.filter(l=>l.text.trim()).map(l=>(l.who==='you'?'YOU':'JEREMIAH')+'\n'+l.text.trim()+(l.flag?'\n⚠ '+l.flag:'')).join('\n\n');
- return Object.freeze({start,end,note,tell,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
+ // Ask his mind to go on when nobody has spoken (a lesson he is leading).
+ const goOn=()=>{if(!ended&&!talking){phase('thinking');send({type:'response.create'});}};
+ return Object.freeze({start,end,note,tell,goOn,toggleMute,talkStart,talkEnd,isTalking:()=>talking,isLive:()=>!ended,transcript,learnerText,close:()=>{if(!ended){send({type:'session.close'});cleanup('');}}});
 }

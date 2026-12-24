@@ -17,6 +17,10 @@ export function isLiveVoiceRoute(hash=typeof window==='undefined'?'':window.loca
 export function isLiveTalkRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
  return enabled===true&&String(hash).replace(/^#\/?/,'')==='talk';
 }
+// Lesson one with Jeremiah leading, out loud (owner, Dec 24 2026).
+export function isLessonAloudRoute(hash=typeof window==='undefined'?'':window.location.hash,enabled=LIVE_MOCK_PREVIEW_BUILD){
+ return enabled===true&&String(hash).replace(/^#\/?/,'')==='lesson-aloud';
+}
 // The old Live practice screen was #talk-practice. It was retired on Dec 22 2026
 // (owner): hands-free practice is part of Practice. Old links open Practice.
 export const isRetiredPracticeRoute=(hash=typeof window==='undefined'?'':window.location.hash)=>String(hash).replace(/^#\/?/,'')==='talk-practice';
