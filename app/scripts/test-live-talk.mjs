@@ -228,3 +228,16 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  let keys;await createLiveBudget({env:{},own:LESSON_BUDGET,evalFn:async(_s,k,a)=>{keys=[k,a];return 0;}})({costMicros:1});assert.ok(keys[0].every(k=>k.startsWith('{jeremiah-lesson-v1}')));assert.equal(keys[1][0],5_000_000);
  console.log('ok - spoken lessons have their own cap');
 }
+
+// What was said is kept: words only, on the device, newest first, and never at the cost of the call.
+{
+ const T=await import('../src/core/classroom/lessonTalks.js');const box={v:{},getItem(k){return this.v[k]??null;},setItem(k,x){if(x.length>this.room)throw new Error('full');this.v[k]=x;},room:1e6};
+ const lines=[{who:'jeremiah',text:'Hi!'},{who:'jeremiah',text:'Hear, O Israel.'},{who:'you',text:'One God.'},{who:'jeremiah',text:'Yes.'}],marks=[{at:1,title:'The Shema: Explain',question:true},{at:3,found:{verdict:'strong',note:'Saw it.'}}];
+ const t=T.buildTalk({id:'a',began:0,now:120000,lines,marks});assert.equal(t.minutes,2);assert.deepEqual(t.parts.map(p=>[p.title,p.lines.length]),[['Hello',1],['The Shema: Explain',3]]);
+ const text=T.talkText(t);assert.match(text,/== The Shema: Explain \(lesson question\)\nJEREMIAH: Hear, O Israel\.\nME: One God\.\nJEREMIAH: Yes\.\n\[Checker: counted\. Saw it\.\]/);
+ {const {tidyLines}=await import('../src/features/ask-jeremiah/conversation.js');const real=T.buildTalk({id:'b',began:0,now:1,lines:lines.map((l,i)=>({...l,began:i*5000,ended:i*5000+900})),marks,tidy:tidyLines});assert.deepEqual(real.parts[1].lines.map(l=>l.who),['jeremiah','you','jeremiah'],'their words are never put in his mouth');}
+ T.keepTalk(box,t);T.keepTalk(box,{...t,minutes:3});assert.equal(T.readTalks(box).length,1);assert.equal(T.readTalks(box)[0].minutes,3);T.keepTalk(box,{id:'e',parts:[]});assert.equal(T.readTalks(box).length,1,'an empty call is not kept');
+ for(let i=0;i<20;i++)T.keepTalk(box,{...t,id:'n'+i});assert.equal(T.readTalks(box).length,T.MOST_TALKS);assert.equal(T.readTalks(box)[0].id,'n19');
+ box.room=JSON.stringify([t]).length*2.5;T.keepTalk(box,{...t,id:'z'});assert.equal(T.readTalks(box)[0].id,'z');assert.ok(T.readTalks(box).length<4);T.dropTalk(box,'z');assert.ok(!T.readTalks(box).some(x=>x.id==='z'));
+ console.log('ok - what was said in a spoken lesson is kept on the device');
+}

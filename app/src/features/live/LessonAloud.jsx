@@ -5,6 +5,9 @@ import {getLearningDashboard} from '../../core/classroom/learningDashboard.js';
 import {getStandardProgress,saveLearningState} from '../../core/classroom/learningEngine.js';
 import {restartTeaching} from '../../core/classroom/teacherLedEngine.js';
 import {enterLesson} from '../classroom/ClassroomEntrance.jsx';
+import {buildTalk,keepTalk} from '../../core/classroom/lessonTalks.js';
+import {tidyLines} from '../ask-jeremiah/conversation.js';
+import LessonTalks from './LessonTalks.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
 import {goToResult,openAppPlace,parseGoTo} from './liveNavigation.js';
@@ -44,6 +47,12 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  const saved=useRef(state),talk=useRef(null),guide=useRef(null),callTapMode=useRef(tapMode),quiet=useRef(null),alone=useRef(0),begun=useRef(false),lines=useRef([]),mark=useRef(0),markAt=useRef(0);
  const keep=s=>{saved.current=s;saveLearningState(s);setState(s);};
  const last=()=>lines.current.at(-1)||{};
+ // The words, kept as they come so a dropped call loses nothing.
+ const talkId=useRef(null),marks=useRef([]),savedAt=useRef(0);
+ const keepWords=(force=false)=>{
+  const now=Date.now();if(!talkId.current||(!force&&now-savedAt.current<4000))return;
+  savedAt.current=now;keepTalk(local(),buildTalk({...talkId.current,now,lines:lines.current,marks:marks.current,tidy:tidyLines}));
+ };
  if(!guide.current)guide.current=createLessonGuide({
   getState:()=>saved.current,setState:keep,grade:gradeAnswer,
   // Everything they have said since he put the question to them.
@@ -70,21 +79,25 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   setNeedOwner(false);setNote('');talk.current?.close();clearTimeout(quiet.current);
   if(isDone(saved.current))keep(restartTeaching(CONTENT,saved.current));
   const fresh=stopFor(saved.current).at===1;
-  callTapMode.current=tapMode;alone.current=0;begun.current=false;doneSaid.current=false;lines.current=[];mark.current=0;markAt.current=0;
+  callTapMode.current=tapMode;alone.current=0;begun.current=false;doneSaid.current=false;keepWords(true);lines.current=[];mark.current=0;markAt.current=0;marks.current=[];talkId.current={id:Date.now().toString(36),began:Date.now()};
   const t=createTalk({
    mode:'lesson',speakFirst:true,opening:fresh?HELLO:BACK,tapToTalk:tapMode,idleEndMs:120000,checkLines:false,silenceMs:2600,startedStatus:'',
    localTools:{names:['lesson_step','check_answer','go_to'],run:async(name,args)=>{
     if(name!=='go_to'){
      begun.current=true;const out=await guide.current.run(name,args),at=guide.current.now().at;
      // Their answer starts when a stop first comes up, never again when he looks at it twice.
-     if(markAt.current!==at){markAt.current=at;mark.current=lines.current.length;}
+     if(markAt.current!==at){
+      markAt.current=at;mark.current=lines.current.length;const s=guide.current.now();
+      marks.current.push({at:mark.current,title:guide.current.isDone()?'The end':`${CHAPTERS[s.chapter]}: ${s.move.title}`,question:Boolean(s.check)});
+     }
+     if(name==='check_answer'){try{const f=JSON.parse(out);if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,note:f.teacher_note}});}catch{/* only for the record */}}
      if(guide.current.isDone())doneSaid.current=true;
      return out;
     }
     const go=parseGoTo(args);if(go)setTimeout(()=>openAppPlace(go),AFTER_CONFIRM_MS);
     return JSON.stringify(goToResult(go));
    }},
-   onLines:l=>{if(talk.current!==t)return;const before=lines.current.length;lines.current=l;const x=l.at(-1);if(x?.who==='you'&&x.text.trim()&&(l.length!==before||x.text.trim().length>2)){alone.current=0;guide.current.heard();}},
+   onLines:l=>{if(talk.current!==t)return;const before=lines.current.length;lines.current=l;keepWords();const x=l.at(-1);if(x?.who==='you'&&x.text.trim()&&(l.length!==before||x.text.trim().length>2)){alone.current=0;guide.current.heard();}},
    onPhase:p=>{
     if(talk.current!==t)return;
     setPhase(p);clearTimeout(quiet.current);
@@ -96,6 +109,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    onStatus:s=>{if(talk.current===t&&/^(Problem|Tap the flame if|Ended after|Time limit|Today|This month)/.test(s))setNote(s);},
    onEnded:msg=>{
     if(talk.current!==t)return;
+    keepWords(true);
     if(msg==='owner-only'){setNeedOwner(true);setNote('Spoken lessons are only for the owner right now. Confirm it’s you first.');}
     else if(msg&&msg!=='Conversation ended.')setNote(msg);
    },
@@ -119,7 +133,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  const tapRef=useRef(tap);tapRef.current=tap;const flame=useRef(null);
  useEffect(()=>{
   const give=borrowFlame(()=>tapRef.current());flame.current=give;
-  return ()=>{give.release();clearTimeout(quiet.current);const t=talk.current;talk.current=null;t?.close();};
+  return ()=>{give.release();clearTimeout(quiet.current);keepWords(true);const t=talk.current;talk.current=null;t?.close();};
  },[]);
  useEffect(()=>{flame.current?.set({phase:phase==='listening'&&!theirs?'speaking':phase,live});},[phase,live,theirs]);
 
@@ -147,7 +161,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    </button>}
   <footer className="aloud-foot">
    {note&&!live&&<p className="aloud-note" role="alert">{note}</p>}
-   {live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<button type="button" onClick={readIt}>Read it instead</button>}
+   {live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<div><button type="button" onClick={readIt}>Read it instead</button><LessonTalks key={phase}/></div>}
    {!live&&<label><input type="checkbox" checked={tapMode} onChange={e=>{setTapMode(e.target.checked);setTapToTalk(local(),e.target.checked);}}/> Noisy room? Listen only when I tap</label>}
   </footer>
  </main>;
