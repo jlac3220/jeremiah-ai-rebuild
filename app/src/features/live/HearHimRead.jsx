@@ -41,7 +41,7 @@ export default function HearHimRead(){
  }
  return <section className="ac-taught" aria-labelledby="ac-read">
   <h2 id="ac-read">Hear him read</h2>
-  <p>Jeremiah reads John 3 in Cedar. Each part is checked against the King James, and recorded again if he skips anything. He records it in two long parts, a minute or so each, for around 10 cents. Keep this page open.</p>
+  <p>Jeremiah reads John 3 in Cedar. Each part is checked against the King James, and recorded again if he skips anything. He records it in two long parts, a minute or so each, for around 10 cents. Keep this page open. You’ll hear verses 20 and 21 twice; the second time is a running start, and gets cut.</p>
   {url?<><audio className="ac-audio" controls src={url}/><button type="button" className="ac-copy" onClick={save}>Save or send it</button></>
    :<button type="button" className="ac-copy" onClick={make} disabled={!!step}>{step||(kept.length?'Keep recording':'Record John 3')}</button>}
   {error&&<p role="alert">{error}</p>}

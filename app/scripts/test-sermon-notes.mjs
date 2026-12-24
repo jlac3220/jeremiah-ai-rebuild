@@ -58,7 +58,7 @@ console.log('Sermon notes: all checks passed.');
 {
  const {handleBibleRead,readingParts,READER,READ_HOLD_MICROS}=await import('../server/bibleReadHandler.mjs');
  const {default:P}=await import('../server/data/studyPassages.mjs');const parts=readingParts(P['John 3']);
- assert.equal(parts.join(' '),P['John 3'].join(' '),'every word, in order');assert.ok(parts.every(p=>p.length<4096&&/[.?!]$/.test(p)));assert.equal(parts.length,2);assert.match(parts[1],/^After these things came Jesus/);
+ assert.equal(parts[0]+' '+P['John 3'].slice(21).join(' '),P['John 3'].join(' '),'every word, in order');assert.equal(parts[1],P['John 3'].slice(19).join(' '),'two verses of running start');assert.ok(parts.every(p=>p.length<4096&&/[.?!]$/.test(p)));assert.equal(parts.length,2);
  const go=async(part,{owner=true,env=ENV,answer,heard,action='bible-read',now=Date.parse('2026-12-24')}={})=>{const sent=[],held=[],res={headers:{},chunks:[],setHeader(k,v){this.headers[k]=v;},write(c){this.chunks.push(c);},end(b){this.body=b;}};
   await handleBibleRead({method:'POST',url:`/api/jeremiah/live-voice?action=${action}&text=evil&part=${part}`,headers:{host:'x.vercel.app','content-type':'audio/mpeg'},body:Buffer.alloc(5000,1)},res,{env,now,store:{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async x=>{held.push(x.costMicros);},
    fetcher:async(u,o)=>{sent.push(u);if(u.includes('transcriptions')){assert.equal(o.body.get('prompt'),null);return answer||Response.json({text:heard??parts[part-1]});}const b=JSON.parse(o.body);assert.equal(b.input,parts[part-1]);assert.equal(b.voice,'cedar');assert.equal(b.model,READER.model);return answer||new Response(Buffer.alloc(5000,1),{status:200});}});return {res,sent,held};};

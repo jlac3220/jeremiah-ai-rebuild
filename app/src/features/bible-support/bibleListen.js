@@ -72,5 +72,15 @@ export function listen({book,chapter,times,from=null,onDone}){
   navigator.mediaSession.setActionHandler('play',()=>void a.play());navigator.mediaSession.setActionHandler('pause',()=>a.pause());
  }catch{/* optional */}
 }
+// While he reads, touching a verse takes him there (owner, Dec 24 2026). When he is
+// not reading, false: the touch opens that verse as it always has.
+export function jumpTo(book,chapter,verse){
+ if(now?.book!==book||now.chapter!==chapter||!(state.playing||state.loading))return false;
+ listen({book,chapter,times:now.times,from:verse,onDone:now.onDone});return true;
+}
+// "Listen from here" on a verse's own page: the Listen button picks this up.
+let queued=null;
+export const queueListen=place=>{queued=place;};
+export function takeQueued(book,chapter){const q=queued;if(q?.book!==book||q.chapter!==chapter)return null;queued=null;return q.verse;}
 export const pauseListen=()=>audio?.pause();
 export function stopListen(){if(!audio)return;now=null;audio.pause();audio.removeAttribute('src');audio.load();set({book:null,chapter:null,playing:false,loading:false,verse:null,error:''});}

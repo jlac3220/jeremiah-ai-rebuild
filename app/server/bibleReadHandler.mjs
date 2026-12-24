@@ -21,7 +21,7 @@ export const READER=Object.freeze({model:'gpt-4o-mini-tts',voice:'cedar',instruc
  'Unhurried and reverent, but alive: let the meaning carry the voice. Carry a thought through its commas to the end; pause where the thought turns, not at every comma.',
  'Hold one steady, even pace from the first verse to the last. Give the small connecting lines, like "Jesus answered and said unto him", the same time as the rest; do not hurry them, and do not drag the line after.',
  'Let the people sound like people without acting voices: Nicodemus honestly puzzled, Jesus gentle and certain.',
- 'Say the old words as they are read in church: "saith" as seth, "unto" lightly, "doeth" as doo-eth, "believeth" as be-leev-eth.',
+ 'Say the old words as they are read in church: "saith" as seth, "unto" lightly, "doeth" as doo-eth, "believeth" as be-leev-eth. Give the small old words every letter: canst (with its s and t, never cannot), hath, hast, doest, didst.',
 ].join(' ')});
 export const READ_HOLD_MICROS=55_000; // about $0.015 a minute; a part is under three and a half minutes
 export const CHECK_HOLD_MICROS=15_000; // $0.0045 a minute
@@ -29,8 +29,10 @@ export const CHECK_HOLD_MICROS=15_000; // $0.0045 a minute
 // Where the story itself turns, and nowhere else. In eight parts he set a new pace
 // at each join and the owner heard it (Dec 24 2026, "verse 9 is still slightly
 // noticeable"). After 3:21 the talk with Nicodemus is over.
-const TURNS=[21];
-export const readingParts=(verses,turns=TURNS)=>[0,...turns].map((from,i)=>verses.slice(from,turns[i]).join(' '));
+// A new take starts slowly and finds its pace after a line or two, so each later part
+// begins two verses early. Those two are cut away before anyone hears them.
+const TURNS=[21],LEAD=2;
+export const readingParts=(verses,turns=TURNS)=>[0,...turns].map((from,i)=>verses.slice(Math.max(0,from-(from?LEAD:0)),turns[i]).join(' '));
 
 // Word for word. His first John 3 left out "so is every one that is born of the
 // Spirit" (Dec 24 2026), so every part is written back out and compared with the

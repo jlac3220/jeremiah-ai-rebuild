@@ -28,7 +28,7 @@ import { chooseDiscovery, noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
 import ChapterPages from './ChapterPages.jsx';
 import ListenBar from './ListenBar.jsx';
-import {getListen,subscribeListen} from './bibleListen.js';
+import {getListen,hasAudio,jumpTo,loadListenIndex,queueListen,subscribeListen} from './bibleListen.js';
 import ReadingTracker, {nextReading} from "./ReadingTracker.jsx";
 import {
   loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
@@ -122,6 +122,9 @@ export default function BibleSupportPage({ onNavigate }) {
   // just scrolled somewhere themselves.
   const heard = useSyncExternalStore(subscribeListen, getListen, getListen);
   const heardVerse = heard.book === currentBook.name && heard.chapter === chapter && (heard.playing || heard.loading) ? heard.verse : null;
+  const [readings, setReadings] = useState(null);
+  useEffect(() => { let live = true; loadListenIndex().then(x => { if (live) setReadings(x); }); return () => { live = false; }; }, []);
+  const tapVerse = item => { if (jumpTo(currentBook.name, chapter, item.verse)) touched.current = 0; else focusOn(item); };
   const touched = useRef(0);
   useEffect(() => {
     const moved = () => { touched.current = Date.now(); };
@@ -602,11 +605,12 @@ export default function BibleSupportPage({ onNavigate }) {
               </button>}
             </div>
             {practiceError && <p role="alert">{practiceError}</p>}
+            {translationId==="kjv" && hasAudio(readings,currentBook.name,chapter) && <button type="button" className="jr-context" onClick={()=>{queueListen({book:currentBook.name,chapter,verse:selected.verse});setFocusVerse(false);}}>Listen from here</button>}
             <button type="button" className="jr-context" onClick={()=>setFocusVerse(false)}>Read in context</button>
           </section>
         ) : !error && paged && chapterVerses.length ? (
           <ChapterPages key={currentBook.osis+chapter+translationId} verses={chapterVerses} fontSize={fontSize}
-           highlight={highlightVerse} end={highlightEnd} focus={focusOn} heard={heardVerse}
+           highlight={highlightVerse} end={highlightEnd} focus={tapVerse} heard={heardVerse}
            label={`${currentBook.name} chapter ${chapter}, ${activeTranslation.name}`}
            onTurn={verse=>{pageStart.current=verse;engagedPage.current=true;readingAt(verse)}}
            onLast={setLastLeaf} previous={goPrevious} next={tryNext} canPrev={canGoPrev} canNext={canGoNext}
@@ -628,9 +632,9 @@ export default function BibleSupportPage({ onNavigate }) {
                   }}
                   className={[highlighted && !heardVerse && "is-highlighted", heardVerse===item.verse && "is-heard"].filter(Boolean).join(" ")}
                   role="button" tabIndex={0}
-                  onClick={() => { if (!window.getSelection()?.toString()) focusOn(item); }}
+                  onClick={() => { if (!window.getSelection()?.toString()) tapVerse(item); }}
                   onKeyDown={event => {
-                    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); focusOn(item); }
+                    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); tapVerse(item); }
                   }}
                 >
                   <sup>{item.verse}</sup>

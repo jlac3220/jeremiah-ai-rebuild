@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
-import {getListen,hasAudio,keepGoing,listen,listenPlace,loadListenIndex,pauseListen,setKeepGoing,stopListen,subscribeListen} from './bibleListen.js';
+import {getListen,hasAudio,keepGoing,listen,listenPlace,loadListenIndex,pauseListen,setKeepGoing,stopListen,subscribeListen,takeQueued} from './bibleListen.js';
 
 export default function ListenBar({book,chapter,read,onFinished,onNext}){
  const l=useSyncExternalStore(subscribeListen,getListen,getListen);
@@ -15,7 +15,9 @@ export default function ListenBar({book,chapter,read,onFinished,onNext}){
  const start=from=>listen({book,chapter,times,from,onDone:h=>finish.current(h)});
  useEffect(()=>{
   if(l.book&&!mine)stopListen(); // they turned to another chapter
-  if(carry.current&&times&&!mine){carry.current=false;start(1);}
+  const from=times&&takeQueued(book,chapter);
+  if(from)start(from);
+  else if(carry.current&&times&&!mine){carry.current=false;start(1);}
   else if(!carry.current)setDone('');
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[book,chapter,times]);
