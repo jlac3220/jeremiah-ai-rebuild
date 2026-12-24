@@ -82,39 +82,26 @@ console.log('Sermon notes: all checks passed.');
  assert.equal(NARRATOR.voice,'ash','nothing the learner hears has changed');
  for(const l of lines)assert.ok(H.saidTheLine(l,l),l);
  for(const [l,h,ok] of [['Say Isaiah chapter forty five, verse twenty two.','Say Isaiah 45:22.',true],['From First Corinthians chapter eight, verses four to six, say the words we learned.','From 1 Corinthians 8:4-6, say the words we learned.',true],['Is one Lord.','Is one word.',false],['It begins: Repent,','It begins, repent.',true],['Hear, O Israel.','Hear, oh Israel.',true],['Listen: One Lord, one faith, one baptism,','Listen, one Lord, one baptism.',false],['Now you say it.','Now you say it. Thank you.',false]])assert.equal(H.saidTheLine(l,h),ok,h);
- const go=async(part,{owner=true,bad='',answer,now=Date.parse('2026-12-24')}={})=>{let said=0;const res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}},heard=new Map();
-  await handleBibleRead({method:'POST',url:`/api/jeremiah/live-voice?action=lines-read&part=${part}`,headers:{host:'x.vercel.app'}},res,{env:ENV,now,store:{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async()=>{},fetcher:async(u,o)=>{
-   if(answer)return answer();
-   if(u.includes('transcriptions')){const x=heard.get(Buffer.from(await o.body.get('file').arrayBuffer()).toString());return Response.json({text:x===bad?'something else':x});}
-   const b=JSON.parse(o.body);assert.equal(b.voice,'cedar');said++;const bytes='\xff\xfb'+said+':'+b.input;heard.set(Buffer.from(bytes).toString(),b.input);return new Response(Buffer.from(bytes));}});return {res,said};};
- const all=[];for(let p=1;p<=parts.length;p++){const {res}=await go(p);assert.equal(res.statusCode,200);assert.equal(res.headers['X-Unsure'],'0');all.push(res.body);}
- const back=H.untagged(Buffer.concat(all));assert.equal(back.length,lines.length);back.forEach((c,i)=>{assert.equal(c.line,H.lineKey(lines[i]));assert.ok(c.ok&&c.bytes.toString().endsWith(':'+lines[i]));});
- const r=await go(1,{bad:lines[0]});assert.equal(r.said,parts[0].length+H.TRIES-1,'only the doubtful line is said again');assert.equal(r.res.headers['X-Unsure'],'1');assert.equal(H.untagged(r.res.body)[0].ok,false);
- assert.equal((await go(1,{owner:false})).res.statusCode,403);assert.equal((await go(99)).res.statusCode,400);assert.equal((await go(1,{now:Date.parse('2027-01-07')})).res.statusCode,503);
- assert.equal(JSON.parse((await go(1,{answer:()=>new Response('{"error":{"code":"project_spend_limit_exceeded"}}',{status:429})})).res.body).reason,'provider-limit');
-}
-
-// Side by side with the models that come after Jan 6. The new ones speak over a live
-// connection: the script goes in once the session is set, and the sound comes back as WAV.
-{
- const {handleBibleRead}=await import('../server/bibleReadHandler.mjs');const V=await import('../server/voiceCompare.mjs');
- assert.equal(V.PIECES.length,3);assert.match(V.PIECES[1],/^Jesus answered, Verily, verily.*canst not tell.*born of the Spirit\.$/);
- const go=async(q,{owner=true,heard,done={status:'completed',usage:{input_tokens:300,output_token_details:{audio_tokens:600,text_tokens:50}}},now=Date.parse('2026-12-24')}={})=>{
-  const sent=[],res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
-  class Socket{constructor(url,o){this.url=url;assert.match(o.headers.Authorization,/^Bearer /);assert.ok(!url.includes('sk-'));sent.push(url);setTimeout(()=>this.onopen());}
-   send(x){const e=JSON.parse(x);sent.push(e);const say=o=>setTimeout(()=>this.onmessage({data:JSON.stringify(o)}));
-    if(e.type==='session.update')say({type:'session.updated'});
-    if(e.type==='response.create'){say({type:'response.output_audio.delta',delta:Buffer.alloc(4800).toString('base64')});say({type:'response.done',response:done});}}
+ const {READER_MODEL}=await import('../server/cedarReader.mjs');
+ const go=async(part,{owner=true,bad='',drop='',fail='',now=Date.parse('2026-12-24')}={})=>{
+  const said=[],heard=[],res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};let dropped=false;
+  class Socket{constructor(url,o){assert.ok(url.endsWith('?model='+READER_MODEL));assert.match(o.headers.Authorization,/^Bearer /);setTimeout(()=>this.onopen());}
+   send(x){const e=JSON.parse(x),say=o=>setTimeout(()=>this.onmessage({data:JSON.stringify(o)}));
+    if(e.type==='session.update'){assert.equal(e.session.audio.output.voice,'cedar');say({type:'session.updated'});}
+    if(e.type==='conversation.item.create')this.line=e.item.content[0].text.split('\n')[1];
+    if(e.type==='response.create'){said.push(this.line);
+     if(fail){say({type:'response.done',response:{status:'failed',status_details:{error:{code:fail}}}});return;}
+     if(this.line===drop&&!dropped){dropped=true;setTimeout(()=>this.onclose());return;}
+     say({type:'response.output_audio.delta',delta:Buffer.alloc(48000).toString('base64')});say({type:'response.done',response:{status:'completed',usage:{input_tokens:300,output_token_details:{audio_tokens:100,text_tokens:10}}}});heard.push(this.line);}}
    close(){}}
-  const piece=V.PIECES[Number(/part=(\d)/.exec(q)?.[1])-1];
-  await handleBibleRead({method:'POST',url:'/api/jeremiah/live-voice?action=voice-compare&'+q,headers:{host:'x.vercel.app'}},res,{env:ENV,now,store:{},Socket,isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async()=>{},
-   fetcher:async(u,o)=>u.includes('transcriptions')?Response.json({text:heard??piece}):(assert.equal(JSON.parse(o.body).input,piece),new Response(Buffer.alloc(3000,1)))});return {res,sent};};
- let r=await go('with=new&part=2');assert.equal(r.res.statusCode,200);assert.equal(r.res.headers['Content-Type'],'audio/wav');assert.equal(r.res.body.length,4844);assert.equal(r.res.headers['X-Said'],'yes');assert.equal(r.res.headers['X-Cost'],String(300*.6+600*20+50*2.4));
- assert.ok(r.sent[0].endsWith('?model=gpt-realtime-2.1-mini'));assert.equal(r.sent[1].session.audio.output.voice,'cedar');assert.ok(r.sent[2].item.content[0].text.includes(V.PIECES[1]));
- assert.ok((await go('with=full&part=1')).sent[0].endsWith('?model=gpt-realtime-2.1'));
- assert.equal((await go('with=new&part=3',{heard:'Sure! Very close. Listen, then try again.'})).res.headers['X-Said'],'no','an added word is reported');
- r=await go('with=now&part=1');assert.equal(r.res.headers['Content-Type'],'audio/mpeg');assert.equal(r.sent.length,0);
- r=await go('with=new&part=1',{done:{status:'failed',status_details:{error:{code:'insufficient_quota'}}}});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');
- assert.equal((await go('with=new&part=1',{now:Date.parse('2027-01-07')})).res.statusCode,200,'still works after Jan 6');assert.equal((await go('with=now&part=1',{now:Date.parse('2027-01-07')})).res.statusCode,503);
- for(const [q,o,s] of [['with=evil&part=1',{},400],['with=new&part=9',{},400],['with=new&part=1',{owner:false},403]])assert.equal((await go(q,o)).res.statusCode,s);
+  // The clips are silence here, so the listener is told each line in the order it was said.
+  await handleBibleRead({method:'POST',url:`/api/jeremiah/live-voice?action=lines-read&part=${part}`,headers:{host:'x.vercel.app'}},res,{env:ENV,now,store:{},Socket,isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:async()=>{},
+   fetcher:async(u,o)=>{assert.ok(u.includes('transcriptions'));assert.ok(o.body.get('file').size>1000);const x=heard.shift();return Response.json({text:x===bad?'something else':x});}});return {res,said};};
+ const all=[];for(let p=1;p<=parts.length;p++){const {res}=await go(p);assert.equal(res.statusCode,200);assert.equal(res.headers['X-Unsure'],'0');assert.equal(res.headers['X-Cost'],String(parts[p-1].length*(300*4+100*64+10*24)));all.push(res.body);}
+ const back=H.untagged(Buffer.concat(all));assert.deepEqual(back.map(c=>c.line),lines.map(H.lineKey));assert.ok(back.every(c=>c.ok&&c.bytes[0]===255));
+ let r=await go(1,{bad:lines[0]});assert.equal(r.said.length,parts[0].length+H.TRIES-1,'only the doubtful line is said again');assert.equal(r.res.headers['X-Unsure'],'1');assert.equal(H.untagged(r.res.body)[0].ok,false);
+ r=await go(1,{drop:lines[2]});assert.equal(r.res.statusCode,200);assert.equal(r.said.length,parts[0].length+1,'a dropped connection costs one line, not the part');
+ assert.equal(H.saidTheLine('Very close. Listen, then try again.','Sure! Very close. Listen, then try again.'),false,'an added word never passes');
+ assert.equal((await go(1,{owner:false})).res.statusCode,403);assert.equal((await go(99)).res.statusCode,400);assert.equal((await go(1,{now:Date.parse('2027-01-07')})).res.statusCode,200,'still records after Jan 6');
+ r=await go(1,{fail:'insufficient_quota'});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');assert.equal(r.said.length,parts[0].length,'a spending limit is not retried');
 }

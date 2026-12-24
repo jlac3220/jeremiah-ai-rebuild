@@ -106,6 +106,7 @@
     "test:live-everywhere": "node scripts/test-live-everywhere.mjs"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@supabase/supabase-js": "^2.120.1",
     "@vercel/blob": "^2.3.0",
     "react": "^19.2.4",

@@ -21,6 +21,3 @@
 .nt-page .ac-voices label:has(:checked){border-color:#0b4a9e;box-shadow:inset 0 0 0 1px #0b4a9e}
 .nt-page .ac-voices input{width:20px;height:20px;margin:0;accent-color:#0b4a9e}
 .nt-page .ac-audio{display:block;width:100%;margin:0 0 12px}
-.nt-page .ac-compare{margin:24px 0}
-.nt-page .ac-compare>h3{margin:0 0 10px;font:700 1.15rem/1.3 var(--display,Georgia,serif)}
-.nt-page .ac-compare p{margin:0 0 6px;font:400 1rem/1.45 var(--body)}

@@ -9,6 +9,11 @@ between surfaces.
 > before `gpt-4o-mini-tts` shuts down on 2027-01-06. Cedar and Marin are the two
 > voices OpenAI offers for both live calls and recordings. Where this page says
 > `ash`, read `cedar`; "one voice everywhere" still stands.
+>
+> **Dec 24, 2026: new recordings use `gpt-realtime-2.1` in Cedar** (`server/cedarReader.mjs`).
+> The owner heard it beside `gpt-4o-mini-tts` and `gpt-realtime-2.1-mini` and picked it by
+> ear for its inflection. It carries on after Jan 6. It is a conversation model asked to
+> read, so every clip is transcribed and compared with its words before it is used.
 
 ## Decisions
 

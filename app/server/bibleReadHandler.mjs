@@ -6,7 +6,6 @@
 //   ?action=bible-read&part=N             -> audio/mpeg as it is made, with X-Parts
 //   ?action=bible-check&part=N (the audio) -> {ok} or 422 'words'
 //   ?action=lines-read&part=N             -> eight lesson and Practice lines (hisLines.mjs)
-//   ?action=voice-compare&with=now|new|full&part=N -> one clip (voiceCompare.mjs)
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {ownerOnly,readAudioBody} from './practiceTranscribeHandler.mjs';
 import {createLiveBudget} from './liveTalkHandler.mjs';
@@ -16,7 +15,6 @@ import {isModelRetired} from './modelRetirement.mjs';
 import {sendJson} from './httpUtils.mjs';
 import {saidItAll} from './saidItAll.mjs';
 import {LINES_HOLD_MICROS,lineParts,recordLines} from './hisLines.mjs';
-import {COMPARE_HOLD_MICROS,MODELS,PIECES,comparePiece} from './voiceCompare.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
 
 export {saidItAll};
@@ -45,13 +43,13 @@ const log=o=>{try{console.log(JSON.stringify({event:'bible-read',...o}));}catch{
 
 export async function handleBibleRead(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,Socket=globalThis.WebSocket,now=Date.now()}={}){
  const query=new URL(req.url||'/','http://x').searchParams,n=Number(query.get('part'));
- if(!voicePreviewGate(env,req).enabled||!['bible-read','bible-check','lines-read','voice-compare'].includes(query.get('action'))){sendJson(res,404,{ok:false,reason:'off'});return;}
+ if(!voicePreviewGate(env,req).enabled||!['bible-read','bible-check','lines-read'].includes(query.get('action'))){sendJson(res,404,{ok:false,reason:'off'});return;}
  if(req.method!=='POST'){sendJson(res,405,{ok:false,reason:'method'});return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
- const lines=query.get('action')==='lines-read',compare=query.get('action')==='voice-compare',which=query.get('with'),parts=compare?PIECES:lines?lineParts():readingParts(STUDY_PASSAGES[READ_CHAPTER]);
- if(!Number.isInteger(n)||n<1||n>parts.length||(compare&&!Object.hasOwn(MODELS,which))){sendJson(res,400,{ok:false,reason:'part'});return;}
- if(isModelRetired(compare?MODELS[which]:READER.model,now)){sendJson(res,503,{ok:false,reason:'retired'});return;}
+ const lines=query.get('action')==='lines-read',parts=lines?lineParts():readingParts(STUDY_PASSAGES[READ_CHAPTER]);
+ if(!Number.isInteger(n)||n<1||n>parts.length){sendJson(res,400,{ok:false,reason:'part'});return;}
+ if(!lines&&isModelRetired(READER.model,now)){sendJson(res,503,{ok:false,reason:'retired'});return;}
  if(!env.OPENAI_API_KEY){sendJson(res,503,{ok:false,reason:'missing_api_key'});return;}
  const check=query.get('action')==='bible-check',auth={Authorization:'Bearer '+env.OPENAI_API_KEY};
  let audio=null;
@@ -60,23 +58,15 @@ export async function handleBibleRead(req,res,{env=process.env,store=redisPasske
   if(audio.length<2000){sendJson(res,400,{ok:false,reason:'body'});return;}
  }
  await service(req,res,'sermon',async()=>{
-  try{await reserve({costMicros:compare?COMPARE_HOLD_MICROS:lines?LINES_HOLD_MICROS:check?CHECK_HOLD_MICROS:READ_HOLD_MICROS});}
+  try{await reserve({costMicros:lines?LINES_HOLD_MICROS:check?CHECK_HOLD_MICROS:READ_HOLD_MICROS});}
   catch(e){const used=e?.code==='budget'&&e.which;sendJson(res,used?429:503,{ok:false,reason:used?'budget':'budget-check'});return;}
   const refused=async r=>{const code=String((await r.json().catch(()=>null))?.error?.code||'');log({part:n,check,status:r.status,code:code.slice(0,60)});sendJson(res,502,{ok:false,reason:/limit|quota/.test(code)?'provider-limit':'provider-refused'});};
-  if(compare){
-   try{
-    const c=await comparePiece(which,n,{fetcher,key:env.OPENAI_API_KEY,Socket});
-    res.statusCode=200;res.setHeader('Content-Type',c.type);res.setHeader('Cache-Control','no-store');res.setHeader('X-Said',c.said);if(c.cost!==null)res.setHeader('X-Cost',String(c.cost));
-    res.end(c.audio);log({compare:which,n,status:200,said:c.said,cost:c.cost,bytes:c.audio.length});
-   }catch(e){const code=e.code?String(e.code).slice(0,60):'';log({compare:which,n,status:502,code:code||e.message});sendJson(res,502,{ok:false,reason:/limit|quota/.test(code)?'provider-limit':code?'provider-refused':'provider-unreachable'});}
-   return;
-  }
   if(lines){
    try{
-    const made=await recordLines(parts[n-1],{fetcher,auth}),off=made.filter(m=>!m.ok).length,mp3=Buffer.concat(made.map(m=>m.mp3));
-    res.statusCode=200;res.setHeader('Content-Type','audio/mpeg');res.setHeader('Cache-Control','no-store');res.setHeader('X-Parts',String(parts.length));res.setHeader('X-Unsure',String(off));
-    res.end(mp3);log({lines:n,status:200,off,bytes:mp3.length});
-   }catch(e){if(e.response){await refused(e.response);return;}log({lines:n,status:502});sendJson(res,502,{ok:false,reason:'provider-unreachable'});}
+    const made=await recordLines(parts[n-1],{fetcher,key:env.OPENAI_API_KEY,Socket}),off=made.filter(m=>!m.ok).length,cost=made.reduce((t,m)=>t+m.cost,0),mp3=Buffer.concat(made.map(m=>m.mp3));
+    res.statusCode=200;res.setHeader('Content-Type','audio/mpeg');res.setHeader('Cache-Control','no-store');res.setHeader('X-Parts',String(parts.length));res.setHeader('X-Unsure',String(off));res.setHeader('X-Cost',String(cost));
+    res.end(mp3);log({lines:n,status:200,off,cost,bytes:mp3.length});
+   }catch(e){const code=String(e.code||'').slice(0,60);log({lines:n,status:502,code:code||e.message});sendJson(res,502,{ok:false,reason:/limit|quota/.test(code)?'provider-limit':code?'provider-refused':'provider-unreachable'});}
    return;
   }
   if(check){

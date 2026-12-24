@@ -5,17 +5,10 @@
 import {createHash} from 'node:crypto';
 import {authoredNarrationTexts} from './narrationHandler.mjs';
 import {saidItAll} from './saidItAll.mjs';
+import {readAloud} from './cedarReader.mjs';
 
-export const LINE_READER=Object.freeze({model:'gpt-4o-mini-tts',voice:'cedar',instructions:[
- 'You are Jeremiah, a warm, mature American man, sitting across a table from one friend and teaching from the King James Bible.',
- 'Say every word exactly as written, in order. Add nothing and leave nothing out.',
- 'Talk to your friend, do not announce. Relaxed and unhurried, one steady pace, the same easy volume every time.',
- 'When the words are Scripture, be reverent but alive, and let the meaning carry the voice.',
- 'Some lines stop in the middle of a verse. Leave the thought open there, as if more is coming; do not finish it.',
- 'Say the old words as they are read in church: "unto" lightly, "believest" as be-leev-est, "doest" as doo-est.',
-].join(' ')});
 export const PER_PART=8,TRIES=3;
-export const LINES_HOLD_MICROS=30_000; // eight short lines, spoken and checked, with room for a few again
+export const LINES_HOLD_MICROS=150_000; // eight lines at about 8 cents a minute, checked, with room for a few again
 
 export const hisLines=()=>{const t=authoredNarrationTexts();return [...new Set([...t.lesson,...t.practice])];};
 export const lineParts=(lines=hisLines())=>Array.from({length:Math.ceil(lines.length/PER_PART)},(_,i)=>lines.slice(i*PER_PART,(i+1)*PER_PART));
@@ -58,22 +51,19 @@ export function untagged(file){
 
 // One line: say it, listen back, and say it again if a word is off. If it is still
 // off the last take is kept and marked, so one line never stops the rest.
-export async function recordLine(text,{fetcher,auth}){
- let bytes,ok=false;
+export async function recordLine(text,{fetcher,key,Socket}){
+ let bytes=null,ok=false,cost=0,why=null;
  for(let go=0;go<TRIES&&!ok;go++){
-  const r=await fetcher('https://api.openai.com/v1/audio/speech',{method:'POST',headers:{...auth,'Content-Type':'application/json'},signal:AbortSignal.timeout(60_000),body:JSON.stringify({...LINE_READER,input:text,response_format:'mp3'})});
-  if(!r.ok)throw Object.assign(new Error('refused'),{response:r});
-  bytes=Buffer.from(await r.arrayBuffer());
-  const form=new FormData();form.append('model','gpt-transcribe');form.append('response_format','json');form.append('file',new Blob([bytes],{type:'audio/mpeg'}),'line.mp3');
-  const c=await fetcher('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:auth,body:form,signal:AbortSignal.timeout(30_000)});
-  if(!c.ok)throw Object.assign(new Error('refused'),{response:c});
-  ok=saidTheLine(text,(await c.json())?.text||'');
+  try{
+   const said=await readAloud(text,{key,Socket});cost+=said.cost;bytes=said.bytes;
+   const form=new FormData();form.append('model','gpt-transcribe');form.append('response_format','json');form.append('file',new Blob([bytes],{type:'audio/mpeg'}),'line.mp3');
+   const c=await fetcher('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+key},body:form,signal:AbortSignal.timeout(30_000)});
+   if(!c.ok)throw Object.assign(new Error('refused'),{code:String((await c.json().catch(()=>null))?.error?.code||c.status)});
+   ok=saidTheLine(text,(await c.json())?.text||'');
+  }catch(e){why=e;if(/limit|quota|key/.test(e.code||''))throw e;}
  }
- return {ok,mp3:tagged(bytes,{line:lineKey(text),ok})};
+ if(!bytes)throw why;
+ return {ok,cost,mp3:tagged(bytes,{line:lineKey(text),ok})};
 }
-export async function recordLines(lines,o){
- const out=[];
- // Four at a time: quick enough for a phone to wait, gentle on the voice service.
- for(let i=0;i<lines.length;i+=4)out.push(...await Promise.all(lines.slice(i,i+4).map(l=>recordLine(l,o))));
- return out;
-}
+// All eight at once: a phone gives up on a request that stays silent too long.
+export const recordLines=(lines,o)=>Promise.all(lines.map(l=>recordLine(l,o)));
