@@ -1,5 +1,8 @@
 # Practice with Jeremiah: prototype (working name)
 
+> **Dec 24, 2026:** the lesson and Practice now play Jeremiah's Cedar recordings, put in by
+> `scripts/add-cedar-lines.mjs`. What follows about Ash clips is history.
+
 This is a standalone Scripture-memory practice feature. It is separate from lessons and from formal assessment. It implements the owner's request relayed in #69 (comment 7286734377) and follows the architecture in #79.
 
 **Status:** this is a prototype on its own branch. It is **off by default**. It is not linked from any lesson and never appears on `pilot.jeremiah.app`. It made no paid calls, and nothing has been deployed or merged.

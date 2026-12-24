@@ -8,7 +8,6 @@ import {createPracticeController} from '../src/core/practice/practiceController.
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../src/core/practice/og1Practice.js';
 import {createAshSpeaker} from '../src/features/practice/practiceVoice.js';
 import {createCaptureListener,createServerTranscriber} from '../src/features/practice/persistentVoice.js';
-import {EXPECTED_LINE_COUNT} from './generate-practice-clips.mjs';
 import {isAllowedNarrationText} from '../server/narrationHandler.mjs';
 
 let passed=0;
@@ -144,7 +143,7 @@ await test('transcription request carries audio only: no reference, no expected 
 
 // ---- Lesson regression ----
 await test('lesson practice unchanged: same items, same allow-listed lines, same clip count',()=>{
- assert.equal(OG1_PRACTICE_LINES.length,EXPECTED_LINE_COUNT);
+ assert.equal(OG1_PRACTICE_LINES.length,116);
  assert.ok(OG1_PRACTICE_ITEMS.every(i=>!i.passage));
  for(const item of OG1_PRACTICE_ITEMS)assert.ok(/^Here (is the whole verse|are the words)\. /.test(hintFullLine(item)),item.reference);
 });

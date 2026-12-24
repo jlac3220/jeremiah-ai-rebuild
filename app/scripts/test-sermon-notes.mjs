@@ -76,10 +76,9 @@ console.log('Sermon notes: all checks passed.');
 // clips come back out of the one file exactly as they went in.
 {
  const {handleBibleRead}=await import('../server/bibleReadHandler.mjs');
- const H=await import('../server/hisLines.mjs');const {authoredNarrationTexts,NARRATOR}=await import('../server/narrationHandler.mjs');
+ const H=await import('../server/hisLines.mjs');const {authoredNarrationTexts}=await import('../server/narrationHandler.mjs');
  const lines=H.hisLines(),parts=H.lineParts(),t=authoredNarrationTexts();
  assert.deepEqual(parts.flat(),lines);assert.ok([...t.lesson,...t.practice].every(l=>lines.includes(l)));assert.ok(parts.length<=30,'well inside the hourly request limit');
- assert.equal(NARRATOR.voice,'ash','nothing the learner hears has changed');
  for(const l of lines)assert.ok(H.saidTheLine(l,l),l);
  for(const [l,h,ok] of [['Say Isaiah chapter forty five, verse twenty two.','Say Isaiah 45:22.',true],['From First Corinthians chapter eight, verses four to six, say the words we learned.','From 1 Corinthians 8:4-6, say the words we learned.',true],['Is one Lord.','Is one word.',false],['It begins: Repent,','It begins, repent.',true],['Hear, O Israel.','Hear, oh Israel.',true],['Listen: One Lord, one faith, one baptism,','Listen, one Lord, one baptism.',false],['Now you say it.','Now you say it. Thank you.',false]])assert.equal(H.saidTheLine(l,h),ok,h);
  const {READER_MODEL}=await import('../server/cedarReader.mjs');

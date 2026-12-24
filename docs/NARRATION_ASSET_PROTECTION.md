@@ -1,5 +1,8 @@
 # Ash narration and Practice: asset protection before gpt-4o-mini-tts retires
 
+> **Dec 24, 2026:** the lesson and Practice now play Jeremiah's Cedar recordings, put in by
+> `scripts/add-cedar-lines.mjs`. What follows about Ash clips is history.
+
 Assignment #81 7385780623, item 3 (also JP-08). Tests: `npm run test:narration-assets` (offline).
 
 ## Retirement evidence

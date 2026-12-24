@@ -10,6 +10,9 @@ import ogLesson from "../src/core/classroom/content/OG_1_LESSON.js";
 import { OG1_AUTHORED_NARRATION_TEXTS } from "../src/core/classroom/og1NarrationManifest.js";
 import { OG1_PRACTICE_LINES } from "../src/core/practice/og1Practice.js";
 
+// Since Dec 24 2026 the lesson and Practice play Jeremiah's own Cedar recordings
+// (scripts/add-cedar-lines.mjs) and never ask this route. It stays, as it was, for the
+// older pages that still do, until gpt-4o-mini-tts ends on Jan 6 2027.
 // One narrator for every phone and computer. Never use the device's TTS voices.
 // This Speech API model is a temporary generation backend; generated MP3s are
 // cached as stable files so future voice-provider migrations do not change them.
@@ -75,14 +78,14 @@ export function isAllowedNarrationText(text, env = process.env) {
 const AUDITION_TEXT = "Hear, O Israel: The LORD our God is one LORD.";
 const AUDITION_VOICES = new Set(["onyx", "cedar", "echo", "ash", "marin"]);
 
-// Every narration string the shipped app may request (freeze manifest,
-// scripts/narration-freeze-manifest.mjs). Practice lines are included even
+// Every narration string the shipped app may request (server/hisLines.mjs
+// records them). Practice lines are included even
 // while their env flag is off, because their committed clips use the same key.
 export function authoredNarrationTexts() {
   return { lesson: [...allowedText], practice: [...practiceText] };
 }
 
-// Same key as the cache below and scripts/generate-practice-clips.mjs clipKey.
+// Same key as the cache below and the older Ash recordings.
 export function narrationCacheKey(text, voice = NARRATOR.voice) {
   return createHash("sha256").update(
     JSON.stringify([NARRATOR.version, NARRATOR.model, voice, NARRATOR.speed, NARRATOR.instructions, text])

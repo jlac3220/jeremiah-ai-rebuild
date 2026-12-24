@@ -1,3 +1,4 @@
+// Off the page while every line has its recording. Back on when a new lesson adds lines.
 import {useEffect,useRef,useState} from 'react';
 import {requestWakeLock} from '../practice/practiceVoice.js';
 

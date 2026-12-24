@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// A fixed, server-produced MP3. No OS or device speech voices.
-const urlFor = words => '/api/jeremiah/narration?text=' + encodeURIComponent(words);
+// His own recording of the line, shipped with the app. No OS or device speech voices,
+// and never a second voice: a line without a recording is shown as words.
+import { lessonClipUrl } from '../../core/classroom/lessonClips.js';
 
 export default function useLessonNarration({ text, key: sceneKey }) {
  const [enabled,setEnabled] = useState(()=>{try{return window.localStorage.getItem('jeremiah.lesson.narration.enabled')!=='false'}catch{return true}});
@@ -39,8 +40,10 @@ export default function useLessonNarration({ text, key: sceneKey }) {
   stop();
   setError('');
   setUnavailable(false);
+  const url = lessonClipUrl(words);
+  if (!url) { setUnavailable(true); setError('Audio is unavailable right now.'); return false; }
   setLoading(true);
-  const audio = new window.Audio(urlFor(words));
+  const audio = new window.Audio(url);
   audio.preload = 'auto';
   audioRef.current = audio;
   audio.onplaying = () => { if (audioRef.current === audio) { setLoading(false); setSpeaking(true); } };

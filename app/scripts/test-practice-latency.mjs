@@ -5,9 +5,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createAshSpeaker} from '../src/features/practice/practiceVoice.js';
-import {createClipCache,CLIP_CACHE_MAX,clipUrlsFromManifest,SAME_SOUND_CLIPS} from '../src/core/practice/practiceClips.js';
+import {createClipCache,CLIP_CACHE_MAX,clipUrlsFromManifest} from '../src/core/practice/practiceClips.js';
 import {OG1_PRACTICE_LINES} from '../src/core/practice/og1Practice.js';
-import {run as runClipGenerator} from './generate-practice-clips.mjs';
 import {FIXED_LINES} from '../src/core/practice/practiceLines.js';
 
 let passed=0;
@@ -152,20 +151,12 @@ await test('Vercel: authored clips are cached as immutable (content-addressed na
  assert.ok(page.includes("playback==='speaking'?'speaking':'preparing'"),'the stage says "speaking" only once sound has begun');
 });
 
-await test('every OG.1 practice line, including the welcome, has a static Ash clip (no narration round trip, no paid call)',async()=>{
+await test('every OG.1 practice line, including the welcome, has a static clip (no narration round trip, no paid call)',async()=>{
  const manifest=JSON.parse(fs.readFileSync(new URL('../public/practice-audio/manifest.json',import.meta.url),'utf8'));
  const urls=clipUrlsFromManifest(manifest,OG1_PRACTICE_LINES);
  assert.equal(urls.size,OG1_PRACTICE_LINES.length);
  assert.ok(urls.get(FIXED_LINES.welcome),'welcome is served from /practice-audio/');
- // Only the one documented spelling alias, and both spellings differ only in practice/practise.
- assert.deepEqual(Object.keys(SAME_SOUND_CLIPS),[FIXED_LINES.welcome]);
- assert.equal(SAME_SOUND_CLIPS[FIXED_LINES.welcome],FIXED_LINES.welcome.replace('practice','practise'));
- // An alias never serves a line outside the allow list.
  assert.equal(clipUrlsFromManifest(manifest,[]).size,0);
- const quiet=()=>{};
- const dry=await runClipGenerator([],{log:quiet});
- assert.equal(dry.todo,0,'nothing to generate: the dry run plans no paid call');
- assert.equal((await runClipGenerator(['--verify'],{log:quiet})).ok,true);
 });
 
 console.log(`\n${passed} practice latency tests passed (offline, mocked audio, no paid calls).`);

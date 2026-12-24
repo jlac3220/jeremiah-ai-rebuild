@@ -39,7 +39,7 @@ import {parseReferences,referenceSupported,quotationSpans,normalizeWords,contain
 
 export const TALK_DEFAULTS=Object.freeze({
  model:'gpt-live-1.1',
- voice:'cedar',                 // Owner's choice by ear, Dec 24 2026. The Ash lesson and practice recordings are to be made again to match. docs/JEREMIAH_ONE_VOICE.md
+ voice:'cedar',                 // Owner's choice by ear, Dec 24 2026. The lesson and Practice recordings match. docs/JEREMIAH_ONE_VOICE.md
  maxMinutes:15,                 // the page hangs up at this point
  // Live has its own budget, separate from the pilot (owner, Dec 13 2026: a
  // flat $0.60 hold per session was eating the pilot's $10 month). GPT-Live is

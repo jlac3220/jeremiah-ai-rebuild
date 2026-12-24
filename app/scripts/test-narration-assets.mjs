@@ -2,13 +2,13 @@
 // global fetch is replaced with a recorder that fails the test if called.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {NARRATOR,handleNarrationApi,narrationGenerationBlocker,narrationCacheKey,authoredNarrationTexts} from '../server/narrationHandler.mjs';
-import {clipKey} from './generate-practice-clips.mjs';
-import {buildFreezeManifest,blobInventory,OUT_FILE} from './narration-freeze-manifest.mjs';
+import {NARRATOR,handleNarrationApi,narrationGenerationBlocker,authoredNarrationTexts} from '../server/narrationHandler.mjs';
+import {verify,gainFor} from './add-cedar-lines.mjs';
+import {lessonClipUrl} from '../src/core/classroom/lessonClips.js';
 
 const RETIRE=Date.parse('2027-01-06T00:00:00Z');
 
-// 1. No forced re-voice: the narrator identity is unchanged.
+// 1. The older route is as it was. The lesson no longer asks it for anything.
 assert.deepEqual([NARRATOR.model,NARRATOR.voice,NARRATOR.version,NARRATOR.speed],['gpt-4o-mini-tts','ash','jeremiah-ash-v1',0.93]);
 
 // 2. Generation guard.
@@ -37,24 +37,18 @@ try{
 const hook=readFileSync(new URL('../src/features/classroom/useLessonNarration.js',import.meta.url),'utf8');
 assert.match(hook,/audio\.onerror[\s\S]*Audio is unavailable right now/);
 
-// 5. Freeze manifest: complete, keyed exactly like the cache and the committed clips.
-const texts=authoredNarrationTexts();
-const m=buildFreezeManifest({hasLocal:()=>false});
-assert.equal(m.totals.lesson,43,'43 classroom lines (JP-08 reports 43 classroom Blob objects)');
-assert.equal(m.totals.practice,116);
-assert.equal(m.totals.committedClips,116,'every Practice line has a committed clip');
-for(const t of [...texts.lesson,...texts.practice])assert.ok(m.entries.some(e=>e.key===narrationCacheKey(t)),'manifest covers '+t.slice(0,40));
-for(const e of m.entries)assert.equal(e.key,clipKey(e.text),'same key as generate-practice-clips');
-assert.equal(new Set(m.entries.map(e=>e.key)).size,m.entries.length);
+// 5. The lesson plays his recordings, never the older route, and never a second voice.
+assert.doesNotMatch(hook,/api\/jeremiah\/narration/);
+const m=JSON.parse(readFileSync(new URL('../public/practice-audio/manifest.json',import.meta.url),'utf8'));
+const of=new Map(m.clips.map(c=>[c.text,'/practice-audio/'+c.file]));
+const texts=authoredNarrationTexts();assert.equal(texts.lesson.length,43);
+for(const t of texts.lesson)assert.equal(lessonClipUrl(t),of.get(t),t);
+assert.equal(lessonClipUrl('Something nobody recorded.'),null);assert.equal(lessonClipUrl('toString'),null);
+const r=verify();assert.ok(r.ok,r.problems.join('; '));
 
-// 6. The committed manifest matches the current allowlist (drift check).
-const committed=JSON.parse(readFileSync(OUT_FILE,'utf8'));
-const strip=x=>x.entries.map(({localCache,...e})=>e);
-assert.deepEqual(strip(committed),strip(m),'docs/evidence/narration-freeze/manifest.json is stale: run node scripts/narration-freeze-manifest.mjs --write');
-assert.deepEqual(committed.narrator,m.narrator);
+// 6. Volume: quiet lines come up, loud ones come down, and nothing clips.
+const tone=a=>Int16Array.from({length:24000},(_,i)=>a*32767*Math.sin(i/9));
+assert.ok(Math.abs(gainFor(tone(.05))-(gainFor(tone(.1))+6.02))<.1);assert.ok(gainFor(Int16Array.from({length:24000},(_,i)=>i===5?32000:600*Math.sin(i/9)))<0,'a peak holds it down');
+assert.throws(()=>gainFor(new Int16Array(4800)),/silent/);
 
-// 7. Blob inventory is read-only and tolerant of errors (owner-run).
-const inv=await blobInventory({entries:m.entries.slice(0,3)},async p=>{if(p.endsWith(m.entries[1].key+'.mp3'))return false;if(p.endsWith(m.entries[2].key+'.mp3'))throw new Error('x');return true;});
-assert.deepEqual([inv.present,inv.missing.length,inv.unknown],[1,1,1]);
-
-console.log('PASS: narration assets are frozen-safe: no re-voice, cache-miss captions-only fallback, complete freeze manifest.');
+console.log('PASS: every lesson and Practice line plays his own recording, and nothing falls back to another voice.');
