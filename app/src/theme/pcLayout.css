@@ -6,9 +6,9 @@
 @media (min-width:1100px){
   /* Practice: the verse on the left, everything to pick from on the right. */
   html body .app-shell.brand-surface .pwj-landing.atelier-page .pwj-body:has(>.verse-chooser){
-    display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:44px;align-items:start;max-width:var(--app-w)!important}
+    display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;column-gap:44px;align-items:start;max-width:var(--app-w)!important}
   html body .app-shell.brand-surface .pwj-landing .pwj-body:has(>.verse-chooser)>*{grid-column:2;width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important}
-  html body .app-shell.brand-surface .pwj-landing .pwj-body:has(>.verse-chooser)>.atelier{grid-column:1;grid-row:1/span 4}
+  html body .app-shell.brand-surface .pwj-landing .pwj-body:has(>.verse-chooser)>.atelier{grid-column:1;grid-row:1/span 7}
   html body .app-shell.brand-surface .pwj-landing .pwj-body:has(>.verse-chooser)>.verse-chooser{border-top:0;margin-top:8px!important}
 
   /* Bible: what to read on the left, your week and the whole Bible on the right. */

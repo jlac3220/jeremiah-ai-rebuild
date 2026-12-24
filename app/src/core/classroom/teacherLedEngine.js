@@ -100,6 +100,13 @@ export function saveTeachingDecision(state, content, move, decision) {
  return updateLearningExperience(next,{teachingDecision:{moveId:move.id,decision:checked}});
 }
 
+// A question answered again later, from What to study. Their place does not move.
+export function answerAgain(state, content, move, decision, draft={}) {
+ const at=updateLearningExperience({...state,currentMoveId:move.id},{teachingDecision:null,drafts:{[move.id]:{...(state.experience?.drafts?.[move.id]||{}),...draft,usedSupport:false}}});
+ const next=saveTeachingDecision(at,content,move,decision);
+ return updateLearningExperience({...next,currentMoveId:state.currentMoveId},{teachingDecision:state.experience?.teachingDecision||null});
+}
+
 export function continueTeaching(state, content) {
  const move=content.instructionalMoves.find(m=>m.id===state.currentMoveId);
  if(!move) return state;

@@ -411,7 +411,7 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 }
 
 /* Choosing another verse stays on the page, under the card. */
-.app-shell.brand-surface .pwj.atelier-page .atelier:has(+:is(.verse-chooser,.main-verses)) {min-height:0;background:linear-gradient(180deg,#380f1e 18%,#200f1f 100%)}
+.app-shell.brand-surface .pwj.atelier-page .atelier:has(+:is(.verse-chooser,.my-verses,.quiz-row)) {min-height:0;background:linear-gradient(180deg,#380f1e 18%,#200f1f 100%)}
 .verse-chooser {width:min(100% - 36px,520px);margin:6px auto 0;padding:18px 0 22px;border-top:1px solid #ffdfb138;font-family:var(--font-body);color:#fff8ea}
 .verse-chooser h2 {margin:0 0 12px;font:700 1.16rem/1.25 var(--serif);color:#ffdb95}
 .verse-chooser ul {list-style:none;margin:0;padding:0}
@@ -531,3 +531,35 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .aloud-study .aloud-pick {gap:8px;margin:10px 0}
 .aloud-study .aloud-pick button {width:44px;min-height:44px;padding:0;border:1px solid #10243840;border-radius:50%;background:#fff;color:#102438;font:650 1rem/1 var(--font-body)}
 .aloud-study .aloud-pick [aria-pressed=true] {background:#102438;color:#fff}
+.aloud-study .aa-open {min-height:44px;padding:0 16px;border:1px solid #10243866;border-radius:12px;background:#fff;color:#102438;font:650 .98rem/1 var(--font-body);cursor:pointer}
+.aloud-study .aa {display:grid;gap:10px;margin:8px 0 6px}
+.aloud-study .aa label {display:block;margin-bottom:5px;color:#102438;font:650 .98rem/1.35 var(--font-body)}
+.aloud-study .aa :is(textarea,select) {box-sizing:border-box;width:100%;min-height:46px;padding:11px 13px;border:1px solid #10243866;border-radius:12px;background:#fff;color:#102438;font:450 1rem/1.45 var(--font-body)}
+.aloud-study .aa-check {min-height:48px;border:0;border-radius:12px;background:#102438;color:#fff;font:700 1rem/1 var(--font-body);cursor:pointer}
+.aloud-study .aa-check:disabled {opacity:.5}
+.aloud-study .aa-found {padding:12px 14px;border-radius:12px;background:#fff1d6;color:#3d2a06}
+.aloud-study .aa-found.is-good {background:#e3f3e6;color:#123f1f}
+.aloud-study .aa-found p {margin:4px 0 0;color:inherit}
+/* Practice, in order: today, a quiz, the lesson's verses, what is in memory, then the rest. */
+.pwj .quiz-row {display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 14px;width:min(100% - 36px,520px);min-height:66px;margin:18px auto;padding:12px 16px;border:1.5px solid #ffc454;border-radius:14px;background:#ffc45414;color:#fff8ea;text-align:left;cursor:pointer}
+.quiz-row strong {font:700 1.12rem/1.25 var(--serif);color:#ffdb95}
+.quiz-row span {grid-column:1;font:450 .94rem/1.4 var(--font-body);color:#f1ded2}
+.quiz-row i {grid-area:1/2/3/3;font:400 1.6rem/1 var(--font-body);color:#ffd484}
+.pwj .recall-rows {margin:0;padding:0;list-style:none}
+.pwj .recall-rows>li>button {display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;width:100%;min-height:60px;padding:10px 2px;border:0;border-bottom:1px solid #ffdfb126;background:none;color:#fff8ea;text-align:left;cursor:pointer}
+.recall-rows>li>button>strong {font:700 1.06rem/1.25 var(--serif)}
+.recall-rows>li>button>small {grid-column:1;font:450 .92rem/1.35 var(--font-body);color:#ead4ca}
+.recall-rows>li>button>i {grid-area:1/2/3/3;font:650 .95rem/1 var(--font-body);color:#ffd484}
+.key-verses summary {display:grid;grid-template-columns:1fr auto;gap:9px 12px;align-items:baseline;min-height:44px;list-style:none;cursor:pointer}
+.key-verses summary::-webkit-details-marker {display:none}
+.key-verses summary h2::after {content:"";display:inline-block;width:8px;height:8px;margin-left:10px;border:solid #ffd484;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+.key-verses[open] summary h2::after {transform:rotate(-135deg)}
+.key-verses summary>span {font:650 .9rem/1.2 var(--font-body);color:#ffdb95}
+.key-bar {grid-column:1/-1;display:flex;gap:4px}
+.key-bar i {flex:1;height:6px;border-radius:3px;background:#ffffff26}
+.key-bar .is-in {background:#ffc454}
+.key-chips {display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.pwj .key-chips button {min-height:44px;padding:0 14px;border:1px solid #f0c88a66;border-radius:99px;background:none;color:#fff8ea;font:650 .95rem/1 var(--font-body);cursor:pointer}
+.pwj .key-chips .is-in {border-color:#ffc454;background:#ffc454;color:#2b1408}
+.pwj :is(.quiz-row,.recall-rows>li>button,.key-verses summary,.key-chips button):focus-visible {outline:3px solid #fff8e6!important;outline-offset:2px}
+.my-verses .aloud-study h2 {color:#102438;font-size:1.45rem}

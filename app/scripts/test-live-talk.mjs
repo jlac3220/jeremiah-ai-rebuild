@@ -233,6 +233,13 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  {const K=await import('../src/core/practice/lessonLink.js');const {restartTeaching}=await import('../src/core/classroom/teacherLedEngine.js');const none={getItem:()=>null};
   assert.equal(K.studyLine(make().state,none),'');const x=make({currentMoveId:'shema-try'});r=await x.step('here',0);x.verdict='partial';x.say('Listen.');await x.check(r.stop);await x.step('next',r.stop);
   assert.equal(K.studyLine(x.state,none),'Learn Deuteronomy 6:4. Go over “Explain the Shema”');const again=restartTeaching(L,x.state);assert.equal(K.chaptersDone(again),0);assert.equal(K.studyLine(again,none),K.studyLine(x.state,none));assert.deepEqual(K.lessonVerses(again),['Deuteronomy 6:4']);}
+ // Practice from the lesson's mistakes, and answering one again.
+ {const K=await import('../src/core/practice/lessonLink.js');const {answerAgain}=await import('../src/core/classroom/teacherLedEngine.js');const none={getItem:()=>null};
+  const x=make({currentMoveId:'shema-try'});r=await x.step('here',0);x.verdict='partial';x.say('Listen.');await x.check(r.stop);await x.step('next',r.stop);
+  assert.deepEqual(K.lessonRecall(x.state,none),[{reference:'Deuteronomy 6:4',why:'Chapter 1: The Shema'}]);assert.equal(K.missedQuestions(x.state),1);
+  const y=make({currentMoveId:'devotion-live'});r=await y.step('here',0);y.verdict='partial';y.say('Hm.');await y.check(r.stop);await y.step('next',r.stop);assert.ok(K.lessonRecall(y.state,none).some(v=>v.reference==='James 2:19'||v.reference==='Ephesians 4:5-6'),'the verse behind the miss');
+  const m=L.instructionalMoves.find(q=>q.id==='shema-try'),before=x.state.currentMoveId,done=answerAgain(x.state,L,m,{verdict:'strong',source:'openai',teacherMessage:'Yes.',evidenceObserved:m.evidenceIds||[],misconceptionIds:[]},{responseText:'One LORD.'});
+  assert.equal(done.currentMoveId,before,'their place does not move');assert.ok(done.completedMoveIds.includes('shema-try'));assert.equal(K.missedQuestions(done),0);assert.equal(S.restingAfter(done),1,'still between chapters');}
  // Going back repeats without undoing anything.
  const k=make();await k.step('next',1);r=await k.step('back',2);assert.ok(r.again&&r.stop===2&&/four places/.test(r.teach[0]));assert.equal((await k.step('here',0)).stop,2);
  // The call.

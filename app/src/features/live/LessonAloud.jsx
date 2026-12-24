@@ -10,6 +10,7 @@ import {lessonTitle} from '../../core/classroom/courseGuide.js';
 import {versesSaid} from '../../core/classroom/versesSaid.js';
 import {tidyLines} from '../ask-jeremiah/conversation.js';
 import {creditRecitation,knownVerses} from '../../core/practice/lessonLink.js';
+import {gradeSpokenAnswer} from './gradeLesson.js';
 import LessonStudy from './LessonStudy.jsx';
 import LessonTalks from './LessonTalks.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
@@ -40,12 +41,6 @@ const look=src=>LOOK[/([^/]+)\.\w+$/.exec(src)?.[1]]||'50%';
 const LINE={connecting:'Connecting…',speaking:'Jeremiah is teaching',thinking:'Jeremiah is teaching',talking:'Listening…',listening:'Your turn',error:'Tap to try again'};
 const entry=()=>getLearningDashboard().standards.find(s=>s.content.standardId===CONTENT.standardId);
 
-async function gradeAnswer(moveId,answer,state){
- const r=await fetch('/api/jeremiah/live-voice?action=talk-grade',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({moveId,text:answer.text,state:{completedMoveIds:state.completedMoveIds,evidenceIds:state.evidenceIds,misconceptions:state.misconceptions}})});
- return r.ok?(await r.json()).decision:null;
-}
-
 export default function LessonAloud({createTalk=createRealtimeTalk}){
  const [state,setState]=useState(()=>entry().state);
  const [phase,setPhase]=useState('idle');const [note,setNote]=useState('');
@@ -73,7 +68,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   savedAt.current=now;keepTalk(local(),buildTalk({...talkId.current,now,lines:lines.current,marks:marks.current,tidy:tidyLines}));
  };
  if(!guide.current)guide.current=createLessonGuide({
-  getState:()=>saved.current,setState:keep,knows:r=>knownVerses(local())(r),grade:gradeAnswer,asked:()=>{const now=his();return now.asked>asks.current.asked||(guide.current.now().move.interaction?.type==='scripture_recall'&&now.said>asks.current.said+20);},
+  getState:()=>saved.current,setState:keep,knows:r=>knownVerses(local())(r),grade:gradeSpokenAnswer,asked:()=>{const now=his();return now.asked>asks.current.asked||(guide.current.now().move.interaction?.type==='scripture_recall'&&now.said>asks.current.said+20);},
   // Everything they have said since he put the question to them.
   said:async()=>{await talk.current?.learnerText?.();const t=lines.current.slice(mark.current).filter(l=>l.who==='you').map(l=>l.text.trim()).join(' ');mark.current=lines.current.length;return t;},
  });
@@ -192,7 +187,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   <footer className="aloud-foot">
    {note&&!live&&<p className="aloud-note" role="alert">{note}</p>}
    {live&&rest?<div><button type="button" onClick={()=>{clearTimeout(quiet.current);guide.current.goOn();talk.current?.goOn();}}>Next chapter</button><button type="button" onClick={()=>talk.current?.end()}>Stop here</button></div>
-    :live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<div><LessonStudy state={state}/><button type="button" onClick={readIt}>{done||rest?'Read it':'Read it instead'}</button><LessonTalks key={phase}/></div>}
+    :live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<div><LessonStudy state={state} onChange={keep}/><button type="button" onClick={readIt}>{done||rest?'Read it':'Read it instead'}</button><LessonTalks key={phase}/></div>}
    {!live&&!rest&&!done&&<label><input type="checkbox" checked={tapMode} onChange={e=>{setTapMode(e.target.checked);setTapToTalk(local(),e.target.checked);}}/> Noisy room? Listen only when I tap</label>}
   </footer>
  </main>;

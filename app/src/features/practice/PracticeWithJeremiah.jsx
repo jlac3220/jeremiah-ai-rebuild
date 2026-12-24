@@ -19,8 +19,9 @@ import MainVerses,{MainStar} from './MainVerses.jsx';
 import useMainVerses from './useMainVerses.js';
 import {voiceFlameOn} from '../live/liveVoiceStore.js';
 import {useLiveMode} from '../live/useLiveMode.js';
+import {saveLearningState} from '../../core/classroom/learningEngine.js';
 import {getLearningDashboard} from '../../core/classroom/learningDashboard.js';
-import {lessonVerses} from '../../core/practice/lessonLink.js';
+import {lessonRecall,missedQuestions} from '../../core/practice/lessonLink.js';
 import LessonVerses from './LessonVerses.jsx';
 import {mainReference,mainRows,openMain} from '../../core/practice/mainVerses.js';
 import HandsFree from './HandsFree.jsx';
@@ -610,7 +611,9 @@ export default function PracticeWithJeremiah(){
  const copy=focusCopy(focus);
  const mine=myVerses(ledger,lessonStore),bigOnes=mainRows(main.list,mine);
  const lessonState=getLearningDashboard().standards.find(s=>s.content.standardId==='OG.1.LESSON.18')?.state;
- const fromLesson=lessonState?mainRows(lessonVerses(lessonState),mine).filter(r=>['new','learning'].includes(r.status)):[];
+ const recall=lessonState?lessonRecall(lessonState,storage()):[],whyOf=new Map(recall.map(r=>[r.reference,r.why]));
+ const fromLesson=mainRows(recall.map(r=>r.reference),mine).filter(r=>['new','learning'].includes(r.status)).map(r=>({...r,why:whyOf.get(r.item?.reference||r.reference)})),lessonRefs=new Set(fromLesson.map(r=>r.key));
+ const inMemory=learnedEntries(ledger).length;
  const openRow=row=>openLesson(row.item,row.status==='learning'?{seen:true}:{review:true});
  const openBig=async row=>{if(row.item){openRow(row);return true;}const item=await openMain(row.reference);if(item)openLesson(item);return Boolean(item);};
  const art=focus&&(copy.hideText?settingArt(focus.item.reference):verseArt(focus.item.reference));
@@ -632,12 +635,12 @@ export default function PracticeWithJeremiah(){
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button>{flameHint}</div>}
   </div>}
   {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
-  <LessonVerses rows={fromLesson} onOpen={openBig}/>
+  {inMemory>0&&<button type="button" className="quiz-row" onClick={()=>setScreen('quiz')}><strong>Quiz me</strong><span>{inMemory===1?'One verse in your memory. See only the reference and say it.':`${inMemory} verses in your memory. See only the reference and say it.`}</span><i aria-hidden="true">›</i></button>}
+  <LessonVerses rows={fromLesson} questions={lessonState?missedQuestions(lessonState):0} state={lessonState} onOpen={openBig} onStudied={s=>{saveLearningState(s);setLessonStore({...loadLessonStore(storage())});}}/>
+  <MyVerses rows={mine.filter(r=>!lessonRefs.has(r.key))} onOpen={openRow}/>
   <MainVerses rows={bigOnes} owner={main.owner} onOpen={openBig} onChange={main.change}/>
   <VerseChooser first={!focus} onOpen={setScreen}/>
-  <MyVerses rows={mine.filter(r=>!bigOnes.includes(r)&&!fromLesson.includes(r))} other={bigOnes.length+fromLesson.length>0} onOpen={openRow}/>
   <ul className="chooser-rows practice-more">
-   <li><button type="button" onClick={()=>setScreen('quiz')}><span><strong>Pop Quiz</strong><small>{learned?'Random verses from the ones you’ve learned':'Opens once you’ve learned a verse'}</small></span><i aria-hidden="true">›</i></button></li>
    <li><button type="button" onClick={()=>setScreen('help')}><span><strong>How it works</strong></span><i aria-hidden="true">›</i></button></li>
   </ul>
  </Shell>;
