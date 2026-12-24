@@ -16,7 +16,7 @@ import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
 import {goToResult,openAppPlace,parseGoTo} from './liveNavigation.js';
 import {flameState,setTapToTalk,tapToTalkOn} from './liveFlameState.js';
-import {borrowFlame,voiceBusy} from './liveVoiceStore.js';
+import {borrowFlame,needLive,voiceBusy} from './liveVoiceStore.js';
 
 // Lesson one with nothing to read or tap (owner, Dec 24 2026). It is the written lesson:
 // same steps, questions, checker, pictures and progress (spokenLesson.js). Jeremiah
@@ -154,7 +154,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   const t=talk.current;
   if(live&&t?.isLive()){if(!callTapMode.current)t.end();else if(t.isTalking())t.talkEnd();else t.talkStart();return;}
   if(needOwner&&passkeySupported()){void verifyOwner();return;}
-  connect();
+  needLive({label:done?'Go through it again':'Start the lesson',run:connect});
  }
  function readIt(){talk.current?.close();enterLesson(entry(),route=>{window.location.hash=route;});}
  const tapRef=useRef(tap);tapRef.current=tap;const flame=useRef(null);

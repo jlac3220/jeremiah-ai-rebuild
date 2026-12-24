@@ -15,6 +15,7 @@ const JeremiahRealtimeTalk=lazy(()=>import('./features/live/JeremiahRealtimeTalk
 // The Jeremiah flame's call: preview builds only, so production never loads it.
 const LessonAloud=lazy(()=>import('./features/live/LessonAloud.jsx'));
 const TellJeremiah=lazy(()=>import('./features/live/TellJeremiah.jsx'));
+const ModeSheet=lazy(()=>import('./features/live/ModeSheet.jsx'));
 const RecordingPill=lazy(()=>import('./features/notes/RecordingPill.jsx'));
 const LiveVoiceController=lazy(()=>import('./features/live/LiveVoiceController.jsx'));
 
@@ -36,7 +37,7 @@ export default function App() {
     return ()=>window.removeEventListener('hashchange',sync);
   },[pilot]);
   if(pilot)return <OG1EvaluationApp/>;
-  return <><AppScreen practice={practice} liveMock={liveMock} liveVoice={liveVoice} liveTalk={liveTalk} aloud={aloud} tell={tell}/>{LIVE_MOCK_PREVIEW_BUILD&&<Suspense fallback={null}><LiveVoiceController/><RecordingPill/></Suspense>}</>;
+  return <><AppScreen practice={practice} liveMock={liveMock} liveVoice={liveVoice} liveTalk={liveTalk} aloud={aloud} tell={tell}/>{LIVE_MOCK_PREVIEW_BUILD&&<Suspense fallback={null}><LiveVoiceController/><ModeSheet/><RecordingPill/></Suspense>}</>;
 }
 
 // One screen at a time; the Jeremiah flame's call (LiveVoiceController) stays

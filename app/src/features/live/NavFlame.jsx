@@ -1,7 +1,7 @@
 import {useSyncExternalStore} from 'react';
 import VoicePresence from '../../shared/voice/VoicePresence.jsx';
 import {flameState} from './liveFlameState.js';
-import {getVoice,subscribeVoice,tapVoice,setVoice,setVoiceFlame} from './liveVoiceStore.js';
+import {getVoice,subscribeVoice,tapVoice,setVoice,needLive} from './liveVoiceStore.js';
 import {isMicBlocked,micSteps} from './micHelp.js';
 import './NavFlame.css';
 
@@ -26,11 +26,10 @@ export default function NavFlame({onAsk,askCurrent=false}){
  // Off is the still flame in color (owner, Dec 22 2026, replacing the gray).
  // The earlier rule: grayed means he isn't doing anything (Dec 14: "grayed out
  // means he isn't doing anything… he is your assistant"; "hitting it turns him
- // on"). Switched off in Profile: one tap switches him back on and starts the
- // talk. Typed chat is Chat in the menu. Only where voice doesn't exist in
+ // on"). In Basic it rests in gray, and one tap offers Jeremiah Live. Typed chat is Chat in the menu. Only where voice doesn't exist in
  // this build does the grayed flame open typed Ask.
  if(!v.enabled)return <div className="nf-slot">
-  <button type="button" className="nf-button nf-off" onClick={v.ready?()=>{setVoiceFlame(true);tapVoice();}:onAsk}
+  <button type="button" className="nf-button nf-off nf-basic" onClick={v.ready?()=>needLive({label:'Say hello',run:tapVoice}):onAsk}
    aria-label={v.ready?'Talk with Jeremiah':'Ask Jeremiah'} aria-current={!v.ready&&askCurrent?'page':undefined}>
    <VoicePresence mood="idle" className="nf-presence"/>
   </button>

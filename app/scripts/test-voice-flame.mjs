@@ -69,8 +69,8 @@ ok('go_to: app places carry a hash and a confirmation; a lesson ends the call',(
 ok('the flame: preview builds only; on unless switched off in Profile',()=>{
  const s=mem();
  assert.equal(voiceFlameOn(s,false),false,'never in production');
- assert.equal(voiceFlameOn(s,true),true);
- s.setItem(VOICE_FLAME_KEY,'off');assert.equal(voiceFlameOn(s,true),false);
+ assert.equal(voiceFlameOn(s,true),false,'Basic until Live is turned on');
+ s.setItem(VOICE_FLAME_KEY,'live');assert.equal(voiceFlameOn(s,true),true);
 });
 ok('a standard teaches its claim; its passages and events are evidence, not subjects (owner, Dec 13: creation vs evolution)',()=>{
  const b=brainInstructions([]);

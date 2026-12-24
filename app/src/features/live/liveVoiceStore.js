@@ -6,13 +6,16 @@
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
 import {isMicBlocked} from './micHelp.js';
 
-export const VOICE_FLAME_KEY='jeremiah.live.voiceFlame.v1';
+// Two modes (owner, Dec 24 2026). Basic: recorded narration, read lessons, typed answers.
+// Jeremiah Live: "app comes alive ... it will be an option to turn on". Basic until they
+// turn Live on; everything that opens a call asks this first.
+export const VOICE_FLAME_KEY='jeremiah.mode.v1';
 const local=()=>{try{return window.localStorage;}catch{return null;}};
 
-// On unless switched off. Preview builds only, like every Live route.
+// True in Live mode. Preview builds only, like every Live route.
 export function voiceFlameOn(storage=local(),build=LIVE_MOCK_PREVIEW_BUILD){
  if(build!==true)return false;
- try{return storage?.getItem(VOICE_FLAME_KEY)!=='off';}catch{return true;}
+ try{return storage?.getItem(VOICE_FLAME_KEY)==='live';}catch{return false;}
 }
 
 let state={ready:false,enabled:false,phase:'idle',live:false,status:'',hasTranscript:false};
@@ -87,9 +90,16 @@ export function registerTranscript(fn){transcriptSource=fn||(()=>'');}
 export const voiceTranscript=()=>transcriptSource()||'';
 
 export function setVoiceFlame(on,storage=local()){
- try{if(on)storage?.removeItem(VOICE_FLAME_KEY);else storage?.setItem(VOICE_FLAME_KEY,'off');}catch{/* optional */}
+ try{if(on)storage?.setItem(VOICE_FLAME_KEY,'live');else storage?.removeItem(VOICE_FLAME_KEY);}catch{/* optional */}
  setVoice({enabled:Boolean(tapHandler)&&voiceFlameOn(storage)});
  if(!on)window.dispatchEvent(new Event('jeremiah:voice-off'));
+}
+// Something in Basic needs Live: offer it (ModeSheet.jsx). then: {label, run}, what they
+// were after, for the tap that follows turning it on. In Live it simply runs.
+export const OFFER_LIVE_EVENT='jeremiah:offer-live';
+export function needLive(then){
+ if(voiceFlameOn()){then?.run();return;}
+ window.dispatchEvent(new CustomEvent(OFFER_LIVE_EVENT,{detail:then||null}));
 }
 // The microphone help is said once, not on every page they open afterwards.
 if(typeof window!=='undefined')window.addEventListener?.('hashchange',()=>{if(!state.live&&isMicBlocked(state.status))setVoice({phase:'idle',status:''});});

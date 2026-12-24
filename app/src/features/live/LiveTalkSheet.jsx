@@ -1,5 +1,6 @@
 import {Suspense,lazy,useEffect,useRef,useState} from 'react';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
+import {useLiveMode} from './useLiveMode.js';
 import './JeremiahLiveMock.css';
 
 // Live Jeremiah inside Lessons and Scripture Practice (assignment #81
@@ -12,8 +13,8 @@ import './JeremiahLiveMock.css';
 const LiveConversation=lazy(()=>import('./LiveConversation.jsx'));
 
 export function LiveTalkButton({surface,context,label='Talk with Jeremiah',className='',onOpen,enabled=LIVE_MOCK_PREVIEW_BUILD}){
- const [open,setOpen]=useState(false);
- if(!enabled)return null;
+ const [open,setOpen]=useState(false);const live=useLiveMode();
+ if(!enabled||!live)return null;
  return <>
   <button type="button" className={'jl-talk-entry '+className} data-live-surface={surface?.kind} onClick={()=>{onOpen?.();setOpen(true);}} aria-haspopup="dialog">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>

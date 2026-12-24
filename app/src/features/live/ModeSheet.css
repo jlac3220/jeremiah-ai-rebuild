@@ -1,0 +1,42 @@
+dialog.mode-sheet{--serif:Georgia,serif;--font-body:Inter,system-ui,sans-serif;box-sizing:border-box;width:min(100%,460px);max-width:100%;max-height:92dvh;margin:auto auto 0;padding:0;border:0;border-radius:26px 26px 0 0;background:#071426;color:#fff4db;overflow:auto;overscroll-behavior:contain}
+html:has(.mode-sheet[open]){overflow:hidden}
+.mode-sheet::backdrop{background:#000b0fc2;backdrop-filter:blur(5px)}
+.mode-inside{position:relative;display:grid;justify-items:center;gap:12px;padding:26px 24px calc(24px + env(safe-area-inset-bottom,0px));text-align:center}
+.mode-close{position:absolute;top:10px;right:12px;width:44px;height:44px;border:0;background:none;color:#ffdb95;font:1.7rem/1 var(--font-body);cursor:pointer}
+.mode-inside>img{width:170px;height:170px;object-fit:cover;mix-blend-mode:screen;mask-image:radial-gradient(circle,#000 55%,transparent 72%);filter:grayscale(1) brightness(.62)}
+.mode-sheet.is-live .mode-inside>img{filter:none}
+.mode-sheet .mode-inside h2{margin:0;font:700 1.7rem/1.15 var(--serif);color:#fff8ea}
+.mode-sheet p{margin:8px auto 0;max-width:34ch;font:450 1.05rem/1.5 var(--font-body);color:#f1e2c8}
+.mode-sheet ul{display:inline-grid;gap:8px;margin:16px 0 4px;padding:0;list-style:none;text-align:left;font:550 1rem/1.35 var(--font-body)}
+.mode-sheet li{padding-left:20px;position:relative}
+.mode-sheet li::before{content:"";position:absolute;left:0;top:.42em;width:8px;height:8px;border-radius:50%;background:#ffc454}
+.mode-go{width:100%;min-height:54px;margin-top:8px;border:0;border-radius:14px;background:linear-gradient(110deg,#ffdd91,#ffc457);color:#112032;font:700 1.08rem/1 var(--font-body);cursor:pointer}
+.mode-quiet{min-height:46px;border:0;background:none;color:#ffdb95;font:600 1rem/1 var(--font-body);cursor:pointer}
+.mode-sheet button:focus-visible{outline:3px solid #ffc26b;outline-offset:2px}
+@media(min-width:700px){dialog.mode-sheet{margin:auto;border-radius:26px}}
+
+/* Basic: he is resting. Live: the flame has color and breathes. */
+html body .app-nav .nf-button.nf-basic .nf-presence{filter:grayscale(1) brightness(.8)!important;opacity:.8}
+.mode-tag.mode-tag.mode-tag{display:inline-block;width:auto;padding:3px 8px;border-radius:99px;background:#ffc454;color:#112032;font:700 .74rem/1.1 Inter,system-ui,sans-serif;letter-spacing:0;vertical-align:middle}
+/* It marks what needs Live; once Live is on there is nothing to mark. */
+html[data-mode=live] :is(.study-aloud,.pf-row) .mode-tag{display:none}
+.fire-wordmark p .mode-tag{margin-left:8px}
+@media(prefers-reduced-motion:no-preference){
+ .mode-inside>img{transition:filter .9s ease}
+ .mode-sheet.is-live .mode-inside>img{animation:mode-light 1.1s ease-out,mode-breathe 3.6s 1.1s ease-in-out infinite alternate}
+ html[data-mode=live] :is(.fire-hero .brand-flame,.app-nav .nf-off .nf-presence .brand-flame){animation:mode-breathe 3.6s ease-in-out infinite alternate}
+}
+@keyframes mode-light{0%{transform:scale(.86);filter:brightness(.7)}55%{transform:scale(1.14);filter:brightness(1.7) saturate(1.2)}100%{transform:none;filter:none}}
+@keyframes mode-breathe{from{transform:scale(1)}to{transform:scale(1.05);filter:brightness(1.14)}}
+
+/* Profile: which of the two. */
+.mode-pick{display:grid;gap:10px;margin:16px 0 0;padding:0;border:0;min-width:0}
+.mode-pick legend{padding:0;margin-bottom:10px;font:700 1.1rem/1.25 var(--serif);color:#102438}
+.mode-pick label{display:grid;grid-template-columns:24px 1fr;gap:2px 12px;padding:16px;border:1px solid #10243833;border-radius:16px;background:#fff;color:#102438;cursor:pointer}
+.mode-pick input{grid-row:1/3;width:22px;height:22px;margin:1px 0 0;accent-color:#a85a00}
+.mode-pick strong{font:700 1.08rem/1.25 var(--font-body)}
+.mode-pick span{font:450 .97rem/1.45 var(--font-body);color:#3b4c61}
+.mode-pick label:has(input:checked){border:2px solid #d9932b;padding:15px;background:#fff8ea}
+.mode-pick label:has(input:focus-visible){outline:3px solid #0051c1;outline-offset:2px}
+.mode-more{margin:14px 2px 0;font:450 .97rem/1.5 var(--font-body);color:#3b4c61}
+.mode-more p{margin:0 0 8px}

@@ -17,13 +17,14 @@ import VersePath from './VersePath.jsx';
 import MyVerses from './MyVerses.jsx';
 import MainVerses,{MainStar} from './MainVerses.jsx';
 import useMainVerses from './useMainVerses.js';
+import {voiceFlameOn} from '../live/liveVoiceStore.js';
+import {useLiveMode} from '../live/useLiveMode.js';
 import {getLearningDashboard} from '../../core/classroom/learningDashboard.js';
 import {lessonVerses} from '../../core/practice/lessonLink.js';
 import LessonVerses from './LessonVerses.jsx';
 import {mainReference,mainRows,openMain} from '../../core/practice/mainVerses.js';
 import HandsFree from './HandsFree.jsx';
 import {importLiveVerses} from '../../core/practice/importLiveVerses.js';
-import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {setFlameVerse} from '../live/liveVoiceStore.js';
 import {dueCount,myVerses} from '../../core/practice/myVerses.js';
 import MemoryLesson from './MemoryLesson.jsx';
@@ -215,7 +216,7 @@ export default function PracticeWithJeremiah(){
  },[]);
  // Every Practice screen opens at the top.
  // Hands-free (HandsFree.jsx): {key,items,autostart} while Jeremiah coaches out loud.
- const [handsFree,setHandsFree]=useState(null);
+ const [handsFree,setHandsFree]=useState(null);const liveMode=useLiveMode();
  const learnedBefore=item=>{const e=loadLedger(storage()).items[passageKey(item)];return Boolean(e&&(e.streak.length||e.masteredAt));};
  // A verse, then what naturally follows: the other reviews due, or the next lesson verses.
  const handsFreeQueue=item=>{
@@ -259,7 +260,7 @@ export default function PracticeWithJeremiah(){
   if(go.coached){
    const found=await resolveGo(go);
    if(!found.items)setGoNote(found.note);
-   else if(LIVE_MOCK_PREVIEW_BUILD)openHandsFree(found.items,{autostart:true});
+   else if(voiceFlameOn())openHandsFree(found.items,{autostart:true});
    else openLesson(found.items[0],{review:go.target==='review'});
   }else if(go.target==='my_verses'||go.target==='learn_new')setTimeout(()=>document.getElementById(go.target==='my_verses'?'my-verses-title':'verse-chooser-title')?.scrollIntoView({block:'center'}),80);
  };
@@ -557,7 +558,7 @@ export default function PracticeWithJeremiah(){
  // One way to talk to Jeremiah here: the flame (owner, Dec 22 2026: hands-free,
  // "Talk with Jeremiah about this verse" and the flame were three). It knows
  // the verse on screen. Preview builds only, like the rest of Live.
- const flameHint=LIVE_MOCK_PREVIEW_BUILD&&<p className="flame-hint">Tap the flame to practice out loud or ask about this verse.</p>;
+ const flameHint=liveMode&&<p className="flame-hint">Tap the flame to practice out loud or ask about this verse.</p>;
 
  // After a verse, one tap goes on: the next review if any are due, else the next verse.
  const nextUp=lesson&&focus&&focus.key!==passageKey(lesson.item)?focus:null;
@@ -595,7 +596,7 @@ export default function PracticeWithJeremiah(){
    <p className="pwj-note"><strong>Learned today</strong> means you said it word for word with no help. Jeremiah brings it back the next day, then a few days later. <strong>Mastered:</strong> {RULE_TEXT}</p>
    <p className="pwj-note"><strong>Pop Quiz</strong> picks verses you’ve learned at random and shows only the reference.</p>
    <p className="pwj-note"><strong>Your voice:</strong> it is turned into words by this device’s browser. Depending on the browser, that can happen on the device or through Apple or Google. Outside of a live call, Jeremiah never records, keeps or uploads your voice.</p>
-   {LIVE_MOCK_PREVIEW_BUILD&&<p className="pwj-note"><strong>Hands-free</strong> is a live call with Jeremiah, who coaches you out loud. While the call is on, your voice is sent to OpenAI to run it. This app keeps only your progress, not the recording. A quiet minute and a half ends the call.</p>}
+   {liveMode&&<p className="pwj-note"><strong>Hands-free</strong> is a live call with Jeremiah, who coaches you out loud. While the call is on, your voice is sent to OpenAI to run it. This app keeps only your progress, not the recording. A quiet minute and a half ends the call.</p>}
    <p className="pwj-note">Practice never counts toward lesson results or assessments. There is no chat and no links to other sites.</p>
    <p className="pwj-fine">Provisional rule, pending approval. Progress is saved on this device only.</p>
   </section>

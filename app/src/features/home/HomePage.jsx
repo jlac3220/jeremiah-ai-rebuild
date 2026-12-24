@@ -3,6 +3,8 @@ import {discoveryForDay,verseArt} from '../../data/curriculum/dailyDiscovery.js'
 import {parseStandardReference,verifiedItemFor} from '../../core/practice/standardsPractice.js';
 import {loadKjvChapter,buildPassageItem} from '../../core/practice/passageSource.js';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
+import {useLiveMode} from '../live/useLiveMode.js';
+import '../live/ModeSheet.css';
 import LessonStudy from '../live/LessonStudy.jsx';
 import {lessonVerses,studyLine} from '../../core/practice/lessonLink.js';
 import {useContext,useRef,useEffect,useState} from 'react';
@@ -27,6 +29,7 @@ const store = () => { try { return learnerStorage(); } catch { return null; } };
 function readJson(key) { try { return JSON.parse(store()?.getItem(key)||'null'); } catch { return null; } }
 
 export default function HomePage({onNavigate}) {
+ const live=useLiveMode();
  const data=getLearningDashboard();
  const active=data.active;
  const withPractice=practiceEnabled();
@@ -96,7 +99,7 @@ export default function HomePage({onNavigate}) {
     <header className="fire-hero">
      <BrandFlame/>
      <div className="fire-wordmark"><h1>Jeremiah</h1>
-      <p>{greeting}{name && ", " + name}</p>
+      <p>{greeting}{name && ", " + name}{live&&<span className="mode-tag">Live</span>}</p>
      </div>
      <button type="button" className="hm-profile" aria-label="Open profile" onClick={()=>onNavigate(ROUTES.PROFILE)}><ProfileMark/></button>
     </header>
