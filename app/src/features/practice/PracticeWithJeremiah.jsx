@@ -17,6 +17,9 @@ import VersePath from './VersePath.jsx';
 import MyVerses from './MyVerses.jsx';
 import MainVerses,{MainStar} from './MainVerses.jsx';
 import useMainVerses from './useMainVerses.js';
+import {getLearningDashboard} from '../../core/classroom/learningDashboard.js';
+import {lessonVerses} from '../../core/practice/lessonLink.js';
+import LessonVerses from './LessonVerses.jsx';
 import {mainReference,mainRows,openMain} from '../../core/practice/mainVerses.js';
 import HandsFree from './HandsFree.jsx';
 import {importLiveVerses} from '../../core/practice/importLiveVerses.js';
@@ -605,6 +608,8 @@ export default function PracticeWithJeremiah(){
 
  const copy=focusCopy(focus);
  const mine=myVerses(ledger,lessonStore),bigOnes=mainRows(main.list,mine);
+ const lessonState=getLearningDashboard().standards.find(s=>s.content.standardId==='OG.1.LESSON.18')?.state;
+ const fromLesson=lessonState?mainRows(lessonVerses(lessonState),mine).filter(r=>['new','learning'].includes(r.status)):[];
  const openRow=row=>openLesson(row.item,row.status==='learning'?{seen:true}:{review:true});
  const openBig=async row=>{if(row.item){openRow(row);return true;}const item=await openMain(row.reference);if(item)openLesson(item);return Boolean(item);};
  const art=focus&&(copy.hideText?settingArt(focus.item.reference):verseArt(focus.item.reference));
@@ -626,9 +631,10 @@ export default function PracticeWithJeremiah(){
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button>{flameHint}</div>}
   </div>}
   {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
+  <LessonVerses rows={fromLesson} onOpen={openBig}/>
   <MainVerses rows={bigOnes} owner={main.owner} onOpen={openBig} onChange={main.change}/>
   <VerseChooser first={!focus} onOpen={setScreen}/>
-  <MyVerses rows={mine.filter(r=>!bigOnes.includes(r))} other={bigOnes.length>0} onOpen={openRow}/>
+  <MyVerses rows={mine.filter(r=>!bigOnes.includes(r)&&!fromLesson.includes(r))} other={bigOnes.length+fromLesson.length>0} onOpen={openRow}/>
   <ul className="chooser-rows practice-more">
    <li><button type="button" onClick={()=>setScreen('quiz')}><span><strong>Pop Quiz</strong><small>{learned?'Random verses from the ones you’ve learned':'Opens once you’ve learned a verse'}</small></span><i aria-hidden="true">›</i></button></li>
    <li><button type="button" onClick={()=>setScreen('help')}><span><strong>How it works</strong></span><i aria-hidden="true">›</i></button></li>

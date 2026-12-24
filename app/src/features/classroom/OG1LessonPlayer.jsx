@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ROUTES } from '../../app/routes';
 import OG1InlineBible from './OG1InlineBible';
 import { getInstructionalMove, getStandardProgress, updateLearningExperience } from '../../core/classroom/learningEngine';
+import {creditRecitation} from '../../core/practice/lessonLink.js';
 import { evaluateTeachingChoice, saveTeachingDecision, continueTeaching, restartTeaching } from '../../core/classroom/teacherLedEngine';
 import {navigateScene,sceneRevealCount} from '../../core/classroom/og1SceneFlow';
 import { askJeremiahTeacher } from '../../services/jeremiahTeacher';
@@ -292,6 +293,7 @@ export default function OG1LessonPlayer({content,state,onStateChange,onNavigate,
    if(controller.signal.aborted)return;
    if(!decision)decision={verdict:'unscored',strategy:'continue_without_grade',source:'service-unavailable',teacherMessage:'Your answer was saved. Jeremiah could not assess it right now, so this response will not count toward your score. You can continue learning.',evidenceObserved:[],misconceptionIds:[]};
   }
+  if(!standalone)creditRecitation(window.localStorage,move,decision,{helped:Boolean(form.usedSupport)});
   onStateChange(old=>saveTeachingDecision(old,content,move,decision));
  }
  const writingAction=feedback?<button type="button" className="ogp-action" onClick={()=>onStateChange(old=>continueTeaching(old,content))}>Continue →</button>:<button type="button" className="ogp-action" onClick={check} disabled={thinking}>{thinking?'Checking…':move.assessmentRole==='memory_recall'?'Check my recitation':'Discuss my explanation'} →</button>;

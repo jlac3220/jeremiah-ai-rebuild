@@ -519,3 +519,15 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .path-steps em {text-align:center}
 .flame-hint {width:min(100% - 36px,520px);margin:14px auto 0;text-align:center;color:#ead4ca;font:500 .9rem/1.4 var(--font-body)}
 .aloud-words .aloud-left {margin-top:14px;font:600 1rem/1.4 var(--font-body);color:#ffdb95}
+.aloud-foot .is-study {border-color:#ffc454;background:#ffc454;color:#102438}
+.aloud-study ul {margin:0;padding:0;list-style:none}
+.aloud-study li {padding:10px 0;border-top:1px solid #10243820;color:#253848;font:450 1rem/1.5 var(--font-body)}
+.aloud-study li p {margin:4px 0}
+.aloud-study .is-why {padding-left:12px;border-left:3px solid #d99a2b}
+.aloud-study blockquote {margin:8px 0 10px;color:#102438;font:400 1.15rem/1.45 var(--serif)}
+.aloud-study cite {display:block;margin-top:4px;color:#7a4b00;font:650 .95rem/1.3 var(--font-body)}
+.aloud-study :is(.aloud-verses,.aloud-pick) {display:flex;flex-wrap:wrap;gap:0 18px}
+.aloud-study .aloud-verses button {min-height:44px;padding:0;border:0;background:none;color:#0b4a9e;font:650 .98rem/1 var(--font-body)}
+.aloud-study .aloud-pick {gap:8px;margin:10px 0}
+.aloud-study .aloud-pick button {width:44px;min-height:44px;padding:0;border:1px solid #10243840;border-radius:50%;background:#fff;color:#102438;font:650 1rem/1 var(--font-body)}
+.aloud-study .aloud-pick [aria-pressed=true] {background:#102438;color:#fff}

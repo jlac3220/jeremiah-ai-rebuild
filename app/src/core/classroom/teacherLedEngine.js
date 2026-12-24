@@ -1,3 +1,4 @@
+import { feedbackFor } from './chapterStudy.js';
 import { compareScriptureRecall } from './scriptureRecall.js';
 import { createLearningState, advanceUnscoredMove, recordAttempt, resolveNextMoveId, updateLearningExperience, markLearningMilestones } from './learningEngine.js';
 
@@ -95,6 +96,7 @@ export function saveTeachingDecision(state, content, move, decision) {
   }});
  }
  if(checked.verdict==='strong' && move.scripture?.length) next=markLearningMilestones(next,['scripture']);
+ if(isOG1) next=updateLearningExperience(next,{feedback:{...(next.experience?.feedback || {}),[move.id]:feedbackFor(move,checked)}});
  return updateLearningExperience(next,{teachingDecision:{moveId:move.id,decision:checked}});
 }
 

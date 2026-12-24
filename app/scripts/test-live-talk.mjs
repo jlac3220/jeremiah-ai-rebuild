@@ -210,6 +210,22 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
   r=JSON.parse(await g.run('lesson_step',{move:'here',from:0}));assert.equal(r.stop,32);
   r=await next(32);assert.ok(r.not_asked_yet&&r.stop===32);r=await next(32);assert.equal(r.stop,33,'they had just spoken and he was told to skip');
   r=await next(33);assert.ok(r.not_asked_yet);r=await next(33);assert.ok(r.not_asked_yet,'nobody has spoken: it still has to be asked');put=true;assert.ok((await next(33)).lesson_done);}
+ // What to study: from their answers, with the reason, and a verse to keep.
+ {const {KEEP,chapterStudy}=await import('../src/core/classroom/chapterStudy.js');assert.equal(KEEP.length,L.lessonChapters.length);
+  const x=make({currentMoveId:'shema-guide'});r=await x.step('here',0);let i=S.STOPS[r.stop-1].move.interaction;x.say('mixed up');const wrong=i.items.map((q,n)=>({item:q.id,option:n?q.answer:i.options.find(o=>o.id!==q.answer).id}));assert.equal((await x.check(r.stop,wrong)).verdict,'weak');
+  r=await x.step('next',r.stop);x.g.heard();r=await x.step('next',r.stop);x.say('Hear O Israel the Lord our God is one Lord');await x.check(r.stop);r=await x.step('next',r.stop);
+  x.verdict='partial';x.say('It means listen.');await x.check(r.stop);r=await x.step('next',r.stop);x.g.heard();r=await x.step('next',r.stop);
+  assert.equal(r.chapter_done,'The Shema');assert.deepEqual(r.study.they_have,['Remember the confession']);assert.deepEqual(r.study.go_over_again.map(q=>q.question),['Rebuild the confession','Explain the Shema']);
+  assert.equal(r.study.go_over_again[0].why,i.items[0].explanation.replace(/\s+/g,' ').trim(),'why, not just that');assert.deepEqual(r.study.not_answered,['Can the same word settle the question?','Answer a friend']);assert.equal(r.study.verse_to_keep.they_already_know_it,true);
+  const none=chapterStudy(z.state,2);assert.equal(none.again.length+none.good.length,0);assert.ok(none.open.length>3);assert.equal(none.keep.known,false);assert.equal(chapterStudy(z.state,3,{knows:v=>v==='Mark 12:29'}).keep.known,true);
+  for(let n=1;n<=5;n++)assert.ok(chapterStudy(w.state,n).keep.kjv&&!chapterStudy(w.state,n).again.length);assert.match(LESSON_MIND,/verse_to_keep/);}
+ // Tied to Practice both ways.
+ {const K=await import('../src/core/practice/lessonLink.js');const {KEEP,keptText}=await import('../src/core/classroom/chapterStudy.js');const {default:P}=await import('../server/data/studyPassages.mjs');
+  const clean=t=>t.replace(/[^A-Za-z ]/g,'').replace(/\s+/g,' ').trim();for(const ref of KEEP){const m=/^(.+ \d+):(\d+)$/.exec(ref),whole=P[m[1]]?.[m[2]-1];if(whole)assert.ok(clean(whole).endsWith(clean(keptText(ref))),ref);}assert.equal(clean(P['Isaiah 44'][5]),clean(keptText('Isaiah 44:6')));
+  assert.deepEqual(K.lessonVerses(make().state),[]);assert.deepEqual(K.lessonVerses(w.state),[...KEEP].reverse());assert.deepEqual(K.lessonVerses(make({currentMoveId:'isaiah-show'}).state),['Deuteronomy 6:4']);
+  const box={v:{},getItem(k){return this.v[k]??null;},setItem(k,x){this.v[k]=x;}},mv=id=>L.instructionalMoves.find(x=>x.id===id);
+  assert.equal(K.knownVerses(box)('Deuteronomy 6:4'),false);assert.equal(K.creditRecitation(box,mv('shema-recite'),{verdict:'strong'},{helped:true}),false);assert.equal(K.creditRecitation(box,mv('shema-recite'),{verdict:'weak'}),false);
+  assert.equal(K.creditRecitation(box,mv('isaiah-recite'),{verdict:'strong'}),false,'half a verse is not the verse');assert.equal(K.creditRecitation(box,mv('shema-recite'),{verdict:'strong'}),true);assert.equal(K.knownVerses(box)('Deuteronomy 6:4'),true);}
  // Going back repeats without undoing anything.
  const k=make();await k.step('next',1);r=await k.step('back',2);assert.ok(r.again&&r.stop===2&&/four places/.test(r.teach[0]));assert.equal((await k.step('here',0)).stop,2);
  // The call.

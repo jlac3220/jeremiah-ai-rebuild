@@ -8,6 +8,8 @@ import {enterLesson} from '../classroom/ClassroomEntrance.jsx';
 import {buildTalk,keepTalk} from '../../core/classroom/lessonTalks.js';
 import {lessonTitle} from '../../core/classroom/courseGuide.js';
 import {tidyLines} from '../ask-jeremiah/conversation.js';
+import {creditRecitation,knownVerses} from '../../core/practice/lessonLink.js';
+import LessonStudy from './LessonStudy.jsx';
 import LessonTalks from './LessonTalks.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
@@ -62,7 +64,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   savedAt.current=now;keepTalk(local(),buildTalk({...talkId.current,now,lines:lines.current,marks:marks.current,tidy:tidyLines}));
  };
  if(!guide.current)guide.current=createLessonGuide({
-  getState:()=>saved.current,setState:keep,grade:gradeAnswer,asked:()=>{const now=his();return now.asked>asks.current.asked||(guide.current.now().move.interaction?.type==='scripture_recall'&&now.said>asks.current.said+20);},
+  getState:()=>saved.current,setState:keep,knows:r=>knownVerses(local())(r),grade:gradeAnswer,asked:()=>{const now=his();return now.asked>asks.current.asked||(guide.current.now().move.interaction?.type==='scripture_recall'&&now.said>asks.current.said+20);},
   // Everything they have said since he put the question to them.
   said:async()=>{await talk.current?.learnerText?.();const t=lines.current.slice(mark.current).filter(l=>l.who==='you').map(l=>l.text.trim()).join(' ');mark.current=lines.current.length;return t;},
  });
@@ -97,6 +99,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    mode:'lesson',speakFirst:true,opening:fresh?HELLO:after?OPENS(after+1):BACK,tapToTalk:tapMode,idleEndMs:120000,checkLines:false,silenceMs:2600,startedStatus:'',
    localTools:{names:['lesson_step','check_answer','go_to'],run:async(name,args)=>{
     if(name!=='go_to'){
+     const asked=guide.current.now().move;
      begun.current=true;const out=await guide.current.run(name,args),rest=guide.current.resting(),at=rest?'end of '+rest:guide.current.now().at;
      // Their answer starts when a stop first comes up, never again when he looks at it twice.
      if(markAt.current!==at){
@@ -105,7 +108,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
        // What the page shows: a verse while he teaches, the question when he asks one.
        ...(s.check||rest||guide.current.isDone()?{}:{shown:s.scripture[0].reference})});
      }
-     if(name==='check_answer'){try{const f=JSON.parse(out);if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,note:f.teacher_note}});}catch{/* only for the record */}}
+     if(name==='check_answer'){try{const f=JSON.parse(out);creditRecitation(local(),asked,f,{helped:f.had_help});if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,note:f.teacher_note}});}catch{/* only for the record */}}
      if(guide.current.isDone())doneSaid.current=true;
      return out;
     }
@@ -181,8 +184,8 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   <footer className="aloud-foot">
    {note&&!live&&<p className="aloud-note" role="alert">{note}</p>}
    {live&&rest?<div><button type="button" onClick={()=>{clearTimeout(quiet.current);guide.current.goOn();talk.current?.goOn();}}>Next chapter</button><button type="button" onClick={()=>talk.current?.end()}>Stop here</button></div>
-    :live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<div><button type="button" onClick={readIt}>Read it instead</button><LessonTalks key={phase}/></div>}
-   {!live&&<label><input type="checkbox" checked={tapMode} onChange={e=>{setTapMode(e.target.checked);setTapToTalk(local(),e.target.checked);}}/> Noisy room? Listen only when I tap</label>}
+    :live?<button type="button" onClick={()=>talk.current?.end()}>Pause</button>:<div><LessonStudy state={state}/><button type="button" onClick={readIt}>{done||rest?'Read it':'Read it instead'}</button><LessonTalks key={phase}/></div>}
+   {!live&&!rest&&!done&&<label><input type="checkbox" checked={tapMode} onChange={e=>{setTapMode(e.target.checked);setTapToTalk(local(),e.target.checked);}}/> Noisy room? Listen only when I tap</label>}
   </footer>
  </main>;
 }

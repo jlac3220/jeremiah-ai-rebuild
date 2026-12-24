@@ -6,6 +6,7 @@
 import LESSON from './content/OG_1_LESSON.js';
 import {continueTeaching,evaluateTeachingChoice,saveTeachingDecision,skipTeachingMove} from './teacherLedEngine.js';
 import {updateLearningExperience} from './learningEngine.js';
+import {chapterStudy,studyForHim} from './chapterStudy.js';
 import {cleanRecitation} from '../practice/livePracticeTools.js';
 
 export const CONTENT=LESSON;
@@ -52,15 +53,16 @@ const TRIES=2;
 // getState/setState hold the written lesson's own saved state. said() resolves to what
 // the person has said since the question. asked() is whether he has put a question to
 // them since this stop came up. grade() is the lesson's checker.
-export function createLessonGuide({getState,setState,said=async()=>'',asked=()=>true,grade=async()=>null}){
+export function createLessonGuide({getState,setState,said=async()=>'',asked=()=>true,knows=()=>false,grade=async()=>null}){
  let tries=0,silent=0,spoke=true,held=0,opened=false;
  const now=()=>stopFor(getState());
  const change=f=>setState(f(getState()));
  const place=s=>({stop:s.at,chapter:CHAPTERS[s.chapter],new_chapter:s.at===1||STOPS[s.at-2].chapter!==s.chapter});
  function show(s=now()){
-  if(isDone(getState()))return {lesson_done:true,takeaways:LESSON.takeaways};
+  const study=n=>studyForHim(chapterStudy(getState(),n,{knows}));
+  if(isDone(getState()))return {lesson_done:true,takeaways:LESSON.takeaways,last_chapter:study(LESSON.lessonChapters.length)};
   const rest=restingAfter(getState());
-  if(rest&&s.at===now().at)return {chapter_done:CHAPTERS[rest],stop:s.at,takeaway:LESSON.takeaways[rest-1],next_chapter:CHAPTERS[rest+1],next_chapter_asks:LESSON.lessonChapters[rest].question};
+  if(rest&&s.at===now().at)return {chapter_done:CHAPTERS[rest],stop:s.at,takeaway:LESSON.takeaways[rest-1],study:study(rest),next_chapter:CHAPTERS[rest+1],next_chapter_asks:LESSON.lessonChapters[rest].question};
   if(!s.check)return {...place(s),kind:'teach',scripture:s.scripture,teach:s.teach};
   const m=s.move,i=m.interaction,recall=i?.type==='scripture_recall';
   const pick=(id,question,options)=>({id,question,options:options.map(o=>({id:o.id,label:o.label}))});
