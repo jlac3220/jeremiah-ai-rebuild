@@ -91,4 +91,26 @@ await test('Bible route: lesson scope still applies everywhere except the config
  }finally{globalThis.fetch=realFetch;for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
 });
 
+await test('the big ones: everyone sees the owner’s list, only he changes it, and progress is each person’s own',async()=>{
+ const M=await import('../src/core/practice/mainVerses.js');const {handleMainVerses}=await import('../server/mainVerses.mjs');
+ assert.deepEqual(M.cleanList(M.STARTING_LIST),[...M.STARTING_LIST],'every starting verse can be practiced');
+ assert.equal(M.mainReference(' acts 2:38 '),'Acts 2:38');assert.equal(M.mainReference('Acts 19:5\u20136'),'Acts 19:5-6');for(const bad of ['Acts','Hezekiah 3:4','Acts 2:1-40','',null,'Acts 99:1'])assert.equal(M.mainReference(bad),null);
+ const deut={reference:'Deuteronomy 6:4'},rows=M.mainRows(['Deuteronomy 6:4','Acts 2:38'],[{item:deut,status:'mastered',checks:3},{item:{reference:'Acts 2:38',excerpt:true},status:'learned',checks:1}]);
+ assert.equal(rows[0].item,deut);assert.equal(rows[1].status,'new','part of a verse is not the verse');
+ assert.equal((await M.openMain('Deuteronomy 6:4',()=>{throw new Error('not needed');})).reference,'Deuteronomy 6:4');
+ assert.equal((await M.openMain('John 11:35',async()=>({verses:[{verse:35,text:'Jesus wept.'}]}))).kjvText,'Jesus wept.');assert.equal(await M.openMain('John 11:35',async()=>({error:'source'})),null);
+ let saved=null;const store={read:async()=>saved,write:async l=>{saved=l;}};
+ const go=async(action,body,{owner=true,method='POST',s=store}={})=>{const res={setHeader(){},writeHead(c){this.statusCode=c;},end(b){this.body=JSON.parse(b);}};await handleMainVerses({method,headers:{},body},res,action,{isOwner:async()=>owner,store:s});return res;};
+ assert.deepEqual((await go('list',null,{method:'GET',owner:false})).body,{verses:null});
+ assert.equal((await go('add',{reference:'John 1:1'},{owner:false})).statusCode,403);assert.equal(saved,null);
+ let r=await go('add',{reference:'john 1:1'});assert.deepEqual(r.body.verses,[...M.STARTING_LIST,'John 1:1']);
+ r=await go('add',{reference:'John 1:1'});assert.equal(r.body.verses.length,M.STARTING_LIST.length+1,'never twice');
+ r=await go('remove',{reference:'Acts 2:4'});assert.ok(!r.body.verses.includes('Acts 2:4'));assert.deepEqual((await go('list',null,{method:'GET',owner:false})).body.verses,saved);
+ assert.equal((await go('add',{reference:'nonsense'})).statusCode,400);assert.equal((await go('wipe',{})).statusCode,404);
+ assert.equal((await go('list',null,{method:'GET',s:{read:async()=>{throw new Error('down');}}})).statusCode,503);
+ saved=Array.from({length:M.MOST},(_,i)=>`John 1:${i+1}`);assert.equal((await go('add',{reference:'Acts 2:38'})).statusCode,409);
+ const {handleAskJeremiah}=await import('../server/askJeremiahHandler.mjs');const res={setHeader(){},writeHead(c){this.statusCode=c;},end(b){this.body=JSON.parse(b);}};
+ saved=['Acts 2:38'];await handleAskJeremiah({method:'GET',url:'/api/jeremiah/ask?main=list',headers:{host:'x'}},res,{env:{},store:{},main:store,service:()=>{throw new Error('not a question');}});assert.deepEqual(res.body,{verses:['Acts 2:38']});
+});
+
 console.log(`\n${passed} practice home tests passed`);

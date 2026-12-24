@@ -9,7 +9,7 @@ import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
 // One verse, one screen (owner, Dec 14 and Dec 22 2026). A new verse follows
 // the path; a review goes straight to saying it. Both look the same, and voice
 // and typing count the same.
-export default function MemoryLesson({item,path=false,seen=false,ordered=false,fromMemory=false,next=null,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onNext,onExit,flameHint=null}){
+export default function MemoryLesson({item,path=false,seen=false,ordered=false,fromMemory=false,next=null,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onNext,onExit,flameHint=null,star=null}){
  const [state,setState]=useState(()=>startLesson(item,{review,phrasesKnown,path,seen,ordered,fromMemory}));
  const [typed,setTyped]=useState('');
  const [mode,setMode]=useState(null); // speech: 'browser-service' | 'on-device' | 'typing'
@@ -85,6 +85,7 @@ export default function MemoryLesson({item,path=false,seen=false,ordered=false,f
     <button type="button" onClick={()=>onExit?.(state)}><span aria-hidden="true">‹</span> Back</button>
     <h3>{state.stage==='done'?'Finished':state.review?'From memory':`Step ${step+1} of ${steps.length}`}</h3>
    </div>
+   {star}
    {!state.review&&<PathSteps item={item} now={state.stage}/>}
    {state.stage==='order'&&<WordOrder text={item.kjvText} nextLabel={phrases.length>1?'Next: fill it in from memory':'Next: say it from memory'} onNext={()=>setState(s=>reduceLesson(item,s,{type:'ordered'}))}/>}
    {state.stage==='see'&&<blockquote className="ml-verse">{item.kjvText}</blockquote>}

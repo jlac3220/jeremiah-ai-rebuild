@@ -411,7 +411,7 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 }
 
 /* Choosing another verse stays on the page, under the card. */
-.app-shell.brand-surface .pwj.atelier-page .atelier:has(+.verse-chooser) {min-height:0;background:linear-gradient(180deg,#380f1e 18%,#200f1f 100%)}
+.app-shell.brand-surface .pwj.atelier-page .atelier:has(+:is(.verse-chooser,.main-verses)) {min-height:0;background:linear-gradient(180deg,#380f1e 18%,#200f1f 100%)}
 .verse-chooser {width:min(100% - 36px,520px);margin:6px auto 0;padding:18px 0 22px;border-top:1px solid #ffdfb138;font-family:var(--font-body);color:#fff8ea}
 .verse-chooser h2 {margin:0 0 12px;font:700 1.16rem/1.25 var(--serif);color:#ffdb95}
 .verse-chooser ul {list-style:none;margin:0;padding:0}
@@ -443,6 +443,20 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .verse-dots {display:flex;gap:5px;margin-top:2px}
 .verse-dots i {width:9px;height:9px;border-radius:50%;border:1.5px solid #6b2b10}
 .verse-dots .on {background:#6b2b10}
+/* The big ones (owner, Dec 24 2026). */
+.main-verses .verse-tiles button {position:relative;min-height:66px}
+.main-verses .verse-tiles .is-new {border-style:dashed}
+.main-check {position:absolute;top:9px;right:9px}
+.main-edit {list-style:none;margin:0;padding:0}
+.main-edit li {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid #ffdfb126;font:700 1rem/1.2 var(--serif)}
+.pwj .main-edit button,.pwj .main-add button {min-height:44px;padding:0 14px;border:1px solid #f0c88a66;border-radius:12px;background:#ffffff0f;color:#fff8ea;font:650 .88rem/1.2 var(--font-body);cursor:pointer}
+.main-add {display:grid;grid-template-columns:1fr auto;gap:6px 9px;margin-top:16px}
+.main-add label {grid-column:1/-1;font:650 .9rem/1.3 var(--font-body);color:#ffdb95}
+.pwj .main-add input {min-width:0;min-height:44px;padding:0 13px;border:1px solid #f0c88a66;border-radius:12px;background:#fff8ea;color:#2b1408;font:500 1rem/1.2 var(--font-body)}
+.my-verses .main-note {margin-top:12px;color:#ffdb95;font-weight:650}
+.main-star {display:grid;justify-items:center;gap:4px;margin:0 0 12px;color:#ffdb95;font:500 .88rem/1.35 var(--font-body)}
+.pwj .main-star button {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid #f0c88a66;border-radius:99px;background:transparent;color:#ffdb95;font:650 .9rem/1.2 var(--font-body);cursor:pointer}
+.pwj .main-star [aria-pressed=true] {background:#ffcf6e24}
 .due-count {margin:0 0 4px;padding:7px 15px;border-radius:99px;background:#ffcf6e24;color:#ffdb95;font:700 .92rem/1.2 var(--font-body)}
 .pwj .verse-tiles button:focus-visible {outline:3px solid #fff8e6!important;outline-offset:2px}
 .voice-go-note {width:min(100% - 36px,520px);margin:0 auto 14px;color:#ffdb95;font:600 .95rem/1.4 var(--font-body);text-align:center}

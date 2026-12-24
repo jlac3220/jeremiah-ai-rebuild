@@ -15,6 +15,9 @@ import {focusCopy,lessonOutcome,loadLessonStore,pickFocus,rememberLesson,saveLes
 import {settingArt,verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import VersePath from './VersePath.jsx';
 import MyVerses from './MyVerses.jsx';
+import MainVerses,{MainStar} from './MainVerses.jsx';
+import useMainVerses from './useMainVerses.js';
+import {mainReference,mainRows,openMain} from '../../core/practice/mainVerses.js';
 import HandsFree from './HandsFree.jsx';
 import {importLiveVerses} from '../../core/practice/importLiveVerses.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
@@ -190,6 +193,7 @@ export default function PracticeWithJeremiah(){
   const first=pickFocus({ledger,store:lessonStore,suggestions});
   return first?.status==='due'?first:pickFocus({ledger,store:lessonStore,suggestions,only:k=>lessonKeys.has(k)});
  },[ledger,lessonStore,suggestions,lessonKeys]);
+ const main=useMainVerses();
  const openLesson=(item,{review=false,source=null,seen=false,fromMemory=false}={})=>{
   const store=loadLessonStore(storage());
   const key=passageKey(item);
@@ -560,7 +564,8 @@ export default function PracticeWithJeremiah(){
    onNext={()=>nextUp.status==='due'?openLesson(nextUp.item,{review:true}):setLesson(null)} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
-   onFinish={finishLesson} onExit={()=>setLesson(null)} flameHint={flameHint}/>
+   onFinish={finishLesson} onExit={()=>setLesson(null)} flameHint={flameHint}
+   star={main.owner&&!lesson.item.excerpt&&mainReference(lesson.item.reference)?<MainStar on={main.list.includes(lesson.item.reference)} onToggle={()=>main.change(main.list.includes(lesson.item.reference)?'remove':'add',lesson.item.reference)}/>:null}/>
  </Shell>;
 
  if(screen==='believe')return <Shell landing>
@@ -599,6 +604,9 @@ export default function PracticeWithJeremiah(){
  </Shell>;
 
  const copy=focusCopy(focus);
+ const mine=myVerses(ledger,lessonStore),bigOnes=mainRows(main.list,mine);
+ const openRow=row=>openLesson(row.item,row.status==='learning'?{seen:true}:{review:true});
+ const openBig=async row=>{if(row.item){openRow(row);return true;}const item=await openMain(row.reference);if(item)openLesson(item);return Boolean(item);};
  const art=focus&&(copy.hideText?settingArt(focus.item.reference):verseArt(focus.item.reference));
  const beginFocus=()=>openLesson(focus.item,{review:Boolean(copy.review),seen:true});
  return <Shell landing immersive>
@@ -618,8 +626,9 @@ export default function PracticeWithJeremiah(){
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button>{flameHint}</div>}
   </div>}
   {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
+  <MainVerses rows={bigOnes} owner={main.owner} onOpen={openBig} onChange={main.change}/>
   <VerseChooser first={!focus} onOpen={setScreen}/>
-  <MyVerses rows={myVerses(ledger,lessonStore)} onOpen={row=>openLesson(row.item,row.status==='learning'?{seen:true}:{review:true})}/>
+  <MyVerses rows={mine.filter(r=>!bigOnes.includes(r))} other={bigOnes.length>0} onOpen={openRow}/>
   <ul className="chooser-rows practice-more">
    <li><button type="button" onClick={()=>setScreen('quiz')}><span><strong>Pop Quiz</strong><small>{learned?'Random verses from the ones you’ve learned':'Opens once you’ve learned a verse'}</small></span><i aria-hidden="true">›</i></button></li>
    <li><button type="button" onClick={()=>setScreen('help')}><span><strong>How it works</strong></span><i aria-hidden="true">›</i></button></li>
