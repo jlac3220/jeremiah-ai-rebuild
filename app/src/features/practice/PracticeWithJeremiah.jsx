@@ -6,6 +6,8 @@ import './PracticeLanding.css';
 import './PracticeMemory.css';
 import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../../core/practice/og1Practice.js';
 import {createPracticeController} from '../../core/practice/practiceController.js';
+import {loadWeak,noteRecall,saveWeak,weakSpots} from '../../core/practice/weakSpots.js';
+import WeakSpots from './WeakSpots.jsx';
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
@@ -277,6 +279,11 @@ export default function PracticeWithJeremiah(){
  useEffect(()=>{let on=true;importLiveVerses(storage()).then(next=>{if(on&&next)setLessonStore(next);}).catch(()=>{});return ()=>{on=false;};},[]);
  // A finished lesson counts like any practice: dated evidence for spacing and
  // mastery, the shared streak, and the OG.1 lesson schedule for lesson verses.
+ // The words that slip, from every verse said with only the reference showing.
+ const [weak,setWeak]=useState(()=>loadWeak(storage()));
+ const keepWeak=w=>{saveWeak(storage(),w);setWeak(w);};
+ const noteTested=(item,text,opts)=>keepWeak(noteRecall(loadWeak(storage()),item,text,opts));
+ const [drill,setDrill]=useState(null); // the verse to stay on, or 'all'
  const finishLesson=st=>recordOutcome(lesson?.item,lessonOutcome(st));
  const recordOutcome=(item,outcome)=>{
   if(!outcome||!item)return;
@@ -366,6 +373,7 @@ export default function PracticeWithJeremiah(){
    // A chosen passage is practice only: it never changes the lesson schedule.
    // Every path records dated mastery evidence (separate store, see
    // masteryEvidence.js); a Blind Test never changes the lesson schedule.
+   onHeard:(item,e)=>{const next=noteRecall(loadWeak(storage()),item,e.transcript,{source:e.source,confidence:e.confidence,helped:e.helped});saveWeak(storage(),next);setWeak(next);},
    onOutcome:(id,outcome)=>{
     const it=byId.get(id)||OG1_PRACTICE_ITEMS.find(i=>i.id===id);
     if(it){evidence=recordEvidence(loadLedger(storage()),it,outcome,{mode:blind?'blind':'practice'});saveLedger(storage(),evidence);setLedger(evidence);}
@@ -554,7 +562,7 @@ export default function PracticeWithJeremiah(){
 
  if(handsFree)return <Shell landing immersive>
   <HandsFree key={handsFree.key} items={handsFree.items} autostart={handsFree.autostart} isReview={learnedBefore} resolve={resolveGo}
-   onProgress={handsFreeProgress} onOutcome={(item,result)=>recordOutcome(item,{result:'exact',hints:result==='memorized'?0:1})} onExit={()=>setHandsFree(null)}/>
+   onProgress={handsFreeProgress} onTested={noteTested} onOutcome={(item,result)=>recordOutcome(item,{result:'exact',hints:result==='memorized'?0:1})} onExit={()=>setHandsFree(null)}/>
  </Shell>;
  // One way to talk to Jeremiah here: the flame (owner, Dec 22 2026: hands-free,
  // "Talk with Jeremiah about this verse" and the flame were three). It knows
@@ -569,8 +577,12 @@ export default function PracticeWithJeremiah(){
    onNext={()=>nextUp.status==='due'?openLesson(nextUp.item,{review:true}):setLesson(null)} item={lesson.item} review={lesson.review} phrasesKnown={lesson.phrasesKnown}
    clipUrl={clipMap?.get?.(hintFullLine(lesson.item))||null}
    onProgress={st=>{const next=rememberLesson(loadLessonStore(storage()),lesson.item,st);saveLessonStore(storage(),next);setLessonStore(next);}}
-   onFinish={finishLesson} onExit={()=>setLesson(null)} flameHint={flameHint}
+   onFinish={finishLesson} onTested={noteTested} onWeak={weak.items[passageKey(lesson.item)]?()=>{const key=passageKey(lesson.item);setLesson(null);setDrill(key);}:null} onExit={()=>setLesson(null)} flameHint={flameHint}
    star={main.owner&&!lesson.item.excerpt&&mainReference(lesson.item.reference)?<MainStar on={main.list.includes(lesson.item.reference)} onToggle={()=>main.change(main.list.includes(lesson.item.reference)?'remove':'add',lesson.item.reference)}/>:null}/>
+ </Shell>;
+
+ if(drill)return <Shell landing immersive>
+  <WeakSpots key={drill} only={drill==='all'?null:drill} weak={weak} onChange={keepWeak} onExit={()=>setDrill(null)} onWhole={item=>{setDrill(null);openLesson(item,{review:true});}}/>
  </Shell>;
 
  if(screen==='believe')return <Shell landing>
@@ -613,6 +625,7 @@ export default function PracticeWithJeremiah(){
  const lessonState=getLearningDashboard().standards.find(s=>s.content.standardId==='OG.1.LESSON.18')?.state;
  const recall=lessonState?lessonRecall(lessonState,storage()):[],whyOf=new Map(recall.map(r=>[r.reference,r.why]));
  const fromLesson=mainRows(recall.map(r=>r.reference),mine).filter(r=>['new','learning'].includes(r.status)).map(r=>({...r,why:whyOf.get(r.item?.reference||r.reference)})),lessonRefs=new Set(fromLesson.map(r=>r.key));
+ const spots=weakSpots(weak);
  const inMemory=learnedEntries(ledger).length;
  const openRow=row=>openLesson(row.item,row.status==='learning'?{seen:true}:{review:true});
  const openBig=async row=>{if(row.item){openRow(row);return true;}const item=await openMain(row.reference);if(item)openLesson(item);return Boolean(item);};
@@ -636,6 +649,7 @@ export default function PracticeWithJeremiah(){
   </div>}
   {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
   {inMemory>0&&<button type="button" className="quiz-row" onClick={()=>setScreen('quiz')}><strong>Quiz me</strong><span>{inMemory===1?'One verse in your memory. See only the reference and say it.':`${inMemory} verses in your memory. See only the reference and say it.`}</span><i aria-hidden="true">›</i></button>}
+  {spots.length>0&&<button type="button" className="quiz-row" onClick={()=>setDrill('all')}><strong>Weak spots</strong><span>{`${spots.length===1?'One place':`${spots.length} places`} where the words slip, in ${[...new Set(spots.map(s=>s.item.reference))].slice(0,2).join(' and ')}${new Set(spots.map(s=>s.key)).size>2?' and more':''}.`}</span><i aria-hidden="true">›</i></button>}
   <LessonVerses rows={fromLesson} questions={lessonState?missedQuestions(lessonState):0} state={lessonState} onOpen={openBig} onStudied={s=>{saveLearningState(s);setLessonStore({...loadLessonStore(storage())});}}/>
   <MyVerses rows={mine.filter(r=>!lessonRefs.has(r.key))} onOpen={openRow}/>
   <MainVerses rows={bigOnes} owner={main.owner} onOpen={openBig} onChange={main.change}/>

@@ -63,9 +63,12 @@ function firstMissedPhrase(item,steps){
  return Math.max(0,item.phrases.length-1);
 }
 
+// The words as they are checked: for speech, KJV spellings put back.
+export const recallWords=(item,transcript,source='voice')=>source==='voice'?toKjvSpelling(joinSplitWords(transcript),item.kjvText):String(transcript??'');
+
 // source: 'voice' | 'typed'. confidence: recognizer score 0..1 when known.
 export function checkRecall(item,transcript,{source='voice',confidence=null}={}){
- const said=source==='voice'?toKjvSpelling(joinSplitWords(transcript),item.kjvText):String(transcript??'');
+ const said=recallWords(item,transcript,source);
  const result=compareScriptureRecall(item.kjvText,said);
  if(result.status==='empty')return {status:'empty',differences:[],missedPhrase:0};
  if(result.status==='exact')return {status:'exact',differences:[],missedPhrase:0};

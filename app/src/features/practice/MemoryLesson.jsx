@@ -9,7 +9,7 @@ import {createUtteranceListener,practiceSpeechMode} from './practiceVoice.js';
 // One verse, one screen (owner, Dec 14 and Dec 22 2026). A new verse follows
 // the path; a review goes straight to saying it. Both look the same, and voice
 // and typing count the same.
-export default function MemoryLesson({item,path=false,seen=false,ordered=false,fromMemory=false,next=null,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onNext,onExit,flameHint=null,star=null}){
+export default function MemoryLesson({item,path=false,seen=false,ordered=false,fromMemory=false,next=null,review=false,phrasesKnown=0,clipUrl=null,onProgress,onFinish,onTested,onWeak=null,onNext,onExit,flameHint=null,star=null}){
  const [state,setState]=useState(()=>startLesson(item,{review,phrasesKnown,path,seen,ordered,fromMemory}));
  const [typed,setTyped]=useState('');
  const [mode,setMode]=useState(null); // speech: 'browser-service' | 'on-device' | 'typing'
@@ -33,7 +33,7 @@ export default function MemoryLesson({item,path=false,seen=false,ordered=false,f
   return ()=>{window.removeEventListener(VOICE_START_EVENT,onVoice);quiet();};
  },[]);
 
- const answer=(text,source,confidence)=>{setVoiceNote(null);setState(s=>reduceLesson(item,s,{type:'answer',text,source,confidence}));setTyped('');};
+ const answer=(text,source,confidence)=>{setVoiceNote(null);if(state.stage==='whole')onTested?.(item,text,{source,confidence,helped:state.helped});setState(s=>reduceLesson(item,s,{type:'answer',text,source,confidence}));setTyped('');};
  const expectedWords=useMemo(()=>{
   const words=state.stage==='build'?phrases.slice(0,state.k+1).join(' '):item.kjvText;
   return String(words).split(/\s+/).length;
@@ -111,10 +111,11 @@ export default function MemoryLesson({item,path=false,seen=false,ordered=false,f
   {answerArea}
   {state.stage!=='done'&&state.stage!=='order'&&flameHint}
   {state.stage==='done'&&<div className="ml-actions">
+   {onWeak&&state.result!=='learned'&&<button type="button" className="ml-go" onClick={onWeak}>Work on the words you missed</button>}
    {next&&(state.review||state.result!=='missed')?<>
     <button type="button" className="ml-go" onClick={onNext}>{next}</button>
     <button type="button" className="ml-quiet" onClick={()=>onExit?.(state)}>Back to Practice</button>
-   </>:<button type="button" className="ml-go" onClick={()=>onExit?.(state)}>Back to Practice</button>}
+   </>:<button type="button" className={onWeak&&state.result!=='learned'?'ml-quiet':'ml-go'} onClick={()=>onExit?.(state)}>Back to Practice</button>}
    {state.result==='missed'&&<button type="button" className="ml-quiet" onClick={()=>setState(reduceLesson(item,state,{type:'again'}))}>Build it again now</button>}
   </div>}
  </section>;

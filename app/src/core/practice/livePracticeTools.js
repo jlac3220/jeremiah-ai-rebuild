@@ -83,7 +83,7 @@ export function looksLikeThePassage(heard,kjvText){
 // isReview(item): true when the passage was learned before and is due again.
 // onOutcome(item, {result, hints, stage}): once per finished passage.
 // onState(state): screen state for the page (stage, what is on screen).
-export function createLivePracticeTools({items,learnerText,isReview=()=>false,onOutcome=()=>{},onState=()=>{}}){
+export function createLivePracticeTools({items,learnerText,isReview=()=>false,onOutcome=()=>{},onState=()=>{},onTested=()=>{}}){
  if(!Array.isArray(items)||!items.length)throw new Error('Live practice needs at least one passage');
  let index=0,s;
  const finished=new Map();
@@ -190,6 +190,7 @@ export function createLivePracticeTools({items,learnerText,isReview=()=>false,on
      if(words>alone*1.5){const sofar={...item(),kjvText:p.slice(0,s.chunk+1).join(' '),phrases:p.slice(0,s.chunk+1)};t=sofar;said=cleanRecitation(heard,sofar.kjvText);r=checkRecall(sofar,said,{source:'voice'});}
     }
    }
+   if(s.stage==='test')onTested(item(),said,{helped:s.hints>0||s.usedHelp===true});
    if(r.status==='empty')return {result:'empty',stage:s.stage};
    if(r.status==='ambiguous')return {result:'unclear',stage:s.stage};
    if(r.status==='exact'){

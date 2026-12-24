@@ -29,7 +29,7 @@ const LINE={
 };
 const withId=i=>i.id?i:{...i,id:passageKey(i)};
 
-export default function HandsFree({items,isReview,onOutcome,onProgress,onExit,resolve,autostart=false,createTalk=createRealtimeTalk}){
+export default function HandsFree({items,isReview,onOutcome,onProgress,onTested,onExit,resolve,autostart=false,createTalk=createRealtimeTalk}){
  const [list,setList]=useState(()=>items.map(withId));
  const [ladder,setLadder]=useState(null);
  const [results,setResults]=useState({});
@@ -43,7 +43,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onExit,re
  const round=useRef(null);
  const firstCall=useRef(true); // opened by the flame: he has already said hello
  const cb=useRef({});
- cb.current={isReview,onOutcome,onProgress,onExit,resolve};
+ cb.current={isReview,onOutcome,onProgress,onTested,onExit,resolve};
 
  const newRound=useCallback(next=>{
   const own=next.map(withId);
@@ -51,6 +51,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onExit,re
    items:own,
    learnerText:()=>talk.current?.learnerText()||Promise.resolve(''),
    isReview:i=>cb.current.isReview(i),
+   onTested:(...a)=>cb.current.onTested?.(...a),
    onState:s=>{setLadder(s);cb.current.onProgress(own[s.index],s);},
    onOutcome:(i,o)=>{
     // Moving on before the end is not a miss: nothing is recorded.

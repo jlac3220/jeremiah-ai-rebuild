@@ -22,7 +22,7 @@ const pause=(ms,signal)=>new Promise(resolve=>{
 // listenGapMs: a short pause after Jeremiah's clip ends and before the
 // microphone opens on its own, so the phone can finish switching from playing
 // to listening. Not used for a tapped "Answer", which must start in the tap.
-export function createPracticeController({items,speak,listen,onChange=()=>{},onOutcome=()=>{},welcome=true,blind=false,listenGapMs=0}){
+export function createPracticeController({items,speak,listen,onChange=()=>{},onOutcome=()=>{},onHeard=()=>{},welcome=true,blind=false,listenGapMs=0}){
  let state=createSession(items,{welcome,blind});
  let inputMode='voice'; // 'voice' | 'tap' (listen starts from a tap) | 'typing'
  let voiceError=null;
@@ -31,8 +31,10 @@ export function createPracticeController({items,speak,listen,onChange=()=>{},onO
 
  const publish=()=>onChange({state,inputMode,voiceError,captions:shown.slice(-4)});
 
+ const heardOn=new Set(); // a second try comes after a hint
  function dispatch(event){
   const before=state;
+  if(event.type==='HEARD'&&state.items?.[state.index]){onHeard(state.items[state.index],{...event,helped:heardOn.has(state.index)});heardOn.add(state.index);}
   state=reduceSession(state,event);
   for(const [id,outcome] of Object.entries(state.outcomes))if(before.outcomes[id]!==outcome)onOutcome(id,outcome);
   publish();

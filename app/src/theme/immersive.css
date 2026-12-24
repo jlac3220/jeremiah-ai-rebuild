@@ -563,3 +563,6 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .pwj .key-chips .is-in {border-color:#ffc454;background:#ffc454;color:#2b1408}
 .pwj :is(.quiz-row,.recall-rows>li>button,.key-verses summary,.key-chips button):focus-visible {outline:3px solid #fff8e6!important;outline-offset:2px}
 .my-verses .aloud-study h2 {color:#102438;font-size:1.45rem}
+.quiz-row + .quiz-row {margin-top:-6px}
+.weak .weak-before {color:#d9bcae}
+.weak .weak-word {color:#2b1408;background:#ffc454;border-radius:6px;padding:0 5px}
