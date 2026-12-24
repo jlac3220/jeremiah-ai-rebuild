@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {verseArt} from '../../data/curriculum/dailyDiscovery.js';
-import {CHAPTERS,CONTENT,createLessonGuide,isDone,stopFor} from '../../core/classroom/spokenLesson.js';
+import {CHAPTERS,CONTENT,createLessonGuide,isDone,openQuestions,stopFor} from '../../core/classroom/spokenLesson.js';
 import {getLearningDashboard} from '../../core/classroom/learningDashboard.js';
 import {getStandardProgress,saveLearningState} from '../../core/classroom/learningEngine.js';
 import {restartTeaching} from '../../core/classroom/teacherLedEngine.js';
@@ -44,9 +44,12 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  const [needOwner,setNeedOwner]=useState(false);const [busy,setBusy]=useState(false);
  const [theirs,setTheirs]=useState(false); // it is their turn: he asked
  const [tapMode,setTapMode]=useState(()=>tapToTalkOn(local()));
- const saved=useRef(state),talk=useRef(null),guide=useRef(null),callTapMode=useRef(tapMode),quiet=useRef(null),alone=useRef(0),begun=useRef(false),lines=useRef([]),mark=useRef(0),markAt=useRef(0);
+ const saved=useRef(state),talk=useRef(null),guide=useRef(null),callTapMode=useRef(tapMode),quiet=useRef(null),alone=useRef(0),begun=useRef(false),lines=useRef([]),mark=useRef(0),markAt=useRef(0),asks=useRef({asked:0,said:0});
  const keep=s=>{saved.current=s;saveLearningState(s);setState(s);};
  const last=()=>lines.current.at(-1)||{};
+ // What he has said on this call, and how many questions were in it. Asking for a verse
+ // from memory is often not a question ("say it for me"), so there any words count.
+ const his=()=>{const t=lines.current.filter(l=>l.who==='jeremiah').map(l=>l.text).join('');return {asked:t.split('?').length-1,said:t.length};};
  // The words, kept as they come so a dropped call loses nothing.
  const talkId=useRef(null),marks=useRef([]),savedAt=useRef(0);
  const keepWords=(force=false)=>{
@@ -54,7 +57,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   savedAt.current=now;keepTalk(local(),buildTalk({...talkId.current,now,lines:lines.current,marks:marks.current,tidy:tidyLines}));
  };
  if(!guide.current)guide.current=createLessonGuide({
-  getState:()=>saved.current,setState:keep,grade:gradeAnswer,
+  getState:()=>saved.current,setState:keep,grade:gradeAnswer,asked:()=>{const now=his();return now.asked>asks.current.asked||(guide.current.now().move.interaction?.type==='scripture_recall'&&now.said>asks.current.said+20);},
   // Everything they have said since he put the question to them.
   said:async()=>{await talk.current?.learnerText?.();const t=lines.current.slice(mark.current).filter(l=>l.who==='you').map(l=>l.text.trim()).join(' ');mark.current=lines.current.length;return t;},
  });
@@ -79,7 +82,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   setNeedOwner(false);setNote('');talk.current?.close();clearTimeout(quiet.current);
   if(isDone(saved.current))keep(restartTeaching(CONTENT,saved.current));
   const fresh=stopFor(saved.current).at===1;
-  callTapMode.current=tapMode;alone.current=0;begun.current=false;doneSaid.current=false;keepWords(true);lines.current=[];mark.current=0;markAt.current=0;marks.current=[];talkId.current={id:Date.now().toString(36),began:Date.now()};
+  callTapMode.current=tapMode;alone.current=0;begun.current=false;doneSaid.current=false;keepWords(true);lines.current=[];mark.current=0;markAt.current=0;asks.current={asked:0,said:0};marks.current=[];talkId.current={id:Date.now().toString(36),began:Date.now()};
   const t=createTalk({
    mode:'lesson',speakFirst:true,opening:fresh?HELLO:BACK,tapToTalk:tapMode,idleEndMs:120000,checkLines:false,silenceMs:2600,startedStatus:'',
    localTools:{names:['lesson_step','check_answer','go_to'],run:async(name,args)=>{
@@ -87,8 +90,10 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
      begun.current=true;const out=await guide.current.run(name,args),at=guide.current.now().at;
      // Their answer starts when a stop first comes up, never again when he looks at it twice.
      if(markAt.current!==at){
-      markAt.current=at;mark.current=lines.current.length;const s=guide.current.now();
-      marks.current.push({at:mark.current,title:guide.current.isDone()?'The end':`${CHAPTERS[s.chapter]}: ${s.move.title}`,question:Boolean(s.check)});
+      markAt.current=at;mark.current=lines.current.length;asks.current=his();const s=guide.current.now();
+      marks.current.push({at:mark.current,title:guide.current.isDone()?'The end':`${CHAPTERS[s.chapter]}: ${s.move.title}`,question:Boolean(s.check),verses:s.scripture.map(v=>v.reference),
+       // What the page shows: a verse while he teaches, the question when he asks one.
+       ...(s.check||guide.current.isDone()?{}:{shown:s.scripture[0].reference})});
      }
      if(name==='check_answer'){try{const f=JSON.parse(out);if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,note:f.teacher_note}});}catch{/* only for the record */}}
      if(guide.current.isDone())doneSaid.current=true;
@@ -138,6 +143,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  useEffect(()=>{flame.current?.set({phase:phase==='listening'&&!theirs?'speaking':phase,live});},[phase,live,theirs]);
 
  const done=isDone(state),stop=stopFor(state),recall=stop.check&&stop.move.interaction?.type==='scripture_recall',percent=getStandardProgress(CONTENT,state);
+ const left=done?openQuestions(state):0;
  const verse=stop.scripture[0],art=verseArt(stop.scene);
  const label=live?(callTapMode.current&&view==='listening'?'Tap to answer':LINE[view]):busy?'One moment…':done?'Go through it again':stop.at>1?'Keep going':'Start the lesson';
  return <main className="aloud" aria-label="Lesson one with Jeremiah">
@@ -149,7 +155,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    <h1>{done?'You finished it':stop.chapter?CHAPTERS[stop.chapter]:'One God'}</h1>
   </header>
   <section className="aloud-words" aria-live="polite">
-   {done?<p>{CONTENT.completionSummary}</p>:recall?<p>Say {stop.move.interaction.reference} from memory.</p>
+   {done?<><p>{CONTENT.completionSummary}</p>{left>0&&<p className="aloud-left">{left===1?'One question was':`${left} questions were`} left unanswered.</p>}</>:recall?<p>Say {stop.move.interaction.reference} from memory.</p>
     :stop.check?<p className="is-question">{stop.move.title}</p>
     :<blockquote>{verse.kjv}<cite>{verse.reference}</cite></blockquote>}
   </section>

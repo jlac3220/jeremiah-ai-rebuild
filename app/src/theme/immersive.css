@@ -516,3 +516,4 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .hands-free-switch input {width:22px;height:22px;flex:none;accent-color:#ffc454}
 .path-steps em {text-align:center}
 .flame-hint {width:min(100% - 36px,520px);margin:14px auto 0;text-align:center;color:#ead4ca;font:500 .9rem/1.4 var(--font-body)}
+.aloud-words .aloud-left {margin-top:14px;font:600 1rem/1.4 var(--font-body);color:#ffdb95}

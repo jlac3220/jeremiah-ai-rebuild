@@ -201,6 +201,13 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  // Only listening: asked once, then taught to the end. Nothing is marked done but the teaching.
  const z=make();r=await z.step('here',0);let asked=0;for(let n=0;n<60&&!r.lesson_done;n++){if(r.kind!=='teach')asked++;r=await z.step('next',r.stop);}
  assert.equal(asked,1);assert.ok(r.lesson_done);assert.ok(z.state.completedMoveIds.every(id=>L.instructionalMoves.find(x=>x.id===id).type==='teach'));assert.ok(z.state.experience.skippedMoveIds.length>10);
+ // His own lesson, Dec 24 2026: listening most of the way the count crept to 26%, then leapt to 100%.
+ {const y=make();let p=0,top=0;r=await y.step('here',0);while(!r.lesson_done){r=await y.step('next',r.stop);const n=getStandardProgress(L,y.state);assert.ok(n>=p,'never backward');if(!r.lesson_done)top=n;p=n;}assert.ok(top>=80,'near the end it says so: '+top);assert.equal(p,100);assert.ok(S.openQuestions(y.state)>10);assert.equal(S.openQuestions(w.state),0);}
+ // Handed the next question, he may not answer it himself and close.
+ {const w2={state:{...createLearningState(L,'direct'),currentMoveId:'devotion-try'}};let put=false;const g=S.createLessonGuide({getState:()=>w2.state,setState:x=>{w2.state=x;},asked:()=>put});const next=async n=>JSON.parse(await g.run('lesson_step',{move:'next',from:n}));
+  r=JSON.parse(await g.run('lesson_step',{move:'here',from:0}));assert.equal(r.stop,32);
+  r=await next(32);assert.ok(r.not_asked_yet&&r.stop===32);r=await next(32);assert.equal(r.stop,33,'they had just spoken and he was told to skip');
+  r=await next(33);assert.ok(r.not_asked_yet);r=await next(33);assert.ok(r.not_asked_yet,'nobody has spoken: it still has to be asked');put=true;assert.ok((await next(33)).lesson_done);}
  // Going back repeats without undoing anything.
  const k=make();await k.step('next',1);r=await k.step('back',2);assert.ok(r.again&&r.stop===2&&/four places/.test(r.teach[0]));assert.equal((await k.step('here',0)).stop,2);
  // The call.
@@ -237,6 +244,11 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const t=T.buildTalk({id:'a',began:0,now:120000,lines,marks});assert.equal(t.minutes,2);assert.deepEqual(t.parts.map(p=>[p.title,p.lines.length]),[['Hello',1],['The Shema: Explain',3]]);
  const text=T.talkText(t);assert.match(text,/== The Shema: Explain \(lesson question\)\nJEREMIAH: Hear, O Israel\.\nME: One God\.\nJEREMIAH: Yes\.\n\[Checker: counted\. Saw it\.\]/);
  {const {tidyLines}=await import('../src/features/ask-jeremiah/conversation.js');const real=T.buildTalk({id:'b',began:0,now:1,lines:lines.map((l,i)=>({...l,began:i*5000,ended:i*5000+900})),marks,tidy:tidyLines});assert.deepEqual(real.parts[1].lines.map(l=>l.who),['jeremiah','you','jeremiah'],'their words are never put in his mouth');}
+ {const {versesSaid}=await import('../src/core/classroom/versesSaid.js');const his='James puts it plainly: "Thou believest that there is one God; thou doest well: the devils also believe, and tremble." Now think back: “The LORD our God is one LORD” comes right before.';
+  assert.deepEqual(versesSaid(his,['James 2:19']),[{ref:'James 2:19',all:true},{ref:'Deuteronomy 6:4',all:false}]);assert.deepEqual(versesSaid('We love God with everything, because the Lord is one.'),[]);
+  assert.deepEqual(versesSaid('And Jesus answered him, The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:',['Mark 12:29']).map(v=>v.ref),['Mark 12:29']);
+  const x=T.buildTalk({id:'v',began:0,now:1,lines:[{who:'jeremiah',text:his},{who:'you',text:'And thou shalt love the LORD thy God with all thine heart'}],marks:[{at:0,title:'Love',shown:'James 2:19',verses:['James 2:19']}]});
+  assert.match(T.talkText(x),/\[On screen: James 2:19\. Read aloud: James 2:19, Deuteronomy 6:4 \(part\)\.\]/);assert.equal(T.versesLine({shown:'John 1:1'}),'On screen: John 1:1. Read aloud: none.');}
  T.keepTalk(box,t);T.keepTalk(box,{...t,minutes:3});assert.equal(T.readTalks(box).length,1);assert.equal(T.readTalks(box)[0].minutes,3);T.keepTalk(box,{id:'e',parts:[]});assert.equal(T.readTalks(box).length,1,'an empty call is not kept');
  for(let i=0;i<20;i++)T.keepTalk(box,{...t,id:'n'+i});assert.equal(T.readTalks(box).length,T.MOST_TALKS);assert.equal(T.readTalks(box)[0].id,'n19');
  box.room=JSON.stringify([t]).length*2.5;T.keepTalk(box,{...t,id:'z'});assert.equal(T.readTalks(box)[0].id,'z');assert.ok(T.readTalks(box).length<4);T.dropTalk(box,'z');assert.ok(!T.readTalks(box).some(x=>x.id==='z'));

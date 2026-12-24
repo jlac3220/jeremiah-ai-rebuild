@@ -1,6 +1,7 @@
 // What was said in a spoken lesson (owner, Dec 24 2026: "Would recording this
 // conversation be helpful?"). Words only, never sound, and only on this device, so the
 // owner can read it, delete it, or send it on to improve the lesson.
+import {versesSaid} from './versesSaid.js';
 export const TALKS_KEY='jeremiah.lesson.talks.v1',MOST_TALKS=12;
 const LONGEST=80_000;
 export function readTalks(storage){
@@ -22,12 +23,18 @@ export function buildTalk({id,began,now,lines,marks,tidy=x=>x}){
   const end=cuts[i+1]?.at??lines.length,said=tidy(lines.slice(c.at,end)).filter(l=>l.text?.trim()).map(l=>({who:l.who==='you'||l.role==='user'?'you':'jeremiah',text:l.text.trim()}))
    .filter(l=>(used+=l.text.length)<=LONGEST);
   const checks=marks.filter(m=>m.found&&m.at>=c.at&&(m.at<end||i===cuts.length-1)).map(m=>m.found);
-  if(said.length||checks.length)parts.push({title:c.title,...(c.question?{question:true}:{}),lines:said,...(checks.length?{checks}:{})});
+  const read=versesSaid(said.filter(l=>l.who==='jeremiah').map(l=>l.text).join(' '),c.verses||[]);
+  if(said.length||checks.length)parts.push({title:c.title,...(c.shown?{shown:c.shown}:{}),...(read.length?{read}:{}),...(c.question?{question:true}:{}),lines:said,...(checks.length?{checks}:{})});
  });
  return {id,began,minutes:Math.max(1,Math.round((now-began)/60000)),parts};
+}
+// "On screen: James 2:19. Read aloud: James 2:19, Deuteronomy 6:4 (part)."
+export function versesLine(p){
+ const read=(p.read||[]).map(v=>v.ref+(v.all?'':' (part)')).join(', ');
+ return [p.shown&&`On screen: ${p.shown}.`,(p.shown||read)&&`Read aloud: ${read||'none'}.`].filter(Boolean).join(' ');
 }
 const FOUND={strong:'counted',partial:'partly there',weak:'not yet',unscored:'saved, not graded'};
 export function talkText(t){
  return [`Lesson one, out loud. ${new Date(t.began).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}, ${t.minutes} min`,
-  ...t.parts.map(p=>[`== ${p.title}${p.question?' (lesson question)':''}`,...p.lines.map(l=>(l.who==='you'?'ME: ':'JEREMIAH: ')+l.text),...(p.checks||[]).map(c=>`[Checker: ${FOUND[c.verdict]||c.verdict}. ${c.note||''}]`)].join('\n'))].join('\n\n');
+  ...t.parts.map(p=>[`== ${p.title}${p.question?' (lesson question)':''}`,...p.lines.map(l=>(l.who==='you'?'ME: ':'JEREMIAH: ')+l.text),...(versesLine(p)?[`[${versesLine(p)}]`]:[]),...(p.checks||[]).map(c=>`[Checker: ${FOUND[c.verdict]||c.verdict}. ${c.note||''}]`)].join('\n'))].join('\n\n');
 }

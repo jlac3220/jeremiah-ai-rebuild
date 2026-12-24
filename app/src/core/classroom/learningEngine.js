@@ -316,9 +316,15 @@ export function getStandardProgress(content, state) {
     (move) => move.type !== "complete" && !move.progressOptional
   );
   const required = Math.max(mainMoves.length, 1);
-  const completed = mainMoves.filter((move) =>
-    state.completedMoveIds?.includes(move.id)
-  ).length;
+  // How far along, not how many right: a question passed over or answered another
+  // way is behind you too. Counting only right answers left a listener at 26% until
+  // the last step, then 100% (owner, Dec 24 2026).
+  const behind = new Set([
+    ...(state.completedMoveIds || []),
+    ...(state.experience?.skippedMoveIds || []),
+    ...Object.keys(state.attemptsByMove || {}).filter((id) => id !== state.currentMoveId),
+  ]);
+  const completed = mainMoves.filter((move) => behind.has(move.id)).length;
 
   return Math.min(99, Math.round((completed / required) * 100));
 }

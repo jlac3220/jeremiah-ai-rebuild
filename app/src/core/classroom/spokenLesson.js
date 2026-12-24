@@ -33,6 +33,8 @@ export const STOPS=Object.freeze(LESSON.instructionalMoves.filter(m=>m.type!=='c
 }).map((s,i)=>Object.freeze({...s,at:i+1})));
 
 export const isDone=state=>state.currentMoveId==='complete';
+// The lesson's own questions that went by without an answer.
+export const openQuestions=state=>new Set(STOPS.filter(s=>s.check&&!state.attemptsByMove?.[s.move.id]&&!state.completedMoveIds?.includes(s.move.id)).map(s=>s.move.id)).size;
 export function stopFor(state){
  const here=STOPS.filter(s=>s.move.id===state.currentMoveId);
  const sub=state.experience?.aloud?.move===state.currentMoveId?state.experience.aloud.sub:0;
@@ -41,9 +43,10 @@ export function stopFor(state){
 const TRIES=2;
 
 // getState/setState hold the written lesson's own saved state. said() resolves to what
-// the person has said since the question. grade() is the lesson's checker.
-export function createLessonGuide({getState,setState,said=async()=>'',grade=async()=>null}){
- let tries=0,silent=0,spoke=true;
+// the person has said since the question. asked() is whether he has put a question to
+// them since this stop came up. grade() is the lesson's checker.
+export function createLessonGuide({getState,setState,said=async()=>'',asked=()=>true,grade=async()=>null}){
+ let tries=0,silent=0,spoke=true,held=0;
  const now=()=>stopFor(getState());
  const change=f=>setState(f(getState()));
  const place=s=>({stop:s.at,chapter:CHAPTERS[s.chapter],new_chapter:s.at===1||STOPS[s.at-2].chapter!==s.chapter});
@@ -70,7 +73,12 @@ export function createLessonGuide({getState,setState,said=async()=>'',grade=asyn
  }
  function step(a){
   const s=now();
-  if(a.move==='next'&&a.from===s.at&&!isDone(getState()))forward();
+  // Handed the next question, he answered it himself and closed the lesson (Dec 24 2026).
+  // A question is theirs first; only their asking to skip lets it go by unasked.
+  if(a.move==='next'&&a.from===s.at&&s.check&&getState().experience?.teachingDecision?.moveId!==s.move.id&&!asked()&&!(spoke&&held===s.at)){
+   held=s.at;return {...show(),not_asked_yet:'They have not heard this question. Ask it now and stop. Only if they just told you to skip it, call next again.'};
+  }
+  if(a.move==='next'&&a.from===s.at&&!isDone(getState())){held=0;forward();}
   else if(a.move==='back'&&a.from===s.at&&s.at>1)return {...show(STOPS[s.at-2]),again:true,stop:s.at};
   return show();
  }
