@@ -73,6 +73,8 @@ export function liveBudgetCaps(env=process.env){
 // Recording lessons and Bible chapters has its own $5 a day and $20 a month (owner,
 // Dec 24 2026), so it never uses up his talking time, and talking never stops a recording.
 export const RECORDING_BUDGET=Object.freeze({prefix:'{jeremiah-recording-v1}:spend:',dailyCents:500,monthlyCents:2000});
+// Spoken lessons, the same way (owner, Dec 24 2026).
+export const LESSON_BUDGET=Object.freeze({prefix:'{jeremiah-lesson-v1}:spend:',dailyCents:500,monthlyCents:2000});
 export const createRecordingBudget=(o={})=>createLiveBudget({...o,own:RECORDING_BUDGET});
 export function createLiveBudget({env=process.env,evalFn=redisEval,now=()=>Date.now(),own=null}={}){
  return async function reserve({costMicros}){
@@ -276,7 +278,7 @@ function refuseHold(res,action,e){
  sendJson(res,used?429:503,used?{ok:false,reason:'budget',which:e.which}:{ok:false,reason:e?.code==='budget'?'budget-not-set':'budget-check'});
 }
 
-export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,coaching}={}){
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // Off for this deployment: say which check failed and on which branch, so the
  // owner can tell a wrong link from a setting (owner, Dec 15 2026). Reason codes
@@ -289,6 +291,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  let body;
  try{body=await readJson(req);}catch(e){sendJson(res,e.status===413?413:400,{ok:false,reason:'body'});return;}
 
+ const reserve=body?.mode==='lesson'?lessonReserve:talkReserve;
  // Another few minutes of an open Live call: hold a little more budget.
  if(action==='talk-extend'){
   try{await reserve({costMicros:TALK_DEFAULTS.extendReserveMicros});}

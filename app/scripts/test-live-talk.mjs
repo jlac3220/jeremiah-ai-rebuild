@@ -185,3 +185,12 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  assert.equal(out.maxMinutes,LESSON_MINUTES);
  console.log('ok - lesson one out loud: the same lesson, his place kept, never skipped');
 }
+// A lesson never spends his talking allowance, from the first minute to the last.
+{
+ const {createLiveBudget,LESSON_BUDGET}=await import('../server/liveTalkHandler.mjs');const spent=[];
+ const go=async(action,mode)=>{const res={setHeader(){},writeHead(){},end(){}};await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x'},body:{sdp:SDP,mode}},res,{env:ENV,store:{},isOwnerReq:()=>true,reserve:async()=>{spent.push('talk');},lessonReserve:async()=>{spent.push('lesson');},service:async(_a,_b,_c,w)=>w(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({transport:{sdp:'v=0'}})})});};
+ for(const a of ['talk-session','talk-extend'])for(const m of ['lesson','talk','practice'])await go(a,m);
+ assert.deepEqual(spent,['lesson','talk','talk','lesson','talk','talk']);
+ let keys;await createLiveBudget({env:{},own:LESSON_BUDGET,evalFn:async(_s,k,a)=>{keys=[k,a];return 0;}})({costMicros:1});assert.ok(keys[0].every(k=>k.startsWith('{jeremiah-lesson-v1}')));assert.equal(keys[1][0],5_000_000);
+ console.log('ok - spoken lessons have their own cap');
+}

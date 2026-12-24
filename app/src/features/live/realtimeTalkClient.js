@@ -38,7 +38,9 @@ const OFF_WHY={'gate-off':'Live is switched off in this preview’s settings','n
 const offMessage=j=>{const why=(j.reasons||[]).map(r=>OFF_WHY[r]||r);const where=j.branch?` (branch: ${j.branch})`:'';
  return 'Live Jeremiah is not switched on for this link'+where+(why.length?': '+why.join('; ')+'.':'.');};
 const HOLD_WHY={'budget-not-set':'The Live budget isn’t set up for this link.','budget-check':'Could not check the Live budget. Try again in a minute.',missing_api_key:'This link has no OpenAI key.',missing_brain_model:'This link has no model set for Jeremiah.'};
-const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':'Today’s Live budget is used up. It resets tomorrow.';
+// The day turns over at midnight UTC, which is evening in the US: say their own time.
+const resetTime=()=>{const d=new Date();d.setUTCHours(24,0,0,0);return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(':00','');};
+const budgetMessage=which=>which==='month'?'This month’s Live budget is used up.':`Today’s Live budget is used up. It resets at ${resetTime()}.`;
 
 // speakFirst: Jeremiah opens the call himself (Live practice, owner Dec 13:
 //   "Jeremiah should open … kinda don't know what to do when first opened").
@@ -193,7 +195,7 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   // Live's own budget is held a few minutes at a time; if it runs out, end politely.
   extendTimer=setInterval(async()=>{
    if(ended)return;
-   const x=await post('talk-extend',{}).catch(()=>null);
+   const x=await post('talk-extend',{mode}).catch(()=>null);
    if(x&&!x.ok&&x.json?.reason==='budget'){onStatus(budgetMessage(x.json.which));end();return;}
    // One missed check can be a blip; two in a row means spending is unwatched.
    missedHolds=x?.ok?0:missedHolds+1;
