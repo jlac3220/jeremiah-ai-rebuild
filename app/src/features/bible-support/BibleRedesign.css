@@ -135,6 +135,7 @@ html body .br-topbar.page-bar .br-top-title small span{display:none}
 .br-page .bl-play{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-width:148px;min-height:46px;padding:0 16px 0 13px;white-space:nowrap;border:0;border-radius:23px;background:#0c2a48;color:#fff;font:650 16px var(--font-body,inherit);cursor:pointer}
 .br-page .bl-play svg{color:#ffca7f}
 .br-page .bl-keep{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:#24425f;font:500 14.5px var(--font-body,inherit);white-space:nowrap;cursor:pointer}
+.br-page .bl-again{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 14px 0 11px;border:1px solid #0c2a4866;border-radius:23px;background:none;box-shadow:none;color:#0c2a48;font:600 15px var(--font-body,inherit);white-space:nowrap;cursor:pointer}
 .br-page .bl-keep input{width:19px;height:19px;margin:0;accent-color:#0b4a9e}
 .br-page .bl-bar p{flex-basis:100%;margin:0;text-align:center;color:#24425f;font-size:.95rem}
 .app-shell.brand-surface .br-page .br-scripture p.is-heard{background:#ffdf78}

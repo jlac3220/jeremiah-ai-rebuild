@@ -59,9 +59,10 @@ export function listen({book,chapter,times,from=null,onDone}){
  const a=player(),same=now?.book===book&&now.chapter===chapter;
  const place=listenPlace(book,chapter),verse=from||(same&&state.verse)||place?.verse||1;
  if(!same){
-  now={book,chapter,times,heard:[...(place?.heard||[])],onDone};
-  a.src=`${BASE}${book.replace(/ /g,'')}/${chapter}.m4a`;
- }else now.onDone=onDone;
+  now={book,chapter,times,heard:from===1?[]:[...(place?.heard||[])],onDone};
+  a.src=`${BASE}${book.replace(/ /g,'')}/${chapter}.m4a?v=${times.at(-1)}`; // a new recording is never mixed with a saved old one
+ }else{now.onDone=onDone;if(from===1)now.heard=[];}
+ if(from===1)savePlace(null);
  set({book,chapter,verse,loading:true,error:''});
  const seek=()=>{if(!same||from||a.ended)a.currentTime=Math.max(0,times[verse-1]-.1);};
  if(a.readyState>0)seek();else if(verse>1)a.addEventListener('loadedmetadata',seek,{once:true});

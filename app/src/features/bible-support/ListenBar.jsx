@@ -21,12 +21,15 @@ export default function ListenBar({book,chapter,read,onFinished,onNext}){
  },[book,chapter,times]);
  if(!times)return null;
  const place=!mine&&listenPlace(book,chapter);
+ // Partway through and stopped: the way back to verse 1 takes the checkbox's place.
+ const again=!(mine&&(l.playing||l.loading))&&(mine?l.verse:place?.verse)>1;
  return <div className={'bl-bar'+(mine&&l.playing?' is-playing':'')}>
   <button type="button" className="bl-play" onClick={()=>{setDone('');if(mine&&l.playing)pauseListen();else start();}}>
    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">{mine&&l.playing?<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>:<path d="M7 4.5v15l12-7.5z"/>}</svg>
    {mine&&l.playing?'Pause':mine&&l.loading?'Starting…':mine&&l.verse?'Keep listening':place?.verse>1?`From verse ${place.verse}`:read?'Listen again':'Listen'}
   </button>
-  <label className="bl-keep"><input type="checkbox" checked={on} onChange={e=>{setOn(e.target.checked);setKeepGoing(e.target.checked);}}/>Next chapter too</label>
+  {again?<button type="button" className="bl-again" onClick={()=>{setDone('');start(1);}}><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 13"/></svg>Start over</button>
+   :<label className="bl-keep"><input type="checkbox" checked={on} onChange={e=>{setOn(e.target.checked);setKeepGoing(e.target.checked);}}/>Next chapter too</label>}
   {(l.error||done)&&<p role="status">{l.error||done}</p>}
  </div>;
 }
