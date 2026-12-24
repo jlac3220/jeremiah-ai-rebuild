@@ -19,8 +19,8 @@ export function evaluateTeachingChoice(move, learnerResponse) {
    teacherMessage:accurate
     ? 'You recalled the KJV wording accurately. Next, explain what that confession means and how the Scriptures support it.'
     : close
-     ? 'Very close — one word differs from the KJV. If you spoke your answer, check the transcript for a misheard word, or review Deuteronomy 6:4 and try again. Your explanation can continue without calling this recall mastered.'
-     : 'Your attempt is saved, but the wording is not yet the complete KJV verse. Review Deuteronomy 6:4 and practice the words before trying again. Your explanation can continue without calling this recall mastered.',
+     ? `Very close — one word differs from the KJV. If you spoke your answer, check the transcript for a misheard word, or review ${move.interaction.reference||'the verse'} and try again. Your explanation can continue without calling this recall mastered.`
+     : `Your attempt is saved, but the wording is not yet the complete KJV verse. Review ${move.interaction.reference||'the verse'} and practice the words before trying again. Your explanation can continue without calling this recall mastered.`,
    followUpPrompt:'Continue to explain the confession in its scriptural setting.',
    evidenceObserved:accurate?(move.evidenceIds||[]):[],
    misconceptionIds:[]
@@ -96,7 +96,7 @@ export function saveTeachingDecision(state, content, move, decision) {
   }});
  }
  if(checked.verdict==='strong' && move.scripture?.length) next=markLearningMilestones(next,['scripture']);
- if(isOG1) next=updateLearningExperience(next,{feedback:{...(next.experience?.feedback || {}),[move.id]:feedbackFor(move,checked)}});
+ if(isOG1) next=updateLearningExperience(next,{feedback:{...(next.experience?.feedback || {}),[move.id]:feedbackFor(move,checked,Boolean(state.experience?.drafts?.[move.id]?.usedSupport))}});
  return updateLearningExperience(next,{teachingDecision:{moveId:move.id,decision:checked}});
 }
 

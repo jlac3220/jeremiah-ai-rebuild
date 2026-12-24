@@ -101,6 +101,9 @@ function deterministicVerdict(move, learnerResponse) {
   return selected.length ? "weak" : "weak";
 }
 
+// Open answers use the deeper model when one is set, and otherwise the one he teaches with.
+const deepModel = () => { try { return configuredModel('deep'); } catch { return configuredModel('fast'); } };
+
 function fallbackDecision(move, learnerResponse, reason = "", content = null) {
   // A missing semantic assessment is NOT partial understanding. OG.1 lets
   // learners continue, but never fabricates a written score during an outage.
@@ -218,7 +221,7 @@ export async function teachWithJeremiah({
   try {
   const isDeepMove = ["free_response", "mastery_response"].includes(move.type);
   const model = isDeepMove
-    ? configuredModel('deep')
+    ? deepModel()
     : configuredModel('fast');
 
   const developerPrompt = [
@@ -284,7 +287,8 @@ export async function teachWithJeremiah({
     body: JSON.stringify({
       model,
       store: false,
-      max_output_tokens: 900,
+      // Room for the model to think as well as answer; 900 was cut off before the answer.
+      max_output_tokens: 2500,
       instructions: developerPrompt,
       input: [
         {

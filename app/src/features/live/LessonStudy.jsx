@@ -25,8 +25,9 @@ export default function LessonStudy({state}){
    <h3>{s.keep.known?'Keep saying this verse':'Learn this verse by heart'}</h3>
    <blockquote>{s.keep.kjv}<cite>{s.keep.reference}</cite></blockquote>
    <div className="aloud-acts"><button type="button" onClick={()=>go('passage',s.keep.reference)}>Practice it</button></div>
+   <Questions title="You got this with help" items={s.helped} why/>
    <Questions title="Go over again" items={s.again} why/>
-   <Questions title="Still to answer" items={s.open}/>
+   <Questions title="More to think about" items={s.open}/>
    {s.good.length>0&&<><h3>You have this</h3><ul>{s.good.map(q=><li key={q.id}>{q.title}</li>)}</ul></>}
   </div></dialog></>;
 }

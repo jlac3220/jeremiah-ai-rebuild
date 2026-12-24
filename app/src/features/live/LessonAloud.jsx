@@ -1,12 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {verseArt} from '../../data/curriculum/dailyDiscovery.js';
-import {CHAPTERS,CONTENT,createLessonGuide,goOnFrom,isDone,openQuestions,restingAfter,STOPS,stopFor} from '../../core/classroom/spokenLesson.js';
+import {CHAPTERS,CONTENT,createLessonGuide,goOnFrom,isDone,restingAfter,STOPS,stopFor} from '../../core/classroom/spokenLesson.js';
 import {getLearningDashboard} from '../../core/classroom/learningDashboard.js';
 import {getStandardProgress,saveLearningState} from '../../core/classroom/learningEngine.js';
 import {restartTeaching} from '../../core/classroom/teacherLedEngine.js';
 import {enterLesson} from '../classroom/ClassroomEntrance.jsx';
 import {buildTalk,keepTalk} from '../../core/classroom/lessonTalks.js';
 import {lessonTitle} from '../../core/classroom/courseGuide.js';
+import {versesSaid} from '../../core/classroom/versesSaid.js';
 import {tidyLines} from '../ask-jeremiah/conversation.js';
 import {creditRecitation,knownVerses} from '../../core/practice/lessonLink.js';
 import LessonStudy from './LessonStudy.jsx';
@@ -57,6 +58,14 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  // What he has said on this call, and how many questions were in it. Asking for a verse
  // from memory is often not a question ("say it for me"), so there any words count.
  const his=()=>{const t=lines.current.filter(l=>l.who==='jeremiah').map(l=>l.text).join('');return {asked:t.split('?').length-1,said:t.length};};
+ // The page follows the verse he is reading, when a part has more than one.
+ const [reading,setReading]=useState('');
+ const follow=()=>{
+  const s=guide.current.now(),refs=s.scripture.map(v=>v.reference);if(s.check||refs.length<2||guide.current.resting()||markAt.current!==s.at)return;
+  const all=lines.current.filter(l=>l.who==='jeremiah').map(l=>l.text).join('').slice(asks.current.said),ref=versesSaid(all,refs).filter(v=>refs.includes(v.ref)).at(-1)?.ref;
+  if(!ref)return;setReading(ref);
+  const m=marks.current.findLast(x=>x.verses);if(m?.shown&&!m.shown.split('; ').includes(ref))m.shown+='; '+ref;
+ };
  // The words, kept as they come so a dropped call loses nothing.
  const talkId=useRef(null),marks=useRef([]),savedAt=useRef(0);
  const keepWords=(force=false)=>{
@@ -108,14 +117,14 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
        // What the page shows: a verse while he teaches, the question when he asks one.
        ...(s.check||rest||guide.current.isDone()?{}:{shown:s.scripture[0].reference})});
      }
-     if(name==='check_answer'){try{const f=JSON.parse(out);creditRecitation(local(),asked,f,{helped:f.had_help});if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,note:f.teacher_note}});}catch{/* only for the record */}}
+     if(name==='check_answer'){try{const f=JSON.parse(out);creditRecitation(local(),asked,f,{helped:f.had_help});if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,...(f.had_help?{coached:true}:{}),note:f.teacher_note+(f.could_not_check?` (${f.could_not_check})`:'')}});}catch{/* only for the record */}}
      if(guide.current.isDone())doneSaid.current=true;
      return out;
     }
     const go=parseGoTo(args);if(go)setTimeout(()=>openAppPlace(go),AFTER_CONFIRM_MS);
     return JSON.stringify(goToResult(go));
    }},
-   onLines:l=>{if(talk.current!==t)return;const before=lines.current.length;lines.current=l;keepWords();const x=l.at(-1);if(x?.who==='you'&&x.text.trim()&&(l.length!==before||x.text.trim().length>2)){alone.current=0;guide.current.heard();}},
+   onLines:l=>{if(talk.current!==t)return;const before=lines.current.length;lines.current=l;follow();keepWords();const x=l.at(-1);if(x?.who==='you'&&x.text.trim()&&(l.length!==before||x.text.trim().length>2)){alone.current=0;guide.current.heard();}},
    onPhase:p=>{
     if(talk.current!==t)return;
     setPhase(p);clearTimeout(quiet.current);
@@ -157,8 +166,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
 
  const done=isDone(state),stop=stopFor(state),recall=stop.check&&stop.move.interaction?.type==='scripture_recall',percent=getStandardProgress(CONTENT,state);
  const rest=restingAfter(state);
- const left=done?openQuestions(state):0;
- const verse=stop.scripture[0],art=verseArt(rest?STOPS.findLast(s=>s.chapter===rest).scene:stop.scene);
+ const verse=stop.scripture.find(v=>v.reference===reading)||stop.scripture[0],art=verseArt(rest?STOPS.findLast(s=>s.chapter===rest).scene:stop.scene);
  const label=live?(callTapMode.current&&view==='listening'?'Tap to answer':LINE[view]):busy?'One moment…':done?'Go through it again':rest?`Go on to chapter ${rest+1}`:stop.at>1?'Keep going':'Start the lesson';
  return <main className="aloud" aria-label="Lesson one with Jeremiah">
   {art&&<img key={art.src} className="aloud-scene" src={art.src} alt="" style={{objectPosition:look(art.src)+' 0%'}}/>}
@@ -170,7 +178,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    <h1>{done?'You finished it':stop.chapter?CHAPTERS[rest||stop.chapter]:NAME}</h1>
   </header>
   <section className="aloud-words" aria-live="polite">
-   {done?<><p>{CONTENT.completionSummary}</p>{left>0&&<p className="aloud-left">{left===1?'One question was':`${left} questions were`} left unanswered.</p>}</>
+   {done?<p>{CONTENT.completionSummary}</p>
     :rest?<><p>{CONTENT.takeaways[rest-1]}</p><p className="aloud-left">{live?'Next':'Your place is kept. Next'}: {CHAPTERS[rest+1]}</p></>:recall?<p>Say {stop.move.interaction.reference} from memory.</p>
     :stop.check?<p className="is-question">{stop.move.title}</p>
     :<blockquote>{verse.kjv}<cite>{verse.reference}</cite></blockquote>}

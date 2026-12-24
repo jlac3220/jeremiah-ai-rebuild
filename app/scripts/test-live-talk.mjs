@@ -166,7 +166,9 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  const S=await import('../src/core/classroom/spokenLesson.js');const {LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken}=await import('../server/lessonAloud.mjs');
  const {createLearningState,getStandardProgress}=await import('../src/core/classroom/learningEngine.js');const L=S.CONTENT;
  // The written lesson's steps, all of them, in its order, with every taught paragraph that is not about the page.
- const steps=L.instructionalMoves.filter(m=>m.type!=='complete').map(m=>m.id);assert.deepEqual([...new Set(S.STOPS.map(s=>s.move.id))],steps);
+ const steps=L.instructionalMoves.filter(m=>m.type!=='complete').map(m=>m.id);assert.deepEqual([...new Set(S.STOPS.map(s=>s.move.id))],steps.filter(id=>L.instructionalMoves.find(m=>m.id===id).type==='teach'||S.ASKED.includes(id)));
+ // Teaching first: one or two questions a chapter, each after all of that chapter's teaching.
+ for(let n=1;n<=5;n++){const c=S.STOPS.filter(s=>s.chapter===n),q=c.filter(s=>s.check).length;assert.ok(q>=1&&q<=2,'chapter '+n);assert.ok(c.slice(0,-q).every(s=>s.teach)&&c.filter(s=>s.small).length<=1);}
  const read=L.instructionalMoves.filter(m=>m.type==='teach').flatMap(m=>m.teaching),told=S.STOPS.flatMap(s=>s.teach||[]);
  assert.equal(told.length,read.filter(t=>!/^(Your place is saved|Read all six)/.test(t)).length);assert.ok(!/picture:|below|screen/i.test(told.join(' ')));assert.ok(S.STOPS.every(s=>s.scripture.length&&s.scripture.every(v=>v.kjv)));
  const make=(start={})=>{const w={state:{...createLearningState(L,'direct'),...start},words:'',verdict:'strong',graded:[]};
@@ -187,38 +189,39 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  }
  assert.deepEqual(ends,L.lessonChapters.slice(0,4).map(c=>c.title),'each chapter closes');
  assert.ok(r.lesson_done&&r.takeaways.length);assert.equal(w.state.currentMoveId,'complete');assert.equal(getStandardProgress(L,w.state),100);assert.ok(w.state.milestones.complete);
- assert.deepEqual(Object.keys(w.state.experience.standardEvidence).sort(),L.lessonChapters.map(c=>c.standardId).sort());assert.equal(w.state.completedMoveIds.length,steps.length);
+ assert.deepEqual(Object.keys(w.state.experience.standardEvidence).sort(),L.lessonChapters.map(c=>c.standardId).filter(id=>id!=='OG.1.2.18').sort(),'only what an open answer showed; Isaiah is matched aloud and written on the page');assert.equal(w.state.completedMoveIds.length,L.instructionalMoves.filter(m=>m.type==='teach').length+S.ASKED.length);
  assert.ok(w.graded.every(([id])=>L.instructionalMoves.find(m=>m.id===id).type==='free_response'),'only open answers go to the checker');
  // Picks up exactly where the page left off, and a weak answer gets one more try before going on without credit.
  const v=make({currentMoveId:'shema-try'});r=await v.step('here',0);assert.equal(r.kind,'question');assert.equal(r.chapter,'The Shema');
- v.verdict='weak';v.say('Not sure.');let c=await v.check(r.stop);assert.equal(c.may_try_again,true);v.say('Still not sure.');c=await v.check(r.stop);assert.equal(c.may_try_again,false);
- assert.equal((await v.step('next',r.stop)).stop,r.stop+1);assert.ok(!v.state.completedMoveIds.includes('shema-try'));assert.equal(v.state.experience.drafts['shema-try'].responseText,'Still not sure.');
+ v.verdict='weak';v.say('Not sure.');let c=await v.check(r.stop);assert.equal(c.may_try_again,false,'asked once, then taught');
+ assert.ok((await v.step('next',r.stop)).chapter_done);assert.ok(!v.state.completedMoveIds.includes('shema-try'));assert.equal(v.state.experience.drafts['shema-try'].responseText,'Not sure.');
  // Help first is not credit; a checker that is down never invents a grade; nothing said is not an answer.
- const h=make({currentMoveId:'shema-try'});h.say('One in number.');c=await h.check(8,[],true);assert.equal(c.verdict,'partial');assert.ok(c.had_help);assert.ok(!h.state.completedMoveIds.includes('shema-try'));
- const d=make({currentMoveId:'shema-try'});d.verdict='down';d.say('One in number.');c=await d.check(8);assert.equal(c.verdict,'unscored');assert.ok(!d.state.completedMoveIds.includes('shema-try'));
- const q=make({currentMoveId:'shema-try'});assert.equal((await q.check(8)).nothing_heard,true);assert.equal(q.graded.length,0);
+ const h=make({currentMoveId:'shema-try'});h.say('One in number.');c=await h.check(5,[],true);assert.equal(c.verdict,'partial');assert.ok(c.had_help);assert.ok(!h.state.completedMoveIds.includes('shema-try'));
+ const d=make({currentMoveId:'shema-try'});d.verdict='down';d.say('One in number.');c=await d.check(5);assert.equal(c.verdict,'unscored');assert.ok(!d.state.completedMoveIds.includes('shema-try'));
+ const q=make({currentMoveId:'shema-try'});assert.equal((await q.check(5)).nothing_heard,true);assert.equal(q.graded.length,0);
  // From memory: word for word, and he is not handed the verse beforehand.
  const m=make({currentMoveId:'shema-recite'});r=await m.step('here',0);assert.equal(r.kind,'say_from_memory');assert.ok(!JSON.stringify(r).includes('Hear, O'));
- m.say('Hear O Israel the Lord our God is one God');c=await m.check(7);assert.notEqual(c.verdict,'strong');m.say('um, here oh Israel, the Lord our God is one Lord');c=await m.check(7);assert.equal(c.verdict,'strong');
+ m.say('Hear O Israel the Lord our God is one God');c=await m.check(4);assert.notEqual(c.verdict,'strong');m.say('um, here oh Israel, the Lord our God is one Lord');c=await m.check(4);assert.equal(c.verdict,'strong');
  // Only listening: asked once, then taught to the end. Nothing is marked done but the teaching.
  const z=make();r=await z.step('here',0);let asked=0;for(let n=0;n<60&&!r.lesson_done;n++){if(r.chapter_done){z.g.goOn();const first=r.stop;r=await z.step('next',r.stop);assert.equal(r.stop,first,'the new chapter from its start');continue;}if(r.kind!=='teach')asked++;r=await z.step('next',r.stop);}
  assert.equal(asked,1);assert.ok(r.lesson_done);assert.ok(z.state.completedMoveIds.every(id=>L.instructionalMoves.find(x=>x.id===id).type==='teach'));assert.ok(z.state.experience.skippedMoveIds.length>10);
  // His own lesson, Dec 24 2026: listening most of the way the count crept to 26%, then leapt to 100%.
- {const y=make();let p=0,top=0;r=await y.step('here',0);while(!r.lesson_done){if(r.chapter_done){assert.equal(S.restingAfter(y.state),S.CHAPTERS.indexOf(r.chapter_done));y.g.goOn();}r=await y.step('next',r.stop);const n=getStandardProgress(L,y.state);assert.ok(n>=p,'never backward');if(!r.lesson_done)top=n;p=n;}assert.ok(top>=80,'near the end it says so: '+top);assert.equal(p,100);assert.ok(S.openQuestions(y.state)>10);assert.equal(S.openQuestions(w.state),0);}
+ {const y=make();let p=0,top=0;r=await y.step('here',0);while(!r.lesson_done){if(r.chapter_done){assert.equal(S.restingAfter(y.state),S.CHAPTERS.indexOf(r.chapter_done));y.g.goOn();}r=await y.step('next',r.stop);const n=getStandardProgress(L,y.state);assert.ok(n>=p,'never backward');if(!r.lesson_done)top=n;p=n;}assert.ok(top>=80,'near the end it says so: '+top);assert.equal(p,100);}
  // Handed the next question, he may not answer it himself and close.
  {const w2={state:{...createLearningState(L,'direct'),currentMoveId:'devotion-try'}};let put=false;const g=S.createLessonGuide({getState:()=>w2.state,setState:x=>{w2.state=x;},asked:()=>put});const next=async n=>JSON.parse(await g.run('lesson_step',{move:'next',from:n}));
-  r=JSON.parse(await g.run('lesson_step',{move:'here',from:0}));assert.equal(r.stop,32);
-  r=await next(32);assert.ok(r.not_asked_yet&&r.stop===32);r=await next(32);assert.equal(r.stop,33,'they had just spoken and he was told to skip');
-  r=await next(33);assert.ok(r.not_asked_yet);r=await next(33);assert.ok(r.not_asked_yet,'nobody has spoken: it still has to be asked');put=true;assert.ok((await next(33)).lesson_done);}
+  r=JSON.parse(await g.run('lesson_step',{move:'here',from:0}));assert.equal(r.stop,17,'a question only on the page is passed by');
+  r=await next(17);assert.ok(r.not_asked_yet&&r.stop===17);w2.state={...w2.state,currentMoveId:'shema-recite'};g.heard();
+  r=await next(4);assert.ok(r.not_asked_yet);r=await next(4);assert.equal(r.stop,5,'they had just spoken and he was told to skip');
+  r=await next(5);assert.ok(r.not_asked_yet);r=await next(5);assert.ok(r.not_asked_yet,'nobody has spoken: it still has to be asked');put=true;assert.ok((await next(5)).chapter_done);}
  // What to study: from their answers, with the reason, and a verse to keep.
  {const {KEEP,chapterStudy}=await import('../src/core/classroom/chapterStudy.js');assert.equal(KEEP.length,L.lessonChapters.length);
-  const x=make({currentMoveId:'shema-guide'});r=await x.step('here',0);let i=S.STOPS[r.stop-1].move.interaction;x.say('mixed up');const wrong=i.items.map((q,n)=>({item:q.id,option:n?q.answer:i.options.find(o=>o.id!==q.answer).id}));assert.equal((await x.check(r.stop,wrong)).verdict,'weak');
-  r=await x.step('next',r.stop);x.g.heard();r=await x.step('next',r.stop);x.say('Hear O Israel the Lord our God is one Lord');await x.check(r.stop);r=await x.step('next',r.stop);
-  x.verdict='partial';x.say('It means listen.');await x.check(r.stop);r=await x.step('next',r.stop);x.g.heard();r=await x.step('next',r.stop);
-  assert.equal(r.chapter_done,'The Shema');assert.deepEqual(r.study.they_have,['Remember the confession']);assert.deepEqual(r.study.go_over_again.map(q=>q.question),['Rebuild the confession','Explain the Shema']);
-  assert.equal(r.study.go_over_again[0].why,i.items[0].explanation.replace(/\s+/g,' ').trim(),'why, not just that');assert.deepEqual(r.study.not_answered,['Can the same word settle the question?','Answer a friend']);assert.equal(r.study.verse_to_keep.they_already_know_it,true);
+  const x=make({currentMoveId:'shema-recite'});r=await x.step('here',0);x.say('I cannot. I am here O Israel the Lord our God is one Lord');c=await x.check(r.stop,[],true);assert.ok(c.had_help);r=await x.step('next',r.stop);
+  x.verdict='partial';x.say('It means listen.');await x.check(r.stop);r=await x.step('next',r.stop);
+  assert.equal(r.chapter_done,'The Shema');assert.deepEqual(r.study.had_with_your_help,['Remember the confession'],'coached is flagged, not credited');assert.deepEqual(r.study.go_over_again.map(q=>[q.question,q.why]),[['Explain the Shema','Note.']]);assert.equal(r.study.verse_to_keep.they_already_know_it,false);
+  assert.deepEqual(chapterStudy(x.state,1).open.map(q=>q.id),['shema-guide','context-challenge','shema-defend'],'the page has more to think about');
+  {const e=make({currentMoveId:'isaiah-guide'});r=await e.step('here',0);const i=S.STOPS[r.stop-1].move.interaction;e.say('mixed up');await e.check(r.stop,i.items.map((q,n)=>({item:q.id,option:n?q.answer:i.options.find(o=>o.id!==q.answer).id})));assert.equal(chapterStudy(e.state,2).again[0].why,i.items[0].explanation.replace(/\s+/g,' ').trim(),'why, not just that');}
   const none=chapterStudy(z.state,2);assert.equal(none.again.length+none.good.length,0);assert.ok(none.open.length>3);assert.equal(none.keep.known,false);assert.equal(chapterStudy(z.state,3,{knows:v=>v==='Mark 12:29'}).keep.known,true);
-  for(let n=1;n<=5;n++)assert.ok(chapterStudy(w.state,n).keep.kjv&&!chapterStudy(w.state,n).again.length);assert.match(LESSON_MIND,/verse_to_keep/);}
+  for(let n=1;n<=5;n++)assert.ok(chapterStudy(w.state,n).keep.kjv&&!chapterStudy(w.state,n).again.length);assert.match(LESSON_MIND,/verse_to_keep/);assert.match(LESSON_MIND,/helped true/);}
  // Tied to Practice both ways.
  {const K=await import('../src/core/practice/lessonLink.js');const {KEEP,keptText}=await import('../src/core/classroom/chapterStudy.js');const {default:P}=await import('../server/data/studyPassages.mjs');
   const clean=t=>t.replace(/[^A-Za-z ]/g,'').replace(/\s+/g,' ').trim();for(const ref of KEEP){const m=/^(.+ \d+):(\d+)$/.exec(ref),whole=P[m[1]]?.[m[2]-1];if(whole)assert.ok(clean(whole).endsWith(clean(keptText(ref))),ref);}assert.equal(clean(P['Isaiah 44'][5]),clean(keptText('Isaiah 44:6')));
@@ -267,6 +270,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
   assert.deepEqual(versesSaid('And Jesus answered him, The first of all the commandments is, Hear, O Israel; The Lord our God is one Lord:',['Mark 12:29']).map(v=>v.ref),['Mark 12:29']);
   const x=T.buildTalk({id:'v',began:0,now:1,lines:[{who:'jeremiah',text:his},{who:'you',text:'And thou shalt love the LORD thy God with all thine heart'}],marks:[{at:0,title:'Love',shown:'James 2:19',verses:['James 2:19']}]});
   assert.match(T.talkText(x),/\[On screen: James 2:19\. Read aloud: James 2:19, Deuteronomy 6:4 \(part\)\.\]/);assert.equal(T.versesLine({shown:'John 1:1'}),'On screen: John 1:1. Read aloud: none.');}
+ {const x=T.buildTalk({id:'c',began:0,now:1,lines:[{who:'you',text:'One.'},{who:'jeremiah',text:'Next.'}],marks:[{at:0,title:'A'},{at:1,found:{verdict:'partial',note:'n',coached:true}},{at:1,title:'B'}]});assert.equal(x.parts[0].checks.length,1,'under its own question');assert.ok(!x.parts[1].checks);assert.match(T.talkText(x),/\[Coached: he helped them with this one\. Checker: partly there\. n\]/);}
  T.keepTalk(box,t);T.keepTalk(box,{...t,minutes:3});assert.equal(T.readTalks(box).length,1);assert.equal(T.readTalks(box)[0].minutes,3);T.keepTalk(box,{id:'e',parts:[]});assert.equal(T.readTalks(box).length,1,'an empty call is not kept');
  for(let i=0;i<20;i++)T.keepTalk(box,{...t,id:'n'+i});assert.equal(T.readTalks(box).length,T.MOST_TALKS);assert.equal(T.readTalks(box)[0].id,'n19');
  box.room=JSON.stringify([t]).length*2.5;T.keepTalk(box,{...t,id:'z'});assert.equal(T.readTalks(box)[0].id,'z');assert.ok(T.readTalks(box).length<4);T.dropTalk(box,'z');assert.ok(!T.readTalks(box).some(x=>x.id==='z'));

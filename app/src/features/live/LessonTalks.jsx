@@ -24,7 +24,7 @@ export default function LessonTalks(){
    {note&&<p role="status"><strong>{note}</strong></p>}
    {talks.map((t,i)=><details key={t.id} open={i===0}><summary>{when(t)}<small>{t.minutes} min</small></summary>
     <div className="aloud-acts"><button type="button" onClick={()=>send(t)}>Send</button><button type="button" onClick={()=>copy(t)}>Copy</button><button type="button" onClick={()=>{dropTalk(local(),t.id);const left=readTalks(local());setTalks(left);if(!left.length)sheet.current?.close();}}>Delete</button></div>
-    {t.parts.map((p,n)=><section key={n}><h3>{p.title}</h3>{p.lines.map((l,k)=><p key={k}><b>{l.who==='you'?'You':'Jeremiah'}</b> {l.text}</p>)}{versesLine(p)&&<p><i>{versesLine(p)}</i></p>}{(p.checks||[]).map((c,k)=><p key={'c'+k}><i>{FOUND[c.verdict]||c.verdict}</i></p>)}</section>)}
+    {t.parts.map((p,n)=><section key={n}><h3>{p.title}</h3>{p.lines.map((l,k)=><p key={k}><b>{l.who==='you'?'You':'Jeremiah'}</b> {l.text}</p>)}{versesLine(p)&&<p><i>{versesLine(p)}</i></p>}{(p.checks||[]).map((c,k)=><p key={'c'+k}><i>{c.coached&&<b>Coached. </b>}{FOUND[c.verdict]||c.verdict}</i></p>)}</section>)}
    </details>)}
   </div></dialog></>;
 }

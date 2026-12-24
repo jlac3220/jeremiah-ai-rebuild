@@ -18,11 +18,14 @@ export const dropTalk=(storage,id)=>write(storage,readTalks(storage).filter(t=>t
 
 // marks: where in the call each part of the lesson began, and what the checker found.
 export function buildTalk({id,began,now,lines,marks,tidy=x=>x}){
+ // What the checker found belongs to the part it came up in, by order: the next part can
+ // begin at the very same line.
+ const found=[[]];for(const m of marks){if(m.title)found.push([]);if(m.found)found.at(-1).push(m.found);}
  const cuts=[{at:0,title:'Hello'},...marks.filter(m=>m.title)],parts=[];let used=0;
  cuts.forEach((c,i)=>{
   const end=cuts[i+1]?.at??lines.length,said=tidy(lines.slice(c.at,end)).filter(l=>l.text?.trim()).map(l=>({who:l.who==='you'||l.role==='user'?'you':'jeremiah',text:l.text.trim()}))
    .filter(l=>(used+=l.text.length)<=LONGEST);
-  const checks=marks.filter(m=>m.found&&m.at>=c.at&&(m.at<end||i===cuts.length-1)).map(m=>m.found);
+  const checks=found[i];
   const read=versesSaid(said.filter(l=>l.who==='jeremiah').map(l=>l.text).join(' '),c.verses||[]);
   if(said.length||checks.length)parts.push({title:c.title,...(c.shown?{shown:c.shown}:{}),...(read.length?{read}:{}),...(c.question?{question:true}:{}),lines:said,...(checks.length?{checks}:{})});
  });
@@ -36,5 +39,5 @@ export function versesLine(p){
 const FOUND={strong:'counted',partial:'partly there',weak:'not yet',unscored:'saved, not graded'};
 export function talkText(t){
  return [`Lesson 1, One God: The Confession Through Scripture, out loud. ${new Date(t.began).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}, ${t.minutes} min`,
-  ...t.parts.map(p=>[`== ${p.title}${p.question?' (lesson question)':''}`,...p.lines.map(l=>(l.who==='you'?'ME: ':'JEREMIAH: ')+l.text),...(versesLine(p)?[`[${versesLine(p)}]`]:[]),...(p.checks||[]).map(c=>`[Checker: ${FOUND[c.verdict]||c.verdict}. ${c.note||''}]`)].join('\n'))].join('\n\n');
+  ...t.parts.map(p=>[`== ${p.title}${p.question?' (lesson question)':''}`,...p.lines.map(l=>(l.who==='you'?'ME: ':'JEREMIAH: ')+l.text),...(versesLine(p)?[`[${versesLine(p)}]`]:[]),...(p.checks||[]).map(c=>`[${c.coached?'Coached: he helped them with this one. ':''}Checker: ${FOUND[c.verdict]||c.verdict}. ${c.note||''}]`)].join('\n'))].join('\n\n');
 }
