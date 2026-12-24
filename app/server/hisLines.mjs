@@ -8,7 +8,7 @@ import {saidItAll} from './saidItAll.mjs';
 import {readAloud} from './cedarReader.mjs';
 
 export const PER_PART=8,TRIES=3;
-export const LINES_HOLD_MICROS=150_000; // eight lines at about 8 cents a minute, checked, with room for a few again
+export const LINES_HOLD_MICROS=120_000; // eight lines, about a minute at 8 cents, checked, with room for a few again
 
 export const hisLines=()=>{const t=authoredNarrationTexts();return [...new Set([...t.lesson,...t.practice])];};
 export const lineParts=(lines=hisLines())=>Array.from({length:Math.ceil(lines.length/PER_PART)},(_,i)=>lines.slice(i*PER_PART,(i+1)*PER_PART));

@@ -1,6 +1,6 @@
 // Jeremiah reading a chapter in his own voice (owner, Dec 24 2026: "Any way for
 // 'Jeremiah' to read the Bible?", "let's try cedar"). Owner-only, one chapter for
-// now, behind the same gate, passkey and Live budget as sermon notes. The words
+// now, behind the same gate, passkey as sermon notes, on the recording budget. The words
 // come from the KJV held here, never from the page, so nobody can have him say
 // anything else. Nothing is stored: the owner keeps the recording.
 //   ?action=bible-read&part=N             -> audio/mpeg as it is made, with X-Parts
@@ -8,7 +8,7 @@
 //   ?action=lines-read&part=N             -> eight lesson and Practice lines (hisLines.mjs)
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {ownerOnly,readAudioBody} from './practiceTranscribeHandler.mjs';
-import {createLiveBudget} from './liveTalkHandler.mjs';
+import {createRecordingBudget} from './liveTalkHandler.mjs';
 import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {isModelRetired} from './modelRetirement.mjs';
@@ -41,7 +41,7 @@ export const readingParts=(verses,turns=TURNS)=>[0,...turns].map((from,i)=>verse
 
 const log=o=>{try{console.log(JSON.stringify({event:'bible-read',...o}));}catch{/* logging only */}};
 
-export async function handleBibleRead(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,Socket=globalThis.WebSocket,now=Date.now()}={}){
+export async function handleBibleRead(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createRecordingBudget({env}),isOwnerReq=ownerOnly,Socket=globalThis.WebSocket,now=Date.now()}={}){
  const query=new URL(req.url||'/','http://x').searchParams,n=Number(query.get('part'));
  if(!voicePreviewGate(env,req).enabled||!['bible-read','bible-check','lines-read'].includes(query.get('action'))){sendJson(res,404,{ok:false,reason:'off'});return;}
  if(req.method!=='POST'){sendJson(res,405,{ok:false,reason:'method'});return;}

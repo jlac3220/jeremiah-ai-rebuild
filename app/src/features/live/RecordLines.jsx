@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {requestWakeLock} from '../practice/practiceVoice.js';
 
-const WHY={'owner-only':'Sign in again from Profile, then tap Keep going.',budget:'Today’s talking limit is used up. Tap Keep going tomorrow.','provider-limit':'OpenAI’s spending limit is reached, so he can’t record right now.','provider-refused':'OpenAI turned that one down. Send Claude a screenshot.'};
+const WHY={'owner-only':'Sign in again from Profile, then tap Keep going.',budget:'The recording limit is used up for now. Tap Keep going tomorrow.','provider-limit':'OpenAI’s spending limit is reached, so he can’t record right now.','provider-refused':'OpenAI turned that one down. Send Claude a screenshot.'};
 const kept=[]; // the parts already made, so stopping never pays for them twice
 let total=0,unsure=0,cost=0;
 

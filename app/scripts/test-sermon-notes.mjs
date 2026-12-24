@@ -105,3 +105,11 @@ console.log('Sermon notes: all checks passed.');
  assert.equal((await go(1,{owner:false})).res.statusCode,403);assert.equal((await go(99)).res.statusCode,400);assert.equal((await go(1,{now:Date.parse('2027-01-07')})).res.statusCode,200,'still records after Jan 6');
  r=await go(1,{fail:'insufficient_quota'});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');assert.equal(r.said.length,parts[0].length,'a spending limit is not retried');
 }
+
+// Recording spends its own allowance, never the talking one.
+{
+ const {createRecordingBudget,createLiveBudget}=await import('../server/liveTalkHandler.mjs');const calls=[],o={env:{},evalFn:async(_s,k,a)=>{calls.push([k,a]);return 0;},now:()=>Date.parse('2026-12-24T14:00:00Z')};
+ await createRecordingBudget(o)({costMicros:120000});await createLiveBudget(o)({costMicros:1});
+ assert.deepEqual(calls[0],[['{jeremiah-recording-v1}:spend:day:2026-12-24','{jeremiah-recording-v1}:spend:month:2026-12'],[5_000_000,172800,120000,20_000_000,2_764_800,120000]]);
+ assert.ok(calls[1][0].every(k=>k.startsWith('{jeremiah-live-v1}')));assert.equal(calls[1][1][0],10_000_000);
+}

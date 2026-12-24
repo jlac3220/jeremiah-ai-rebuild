@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 
-const WHY={words:'He keeps skipping words in one part. Try again in a minute.','owner-only':'Sign in again from Profile, then try again.',budget:'Today’s talking limit is used up. Try again tomorrow.','provider-limit':'OpenAI’s spending limit is reached, so he can’t record right now.'};
+const WHY={words:'He keeps skipping words in one part. Try again in a minute.','owner-only':'Sign in again from Profile, then try again.',budget:'The recording limit is used up for now. Try again tomorrow.','provider-limit':'OpenAI’s spending limit is reached, so he can’t record right now.'};
 let kept=[]; // the parts already made, so trying again never pays for them twice
 
 export default function HearHimRead(){

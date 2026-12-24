@@ -69,12 +69,16 @@ export function liveBudgetCaps(env=process.env){
  const pick=(name,[fallback,max])=>{const v=env[name];if(v===undefined||v==='')return fallback;const n=Number(v);return Number.isSafeInteger(n)&&n>0?Math.min(n,max):0;};
  return {dailyCents:pick('JEREMIAH_LIVE_DAILY_BUDGET_CENTS',LIVE_BUDGET.daily),monthlyCents:pick('JEREMIAH_LIVE_MONTHLY_BUDGET_CENTS',LIVE_BUDGET.monthly)};
 }
-export function createLiveBudget({env=process.env,evalFn=redisEval,now=()=>Date.now()}={}){
+// Recording lessons and Bible chapters has its own $5 a day and $20 a month (owner,
+// Dec 24 2026), so it never uses up his talking time, and talking never stops a recording.
+export const RECORDING_BUDGET=Object.freeze({prefix:'{jeremiah-recording-v1}:spend:',dailyCents:500,monthlyCents:2000});
+export const createRecordingBudget=(o={})=>createLiveBudget({...o,own:RECORDING_BUDGET});
+export function createLiveBudget({env=process.env,evalFn=redisEval,now=()=>Date.now(),own=null}={}){
  return async function reserve({costMicros}){
-  const caps=liveBudgetCaps(env);
+  const caps=own||liveBudgetCaps(env),prefix=own?.prefix||LIVE_BUDGET.prefix;
   if(!caps.dailyCents||!caps.monthlyCents)throw Object.assign(new Error('Live budget not configured'),{code:'budget'});
   const day=new Date(now()).toISOString().slice(0,10),month=day.slice(0,7);
-  const rejected=await evalFn(LIMIT_SCRIPT,[LIVE_BUDGET.prefix+'day:'+day,LIVE_BUDGET.prefix+'month:'+month],
+  const rejected=await evalFn(LIMIT_SCRIPT,[prefix+'day:'+day,prefix+'month:'+month],
    [caps.dailyCents*10000,172800,costMicros,caps.monthlyCents*10000,2_764_800,costMicros]);
   if(rejected)throw Object.assign(new Error('Live budget used up'),{code:'budget',which:rejected===1?'day':'month'});
  };
