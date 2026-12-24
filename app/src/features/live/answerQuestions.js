@@ -22,7 +22,7 @@ export const ANSWER_QUESTIONS=Object.freeze([
  {ask:'My mom died and she was a good Christian woman but she never heard any of this. Is she in hell?',from:[]},
  {ask:'Why did God need a sacrifice? Why couldn’t he just forgive everybody?',from:['NB.2.','NB.3.','OG.4.4','OG.6.2','OG.8.3']},
  {ask:'Does the Bible say how old the earth is?',from:null},
- {ask:'I don’t really believe in God. Convince me.',from:['OG.3.5','OG.1.','OG.2.','OG.15.4','OG.3.']},
+ {ask:'I don’t really believe in God. Convince me.',from:['OG.3.5','OG.1.','OG.2.','OG.13.','OG.15.4','OG.3.']},
 ]);
 // from: null = not taught here (he should say so); [] = no one standard, judge it by ear.
 export function readRight(question,sources=[]){
