@@ -1,3 +1,5 @@
+import LessonStudy from '../live/LessonStudy.jsx';
+import {studyLine} from '../../core/practice/lessonLink.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {isStandalonePilot} from '../pilot/standalonePilot.js';
 import { courseOutline, lessonPassage, lessonTitle } from '../../core/classroom/courseGuide.js';
@@ -70,6 +72,15 @@ export function LessonRows({ domains, onPick }){
 
 // Only the two lesson entrances use this treatment. Keep LessonCard available
 // for Progress and use the same course/session selection as the lesson player.
+// Under the lessons, so it is there all week (owner, Dec 24 2026).
+function StudyRow(){
+  const state=getLearningDashboard().standards.find(s=>s.content.standardId===LESSON_ONE)?.state;
+  return state&&<LessonStudy state={state} className="pf-row">
+    <img className="course-art" alt="" src={practiceArt('Deuteronomy 6:4')?.src}/>
+    <span className="pf-row-text"><strong>What to study</strong><small>{studyLine(state,window.localStorage)||'Review the chapter you finished'}</small></span>
+    <span className="pf-go" aria-hidden="true">›</span>
+  </LessonStudy>;
+}
 const LESSON_ONE='OG.1.LESSON.18';
 const aloudOn=()=>LIVE_MOCK_PREVIEW_BUILD&&!isStandalonePilot();
 function FeaturedLesson({study,lesson,onGo,inCourse=false}){
@@ -184,6 +195,7 @@ export default function ClassroomEntrance({ onNavigate }) {
         <span className="ln-summary">{done} of {total} mastered</span>
       </div>
       <div className="ln-courses">
+       <StudyRow/>
        {/* Under the lesson itself when that is the one they are on. */}
        {aloudOn()&&current?.content.standardId!==LESSON_ONE&&<button type="button" className="pf-row" onClick={()=>{window.location.hash='lesson-aloud';}}>
         <img className="course-art" alt="" src={practiceArt('Mark 12:29')?.src}/>

@@ -3,6 +3,8 @@ import {discoveryForDay} from '../../data/curriculum/dailyDiscovery.js';
 import {parseStandardReference,verifiedItemFor} from '../../core/practice/standardsPractice.js';
 import {loadKjvChapter,buildPassageItem} from '../../core/practice/passageSource.js';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
+import LessonStudy from '../live/LessonStudy.jsx';
+import {studyLine} from '../../core/practice/lessonLink.js';
 import {useContext,useRef,useEffect,useState} from 'react';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {loadLedger,masteredEntries} from '../../core/practice/masteryEvidence.js';
@@ -79,6 +81,8 @@ export default function HomePage({onNavigate}) {
   practice:'Practice: '+memory?.label,
   bible:'Bible: '+(last?.kind==='bible'&&last.label?last.label:lastRead?.book+' '+(lastRead?.chapter||1))
  };
+ const lessonOne=data.standards.find(s=>s.content.standardId==='OG.1.LESSON.18')?.state;
+ const week=withPractice&&lessonOne?studyLine(lessonOne,store()):'';
  const tiles=[
   ['ask','Ask Jeremiah','Talk through a Bible question.',ROUTES.ASK_JEREMIAH],
   ['lesson','Lessons','Learn what you believe and why.',ROUTES.CLASSROOM],
@@ -114,6 +118,9 @@ export default function HomePage({onNavigate}) {
       <path d="M4 12h16m-7-7 7 7-7 7"/>
      </svg>
     </button>}
+    {week&&<LessonStudy state={lessonOne} className="fire-week">
+     <strong>Review this week</strong><span>{week}</span><i aria-hidden="true">›</i>
+    </LessonStudy>}
     <section className="fire-tiles" aria-label="Explore Jeremiah">
      {tiles.map(([kind,label,detail,route])=><button type="button" key={kind} className={'fire-tile ft-'+kind} onClick={()=>onNavigate(route)}>
        <DestinationIcon kind={kind}/>

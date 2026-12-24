@@ -229,6 +229,10 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
   const box={v:{},getItem(k){return this.v[k]??null;},setItem(k,x){this.v[k]=x;}},mv=id=>L.instructionalMoves.find(x=>x.id===id);
   assert.equal(K.knownVerses(box)('Deuteronomy 6:4'),false);assert.equal(K.creditRecitation(box,mv('shema-recite'),{verdict:'strong'},{helped:true}),false);assert.equal(K.creditRecitation(box,mv('shema-recite'),{verdict:'weak'}),false);
   assert.equal(K.creditRecitation(box,mv('isaiah-recite'),{verdict:'strong'}),false,'half a verse is not the verse');assert.equal(K.creditRecitation(box,mv('shema-recite'),{verdict:'strong'}),true);assert.equal(K.knownVerses(box)('Deuteronomy 6:4'),true);}
+ // The line on Lessons and Home, and last time's study kept while they start over.
+ {const K=await import('../src/core/practice/lessonLink.js');const {restartTeaching}=await import('../src/core/classroom/teacherLedEngine.js');const none={getItem:()=>null};
+  assert.equal(K.studyLine(make().state,none),'');const x=make({currentMoveId:'shema-try'});r=await x.step('here',0);x.verdict='partial';x.say('Listen.');await x.check(r.stop);await x.step('next',r.stop);
+  assert.equal(K.studyLine(x.state,none),'Learn Deuteronomy 6:4. Go over “Explain the Shema”');const again=restartTeaching(L,x.state);assert.equal(K.chaptersDone(again),0);assert.equal(K.studyLine(again,none),K.studyLine(x.state,none));assert.deepEqual(K.lessonVerses(again),['Deuteronomy 6:4']);}
  // Going back repeats without undoing anything.
  const k=make();await k.step('next',1);r=await k.step('back',2);assert.ok(r.again&&r.stop===2&&/four places/.test(r.teach[0]));assert.equal((await k.step('here',0)).stop,2);
  // The call.
