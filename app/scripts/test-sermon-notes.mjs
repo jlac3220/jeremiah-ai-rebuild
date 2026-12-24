@@ -53,3 +53,15 @@ assert.equal(practiceDays({getItem:k=>k===DAYS_KEY?'broken':null}).size,0);
 const rec=readFileSync(new URL('../src/features/notes/sermonRecorder.js',import.meta.url),'utf8');
 assert.ok(rec.indexOf('await store.putPiece({...mine')<rec.indexOf("void writeOut(mine.noteId)"));
 console.log('Sermon notes: all checks passed.');
+
+// Jeremiah reading a chapter: owner only, only the KJV held on the server.
+{
+ const {handleBibleRead,readingParts,READER,READ_HOLD_MICROS}=await import('../server/bibleReadHandler.mjs');
+ const {default:P}=await import('../server/data/studyPassages.mjs');const parts=readingParts(P['John 3']);
+ assert.equal(parts.join(' '),P['John 3'].join(' '),'every word, in order');assert.ok(parts.every(p=>p.length<1500&&/[.?!]$/.test(p)));assert.ok(parts.length>=4&&parts.length<=9);
+ const go=async(part,{owner=true,env=ENV,answer,reserve,now=Date.parse('2026-12-24')}={})=>{const sent=[],held=[],res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
+  await handleBibleRead({method:'POST',url:'/api/jeremiah/live-voice?action=bible-read&text=evil&part='+part,headers:{host:'x.vercel.app'}},res,{env,now,store:{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:reserve||(async x=>{held.push(x.costMicros);}),fetcher:async(u,o)=>{sent.push(JSON.parse(o.body));return answer||new Response(Buffer.alloc(5000,1),{status:200});}});return {res,sent,held};};
+ let r=await go(1);assert.equal(r.res.statusCode,200);assert.equal(r.res.headers['Content-Type'],'audio/mpeg');assert.equal(r.res.headers['X-Parts'],String(parts.length));assert.equal(r.sent[0].input,parts[0]);assert.equal(r.sent[0].voice,'cedar');assert.equal(r.sent[0].model,READER.model);assert.deepEqual(r.held,[READ_HOLD_MICROS]);
+ for(const [part,o,status] of [[1,{owner:false},403],[99,{},400],['x',{},400],[1,{env:{...ENV,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main'}},404],[1,{now:Date.parse('2027-01-07')},503]]){r=await go(part,o);assert.equal(r.res.statusCode,status);assert.equal(r.sent.length+r.held.length,0);}
+ r=await go(1,{answer:new Response('{"error":{"code":"project_spend_limit_exceeded"}}',{status:429})});assert.equal(JSON.parse(r.res.body).reason,'provider-limit');
+}

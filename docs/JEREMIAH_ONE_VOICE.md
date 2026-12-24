@@ -4,6 +4,12 @@ Owner (Jacob) approved in Claude chat: **Jeremiah must be consistent everywhere*
 one voice, one personality, one set of rules. Only how much freedom he has changes
 between surfaces.
 
+> **Dec 24, 2026: the owner chose `cedar` by ear.** Live calls use it now. The
+> recorded lessons and Practice clips are still `ash` until they are made again,
+> before `gpt-4o-mini-tts` shuts down on 2027-01-06. Cedar and Marin are the two
+> voices OpenAI offers for both live calls and recordings. Where this page says
+> `ash`, read `cedar`; "one voice everywhere" still stands.
+
 ## Decisions
 
 1. **One voice on every surface.** Live Ask, typed Ask (when spoken), lesson

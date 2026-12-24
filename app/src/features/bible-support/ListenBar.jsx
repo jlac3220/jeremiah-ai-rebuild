@@ -24,9 +24,9 @@ export default function ListenBar({book,chapter,read,onFinished,onNext}){
  return <div className={'bl-bar'+(mine&&l.playing?' is-playing':'')}>
   <button type="button" className="bl-play" onClick={()=>{setDone('');if(mine&&l.playing)pauseListen();else start();}}>
    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">{mine&&l.playing?<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>:<path d="M7 4.5v15l12-7.5z"/>}</svg>
-   {mine&&l.playing?'Pause':mine&&l.loading?'Starting…':mine&&l.verse?'Keep listening':place?.verse>1?`Listen from verse ${place.verse}`:read?'Listen again':'Listen'}
+   {mine&&l.playing?'Pause':mine&&l.loading?'Starting…':mine&&l.verse?'Keep listening':place?.verse>1?`From verse ${place.verse}`:read?'Listen again':'Listen'}
   </button>
-  <label className="bl-keep"><input type="checkbox" checked={on} onChange={e=>{setOn(e.target.checked);setKeepGoing(e.target.checked);}}/>Go on to the next chapter</label>
+  <label className="bl-keep"><input type="checkbox" checked={on} onChange={e=>{setOn(e.target.checked);setKeepGoing(e.target.checked);}}/>Next chapter too</label>
   {(l.error||done)&&<p role="status">{l.error||done}</p>}
  </div>;
 }

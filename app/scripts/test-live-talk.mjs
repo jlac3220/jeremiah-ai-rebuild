@@ -20,9 +20,9 @@ function call(action,body,{env=ENV,owner=true,fetcher,reserve=async()=>{}}={}){
 
 test('session config: GPT-Live voice, Ash, Responses brain with the standards library and one read tool',()=>{
  const c=sessionConfig(ENV);
- assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'ash');
+ assert.equal(c.model,'gpt-live-1.1');assert.equal(c.audio.output.voice,'cedar');
  for(const v of TRIAL_VOICES)for(const mode of ['talk','practice'])assert.equal(sessionConfig(ENV,{mode,voice:v}).audio.output.voice,v);
- assert.equal(sessionConfig(ENV,{voice:'nope'}).audio.output.voice,'ash');assert.deepEqual(VOICES.map(v=>v.id),[...TRIAL_VOICES]);
+ assert.equal(sessionConfig(ENV,{voice:'nope'}).audio.output.voice,'cedar');assert.deepEqual(VOICES.map(v=>v.id),[...TRIAL_VOICES]);
  assert.equal(c.delegation.type,'responses');assert.equal(c.delegation.responses.model,'gpt-6-luna');
  assert.deepEqual(c.delegation.responses.tools,[...MIND_TOOLS,GO_TO_TOOL],'read standards and passages, and move around the app by voice');
  assert.match(c.delegation.responses.instructions,/OG\.9\.3\.18 \| The Holy Spirit/);

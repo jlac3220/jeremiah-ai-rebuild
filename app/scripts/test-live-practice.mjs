@@ -31,7 +31,7 @@ const ITEMS=[lesson,john];
 
 test('one Jeremiah: practice uses the same voice and the same character lines as Live talk',()=>{
  const p=sessionConfig(ENV,{mode:'practice'}),t=sessionConfig(ENV);
- assert.equal(p.audio.output.voice,'ash');assert.equal(p.audio.output.voice,t.audio.output.voice);assert.equal(p.model,t.model);
+ assert.equal(p.audio.output.voice,'cedar');assert.equal(p.audio.output.voice,t.audio.output.voice);assert.equal(p.model,t.model);
  for(const k of ['who','plainWords','noRambling','mishear','boundaries','safety'])assert.ok(PRACTICE_VOICE_INSTRUCTIONS.includes(CHARACTER[k]),k);
  for(const k of ['conviction','boundaries','safety'])assert.ok(VOICE_INSTRUCTIONS.includes(CHARACTER[k]),k);
 });
