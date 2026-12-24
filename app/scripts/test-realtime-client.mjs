@@ -52,6 +52,15 @@ test('on Practice he is given his exact opening line; if it is refused or not sp
  assert.equal(p.sent.at(-1).type,'response.create');t.close();
  p=phone();t=createRealtimeTalk({speakFirst:true,opening});await t.start();await tick(80);assert.equal(p.sent.at(-1).type,'response.create');t.close();
 });
+test('near the end he is told to wrap up, the call ends, and the unused time is handed back',async()=>{
+ const p=phone({session:{status:200,json:{sdp:'x',sessionId:'live_1',secondsLeft:62}}});const s=seen();const t=createRealtimeTalk(s.on);await t.start();p.event({type:'session.started'});await tick(60);
+ assert.ok(p.sent.some(m=>m.type==='session.thinking.append'&&/minute is left/.test(m.content)));assert.equal(t.isLive(),true);
+ await tick(720);assert.equal(t.isLive(),false);assert.match(s.ended[0],/all the time for this call/);
+ assert.deepEqual(p.bodies.filter(b=>b.sessionId),[{sessionId:'live_1'}],'once');
+});
+test('out of minutes: said plainly, and no call',async()=>{
+ phone({session:{status:429,json:{reason:'minutes'}}});const s=seen();const t=createRealtimeTalk(s.on);await t.start();assert.equal(t.isLive(),false);assert.deepEqual(s.ended,['Your Live time for this month is used up.']);
+});
 test('moving pages mid-call is a silent hint; if it is refused nothing is shown',async()=>{
  const p=phone();const s=seen();const t=createRealtimeTalk({...s.on,page:'bible',chapter:'John 3'});await t.start();
  assert.equal(p.bodies[0].page,'bible');assert.equal(p.bodies[0].chapter,'John 3');

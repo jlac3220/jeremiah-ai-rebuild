@@ -1,6 +1,7 @@
 // Real-time Live Jeremiah (server/liveTalkHandler.mjs): offline checks.
 // No network: the provider is a mock fetcher; nothing paid runs.
 import assert from 'node:assert/strict';
+import {calls} from './liveMinutesRedis.mjs';
 import {handleLiveTalk,sessionConfig,readStandards,checkSpoken,brainInstructions,VOICE_INSTRUCTIONS,MIND_TOOLS,GO_TO_TOOL,TALK_DEFAULTS,TRIAL_VOICES,talkCorpus} from '../server/liveTalkHandler.mjs';
 import {VOICES} from '../src/features/live/hisVoice.js';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
@@ -14,7 +15,7 @@ const tests=[];const test=(n,f)=>tests.push([n,f]);
 function call(action,body,{env=ENV,owner=true,fetcher,reserve=async()=>{}}={}){
  const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
  const req={method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x.vercel.app'},body:JSON.stringify(body)};
- return handleLiveTalk(req,res,{env,fetcher,reserve,isOwnerReq:()=>owner,store:{},service:async(_q,_s,_n,work)=>work()})
+ return handleLiveTalk(req,res,{...calls,env,fetcher,reserve,isOwnerReq:()=>owner,store:{},service:async(_q,_s,_n,work)=>work()})
   .then(()=>({status:res.statusCode,json:JSON.parse(res.body)}));
 }
 
@@ -155,7 +156,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
 // What the owner taught him in Chat goes with him on a call.
 {
  let sent;const res={setHeader(){},end(){}};
- await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action=talk-session',headers:{host:'x'},body:{sdp:SDP}},res,{env:ENV,store:{},isOwnerReq:()=>true,reserve:async()=>{},service:async(_q,_s,_n,work)=>work(),
+ await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action=talk-session',headers:{host:'x'},body:{sdp:SDP}},res,{...calls,env:ENV,store:{},isOwnerReq:()=>true,reserve:async()=>{},service:async(_q,_s,_n,work)=>work(),
   coaching:{list:async()=>[{id:'1',at:1,guide:'Start inside the story.',kept:'An answer he liked.',question:'q'}]},fetcher:async(_u,o)=>{sent=JSON.parse(o.body).session;return {ok:true,status:200,json:async()=>({transport:{type:'webrtc',sdp:'v=0'},id:'x'})};}});
  assert.match(sent.delegation.responses.instructions,/- Start inside the story\./);assert.ok(!sent.delegation.responses.instructions.includes('An answer he liked'));
  console.log('ok - coaching reaches a call, as guidelines only');
@@ -209,7 +210,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
  {const mind=conf.delegation.responses.instructions,ids=[...new Set(mind.match(/\b(?:OG|NB|PS)\.\d+\.\d+\.\d+/g))];assert.deepEqual(ids.sort(),['OG.1.1.18','OG.1.2.18','OG.1.3.18','OG.1.4.18','OG.1.5.18']);
   const {LESSON_VERSES}=await import('../server/lessonAloud.mjs');for(const ref of ['Acts 19','Acts 10:4','John 14','Isaiah 9:6','Romans 6'])assert.ok(!mind.includes(ref),ref);assert.ok(LESSON_VERSES.some(x=>/^Isaiah 44:6: "Thus saith the LORD the King of Israel/.test(x))&&LESSON_VERSES.every(x=>!x.endsWith(': ""')));
   assert.match(mind,/Pentecost And The Opening/);assert.ok(sessionConfig(ENV).delegation.responses.instructions.includes('OG.9.3.18'),'a call still has them all');}assert.ok(!/[\u201c]/.test(LESSON_MIND+LESSON_VOICE),'no lines to say');
- const call=async(action,body,o={})=>{let out;const res={setHeader(){},writeHead(s){this.statusCode=s;},end(b){out=JSON.parse(b);}};await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x'},body},res,{env:ENV,store:{},isOwnerReq:()=>true,lessonReserve:async()=>{},service:async(_a,_b,_c,f)=>f(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({session:{id:'s'},transport:{sdp:'v=0'}})}),...o});return {s:res.statusCode,out};};
+ const call=async(action,body,o={})=>{let out;const res={setHeader(){},writeHead(s){this.statusCode=s;},end(b){out=JSON.parse(b);}};await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x'},body},res,{...calls,env:ENV,store:{},isOwnerReq:()=>true,lessonReserve:async()=>{},service:async(_a,_b,_c,f)=>f(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({session:{id:'s'},transport:{sdp:'v=0'}})}),...o});return {s:res.statusCode,out};};
  assert.equal((await call('talk-session',{sdp:SDP,mode:'lesson'})).out.maxMinutes,LESSON_MINUTES);
  for(const [ids,mode,n] of [[['OG.1.1.18','OG.9.3.18'],'lesson',1],[['OG.9.3.18'],'lesson',0],[['OG.1.1.18','OG.9.3.18'],'talk',2]])assert.equal(JSON.parse((await call('talk-tool',{name:'read_standards',arguments:JSON.stringify({ids}),mode})).out.output).standards.length,n);
  assert.equal((await call('talk-tool',{name:'read_passage',arguments:'{"reference":"Acts 19"}',mode:'lesson'})).s,400);
@@ -222,7 +223,7 @@ console.log(process.exitCode?`Live talk checks FAILED (${passed}/${tests.length}
 // A lesson never spends his talking allowance, from the first minute to the last.
 {
  const {createLiveBudget,LESSON_BUDGET}=await import('../server/liveTalkHandler.mjs');const spent=[];
- const go=async(action,mode)=>{const res={setHeader(){},writeHead(){},end(){}};await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x'},body:{sdp:SDP,mode}},res,{env:ENV,store:{},isOwnerReq:()=>true,reserve:async()=>{spent.push('talk');},lessonReserve:async()=>{spent.push('lesson');},service:async(_a,_b,_c,w)=>w(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({transport:{sdp:'v=0'}})})});};
+ const go=async(action,mode)=>{const res={setHeader(){},writeHead(){},end(){}};await handleLiveTalk({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x'},body:{sdp:SDP,mode}},res,{...calls,env:ENV,store:{},isOwnerReq:()=>true,reserve:async()=>{spent.push('talk');},lessonReserve:async()=>{spent.push('lesson');},service:async(_a,_b,_c,w)=>w(),coaching:{list:async()=>[]},fetcher:async()=>({ok:true,status:200,json:async()=>({transport:{sdp:'v=0'}})})});};
  for(const a of ['talk-session','talk-extend'])for(const m of ['lesson','talk','practice'])await go(a,m);
  assert.deepEqual(spent,['lesson','talk','talk','lesson','talk','talk']);
  let keys;await createLiveBudget({env:{},own:LESSON_BUDGET,evalFn:async(_s,k,a)=>{keys=[k,a];return 0;}})({costMicros:1});assert.ok(keys[0].every(k=>k.startsWith('{jeremiah-lesson-v1}')));assert.equal(keys[1][0],5_000_000);

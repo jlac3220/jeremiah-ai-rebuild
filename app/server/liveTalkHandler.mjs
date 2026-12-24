@@ -14,7 +14,9 @@
 //
 // Actions (shared /api/jeremiah/live-voice function, project function cap):
 //   talk-session  {sdp,mode,verse,page,chapter,next,continues} -> {sdp, sessionId, maxMinutes}
-//   talk-extend   {}               -> hold budget for a few more minutes
+//   talk-extend   {sessionId}      -> hold a few more minutes; how many seconds are left
+//   talk-end      {sessionId}      -> give back the minutes not used
+//   talk-minutes  {}               -> this month's Live minutes (server/liveMinutes.mjs)
 //   talk-tool     {name,arguments} -> {output}
 //   talk-check    {text}           -> {ok, issues[]}
 import {withPilotService,redisEval,LIMIT_SCRIPT} from './pilotSecurity.mjs';
@@ -33,6 +35,7 @@ import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoi
 import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
 import {loadExamples} from './coaching.mjs';
 import {GRADE_HOLD_MICROS,LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken,inLesson,lessonMind} from './lessonAloud.mjs';
+import {closeWhenOver,createLiveMinutes,hangUp,keepGoing} from './liveMinutes.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
 import {versesFor} from './verseReferences.mjs';
 import STUDY_PASSAGES from './data/studyPassages.mjs';
@@ -41,7 +44,8 @@ import {parseReferences,referenceSupported,quotationSpans,normalizeWords,contain
 export const TALK_DEFAULTS=Object.freeze({
  model:'gpt-live-1.1',
  voice:'cedar',                 // Owner's choice by ear, Dec 24 2026. The lesson and Practice recordings match. docs/JEREMIAH_ONE_VOICE.md
- maxMinutes:15,                 // the page hangs up at this point
+ maxMinutes:15,                 // the longest one call runs
+ shortMinutes:2,                // a call made short on purpose, to hear him wrap up
  // Live has its own budget, separate from the pilot (owner, Dec 13 2026: a
  // flat $0.60 hold per session was eating the pilot's $10 month). GPT-Live is
  // about $0.05 a minute, so hold $0.15 to start and $0.15 more for each
@@ -278,7 +282,7 @@ function refuseHold(res,action,e){
  sendJson(res,used?429:503,used?{ok:false,reason:'budget',which:e.which}:{ok:false,reason:e?.code==='budget'?'budget-not-set':'budget-check'});
 }
 
-export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching,grade=gradeSpoken}={}){
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching,grade=gradeSpoken,minutes=createLiveMinutes({evalFn:redisEval}),background=keepGoing,Socket=globalThis.WebSocket}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // Off for this deployment: say which check failed and on which branch, so the
  // owner can tell a wrong link from a setting (owner, Dec 15 2026). Reason codes
@@ -292,11 +296,31 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  try{body=await readJson(req);}catch(e){sendJson(res,e.status===413?413:400,{ok:false,reason:'body'});return;}
 
  const reserve=body?.mode==='lesson'?lessonReserve:talkReserve;
+ // Whose minutes these are. Live is the owner's alone for now: counted, with no monthly
+ // limit. Someone signed in gets their own name here and their plan's seconds.
+ const person='owner',limit=null;
+ const watch=(id,ends)=>background(closeWhenOver({minutes,id,ends,key:env.OPENAI_API_KEY,Socket,log}));
+ if(action==='talk-minutes'){
+  try{const u=await minutes.used(person);sendJson(res,200,{ok:true,...u,limit});}catch{sendJson(res,503,{ok:false,reason:'minutes-check'});}
+  return;
+ }
+ if(action==='talk-end'){
+  let r;try{r=await minutes.end({person,id:body?.sessionId});}catch{sendJson(res,503,{ok:false,reason:'minutes-check'});return;}
+  // Minutes given back must mean the call is really over.
+  if(r.ok&&env.OPENAI_API_KEY)background(hangUp(body.sessionId,{key:env.OPENAI_API_KEY,Socket}));
+  log({action,seconds:r.seconds});sendJson(res,200,{ok:r.ok,seconds:r.seconds});return;
+ }
  // Another few minutes of an open Live call: hold a little more budget.
  if(action==='talk-extend'){
   try{await reserve({costMicros:TALK_DEFAULTS.extendReserveMicros});}
   catch(e){refuseHold(res,action,e);return;}
-  sendJson(res,200,{ok:true,everyMinutes:TALK_DEFAULTS.extendEveryMinutes});return;
+  let more=null;
+  if(body?.sessionId){
+   try{more=await minutes.more({person,id:body.sessionId});}catch{sendJson(res,503,{ok:false,reason:'minutes-check'});return;}
+   if(!more.ok){sendJson(res,409,{ok:false,reason:'call-over'});return;}
+   watch(body.sessionId,more.ends);
+  }
+  sendJson(res,200,{ok:true,everyMinutes:TALK_DEFAULTS.extendEveryMinutes,...(more?{secondsLeft:more.left}:{})});return;
  }
  if(action==='talk-tool'){
   const lesson=body?.mode==='lesson';
@@ -334,6 +358,11 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   // Hold the first few minutes against the Live budget before any provider call.
   try{await reserve({costMicros:TALK_DEFAULTS.startReserveMicros});}
   catch(e){refuseHold(res,action,e);return;}
+  const longest=mode==='lesson'?LESSON_MINUTES:TALK_DEFAULTS.maxMinutes;
+  let held;
+  try{held=await minutes.start({person,limit,cap:60*(body?.short===true?TALK_DEFAULTS.shortMinutes:longest)});}
+  catch(e){const out=e?.code==='minutes';log({action,status:out?429:503,code:out?'minutes':'minutes-check'});sendJson(res,out?429:503,{ok:false,reason:out?'minutes':'minutes-check'});return;}
+  const giveBack=()=>minutes.giveBack(held).catch(()=>{});
   let r,data;
   const open=async session=>{
    r=await fetcher('https://api.openai.com/v1/live/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
@@ -351,15 +380,20 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
     log({action,note:'earlier conversation refused'});
     const {input:_,...plain}=cfg;await open(plain);
    }
-  }catch{log({action,status:502,reason:'network'});sendJson(res,502,{ok:false,reason:'provider-unreachable'});return;}
+  }catch{await giveBack();log({action,status:502,reason:'network'});sendJson(res,502,{ok:false,reason:'provider-unreachable'});return;}
   if(!r.ok||typeof data?.transport?.sdp!=='string'){
+   await giveBack();
    // Provider error codes only (no content) so the owner can see what broke.
    const code=typeof data?.error?.code==='string'?data.error.code.slice(0,60):null;
    const param=typeof data?.error?.param==='string'?data.error.param.slice(0,80):null;
    log({action,status:r.status,code,param});
    sendJson(res,502,{ok:false,reason:'provider-refused',providerStatus:r.status,code,param});return;
   }
+  // A call that cannot be counted is not left running.
+  const id=data.session?.id;
+  try{watch(id,await minutes.open(held,id));}
+  catch{await giveBack();if(id)background(hangUp(id,{key:env.OPENAI_API_KEY,Socket}));log({action,status:503,code:'minutes-check'});sendJson(res,503,{ok:false,reason:'minutes-check'});return;}
   log({action,status:200,mode,model:cfg.model,voice:cfg.audio.output.voice});
-  sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:data.session?.id||null,maxMinutes:mode==='lesson'?LESSON_MINUTES:TALK_DEFAULTS.maxMinutes,extendEveryMinutes:TALK_DEFAULTS.extendEveryMinutes});
+  sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:id,secondsLeft:held.left,maxMinutes:longest,extendEveryMinutes:TALK_DEFAULTS.extendEveryMinutes});
  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
 }

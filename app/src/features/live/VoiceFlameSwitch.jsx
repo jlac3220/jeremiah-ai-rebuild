@@ -1,6 +1,7 @@
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {getVoice,subscribeVoice,setVoiceFlame} from './liveVoiceStore.js';
 import {createOwnerPasskeyClient} from './ownerPasskeyClient.js';
+import LiveMinutes from './LiveMinutes.jsx';
 import './VoiceFlameSwitch.css';
 
 // Profile's on/off for the flame in the bottom menu (owner, Dec 13 2026:
@@ -17,6 +18,7 @@ export default function VoiceFlameSwitch(){
    <p className="ld-eyebrow">Jeremiah voice · preview</p>
    <h3>Talk to Jeremiah anywhere</h3>
    <p>The flame in the menu. Tap it and say where to go or what to ask. The microphone is only on after you tap.</p>
+   <LiveMinutes live={v.live}/>
    {model&&<p>Teaching model: <strong>{model}</strong><br/><a className="ld-link" href="#answerCheck">Check his answers</a></p>}
   </div>
   <label className="vfs-toggle">

@@ -1,6 +1,7 @@
 // Live practice (Practice with Jeremiah in Live mode, adults): offline checks.
 // No network: the provider is a mock; nothing paid runs.
 import assert from 'node:assert/strict';
+import {calls} from './liveMinutesRedis.mjs';
 import {createLiveBudget,liveBudgetCaps,LIVE_BUDGET,TALK_DEFAULTS,handleLiveTalk,sessionConfig,CHARACTER,VOICE_INSTRUCTIONS,PRACTICE_VOICE_INSTRUCTIONS,practiceBrainInstructions,PRACTICE_TOOLS,PRACTICE_TOOL_NAMES} from '../server/liveTalkHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {toKjvSpelling,checkRecall} from '../src/core/practice/speechAmbiguity.js';
@@ -20,7 +21,7 @@ const tests=[];const test=(n,f)=>tests.push([n,f]);
 function call(action,body,{env=ENV,owner=true,fetcher,reserve=async()=>{}}={}){
  const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
  const req={method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x.vercel.app'},body:JSON.stringify(body)};
- return handleLiveTalk(req,res,{env,fetcher,reserve,isOwnerReq:()=>owner,store:{},service:async(_q,_s,_n,work)=>work()})
+ return handleLiveTalk(req,res,{...calls,env,fetcher,reserve,isOwnerReq:()=>owner,store:{},service:async(_q,_s,_n,work)=>work()})
   .then(()=>({status:res.statusCode,json:JSON.parse(res.body)}));
 }
 
