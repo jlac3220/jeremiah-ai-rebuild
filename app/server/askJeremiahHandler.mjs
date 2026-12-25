@@ -4,6 +4,7 @@ import {createLiveBudget} from './liveTalkHandler.mjs';
 import { readJsonBody, sendJson } from "./httpUtils.mjs";
 import {answerTyped,mindModel,typedHold} from './typedJeremiah.mjs';
 import {handleMainVerses,mainVersesStore} from './mainVerses.mjs';
+import {answersStore,handleBasicAnswers} from './basicAnswers.mjs';
 import {coachingStore,draftGuide,handleCoaching} from './coaching.mjs';
 
 async function handleAskJeremiahUnchecked(req,res,{answer=answerTyped,owner=false,coaching}={}) {
@@ -24,9 +25,11 @@ async function handleAskJeremiahUnchecked(req,res,{answer=answerTyped,owner=fals
 // to the Live budget. Everyone else, and the pilot, goes through the pilot gate
 // exactly as before (verifyOwnerPasskeySession is false wherever Live is off).
 // One question is usually two calls (read the standards, then answer); each is held.
-export async function handleAskJeremiah(req,res,{env=process.env,store=redisPasskeyStore(redisEval),budget=createLiveBudget({env}),service=withPilotService,coaching=coachingStore(redisEval),main=mainVersesStore(redisEval),answer,draft=draftGuide}={}){
+export async function handleAskJeremiah(req,res,{env=process.env,store=redisPasskeyStore(redisEval),budget=createLiveBudget({env}),service=withPilotService,coaching=coachingStore(redisEval),main=mainVersesStore(redisEval),answers=answersStore(redisEval),answer,draft=draftGuide}={}){
  const big=new URL(req.url||'/','http://x').searchParams.get('main');
  if(big!==null){await handleMainVerses(req,res,big,{isOwner:async()=>(await verifyOwnerPasskeySession(req,{env,store})).owner===true,store:main});return;}
+ const said=new URL(req.url||'/','http://x').searchParams.get('answers');
+ if(said!==null){await handleBasicAnswers(req,res,said,{isOwner:async()=>(await verifyOwnerPasskeySession(req,{env,store})).owner===true,store:answers});return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  const coach=new URL(req.url||'/','http://x').searchParams.get('coaching');
  if(coach!==null&&!(coach==='draft'&&pk.owner===true)){await handleCoaching(req,res,coach,{owner:pk.owner===true,store:coaching});return;}

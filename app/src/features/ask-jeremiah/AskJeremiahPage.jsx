@@ -1,4 +1,5 @@
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
+import {commonAnswer,loadCommonAnswers} from '../../core/ask/commonAnswers.js';
 import {hasReference} from '../../core/bible/hasReference.js';
 import {useSyncExternalStore,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
@@ -9,7 +10,7 @@ import {addMessage,clearConversation as clearTalk,conversationText,getConversati
 import {verseLink} from '../notes/sermonNotes.js';
 import {copyText} from './copyText.js';
 import CoachHim from './CoachHim.jsx';
-import {getVoice,setVoice,subscribeVoice,tapVoice,tellJeremiah} from '../live/liveVoiceStore.js';
+import {getVoice,setVoice,subscribeVoice,tapVoice,tellJeremiah,voiceFlameOn} from '../live/liveVoiceStore.js';
 import {flameState} from '../live/liveFlameState.js';
 import './AskJeremiahPage.css';
 import {noteActivity,takeDiscovery} from '../../core/lastActivity';
@@ -63,6 +64,8 @@ export default function AskJeremiahPage({onNavigate}){
   onNavigate(ROUTES.BIBLE_SUPPORT);
  }
  const [busy,setBusy]=useState(false);
+ const [common,setCommon]=useState([]);
+ useEffect(()=>{let on=true;loadCommonAnswers().then(a=>{if(on)setCommon(a);});return()=>{on=false;};},[]);
  const [error,setError]=useState('');
  // The owner's passkey opens typed questions too (Dec 23 2026).
  const [confirming,setConfirming]=useState(false);const [needOwner,setNeedOwner]=useState(false);
@@ -93,7 +96,11 @@ export default function AskJeremiahPage({onNavigate}){
   setPassage(null);
   const history=messages.slice(-12).map(m=>({role:m.role,text:m.text}));
   following.current=true;addMessage({role:'user',text:question});
-  setDraft('');setError('');setNeedOwner(false);setBusy(true);
+  setDraft('');setError('');setNeedOwner(false);
+  // Basic: a common question that opens the conversation gets the approved answer at once.
+  const ready=!voiceFlameOn()&&!voice.live&&!history.length&&commonAnswer(common,question);
+  if(ready){addMessage({role:'assistant',text:ready.answer,verses:ready.verses,sources:[]});return;}
+  setBusy(true);
   const request=new AbortController();controller.current=request;
   try{
    const result=await askJeremiah(question,history,request.signal);
@@ -216,6 +223,9 @@ export default function AskJeremiahPage({onNavigate}){
        </button>)}
       </div>
      </section>
+
+     {common.length>0&&<section className="ask-common" aria-labelledby="ask-common"><h3 id="ask-common">People often ask</h3>
+      {common.map(a=><button type="button" key={a.id} onClick={()=>{sheet.current?.close();send(a.question);}}>{a.question}</button>)}</section>}
 
    <details className="av-drawer" open={drawerOpen} onToggle={e=>setDrawerOpen(e.currentTarget.open)}>
     <summary><span className="av-drawer-icon" aria-hidden="true">≡</span><span>Teaching standards</span></summary>

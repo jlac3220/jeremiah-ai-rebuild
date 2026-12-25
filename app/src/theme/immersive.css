@@ -566,3 +566,13 @@ html body .app-shell.brand-surface .ember .ember-room .aj-composer {border:0;box
 .quiz-row + .quiz-row {margin-top:-6px}
 .weak .weak-before {color:#d9bcae}
 .weak .weak-word {color:#2b1408;background:#ffc454;border-radius:6px;padding:0 5px}
+
+/* Name the reference. */
+.pwj .where-choices {display:grid;grid-template-columns:1fr 1fr;gap:10px;width:calc(100% - 40px);margin:14px auto 18px}
+.pwj .where-choices button {min-height:58px;padding:8px 10px;border:1.5px solid #ffdfb166;border-radius:14px;background:#ffffff0d;color:#fff8ea;font:700 1.04rem/1.2 var(--serif);cursor:pointer}
+.pwj .where-choices button:disabled {opacity:.5}
+.pwj .where-choices .is-right,.pwj .where-choices .is-right:disabled {opacity:1;border-color:#ffc454;background:#ffc454;color:#2b1408}
+.pwj .where-choices .is-wrong {opacity:.6;text-decoration:line-through}
+.pwj .where-choices button:focus-visible {outline:3px solid #fff8e6;outline-offset:2px}
+.pwj .where .ml-type {width:calc(100% - 40px);margin:14px auto 0;gap:12px}
+.pwj .where input {width:100%;min-height:54px;padding:0 14px;border:1.5px solid #ffdfb188;border-radius:14px;background:#ffffff12;color:#fff8ea;font:600 1.15rem/1 var(--serif)}

@@ -39,3 +39,6 @@
 .nt-page .tj-said p{margin:0 0 12px;font:400 1.02rem/1.55 var(--body);opacity:.75}
 .nt-page .tj-said .is-you{opacity:1}
 .aloud.tj .aloud-top h1{margin-top:64px;text-wrap:balance}
+.nt-page .ac-approve{align-items:center;margin-top:12px;gap:4px 22px}
+.nt-page .ac-approve .is-yes{padding:0 22px;border-radius:999px;background:#0c2a48;color:#fff}
+.nt-page .ac-approve span{font-weight:700;color:#1c6b3c}

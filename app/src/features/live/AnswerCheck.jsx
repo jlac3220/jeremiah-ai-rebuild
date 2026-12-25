@@ -9,6 +9,7 @@ import HisVoice from './HisVoice.jsx';
 import HearHimRead from './HearHimRead.jsx';
 import FeedbackList from './FeedbackList.jsx';
 import ShortCall from './ShortCall.jsx';
+import BasicAnswers from './BasicAnswers.jsx';
 import AnswerWays from './AnswerWays.jsx';
 import './AnswerCheck.css';
 
@@ -57,7 +58,7 @@ export default function AnswerCheck({onBack}){
    <ol className="ac-list">{results.map((r,i)=><li key={i}><h3>{r.ask}</h3><p>{r.answer}</p>
     <small>{r.verses.length>0&&<b>{r.verses.join('; ')}</b>}{r.right!==null&&<span className={r.right?'':'is-off'}>{mark(r.right)}</span>}<span>{r.seconds}s</span></small></li>)}</ol>
    {state==='running'&&<p role="status">Asking: {ANSWER_QUESTIONS[results.length]?.ask}</p>}
-   {state!=='running'&&<><FeedbackList/><HisVoice/><ShortCall/><AnswerWays/><HearHimRead/><CoachingList/></>}
+   {state!=='running'&&<><BasicAnswers/><FeedbackList/><HisVoice/><ShortCall/><AnswerWays/><HearHimRead/><CoachingList/></>}
   </div>
  </div></div>;
 }

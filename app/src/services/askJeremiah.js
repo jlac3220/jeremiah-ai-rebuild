@@ -6,6 +6,9 @@ export const keepCoaching=lesson=>post('?coaching=keep',lesson);
 export const draftGuideline=lesson=>post('?coaching=draft',lesson);
 export const editGuideline=(id,guide)=>post('?coaching=edit',{id,guide});
 export const listCoaching=()=>post('?coaching=list',{});
+// The owner's common answers for Basic (server/basicAnswers.mjs).
+export const listBasicAnswers=()=>post('?answers=all',{});
+export const saveBasicAnswer=a=>post('?answers=save',a);
 export const removeCoaching=id=>post('?coaching=remove',{id});
 async function post(query,body,signal){
  const response=await fetch("/api/jeremiah/ask"+query,{

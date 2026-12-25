@@ -8,6 +8,8 @@ import {OG1_PRACTICE_ITEMS,OG1_PRACTICE_LINES} from '../../core/practice/og1Prac
 import {createPracticeController} from '../../core/practice/practiceController.js';
 import {loadWeak,noteRecall,saveWeak,weakSpots} from '../../core/practice/weakSpots.js';
 import WeakSpots from './WeakSpots.jsx';
+import WhereIsIt from './WhereIsIt.jsx';
+import {loadWhere,saveWhere} from '../../core/practice/whereIsIt.js';
 import {summarizeSession} from '../../core/practice/recallSession.js';
 import {applyOutcome,clearProgress,loadProgress,saveProgress,selectRound} from '../../core/practice/spacedRepetition.js';
 import {createClipCache,loadPracticeClipUrls} from '../../core/practice/practiceClips.js';
@@ -283,6 +285,7 @@ export default function PracticeWithJeremiah(){
  const [weak,setWeak]=useState(()=>loadWeak(storage()));
  const keepWeak=w=>{saveWeak(storage(),w);setWeak(w);};
  const noteTested=(item,text,opts)=>keepWeak(noteRecall(loadWeak(storage()),item,text,opts));
+ const [where,setWhere]=useState(()=>loadWhere(storage()));
  const [drill,setDrill]=useState(null); // the verse to stay on, or 'all'
  const finishLesson=st=>recordOutcome(lesson?.item,lessonOutcome(st));
  const recordOutcome=(item,outcome)=>{
@@ -599,6 +602,15 @@ export default function PracticeWithJeremiah(){
  if(screen==='quiz')return <Shell landing>
   {back}
   <PopQuizCard ledger={ledger} onStart={()=>{setScreen('home');setPassage(null);begin(null,sampleQuizRound(ledger));}}/>
+  <article className="pwj-path pwj-blind" aria-labelledby="pwj-where-title">
+   <div className="pwj-blind-head"><h2 id="pwj-where-title">Name the reference</h2></div>
+   <p className="pwj-sub">You see the verse and pick where it is. Once you’ve placed one twice, you type it.</p>
+   <div className="pwj-actions"><button type="button" className="pwj-primary" onClick={()=>setScreen('where')}>Start</button></div>
+  </article>
+ </Shell>;
+
+ if(screen==='where')return <Shell landing immersive>
+  <WhereIsIt items={myVerses(ledger,lessonStore).map(r=>r.item)} where={where} onChange={w=>{saveWhere(storage(),w);setWhere(w);}} onExit={()=>setScreen('home')} onLearn={item=>{setScreen('home');openLesson(item,{seen:true});}}/>
  </Shell>;
 
  if(screen==='help')return <Shell landing>
@@ -607,7 +619,7 @@ export default function PracticeWithJeremiah(){
    <h2 id="pwj-help-title">How Practice works</h2>
    <p className="pwj-note">Each verse is one short path: read it, put the words in order, fill it in from memory one phrase at a time, then say the whole verse with only the reference on screen. Already know it? Go straight to saying it. Speak or type; both count the same.</p>
    <p className="pwj-note"><strong>Learned today</strong> means you said it word for word with no help. Jeremiah brings it back the next day, then a few days later. <strong>Mastered:</strong> {RULE_TEXT}</p>
-   <p className="pwj-note"><strong>Pop Quiz</strong> picks verses you’ve learned at random and shows only the reference.</p>
+   <p className="pwj-note"><strong>Pop Quiz</strong> picks verses you’ve learned at random and shows only the reference. <strong>Name the reference</strong> turns it around: you see the verse and say where it is.</p>
    <p className="pwj-note"><strong>Your voice:</strong> it is turned into words by this device’s browser. Depending on the browser, that can happen on the device or through Apple or Google. Outside of a live call, Jeremiah never records, keeps or uploads your voice.</p>
    {liveMode&&<p className="pwj-note"><strong>Hands-free</strong> is a live call with Jeremiah, who coaches you out loud. While the call is on, your voice is sent to OpenAI to run it. This app keeps only your progress, not the recording. A quiet minute and a half ends the call.</p>}
    <p className="pwj-note">Practice never counts toward lesson results or assessments. There is no chat and no links to other sites.</p>
@@ -648,7 +660,7 @@ export default function PracticeWithJeremiah(){
       <button type="button" className="order-start is-ready" onClick={beginFocus}>{copy.action} →</button>{flameHint}</div>}
   </div>}
   {goNote&&<p className="voice-go-note" role="status">{goNote}</p>}
-  {inMemory>0&&<button type="button" className="quiz-row" onClick={()=>setScreen('quiz')}><strong>Quiz me</strong><span>{inMemory===1?'One verse in your memory. See only the reference and say it.':`${inMemory} verses in your memory. See only the reference and say it.`}</span><i aria-hidden="true">›</i></button>}
+  {mine.length>0&&<button type="button" className="quiz-row" onClick={()=>setScreen('quiz')}><strong>Quiz me</strong><span>{inMemory>0?'Say the verse, or name the reference.':'See the verse and name the reference.'}</span><i aria-hidden="true">›</i></button>}
   {spots.length>0&&<button type="button" className="quiz-row" onClick={()=>setDrill('all')}><strong>Weak spots</strong><span>{`${spots.length===1?'One place':`${spots.length} places`} where the words slip, in ${[...new Set(spots.map(s=>s.item.reference))].slice(0,2).join(' and ')}${new Set(spots.map(s=>s.key)).size>2?' and more':''}.`}</span><i aria-hidden="true">›</i></button>}
   <LessonVerses rows={fromLesson} questions={lessonState?missedQuestions(lessonState):0} state={lessonState} onOpen={openBig} onStudied={s=>{saveLearningState(s);setLessonStore({...loadLessonStore(storage())});}}/>
   <MyVerses rows={mine.filter(r=>!lessonRefs.has(r.key))} onOpen={openRow}/>
