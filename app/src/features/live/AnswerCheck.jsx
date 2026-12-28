@@ -1,7 +1,8 @@
 import {useRef,useState} from 'react';
 import {askJeremiah} from '../../services/askJeremiah.js';
 import {copyText} from '../ask-jeremiah/copyText.js';
-import {createOwnerPasskeyClient,passkeyProblem} from './ownerPasskeyClient.js';
+import {createOwnerPasskeyClient} from './ownerPasskeyClient.js';
+import {accessLabel,confirmAccess} from './access.js';
 import {ANSWER_QUESTIONS,readRight} from './answerQuestions.js';
 import '../notes/NotesPage.css';
 import CoachingList from './CoachingList.jsx';
@@ -39,7 +40,7 @@ export default function AnswerCheck({onBack}){
   }
   setState('ready');
  }
- async function confirm(){try{await createOwnerPasskeyClient().verify();void run();}catch(e){setNote(passkeyProblem(e));}}
+ async function confirm(){try{if(await confirmAccess())void run();}catch(e){setNote(e.message);}}
  const graded=results.filter(r=>r.right!==null),right=graded.filter(r=>r.right).length;
  const all=results.length===ANSWER_QUESTIONS.length;
  const pace=results.length?Math.round(results.reduce((n,r)=>n+r.seconds,0)/results.length*10)/10:0;
@@ -51,7 +52,7 @@ export default function AnswerCheck({onBack}){
    <h2>{results.length?`${results.length} of ${ANSWER_QUESTIONS.length} asked`:`${ANSWER_QUESTIONS.length} real questions, one after another`}</h2>
    <p>{results.length?`He read the right standards on ${right} of ${graded.length}. Average ${pace} seconds each.`:'Jeremiah answers each one fresh. It takes a few minutes and uses his Live budget, so keep this page open.'}</p>
    {state==='running'?<button type="button" className="nt-gold" onClick={()=>{stop.current=true;}}>Stop after this one</button>
-    :state==='owner'?<button type="button" className="nt-gold" onClick={confirm}>Confirm it’s me</button>
+    :state==='owner'?<button type="button" className="nt-gold" onClick={confirm}>{accessLabel()}</button>
     :<button type="button" className="nt-gold" onClick={()=>run(all?0:results.length)}>{all?'Ask them all again':results.length?'Keep going':'Start'}</button>}
    {results.length>0&&<button type="button" className="ac-copy" onClick={async()=>{if(await copyText(report())){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy all the answers'}</button>}
    {note&&<p className="nt-problem" role="alert">{note}</p>}

@@ -23,6 +23,13 @@ import {createLiveMinutes} from './liveMinutes.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {ACCOUNTS_KEY,ACCOUNTS_ORIGIN} from '../src/account/project.js';
 
+// The owner's own account (owner, Dec 28 2026: "this should be the admin profile"). It is
+// this one account, not an email address, so nobody can sign up into it. Kept as a hash
+// because this code is public. Signed in here he has what his passkey gives him, except
+// taking the passkey itself off.
+export const ADMIN_ACCOUNTS=Object.freeze(['c78d7b7a579ac1aefbabd7bb32036fedf8d8db4949b3058daeb59ffc77d7b080']);
+export const adminTag=id=>createHash('sha256').update('jeremiah-admin:'+id).digest('hex');
+
 export const MEMBER_LIMITS=Object.freeze({people:50,mostMinutes:600,usualMinutes:60,inviteDays:14,sessionDays:7,triesPerHour:200,feedbackSeconds:600});
 const P='{jeremiah-members-v1}:',PEOPLE=P+'people',INVITES=P+'invites',SECRET=P+'signing-secret',COOKIE='jeremiah_member';
 const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
@@ -77,12 +84,13 @@ const cookieOf=req=>String(req?.headers?.cookie||'').split(';').map(s=>s.trim())
 const setCookie=(value,age)=>`${COOKIE}=${value}; HttpOnly; Secure; SameSite=Strict; Path=/api/jeremiah; Max-Age=${age}`;
 // The invited person making this request, or null. Never throws: a store that is down lets
 // nobody in. The secret stays on the server (it hashes addresses for the usage limits).
-export async function verifyMember(req,{env=process.env,store=memberStore(),now=Date.now()}={}){
+export async function verifyMember(req,{env=process.env,store=memberStore(),now=Date.now(),admins=ADMIN_ACCOUNTS}={}){
  const [value,sig]=cookieOf(req).split('.');
  if(!value||!sig||!voicePreviewGate(env,req).enabled)return null;
  try{
   const secret=await store.secret();if(!same(sig,mac(secret,value)))return null;
   const s=parse(Buffer.from(value,'base64url'));if(!UUID.test(s?.id||'')||!(s.exp>now))return null;
+  if(admins.includes(adminTag(s.id)))return {id:s.id,name:'',minutes:0,secret,admin:true};
   const p=await store.find(s.id);
   return p?{id:s.id,name:p.name,minutes:p.minutes,secret}:null;
  }catch{return null;}
@@ -95,7 +103,7 @@ const sameSite=req=>{
  const o=req.headers?.origin;if(!o)return true;
  try{return new URL(o).host===req.headers.host;}catch{return false;}
 };
-export async function handleMembers(req,res,{env=process.env,store=memberStore(),minutes=createLiveMinutes({evalFn:redisEval}),account=accountOf,now=()=>Date.now(),
+export async function handleMembers(req,res,{env=process.env,store=memberStore(),minutes=createLiveMinutes({evalFn:redisEval}),account=accountOf,admins=ADMIN_ACCOUNTS,now=()=>Date.now(),
  isOwner=async()=>(await verifyOwnerPasskeySession(req,{env,store:redisPasskeyStore(redisEval)})).owner===true}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  const no=(status,reason)=>sendJson(res,status,{ok:false,reason});
@@ -108,7 +116,7 @@ export async function handleMembers(req,res,{env=process.env,store=memberStore()
   if(action==='members-in'){
    if(!await store.tries(now())){no(429,'busy');return;}
    const id=await account(body.token);if(!id){no(401,'sign-in');return;}
-   let p=await store.find(id);
+   const admin=admins.includes(adminTag(id));let p=admin?{name:'',minutes:0}:await store.find(id);
    if(!p){
     if(typeof body.code!=='string'||!/^[\w-]{20,60}$/.test(body.code)){no(403,'not-invited');return;}
     if(body.adult!==true){no(400,'adult');return;}
@@ -118,7 +126,7 @@ export async function handleMembers(req,res,{env=process.env,store=memberStore()
    }
    const value=Buffer.from(JSON.stringify({id,exp:now()+MEMBER_LIMITS.sessionDays*86400000})).toString('base64url');
    res.setHeader('Set-Cookie',setCookie(value+'.'+mac(await store.secret(),value),MEMBER_LIMITS.sessionDays*86400));
-   sendJson(res,200,{ok:true,member:{name:p.name,minutes:p.minutes}});return;
+   sendJson(res,200,{ok:true,member:{name:p.name,minutes:p.minutes,...(admin?{admin}:{})}});return;
   }
   if(!['members-list','members-invite','members-change','members-remove'].includes(action)){no(404,'action');return;}
   if(!await isOwner()){no(403,'owner-only');return;}

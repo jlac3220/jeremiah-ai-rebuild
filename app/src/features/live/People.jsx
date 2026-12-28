@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {copyText} from '../ask-jeremiah/copyText.js';
-import {createOwnerPasskeyClient,passkeyProblem} from './ownerPasskeyClient.js';
+import {accessLabel,confirmAccess} from './access.js';
 import {inviteLink,inviteText,vercelPass} from './inviteLink.js';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
@@ -37,7 +37,7 @@ export default function People({onBack}){
  const [name,setName]=useState(''),[minutes,setMinutes]=useState('60'),[pass,setPass]=useState(saved),[busy,setBusy]=useState(false),[made,setMade]=useState(null),[copied,setCopied]=useState(false);
  const load=()=>door('list').then(r=>{setList(r);setNeed(false);setNote('');}).catch(e=>{if(e.reason==='owner-only')setNeed(true);else setNote(e.message);});
  useEffect(()=>{void load();},[]);
- async function confirm(){try{await createOwnerPasskeyClient().verify();await load();}catch(e){setNote(passkeyProblem(e));}}
+ async function confirm(){try{if(await confirmAccess())await load();}catch(e){setNote(e.message);}}
  const token=vercelPass(pass,window.location.host);
  async function invite(e){
   e.preventDefault();setBusy(true);setNote('');setCopied(false);
@@ -53,7 +53,7 @@ export default function People({onBack}){
   <header className="ld-header page-bar"><h1 className="page-bar-title">People</h1></header>
   <div className="ac-body">
    <button type="button" className="nt-back" onClick={onBack}>‹ Profile</button>
-   {need?<><h2>Confirm it’s you</h2><button type="button" className="nt-gold" onClick={confirm}>Use my passkey</button></>
+   {need?<><h2>Confirm it’s you</h2><button type="button" className="nt-gold" onClick={confirm}>{accessLabel()}</button></>
    :<><h2>Invite someone to Jeremiah Live</h2>
     <p>You get a link for one person. They make an account, and Jeremiah can talk with them up to the minutes you give. An hour costs you up to about $6.</p>
     <form className="pp-form" onSubmit={invite}>

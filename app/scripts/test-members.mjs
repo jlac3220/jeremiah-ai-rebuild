@@ -1,11 +1,12 @@
 // People the owner invites: one link lets in one person, their minutes are their own, and
 // nothing of the owner's opens for them.
 import assert from 'node:assert/strict';
-import {MEMBER_LIMITS,accountOf,handleMembers,memberStore,verifyMember} from '../server/members.mjs';
+import {ADMIN_ACCOUNTS,MEMBER_LIMITS,accountOf,adminTag,handleMembers,memberStore,verifyMember} from '../server/members.mjs';
 import {createLiveMinutes} from '../server/liveMinutes.mjs';
 import {handleLiveTalk} from '../server/liveTalkHandler.mjs';
 import {handleAskJeremiah} from '../server/askJeremiahHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
+import {verifyOwnerPasskeySession} from '../server/ownerPasskey.mjs';
 import {inviteLink,inviteText,vercelPass} from '../src/features/live/inviteLink.js';
 import {fakeRedis} from './liveMinutesRedis.mjs';
 const B='codex/jeremiah-iphone-trial',env={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:B,JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:B,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna',OPENAI_API_KEY:'k'};
@@ -57,6 +58,14 @@ assert.equal((await door('change',{id:ANNA,minutes:10},true)).statusCode,200);as
 await door('remove',{id:ANNA},true);assert.equal(await who(cookie),null);assert.equal((await talk('talk-extend',{sessionId:'live_2'})).statusCode,403);assert.equal((await door('in',{token:'anna'})).body.reason,'not-invited');
 // An old link.
 const old=(await door('invite',{name:'Bob',minutes:5},true)).body;t+=(MEMBER_LIMITS.inviteDays+1)*86400000;assert.equal((await door('in',{token:'bob',code:old.code,adult:true})).body.reason,'invitation');
+// The owner's own account: in without an invitation, and the owner everywhere. Nobody else is.
+{const BOSS='33333333-3333-4333-8333-333333333333',admins=[adminTag(BOSS)],acct=async()=>BOSS;
+ const r=await door('in',{token:'x'},false,{admins,account:acct});assert.deepEqual(r.body.member,{name:'',minutes:0,admin:true});
+ const c=r.headers['Set-Cookie'].split(';')[0],asks=(cookie,a)=>verifyOwnerPasskeySession({headers:{host:'x.vercel.app',cookie}},{env,store:{get:async()=>null},now:t,member:(q,o)=>verifyMember(q,{...o,store,admins:a})});
+ const boss=await asks(c,admins);assert.equal(boss.owner,true);assert.ok(boss.secret.length>=32);
+ assert.equal((await asks(c,ADMIN_ACCOUNTS)).owner,false,'only the listed account');assert.equal((await asks(c+'x',admins)).owner,false);assert.equal((await asks('',admins)).owner,false);
+ await store.invite('q'.repeat(40),{name:'Kim',minutes:5,made:t,ends:t+1e6});await store.join('q'.repeat(40),BOB,t);
+ const kim=(await door('in',{token:'bob'})).headers['Set-Cookie'].split(';')[0];assert.equal((await who(kim)).id,BOB);assert.equal((await asks(kim,admins)).owner,false,'an invited person is never the owner');}
 // Whose sign-in it is comes from the accounts service.
 const u=(status,body)=>async(url,o)=>{assert.match(url,/\/auth\/v1\/user$/);assert.equal(o.headers.Authorization,'Bearer '+'a'.repeat(30));return {ok:status===200,status,json:async()=>body};},tok='a'.repeat(30);
 assert.equal(await accountOf(tok,u(200,{id:ANNA})),ANNA);assert.equal(await accountOf(tok,u(401,{})),null);assert.equal(await accountOf(tok,u(200,{id:ANNA,is_anonymous:true})),null);assert.equal(await accountOf('no'),null);await assert.rejects(accountOf(tok,u(500,{})));

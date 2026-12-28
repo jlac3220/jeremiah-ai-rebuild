@@ -97,7 +97,21 @@ function Edit({person,index,back,save,busy,suggest=''}){
    <button type="button" className="jf-link" onClick={back} disabled={busy}>Cancel</button>
   </form></>;
 }
-function Settings({user,account,busy,save,back,leave}){
+function NewPassword({busy,change}){
+ const [note,setNote]=useState('');
+ return <form onChange={()=>setNote('')} onSubmit={e=>{
+  e.preventDefault();const form=e.currentTarget,f=new FormData(form),next=f.get('password');
+  if(next!==f.get('again')){setNote('The two passwords don’t match.');return;}
+  change(next,()=>{form.reset();setNote('Your password is changed.');});
+ }}>
+  <h2>Change your password</h2>
+  <label>New password<input name="password" type="password" minLength={8} required autoComplete="new-password" placeholder="At least 8 characters"/></label>
+  <label>New password again<input name="again" type="password" minLength={8} required autoComplete="new-password"/></label>
+  {note&&<p role="status">{note}</p>}
+  <button className="jf-line" disabled={busy}>Change password</button>
+ </form>;
+}
+function Settings({user,account,busy,save,change,back,leave}){
  const [saved,setSaved]=useState(false);
  return <>
   <h1>Account settings</h1><p>{user.email}</p>
@@ -116,6 +130,7 @@ function Settings({user,account,busy,save,back,leave}){
    {saved&&<p role="status">Account saved.</p>}
    <button className="jf-hot" disabled={busy}>Save changes</button>
   </form>
+  <NewPassword busy={busy} change={change}/>
   <button className="jf-line" disabled={busy} onClick={back}>Back to profiles</button>
   <button className="jf-link" disabled={busy} onClick={leave}>Sign out</button>
  </>;
@@ -162,10 +177,10 @@ export default function AccountPreview({children}){
      const {user:verified}=await result(db.auth.getUser());
      if(!verified||verified.id!==id)throw Error();
      const data=await family(verified);
-     // Someone who joined before is let straight in, on this device or a new one. An
+     // Someone who joined before, or the owner's own account, is let straight in, on this device or a new one. An
      // invitation that is still waiting needs its last step.
      let guest=null;
-     if(memberHere()||invitation())guest=await memberIn().catch(()=>null);
+     guest=await memberIn().catch(()=>null);
      if(mounted&&current===version.current){
       setUser(verified);setDetails(data);
       if(!guest&&invitation())setPage('join');
@@ -194,6 +209,9 @@ export default function AccountPreview({children}){
    sync.current=openProfile(row,(data,rev)=>writeProgress(p,data,rev),setStatus);
    setStatus('Ready');setEdit(null);setActive(p);go('app');
   },'Could not open this profile. Please try again.');
+ }
+ function changePassword(password,done){
+  run(async()=>{await result(db.auth.updateUser({password}));done();},'That didn’t change. Pick a password you haven’t used here, or sign out and in again first.');
  }
  function switchProfile(){
   if(sync.current?.busy()){sync.current.flush();return;}
@@ -254,7 +272,7 @@ export default function AccountPreview({children}){
     <div className="jf-foot"><button disabled={busy} onClick={()=>leave(true)}>Continue as guest</button><button disabled={busy} onClick={()=>leave()}>Sign out</button></div>
    </>}
    {page==='edit'&&<Edit suggest={suggest} person={edit} index={edit?profiles.findIndex(p=>p.id===edit.id):profiles.length} busy={busy} save={savePerson} back={()=>go(edit?'manage':'picker')}/>}
-   {page==='settings'&&<Settings user={user} account={account} save={update} busy={busy} back={()=>go('picker')} leave={()=>leave()}/>}
+   {page==='settings'&&<Settings user={user} account={account} save={update} change={changePassword} busy={busy} back={()=>go('picker')} leave={()=>leave()}/>}
    {error&&<p role="alert">{error}</p>}
   </section>
  </div></main>;

@@ -41,6 +41,7 @@
 //     revokes every cookie.
 // Challenges are single-use (GETDEL) and expire after 5 minutes. The
 // signature counter is checked to detect cloned authenticators.
+import {verifyMember} from './members.mjs';
 import {createHash,createHmac,createPublicKey,randomBytes,timingSafeEqual,verify as verifySig} from 'node:crypto';
 import {voicePreviewGate,liveEverywhere} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
@@ -282,7 +283,12 @@ function readCookie(req){return String(req?.headers?.cookie||'').split(';').map(
 
 // True only for a valid, unexpired cookie for the CURRENTLY enrolled passkey,
 // on the configured preview host. Returns the signing secret for reuse.
-export async function verifyOwnerPasskeySession(req,{env=process.env,store,now=Date.now()}={}){
+// The owner: his passkey, or signed in to his own account (members.mjs).
+export async function verifyOwnerPasskeySession(req,{env=process.env,store,now=Date.now(),member=verifyMember}={}){
+ const pk=await passkeySession(req,{env,store,now});if(pk.owner)return pk;
+ const m=await member(req,{env,now});return m?.admin===true?{owner:true,secret:m.secret}:pk;
+}
+async function passkeySession(req,{env=process.env,store,now=Date.now()}={}){
  const cfg=passkeyConfig(env,req,now);
  if(!cfg.enabled)return {owner:false};
  const raw=readCookie(req);if(!raw)return {owner:false};
@@ -321,7 +327,7 @@ export async function handleOwnerPasskey(req,res,{env=process.env,store,now=()=>
   if(req.headers?.['sec-fetch-site']==='cross-site'||req.headers?.origin!==cfg.origin){sendJson(res,403,{ok:false,reason:'same-origin'});return;}
   if(action==='logout'){res.setHeader('Set-Cookie',clearCookie);sendJson(res,200,{ok:true});return;}
   if(action==='revoke'){
-   if(!(await verifyOwnerPasskeySession(req,{env,store,now:now()})).owner){sendJson(res,401,{ok:false,reason:'owner-required'});return;}
+   if(!(await passkeySession(req,{env,store,now:now()})).owner){sendJson(res,401,{ok:false,reason:'owner-required'});return;}
    const revoked=await revokeOwnerPasskey({store,branch:cfg.scope,now:now()});
    res.setHeader('Set-Cookie',clearCookie);log({action,status:200});sendJson(res,200,{ok:true,revoked});return;
   }
