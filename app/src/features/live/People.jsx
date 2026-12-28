@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {copyText} from '../ask-jeremiah/copyText.js';
 import {createOwnerPasskeyClient,passkeyProblem} from './ownerPasskeyClient.js';
-import {inviteLink,vercelPass} from './inviteLink.js';
+import {inviteLink,inviteText,vercelPass} from './inviteLink.js';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
 import './AnswerCheck.css';
@@ -44,7 +44,7 @@ export default function People({onBack}){
   try{
    const who=name.trim(),r=await door('invite',{name:who,minutes:minutesIn(minutes)});
    try{localStorage.setItem(PASS,pass.trim());}catch{/* optional */}
-   setMade({name:who,link:inviteLink(window.location.origin,r.code,token),ends:r.ends});setName('');void load();
+   setMade({name:who,text:inviteText(who,minutesIn(minutes),inviteLink(window.location.origin,r.code,token)),ends:r.ends});setName('');void load();
   }catch(e){if(e.reason==='owner-only')setNeed(true);setNote(e.message);}
   setBusy(false);
  }
@@ -63,9 +63,10 @@ export default function People({onBack}){
       <small>{pass.trim()?token?'Good. It’s added to every invitation.':'That isn’t the shareable link for this address.':'Without it, Vercel asks them to log in to Vercel and they can’t get in. It’s kept on this device only.'}</small></label>
      <button className="nt-gold" disabled={busy||!name.trim()||Boolean(pass.trim()&&!token)}>{busy?'Making it…':'Make the link'}</button>
     </form>
-    {made&&<section className="pp-made" aria-live="polite"><h3>{made.name}’s invitation</h3><p>It works for one person, until {day(made.ends)}. It won’t be shown again.</p>
-     <div className="ac-row ac-approve">{canShare&&<button type="button" className="is-yes" onClick={()=>navigator.share({title:'Jeremiah Live',text:`${made.name}, here’s your invitation to talk with Jeremiah.`,url:made.link}).catch(()=>{})}>Send it</button>}
-      <button type="button" className={canShare?'':'is-yes'} onClick={async()=>{if(await copyText(made.link)){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy the link'}</button></div></section>}</>}
+    {made&&<section className="pp-made" aria-live="polite"><h3>{made.name}’s invitation</h3><p>It works for one person, until {day(made.ends)}. It won’t be shown again. Change the words if you like.</p>
+     <textarea className="ac-guide" aria-label="Your invitation text" rows={11} value={made.text} onChange={e=>setMade(m=>({...m,text:e.target.value}))}/>
+     <div className="ac-row ac-approve">{canShare&&<button type="button" className="is-yes" onClick={()=>navigator.share({text:made.text}).catch(()=>{})}>Send it</button>}
+      <button type="button" className={canShare?'':'is-yes'} onClick={async()=>{if(await copyText(made.text)){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy the text'}</button></div></section>}</>}
    {note&&<p className="nt-problem" role="alert">{note}</p>}
    {list&&!need&&<section className="ac-taught"><h2>Who can talk with him</h2>
     {!list.people.length&&<p>Only you so far.</p>}

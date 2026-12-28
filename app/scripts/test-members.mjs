@@ -6,7 +6,7 @@ import {createLiveMinutes} from '../server/liveMinutes.mjs';
 import {handleLiveTalk} from '../server/liveTalkHandler.mjs';
 import {handleAskJeremiah} from '../server/askJeremiahHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
-import {inviteLink,vercelPass} from '../src/features/live/inviteLink.js';
+import {inviteLink,inviteText,vercelPass} from '../src/features/live/inviteLink.js';
 import {fakeRedis} from './liveMinutesRedis.mjs';
 const B='codex/jeremiah-iphone-trial',env={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:B,JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:B,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna',OPENAI_API_KEY:'k'};
 let t=Date.parse('2026-12-28T18:00:00Z');const now=()=>t;
@@ -63,4 +63,5 @@ assert.equal(await accountOf(tok,u(200,{id:ANNA})),ANNA);assert.equal(await acco
 // The link.
 assert.equal(vercelPass('https://x.vercel.app/?_vercel_share=abc','x.vercel.app'),'abc');assert.equal(vercelPass('https://y.vercel.app/?_vercel_share=abc','x.vercel.app'),'');assert.equal(vercelPass('nope','x'),'');
 assert.equal(inviteLink('https://x.vercel.app','CODE','abc'),'https://x.vercel.app/?_vercel_share=abc#join=CODE');
+{const l=inviteLink('https://x.vercel.app','C'.repeat(24),'abc'),t=inviteText('Ruth',30,l);assert.ok(t.startsWith('Hi Ruth!')&&t.includes('30 minutes')&&t.split('\n').includes(l),'the link is on its own line');}
 console.log('People: ok');process.exit(0); // the watches on her test calls are still waiting
