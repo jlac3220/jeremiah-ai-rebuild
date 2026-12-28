@@ -102,7 +102,9 @@ export function gateClosedReason(req){
 // opted-in preview. It stands in for the pilot mode/session (the preview has
 // no pilot password or PILOT_SESSION_SECRET) and supplies the server-generated
 // secret for usage hashing. Same-origin checks, the Redis service limits and
-// the paid-budget context apply unchanged.
+// the paid-budget context apply unchanged. An invited person (members.mjs), checked
+// by the same two routes, comes the same way with their own id, so each person has
+// their own hourly count.
 export async function withPilotService(req,res,service,work,{onReason,exposeReason=false,trustedOwner,verifiedOwner}={}){
  let code='';const note=c=>{code=c;try{onReason?.(c);}catch{}};
  const refuse=(status,body)=>sendJson(res,status,exposeReason&&code?{...body,reason:code}:body);
@@ -115,7 +117,7 @@ export async function withPilotService(req,res,service,work,{onReason,exposeReas
  if(req.headers?.['sec-fetch-site']==='cross-site'){sendJson(res,403,{error:'Same-origin access required.'});return;}
  const origin=req.headers?.origin;if(origin){try{if(new URL(origin).host!==req.headers.host){sendJson(res,403,{error:'Same-origin access required.'});return;}}catch{sendJson(res,403,{error:'Same-origin access required.'});return;}}
  if(passkeyOwner){
-  const current={id:'00000000-0000-0000-0000-0000000000ae',scope:'verify'};let reserved=false;
+  const current={id:/^[0-9a-f-]{36}$/.test(verifiedOwner.id||'')?verifiedOwner.id:'00000000-0000-0000-0000-0000000000ae',scope:'verify'};let reserved=false;
   try{await reserveLimits(service,req,current,false,0,verifiedOwner.secret);reserved=true;return await context.run({service,req,s:current,secret:verifiedOwner.secret,reserve:verifiedOwner.reserve,deadline:Date.now()+45_000},work);}
   catch(error){note(!reserved&&/^[a-z0-9_]{1,40}$/.test(error?.code||'')?error.code:reserved?'service_exception':'gate_error');res.setHeader('Retry-After',error.status===429?'600':'60');refuse(error.status===429?429:503,{error:error.status===429?error.message:'Pilot services are temporarily unavailable. Please retry shortly.'});return;}
  }

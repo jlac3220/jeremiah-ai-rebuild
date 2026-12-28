@@ -1,4 +1,5 @@
-import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
+import {createOwnerPasskeyClient,ownerHere,passkeySupported} from '../live/ownerPasskeyClient.js';
+import {accessLabel,confirmAccess} from '../live/access.js';
 import {commonAnswer,loadCommonAnswers} from '../../core/ask/commonAnswers.js';
 import {hasReference} from '../../core/bible/hasReference.js';
 import {useSyncExternalStore,useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -110,10 +111,10 @@ export default function AskJeremiahPage({onNavigate}){
     tellJeremiah('On their screen they typed: "'+question.slice(0,500)+'" and your written answer was: "'+result.answer.slice(0,800)+'" Do not read it out; carry on from it.');
    }
   }catch(e){
-   if(e.name!=='AbortError'&&[401,403,503].includes(e.status)&&passkeySupported()){
+   if(e.name!=='AbortError'&&[401,403,503].includes(e.status)){
     const s=await createOwnerPasskeyClient().status().catch(()=>({}));
     if(request.signal.aborted)return;
-    if(s.available&&s.enrolled&&!s.verified){setNeedOwner(true);setError('Confirm it’s you, and Jeremiah will answer. Your question is still here.');return;}
+    if(s.available&&!s.verified&&!(ownerHere()&&!passkeySupported())){setNeedOwner(true);setError(accessLabel()+', and Jeremiah will answer. Your question is still here.');return;}
    }
    if(e.name!=='AbortError')setError(e.message||'Unable to answer right now. Your question is still here.');
   }finally{
@@ -131,8 +132,8 @@ export default function AskJeremiahPage({onNavigate}){
  const again=()=>{const last=[...getConversation()].reverse().find(m=>m.role==='user');if(!last)return;removeMessage(last.id);send(last.text);};
  async function confirmOwner(){
   setConfirming(true);
-  try{await createOwnerPasskeyClient().verify();again();}
-  catch(e){setError(passkeyProblem(e));}
+  try{if(await confirmAccess())again();}
+  catch(e){setError(e.message);}
   finally{setConfirming(false);}
  }
  function clearConversation(){
@@ -265,7 +266,7 @@ export default function AskJeremiahPage({onNavigate}){
       </div>
      </article>)}
      {busy&&<div className="aj-typing" role="status"><span className="aj-message-mark"><BrandFlame/></span><span>Jeremiah is opening the Word…</span></div>}
-     {error&&<div className={'aj-error'+(needOwner?' aj-confirm':'')} role="alert"><p>{error}</p><button type="button" disabled={busy||confirming} onClick={needOwner?confirmOwner:again}>{confirming?'Checking…':needOwner?'Confirm it’s me':'Try again'}</button></div>}
+     {error&&<div className={'aj-error'+(needOwner?' aj-confirm':'')} role="alert"><p>{error}</p><button type="button" disabled={busy||confirming} onClick={needOwner?confirmOwner:again}>{confirming?'Checking…':needOwner?accessLabel():'Try again'}</button></div>}
     </div>
     {started&&composer}
    </section>

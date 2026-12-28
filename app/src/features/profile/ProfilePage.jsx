@@ -106,6 +106,6 @@ export default function ProfilePage({ onNavigate }) {
       </details>
     </section>
 
-    <p className="pf-privacy">Kept in this browser on this device. Clearing your browser data removes it.</p>
+    <p className="pf-privacy">{family?'Your progress is kept with your account. Sermon notes stay on this device.':'Kept in this browser on this device. Clearing your browser data removes it.'}</p>
   </div></div>;
 }

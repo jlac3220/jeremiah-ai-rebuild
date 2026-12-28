@@ -4,13 +4,16 @@ import {db,remember,logout,result,family,saveAccount,saveProfile,learning,writeP
 import {openProfile,closeProfile} from './learnerStorage';
 import {FamilyContext} from './FamilyContext';
 import {Portrait,ageText,portraitFile} from './Portrait';
+import {dropInvitation,invitation,memberHere,memberIn,memberOut} from './member.js';
+import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../features/live/ownerPasskeyClient.js';
+import {LIVE_MOCK_PREVIEW_BUILD} from '../features/live/liveRoute.js';
 import './account.css';
 
 function Brand(){
  return <div className="jf-brand"><BrandFlame />Jeremiah</div>;
 }
-function Login({busy,run,guest,clear}){
- const [create,setCreate]=useState(false);
+function Login({busy,run,guest,clear,invited}){
+ const [create,setCreate]=useState(invited);
  const [show,setShow]=useState(false);
  const [message,setMessage]=useState('');
  const [email,setEmail]=useState('');
@@ -32,8 +35,8 @@ function Login({busy,run,guest,clear}){
   },create?'Check your email and password and try again.':'Check your email and password or try again in a moment.');
  }
  return <>
-  <h1>{create?'Create an account':'Welcome back'}</h1>
-  <p>{create?'One account for everyone in your family.':'Sign in to pick up where you left off.'}</p>
+  <h1>{invited?'You’re invited':create?'Create an account':'Welcome back'}</h1>
+  <p>{invited?create?'Make your account, and Jeremiah is ready to talk with you.':'Sign in, and Jeremiah is ready to talk with you.':create?'One account for everyone in your family.':'Sign in to pick up where you left off.'}</p>
   <form key={String(create)} onSubmit={submit}>
    <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required/></label>
    <label htmlFor="jf-pw">Password</label>
@@ -48,10 +51,27 @@ function Login({busy,run,guest,clear}){
   <button className="jf-line" disabled={busy} onClick={toggle}>{create?'Already have an account? Sign in':'Create a new account'}</button>
   <div className="jf-or">or</div>
   <button className="jf-link" disabled={busy} onClick={guest}>Continue as guest</button>
+  {LIVE_MOCK_PREVIEW_BUILD&&!invited&&passkeySupported()&&<OwnerDoor/>}
  </>;
 }
-function Edit({person,index,back,save,busy}){
- const [name,setName]=useState(person?.name||'');
+// The owner on a device that doesn't know him yet.
+function OwnerDoor(){
+ const [note,setNote]=useState('');
+ async function open(){setNote('');try{await createOwnerPasskeyClient().verify();window.location.assign('/?guest=1');}catch(e){setNote(passkeyProblem(e));}}
+ return <><button type="button" className="jf-link" onClick={open}>I’m the owner. Use my passkey</button>{note&&<p role="alert">{note}</p>}</>;
+}
+// The last step of an invitation, once they're signed in.
+function Join({user,busy,join,leave}){
+ return <><h1>Talk with Jeremiah</h1><p>You’re signed in as {user.email}.</p>
+  <form onSubmit={e=>{e.preventDefault();join();}}>
+   <p className="jf-know">When you talk with Jeremiah, your voice goes to OpenAI, the service that runs the call. This app doesn’t keep a recording. He teaches from the Bible, and he can still make a mistake, so check what he says.</p>
+   <label className="jf-check"><input type="checkbox" required/>I’m 18 or older</label>
+   <button className="jf-hot" disabled={busy}>{busy?'One moment…':'Accept the invitation'}</button>
+  </form>
+  <button className="jf-link" disabled={busy} onClick={leave}>Use a different account</button></>;
+}
+function Edit({person,index,back,save,busy,suggest=''}){
+ const [name,setName]=useState(person?.name||suggest);
  const [photo,setPhoto]=useState(person?.profile_image_url||null);
  const [processing,setProcessing]=useState(false);
  const [error,setError]=useState('');
@@ -64,7 +84,7 @@ function Edit({person,index,back,save,busy}){
  }
  const today=new Date();
  const max=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
- return <><h1>{person?'Edit profile':'Add a profile'}</h1>
+ return <><h1>{person?'Edit profile':suggest?'What should we call you?':'Add a profile'}</h1>
   <form onSubmit={e=>{e.preventDefault();save({name:name.trim(),date_of_birth:e.currentTarget.elements.birthday.value||null,profile_image_url:photo});}}>
    <div className="jf-picture"><Portrait person={{name,profile_image_url:photo}} index={index}/>
     <label className="jf-photo">{processing?'Preparing…':photo?'Change photo':'Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={processing||busy} onChange={pick}/></label>
@@ -104,9 +124,23 @@ function Settings({user,account,busy,save,back,leave}){
 export default function AccountPreview({children}){
  const [user,setUser]=useState(null),[details,setDetails]=useState(null);
  const [page,setPage]=useState('loading'),[edit,setEdit]=useState(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[invited,setInvited]=useState(()=>Boolean(invitation())),[suggest,setSuggest]=useState('');
  const [active,setActive]=useState(null),[status,setStatus]=useState('Ready');
  const sync=useRef(null),version=useRef(0),uid=useRef(null);
+ function welcome(guest,data){
+  setInvited(false);setSuggest(guest&&!data.profiles.length?guest.name:'');
+  setPage(guest&&!data.profiles.length?'edit':'picker');
+ }
+ function join(){
+  run(async v=>{
+   try{const guest=await memberIn({code:invitation(),adult:true});if(v===version.current)welcome(guest,details);}
+   catch(e){
+    if(v!==version.current)return;
+    if(e.reason==='invitation'||e.reason==='full'){dropInvitation();welcome(null,details);}
+    setError(e.message);
+   }
+  });
+ }
  const account=details?.account,profiles=details?.profiles||[];
  const clear=()=>setError('');
  function go(to){clear();setPage(to);window.scrollTo(0,0);}
@@ -128,7 +162,15 @@ export default function AccountPreview({children}){
      const {user:verified}=await result(db.auth.getUser());
      if(!verified||verified.id!==id)throw Error();
      const data=await family(verified);
-     if(mounted&&current===version.current){setUser(verified);setDetails(data);setPage('picker');}
+     // Someone who joined before is let straight in, on this device or a new one. An
+     // invitation that is still waiting needs its last step.
+     let guest=null;
+     if(memberHere()||invitation())guest=await memberIn().catch(()=>null);
+     if(mounted&&current===version.current){
+      setUser(verified);setDetails(data);
+      if(!guest&&invitation())setPage('join');
+      else welcome(guest,data);
+     }
     }catch{if(mounted&&current===version.current)setPage('retry');}
    },0);
   });
@@ -161,7 +203,7 @@ export default function AccountPreview({children}){
  }
  async function leave(guest=false){
   setBusy(true);
-  try{await logout();}finally{location.replace(guest?'/?guest=1':'/?account=1');}
+  try{if(!guest||memberHere())await memberOut();if(guest)dropInvitation();await logout();}finally{location.replace(guest?'/?guest=1':'/?account=1');}
  }
  function savePerson(values){
   run(async v=>{
@@ -195,7 +237,8 @@ export default function AccountPreview({children}){
   <section className="jf-card">
    {page==='loading'&&<p role="status">Opening Jeremiah…</p>}
    {page==='retry'&&<><h1>Couldn’t load profiles</h1><button className="jf-hot" onClick={()=>location.reload()}>Try again</button><button className="jf-link" onClick={()=>leave()}>Sign out</button></>}
-   {page==='login'&&<Login busy={busy} run={run} guest={()=>location.replace('/?guest=1')} clear={clear}/>}
+   {page==='login'&&<Login busy={busy} run={run} guest={()=>{dropInvitation();location.replace('/?guest=1');}} clear={clear} invited={invited}/>}
+   {page==='join'&&<Join user={user} busy={busy} join={join} leave={()=>leave()}/>}
    {(page==='picker'||managing)&&<>
     <h1>{managing?'Manage profiles':'Who’s studying today?'}</h1>
     <p>{managing?'Choose a profile to edit.':profiles.length?'Each learner has their own progress.':'Add your first learner to get started.'}</p>
@@ -210,7 +253,7 @@ export default function AccountPreview({children}){
     <button className="jf-link" disabled={busy} onClick={()=>go('settings')}>Account settings</button>
     <div className="jf-foot"><button disabled={busy} onClick={()=>leave(true)}>Continue as guest</button><button disabled={busy} onClick={()=>leave()}>Sign out</button></div>
    </>}
-   {page==='edit'&&<Edit person={edit} index={edit?profiles.findIndex(p=>p.id===edit.id):profiles.length} busy={busy} save={savePerson} back={()=>go(edit?'manage':'picker')}/>}
+   {page==='edit'&&<Edit suggest={suggest} person={edit} index={edit?profiles.findIndex(p=>p.id===edit.id):profiles.length} busy={busy} save={savePerson} back={()=>go(edit?'manage':'picker')}/>}
    {page==='settings'&&<Settings user={user} account={account} save={update} busy={busy} back={()=>go('picker')} leave={()=>leave()}/>}
    {error&&<p role="alert">{error}</p>}
   </section>

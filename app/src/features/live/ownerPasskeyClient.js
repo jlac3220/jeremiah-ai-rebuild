@@ -17,6 +17,11 @@ export function passkeyProblem(e){
  return 'Passkey check didn’t finish'+(e?.reason&&e.reason!=='failed'?` (${e.reason})`:'')+'. Try again.';
 }
 
+// This is the owner's own device: ask for his passkey here, and a sign-in everywhere else.
+// Only decides what to show; the server checks every time.
+const OWNER_DEVICE='jeremiah.owner.device';
+export function ownerHere(yes){try{if(yes)localStorage.setItem(OWNER_DEVICE,'true');return localStorage.getItem(OWNER_DEVICE)==='true';}catch{return false;}}
+
 export function createOwnerPasskeyClient({fetchImpl=(...a)=>fetch(...a),credentials=()=>navigator.credentials}={}){
  async function post(action,body){
   const r=await fetchImpl(ENDPOINT+'?action=passkey-'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
@@ -34,7 +39,8 @@ export function createOwnerPasskeyClient({fetchImpl=(...a)=>fetch(...a),credenti
   async verify(){
    const {publicKey:p}=await post('login-options');
    const c=await credentials().get({publicKey:{...p,challenge:toBuf(p.challenge),allowCredentials:(p.allowCredentials||[]).map(a=>({...a,id:toBuf(a.id)}))}});
-   return post('login',{credential:{type:c.type,id:c.id,rawId:toB64u(c.rawId),response:{clientDataJSON:toB64u(c.response.clientDataJSON),authenticatorData:toB64u(c.response.authenticatorData),signature:toB64u(c.response.signature)}}});
+   const done=await post('login',{credential:{type:c.type,id:c.id,rawId:toB64u(c.rawId),response:{clientDataJSON:toB64u(c.response.clientDataJSON),authenticatorData:toB64u(c.response.authenticatorData),signature:toB64u(c.response.signature)}}});
+   ownerHere(true);return done;
   },
  });
 }

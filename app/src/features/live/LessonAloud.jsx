@@ -14,7 +14,8 @@ import {gradeSpokenAnswer} from './gradeLesson.js';
 import LessonStudy from './LessonStudy.jsx';
 import LessonTalks from './LessonTalks.jsx';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
-import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
+import {accessLabel,accessNote,confirmAccess} from './access.js';
+import {learnerStorage} from '../../account/learnerStorage.js';
 import {goToResult,openAppPlace,parseGoTo} from './liveNavigation.js';
 import {flameState,setTapToTalk,tapToTalkOn} from './liveFlameState.js';
 import {borrowFlame,needLive,voiceBusy} from './liveVoiceStore.js';
@@ -68,7 +69,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
   savedAt.current=now;keepTalk(local(),buildTalk({...talkId.current,now,lines:lines.current,marks:marks.current,tidy:tidyLines}));
  };
  if(!guide.current)guide.current=createLessonGuide({
-  getState:()=>saved.current,setState:keep,knows:r=>knownVerses(local())(r),grade:gradeSpokenAnswer,asked:()=>{const now=his();return now.asked>asks.current.asked||(guide.current.now().move.interaction?.type==='scripture_recall'&&now.said>asks.current.said+20);},
+  getState:()=>saved.current,setState:keep,knows:r=>knownVerses(learnerStorage())(r),grade:gradeSpokenAnswer,asked:()=>{const now=his();return now.asked>asks.current.asked||(guide.current.now().move.interaction?.type==='scripture_recall'&&now.said>asks.current.said+20);},
   // Everything they have said since he put the question to them.
   said:async()=>{await talk.current?.learnerText?.();const t=lines.current.slice(mark.current).filter(l=>l.who==='you').map(l=>l.text.trim()).join(' ');mark.current=lines.current.length;return t;},
  });
@@ -112,7 +113,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
        // What the page shows: a verse while he teaches, the question when he asks one.
        ...(s.check||rest||guide.current.isDone()?{}:{shown:s.scripture[0].reference})});
      }
-     if(name==='check_answer'){try{const f=JSON.parse(out);creditRecitation(local(),asked,f,{helped:f.had_help});if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,...(f.had_help?{coached:true}:{}),note:f.teacher_note+(f.could_not_check?` (${f.could_not_check})`:'')}});}catch{/* only for the record */}}
+     if(name==='check_answer'){try{const f=JSON.parse(out);creditRecitation(learnerStorage(),asked,f,{helped:f.had_help});if(f.verdict)marks.current.push({at:lines.current.length,found:{verdict:f.verdict,...(f.had_help?{coached:true}:{}),note:f.teacher_note+(f.could_not_check?` (${f.could_not_check})`:'')}});}catch{/* only for the record */}}
      if(guide.current.isDone())doneSaid.current=true;
      return out;
     }
@@ -132,7 +133,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
    onEnded:msg=>{
     if(talk.current!==t)return;
     keepWords(true);
-    if(msg==='owner-only'){setNeedOwner(true);setNote('Spoken lessons are only for the owner right now. Confirm it’s you first.');}
+    if(msg==='owner-only'){setNeedOwner(true);setNote(accessNote());}
     else if(msg&&msg!=='Conversation ended.')setNote(msg);
    },
   });
@@ -140,7 +141,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  }
  async function verifyOwner(){
   setBusy(true);
-  try{await createOwnerPasskeyClient().verify();setNeedOwner(false);connect();}catch(e){setNote(passkeyProblem(e));}finally{setBusy(false);}
+  try{if(await confirmAccess()){setNeedOwner(false);connect();}}catch(e){setNote(e.message);}finally{setBusy(false);}
  }
  const live=!['idle','ended','error'].includes(phase),spoke=flameState(phase,live);
  // Between parts he is still teaching, so nothing should look like a turn they missed.
@@ -148,7 +149,7 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
  function tap(){
   const t=talk.current;
   if(live&&t?.isLive()){if(!callTapMode.current)t.end();else if(t.isTalking())t.talkEnd();else t.talkStart();return;}
-  if(needOwner&&passkeySupported()){void verifyOwner();return;}
+  if(needOwner){void verifyOwner();return;}
   needLive({label:done?'Go through it again':'Start the lesson',run:connect});
  }
  function readIt(){talk.current?.close();enterLesson(entry(),route=>{window.location.hash=route;});}
@@ -178,12 +179,11 @@ export default function LessonAloud({createTalk=createRealtimeTalk}){
     :stop.check?<p className="is-question">{stop.move.title}</p>
     :<blockquote>{verse.kjv}<cite>{verse.reference}</cite></blockquote>}
   </section>
-  {needOwner&&!passkeySupported()?<p className="aloud-note">This browser can’t use passkeys. Use Safari or a current Chrome.</p>
-   :<button type="button" className={'aloud-flame is-'+(live?view:'idle')} onClick={tap} disabled={view==='connecting'||busy} aria-label={live&&!callTapMode.current?`${label}. Tap to pause`:needOwner?'Confirm it’s you':label}>
+  <button type="button" className={'aloud-flame is-'+(live?view:'idle')} onClick={tap} disabled={view==='connecting'||busy} aria-label={live&&!callTapMode.current?`${label}. Tap to pause`:needOwner?accessLabel():label}>
     <img src="/brand/ask-glass.webp" alt=""/>
-    <strong aria-live="polite">{needOwner?'Confirm it’s you':label}</strong>
+    <strong aria-live="polite">{needOwner?accessLabel():label}</strong>
     <span aria-hidden="true" className={'ember-sound '+(live?view:'')}>{Array.from({length:17},(_,i)=><i key={i} style={{animationDelay:(i%5)*-.22+'s'}}/>)}</span>
-   </button>}
+   </button>
   <footer className="aloud-foot">
    {note&&!live&&<p className="aloud-note" role="alert">{note}</p>}
    {live&&rest?<div><button type="button" onClick={()=>{clearTimeout(quiet.current);guide.current.goOn();talk.current?.goOn();}}>Next chapter</button><button type="button" onClick={()=>talk.current?.end()}>Stop here</button></div>

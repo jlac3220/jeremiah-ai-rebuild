@@ -1,3 +1,4 @@
+import {learnerStorage} from '../../account/learnerStorage.js';
 import {useRef,useState} from 'react';
 import {CHAPTERS,CONTENT} from '../../core/classroom/spokenLesson.js';
 import {KEEP,chapterStudy} from '../../core/classroom/chapterStudy.js';
@@ -9,7 +10,6 @@ import {openAppPlace,parseGoTo} from './liveNavigation.js';
 
 // What to study: what they have, what to go over, and the verse to learn. One chapter at
 // a time, newest first.
-const local=()=>{try{return window.localStorage;}catch{return null;}};
 const go=(target,reference)=>void openAppPlace(parseGoTo({target,reference}));
 const first=r=>r.replace(/[-\u2013].*$/,'');
 const moveOf=id=>CONTENT.instructionalMoves.find(m=>m.id===id);
@@ -23,7 +23,7 @@ export default function LessonStudy({state:given,onChange=saveLearningState,clas
  const [fresh,setFresh]=useState(null),now=fresh&&fresh.lastUpdatedAt>=(given.lastUpdatedAt||0)?fresh:given;
  const state=studied(now),sheet=useRef(null),last=chaptersDone(state);const [pick,setPick]=useState(0);
  if(last<1)return null;
- const n=pick&&pick<=last?pick:last,next=n===last?CONTENT.lessonChapters[n]:null,ahead=KEEP[n],s=chapterStudy(state,n,{knows:knownVerses(local())});
+ const n=pick&&pick<=last?pick:last,next=n===last?CONTENT.lessonChapters[n]:null,ahead=KEEP[n],s=chapterStudy(state,n,{knows:knownVerses(learnerStorage())});
  // Saved where it was answered: this time through, or the last time.
  const saved=(move,decision,answer)=>{
   const next=answerAgain(state,CONTENT,move,decision,answer.text?{responseText:answer.text}:{}),all=state===now?next:{...now,experience:{...now.experience,earlierLesson:next},lastUpdatedAt:next.lastUpdatedAt};

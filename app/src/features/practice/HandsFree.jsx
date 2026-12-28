@@ -3,7 +3,7 @@ import {settingArt,verseArt} from '../../data/curriculum/dailyDiscovery.js';
 import {createLivePracticeTools,LIVE_PRACTICE_TOOL_NAMES} from '../../core/practice/livePracticeTools.js';
 import {passageKey} from '../../core/practice/masteryEvidence.js';
 import {createRealtimeTalk} from '../live/realtimeTalkClient.js';
-import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../live/ownerPasskeyClient.js';
+import {accessLabel,accessNote,confirmAccess} from '../live/access.js';
 import {goToResult,openAppPlace,parseGoTo,savePendingGo} from '../live/liveNavigation.js';
 import {flameState,setTapToTalk,tapToTalkOn} from '../live/liveFlameState.js';
 import {borrowFlame,voiceBusy} from '../live/liveVoiceStore.js';
@@ -99,7 +99,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onTested,
    onStatus:s=>{if(talk.current===t&&/^(Problem|Tap the flame if|Ended after|Time limit|Today|This month)/.test(s))setNote(s);},
    onEnded:msg=>{
     if(talk.current!==t)return;
-    if(msg==='owner-only'){setNeedOwner(true);setNote('Hands-free is only for the owner right now. Confirm it’s you first.');}
+    if(msg==='owner-only'){setNeedOwner(true);setNote(accessNote());}
     else if(msg&&msg!=='Conversation ended.')setNote(msg);
    },
   });
@@ -108,8 +108,8 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onTested,
  }
  async function verifyOwner(){
   setBusy(true);
-  try{await createOwnerPasskeyClient().verify();setNeedOwner(false);connect();}
-  catch(e){setNote(passkeyProblem(e));}
+  try{if(await confirmAccess()){setNeedOwner(false);connect();}}
+  catch(e){setNote(e.message);}
   finally{setBusy(false);}
  }
 
@@ -126,7 +126,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onTested,
    else if(t.isTalking())t.talkEnd();else t.talkStart();
    return;
   }
-  if(needOwner&&passkeySupported()){void verifyOwner();return;}
+  if(needOwner){void verifyOwner();return;}
   if(result&&nextItem)void round.current.run('next_verse'); // moves on at once; the call picks it up
   connect();
  }
@@ -177,8 +177,7 @@ export default function HandsFree({items,isReview,onOutcome,onProgress,onTested,
    {note&&!live&&<p className="ml-note" role="alert">{note}</p>}
   </div>
   <div className="ml-actions">
-   {needOwner?passkeySupported()?<button type="button" className="ml-go" disabled={busy} onClick={verifyOwner}>Confirm it’s you (passkey)</button>
-     :<p className="ml-note">This browser can’t use passkeys. Use Safari or a current Chrome.</p>
+   {needOwner?<button type="button" className="ml-go" disabled={busy} onClick={verifyOwner}>{accessLabel()}</button>
     :button&&<button type="button" className="ml-go" disabled={state==='connecting'} aria-pressed={callTapMode.current&&live?state==='talking':undefined} onClick={tap}>{button}</button>}
    {live&&<button type="button" className="ml-quiet" onClick={()=>talk.current?.end()}>Stop</button>}
    {!live&&result&&<button type="button" className="ml-quiet" onClick={()=>onExit(item)}>Back to Practice</button>}

@@ -5,6 +5,7 @@ import { readJsonBody, sendJson } from "./httpUtils.mjs";
 import {answerTyped,mindModel,typedHold} from './typedJeremiah.mjs';
 import {handleMainVerses,mainVersesStore} from './mainVerses.mjs';
 import {answersStore,handleBasicAnswers} from './basicAnswers.mjs';
+import {verifyMember} from './members.mjs';
 import {coachingStore,draftGuide,handleCoaching} from './coaching.mjs';
 
 async function handleAskJeremiahUnchecked(req,res,{answer=answerTyped,owner=false,coaching}={}) {
@@ -25,7 +26,7 @@ async function handleAskJeremiahUnchecked(req,res,{answer=answerTyped,owner=fals
 // to the Live budget. Everyone else, and the pilot, goes through the pilot gate
 // exactly as before (verifyOwnerPasskeySession is false wherever Live is off).
 // One question is usually two calls (read the standards, then answer); each is held.
-export async function handleAskJeremiah(req,res,{env=process.env,store=redisPasskeyStore(redisEval),budget=createLiveBudget({env}),service=withPilotService,coaching=coachingStore(redisEval),main=mainVersesStore(redisEval),answers=answersStore(redisEval),answer,draft=draftGuide}={}){
+export async function handleAskJeremiah(req,res,{env=process.env,store=redisPasskeyStore(redisEval),budget=createLiveBudget({env}),service=withPilotService,coaching=coachingStore(redisEval),main=mainVersesStore(redisEval),answers=answersStore(redisEval),member=verifyMember,answer,draft=draftGuide}={}){
  const big=new URL(req.url||'/','http://x').searchParams.get('main');
  if(big!==null){await handleMainVerses(req,res,big,{isOwner:async()=>(await verifyOwnerPasskeySession(req,{env,store})).owner===true,store:main});return;}
  const said=new URL(req.url||'/','http://x').searchParams.get('answers');
@@ -38,5 +39,7 @@ export async function handleAskJeremiah(req,res,{env=process.env,store=redisPass
   catch(e){throw Object.assign(new Error('Usage limit'),{status:e?.which?429:503});}
  };
  if(coach==='draft'){await service(req,res,'ask',()=>handleAskJeremiahUnchecked(req,res,{answer:async body=>({guide:await draft(body,{env})})}),{verifiedOwner:{secret:pk.secret,reserve}});return;}
- return service(req,res,'ask',()=>handleAskJeremiahUnchecked(req,res,{owner:pk.owner===true,coaching,...(answer?{answer}:{})}),pk.owner?{verifiedOwner:{secret:pk.secret,reserve}}:{});
+ // Someone he invited types too, on the same Live budget. Coaching stays the owner's.
+ const guest=pk.owner?null:await member(req,{env}),who=pk.owner?{secret:pk.secret}:guest&&{secret:guest.secret,id:guest.id};
+ return service(req,res,'ask',()=>handleAskJeremiahUnchecked(req,res,{owner:pk.owner===true,coaching,...(answer?{answer}:{})}),who?{verifiedOwner:{...who,reserve}}:{});
 }

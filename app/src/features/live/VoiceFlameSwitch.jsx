@@ -23,6 +23,7 @@ export default function VoiceFlameSwitch(){
    {live&&<LiveMinutes live={v.live}/>}
    <p><a className="ld-link" href="#tell-jeremiah">Tell Jeremiah what you think of the app</a></p>
    {model&&<p>Teaching model: <strong>{model}</strong><br/><a className="ld-link" href="#answerCheck">Check his answers</a></p>}
+   {model&&<p><a className="ld-link" href="#people">Invite people to Jeremiah Live</a></p>}
   </div>
  </section>;
 }

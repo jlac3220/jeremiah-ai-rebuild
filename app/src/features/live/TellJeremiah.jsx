@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {createRealtimeTalk} from './realtimeTalkClient.js';
-import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
+import {accessLabel,accessNote,confirmAccess} from './access.js';
 import {flameState} from './liveFlameState.js';
 import {borrowFlame,voiceBusy} from './liveVoiceStore.js';
 import {keepDraft,readDraft,saidSomething,spoken} from './feedbackDraft.js';
@@ -32,17 +32,17 @@ export default function TellJeremiah({createTalk=createRealtimeTalk}){
    onEnded:msg=>{
     if(talk.current!==t)return;
     keep();
-    if(msg==='owner-only'){setNeedOwner(true);setNote('This isn’t open to everyone yet. Confirm it’s you first.');}
+    if(msg==='owner-only'){setNeedOwner(true);setNote(accessNote());}
     else if(msg&&!saidSomething(spoken(lines))&&msg!=='Conversation ended.')setNote(msg);
    },
   });
   talk.current=t;void t.start();
  }
- async function verifyOwner(){try{await createOwnerPasskeyClient().verify();connect();}catch(e){setNote(passkeyProblem(e));}}
+ async function verifyOwner(){try{if(await confirmAccess())connect();}catch(e){setNote(e.message);}}
  const live=!['idle','ended','error'].includes(phase),view=flameState(phase,live);
  function tap(){
   if(live){talk.current?.end();return;}
-  if(needOwner&&passkeySupported()){void verifyOwner();return;}
+  if(needOwner){void verifyOwner();return;}
   connect();
  }
  const tapRef=useRef(tap);tapRef.current=tap;const flame=useRef(null);
@@ -55,7 +55,7 @@ export default function TellJeremiah({createTalk=createRealtimeTalk}){
   setSending(true);setNote('');
   try{
    const r=await fetch('/api/jeremiah/live-voice?action=talk-feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(draft)});
-   if(!r.ok)throw new Error(r.status===403?'Your sign-in ran out. Tap Talk some more to confirm it’s you, then send it.':'That didn’t send. It’s still here, so try again in a minute.');
+   if(!r.ok)throw new Error(r.status===403?'Your sign-in ran out. Sign in again, then send it.':'That didn’t send. It’s still here, so try again in a minute.');
    hold(null);setSent(true);
   }catch(e){setNote(/^(Your|That)/.test(e.message)?e.message:'That didn’t send. Check your connection and try again.');}
   setSending(false);
@@ -71,7 +71,7 @@ export default function TellJeremiah({createTalk=createRealtimeTalk}){
    <div className="tj-said">{draft.lines.map((l,i)=><p key={i} className={l.who==='you'?'is-you':''}><b>{l.who==='you'?'You':'Jeremiah'}</b> {l.text}</p>)}</div>
   </div>
  </div></div>;
- const label=live?LINE[view]:needOwner?'Confirm it’s you':phase==='error'?LINE.error:sent?'Tell him more':'Start talking';
+ const label=live?LINE[view]:needOwner?accessLabel():phase==='error'?LINE.error:sent?'Tell him more':'Start talking';
  return <main className="aloud tj" aria-label="Tell Jeremiah what you think">
   <header className="aloud-top"><h1>{sent?'Thank you':'Tell Jeremiah what you think'}</h1></header>
   <section className="aloud-words" aria-live="polite"><p>{sent?'It’s been sent, just as you said it.':live?'Say it however it comes out. He wants to hear what didn’t work, too.':'He’ll ask a few easy questions about the app. You’ll read it over before anything is sent.'}</p></section>

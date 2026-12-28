@@ -4,7 +4,7 @@ import {parseGoTo,goToResult,openAppPlace} from './liveNavigation.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from './liveRoute.js';
 import {FLAME_MOVED_EVENT,HANDOVER_EVENT,VOICE_START_EVENT,flameOpening,flamePlace,flameVerse,registerVoiceTap,registerTell,registerTranscript,setVoice} from './liveVoiceStore.js';
 import {callLines,endCall,getConversation,recentTurns,startCall} from '../ask-jeremiah/conversation.js';
-import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from './ownerPasskeyClient.js';
+import {accessLabel,confirmAccess} from './access.js';
 
 // Jeremiah on every screen (owner, Dec 13 2026): tap the flame in the bottom
 // menu and he answers right where you are. "Start lesson one", "open Acts 2",
@@ -61,7 +61,7 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
       // Verify right here with the next tap (Dec 13: jumping to the Talk
       // page felt like the flame was a link).
       needOwner=true;
-      setVoice({phase:'error',live:false,status:passkeySupported()?'Tap the flame to confirm it’s you (passkey).':'This browser can’t use passkeys. Use Safari or a current Chrome.'});
+      setVoice({phase:'error',live:false,status:`Tap the flame to ${accessLabel().toLowerCase()}.`});
      }else setVoice({status:msg||''});
     },
    });
@@ -69,16 +69,16 @@ export default function LiveVoiceController({enabled=LIVE_MOCK_PREVIEW_BUILD}){
   }
   let needOwner=false;
   async function verifyThenConnect(){
-   setVoice({phase:'connecting',live:false,status:'Confirming it’s you…'});
-   try{await createOwnerPasskeyClient().verify();needOwner=false;connect();}
-   catch(e){setVoice({phase:'error',live:false,status:passkeyProblem(e)});}
+   setVoice({phase:'connecting',live:false,status:'One moment…'});
+   try{if(await confirmAccess()){needOwner=false;connect();}}
+   catch(e){setVoice({phase:'error',live:false,status:e.message});}
   }
   registerTell(text=>{if(talk.current?.isLive())talk.current.tell(text);});
   registerTranscript(()=>talk.current?.transcript()||'');
   registerVoiceTap(()=>{
    const t=talk.current;
    if(t?.isLive()){t.end();return;}
-   if(needOwner&&passkeySupported()){verifyThenConnect();return;} // the tap itself starts the passkey
+   if(needOwner){verifyThenConnect();return;} // the tap itself starts the passkey
    connect();
   });
 

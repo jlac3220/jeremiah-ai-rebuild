@@ -37,6 +37,7 @@ import {CHARACTER,SAME_TABLE,voiceInstructions,mindInstructions,practiceVerseVoi
 import {aprilInstructions,keyVerses} from './aprilJeremiah.mjs';
 import {loadExamples} from './coaching.mjs';
 import {GRADE_HOLD_MICROS,LESSON_MIND,LESSON_MINUTES,LESSON_TOOLS,LESSON_VOICE,gradeSpoken,inLesson,lessonMind} from './lessonAloud.mjs';
+import {MEMBER_LIMITS,verifyMember} from './members.mjs';
 import {closeWhenOver,createLiveMinutes,hangUp,keepGoing} from './liveMinutes.mjs';
 import {FEEDBACK_MINUTES,SUMMARY_HOLD_MICROS,feedbackSession,feedbackStore,summarize,takeFeedback} from './voiceFeedback.mjs';
 import {cleanTurns,turnItem} from './turns.mjs';
@@ -286,7 +287,7 @@ function refuseHold(res,action,e){
  sendJson(res,used?429:503,used?{ok:false,reason:'budget',which:e.which}:{ok:false,reason:e?.code==='budget'?'budget-not-set':'budget-check'});
 }
 
-export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,coaching,grade=gradeSpoken,minutes=createLiveMinutes({evalFn:redisEval}),background=keepGoing,feedback=feedbackStore(),sum=summarize,Socket=globalThis.WebSocket}={}){
+export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve:talkReserve=createLiveBudget({env}),lessonReserve=createLiveBudget({env,own:LESSON_BUDGET}),isOwnerReq=ownerOnly,member=verifyMember,coaching,grade=gradeSpoken,minutes=createLiveMinutes({evalFn:redisEval}),background=keepGoing,feedback=feedbackStore(),sum=summarize,Socket=globalThis.WebSocket}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // Off for this deployment: say which check failed and on which branch, so the
  // owner can tell a wrong link from a setting (owner, Dec 15 2026). Reason codes
@@ -295,21 +296,26 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   if(!gate.enabled||talkOff){sendJson(res,404,{error:'Not found.',reasons:[...gate.reasons,...(talkOff?['talk-off']:[])],branch:String(env.VERCEL_GIT_COMMIT_REF||'')});return;}}
  if(req.method!=='POST'){sendJson(res,405,{error:'POST only.'});return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
- if(!(isOwnerReq(req)||pk.owner)){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
+ const isOwner=isOwnerReq(req)||pk.owner,guest=isOwner?null:await member(req,{env});
+ if(!isOwner&&!guest){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
+ // Who is asking, for the shared usage limits: the owner's passkey, or someone he invited.
+ const pass=reserve=>pk.owner?{verifiedOwner:{secret:pk.secret,...(reserve?{reserve}:{})}}:guest?{verifiedOwner:{secret:guest.secret,id:guest.id,...(reserve?{reserve}:{})}}:{};
  let body;
  try{body=await readJson(req);}catch(e){sendJson(res,e.status===413?413:400,{ok:false,reason:'body'});return;}
 
  const reserve=body?.mode==='lesson'?lessonReserve:talkReserve;
- // Whose minutes these are. Live is the owner's alone for now: counted, with no monthly
- // limit. Someone signed in gets their own name here and their plan's seconds.
+ // Whose minutes these are. The owner's are counted, with no monthly limit. Someone he
+ // invited has their own count and the minutes he gave them.
  // Telling him about the app is a favor, so it is counted apart from their minutes.
- const person=body?.mode==='feedback'?'owner:feedback':'owner',limit=null;
+ const telling=body?.mode==='feedback',who=guest?'user:'+guest.id:'owner';
+ const person=telling?who+':feedback':who,limit=guest?telling?MEMBER_LIMITS.feedbackSeconds:guest.minutes*60:null;
  const watch=(id,ends)=>background(closeWhenOver({minutes,id,ends,key:env.OPENAI_API_KEY,Socket,log}));
  if(action==='talk-minutes'){
   try{const u=await minutes.used(person);sendJson(res,200,{ok:true,...u,limit});}catch{sendJson(res,503,{ok:false,reason:'minutes-check'});}
   return;
  }
  if(action==='talk-feedback-list'||action==='talk-feedback-remove'){
+  if(!isOwner){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
   try{
    if(action==='talk-feedback-list')sendJson(res,200,{ok:true,items:await feedback.list()});
    else sendJson(res,200,{ok:true,removed:await feedback.remove(String(body?.id||'').slice(0,40))});
@@ -321,7 +327,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   await service(req,res,'teach',async()=>{
    try{const r=await takeFeedback(body,{store:feedback,sum:lines=>sum(lines,{env,fetcher})});log({action,notes:r.notes});sendJson(res,200,{ok:true,...r});}
    catch(e){log({action,status:e?.status||503});sendJson(res,e?.status||503,{ok:false,reason:e?.status===400?'empty':e?.status===409?'full':'feedback-store'});}
-  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret,reserve:hold}}:{})});
+  },{exposeReason:true,...pass(hold)});
   return;
  }
  if(action==='talk-end'){
@@ -356,7 +362,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   await service(req,res,'teach',async()=>{
    try{const decision=await grade(body);log({action,move:body.moveId,verdict:decision.verdict,source:decision.source});sendJson(res,200,{ok:true,decision});}
    catch(e){log({action,status:e?.status||503});sendJson(res,e?.status===400?400:503,{ok:false,reason:e?.status===400?'answer':'unavailable'});}
-  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret,reserve:hold}}:{})});
+  },{exposeReason:true,...pass(hold)});
   return;
  }
  if(action==='talk-check'){
@@ -415,5 +421,5 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
   catch{await giveBack();if(id)background(hangUp(id,{key:env.OPENAI_API_KEY,Socket}));log({action,status:503,code:'minutes-check'});sendJson(res,503,{ok:false,reason:'minutes-check'});return;}
   log({action,status:200,mode,model:cfg.model,voice:cfg.audio.output.voice});
   sendJson(res,200,{ok:true,sdp:data.transport.sdp,sessionId:id,secondsLeft:held.left,maxMinutes:longest,extendEveryMinutes:TALK_DEFAULTS.extendEveryMinutes});
- },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
+ },{exposeReason:true,...pass()});
 }

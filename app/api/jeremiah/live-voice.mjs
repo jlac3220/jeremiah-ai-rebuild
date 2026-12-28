@@ -11,12 +11,15 @@ import {redisEval} from '../../server/pilotSecurity.mjs';
 import {handleSermon} from '../../server/sermonHandler.mjs';
 import {handleBibleRead} from '../../server/bibleReadHandler.mjs';
 import {handleAnswerWays} from '../../server/answerWays.mjs';
+import {handleMembers} from '../../server/members.mjs';
 import {handleLiveTalk} from '../../server/liveTalkHandler.mjs';
 
 export default async function handler(req,res){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'';
  // `?action=talk-*`: real-time Live Jeremiah (server/liveTalkHandler.mjs).
  if(action.startsWith('talk-')){await handleLiveTalk(req,res);return;}
+ // `?action=members-*`: the people the owner has invited (server/members.mjs).
+ if(action.startsWith('members-')){await handleMembers(req,res);return;}
  // `?action=sermon-*`: recorded sermons to text and notes (server/sermonHandler.mjs).
  if(action.startsWith('sermon-')){await handleSermon(req,res);return;}
  // `?action=answer-ways`: one answer three ways, by ear (server/answerWays.mjs).

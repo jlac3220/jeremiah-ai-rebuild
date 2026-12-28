@@ -13,7 +13,12 @@ import './theme/connected.css'
 import './theme/pcLayout.css'
 
 import {isStandalonePilot} from './features/pilot/standalonePilot.js'
-const preview = !isStandalonePilot() && new URLSearchParams(location.search).get('account') === '1';
+import {invitation,memberHere,takeInvitation} from './account/member.js'
+// Accounts open from an invitation, for someone who already joined on this device, or
+// from Sign in (?account=1). ?guest=1 skips them.
+const query = new URLSearchParams(location.search);
+if (!isStandalonePilot()) takeInvitation();
+const preview = !isStandalonePilot() && (query.get('account') === '1' || (query.get('guest') !== '1' && (memberHere() || Boolean(invitation()))));
 const Gate = lazy(()=>import('./account/AccountPreview.jsx'));
 createRoot(document.getElementById('root')).render(
   <StrictMode>

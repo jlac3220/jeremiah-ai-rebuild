@@ -1,6 +1,5 @@
 import {createClient} from '@supabase/supabase-js';
-const origin='https://jogycozrhylfzpwcoeed.supabase.co';
-const apikey='sb_publishable_aGrwoKPUYvRetC4XF2mwMg_KGiGz3qe';
+import {ACCOUNTS_KEY as apikey,ACCOUNTS_ORIGIN as origin} from './project.js';
 const key='jeremiah-family-v1';
 const preference=key+'-remember';
 function memory(){
