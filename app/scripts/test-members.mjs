@@ -72,5 +72,8 @@ assert.equal(await accountOf(tok,u(200,{id:ANNA})),ANNA);assert.equal(await acco
 // The link.
 assert.equal(vercelPass('https://x.vercel.app/?_vercel_share=abc','x.vercel.app'),'abc');assert.equal(vercelPass('https://y.vercel.app/?_vercel_share=abc','x.vercel.app'),'');assert.equal(vercelPass('nope','x'),'');
 assert.equal(inviteLink('https://x.vercel.app','CODE','abc'),'https://x.vercel.app/?_vercel_share=abc#join=CODE');
-{const l=inviteLink('https://x.vercel.app','C'.repeat(24),'abc'),t=inviteText('Ruth',30,l);assert.ok(t.startsWith('Hi Ruth!')&&t.includes('30 minutes')&&t.split('\n').includes(l),'the link is on its own line');}
+{const l=inviteLink('https://x.vercel.app','C'.repeat(24),'abc'),t=inviteText('Ruth',30,l),n=inviteText('Ruth',30,l,'new');for(const x of [t,n])assert.ok(x.includes('Ruth')&&x.includes('30 minutes')&&x.split('\n').includes(l),'the link is on its own line');
+ const fs=await import('node:fs'),dir=new URL('../public/bible/',import.meta.url),read=f=>JSON.parse(fs.readFileSync(new URL(f,dir),'utf8')),{bibleWords,notKjv}=await import('../src/core/ask/commonAnswers.js'),bible=bibleWords(read('manifest.json').chunks.flatMap(read));
+ const card=fs.readFileSync(new URL('../src/features/live/inviteCard.js',import.meta.url),'utf8'),onCard=[...card.matchAll(/line\('(“For|children|as many)([^']*)'/g)].map(m=>m[1]+m[2]).join(' ');
+ for(const x of [t,n,onCard]){assert.match(x,/“For the promise/);assert.deepEqual(notKjv(x,bible),[],'word for word');}}
 console.log('People: ok');process.exit(0); // the watches on her test calls are still waiting

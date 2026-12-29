@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react';
 import {copyText} from '../ask-jeremiah/copyText.js';
 import {accessLabel,confirmAccess} from './access.js';
-import {inviteLink,inviteText,vercelPass} from './inviteLink.js';
+import {INVITE_WORDS,inviteLink,inviteText,vercelPass} from './inviteLink.js';
+import {inviteCard} from './inviteCard.js';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
 import './AnswerCheck.css';
@@ -32,9 +33,19 @@ function Person({p,onChange,onRemove}){
    :<div className="ac-row"><button type="button" onClick={()=>setEdit(String(p.minutes))}>Change minutes</button><button type="button" className="is-remove" onClick={()=>setSure(true)}>Take off</button></div>}
  </li>;
 }
+const words=(name,minutes,link,to)=>({minutes,link,text:inviteText(name,minutes,link,to)});
 export default function People({onBack}){
  const [list,setList]=useState(null),[need,setNeed]=useState(false),[note,setNote]=useState('');
- const [name,setName]=useState(''),[minutes,setMinutes]=useState('60'),[pass,setPass]=useState(saved),[busy,setBusy]=useState(false),[made,setMade]=useState(null),[copied,setCopied]=useState(false);
+ const [name,setName]=useState(''),[minutes,setMinutes]=useState('60'),[pass,setPass]=useState(saved),[busy,setBusy]=useState(false),[made,setMade]=useState(null),[copied,setCopied]=useState(false),[to,setTo]=useState('church'),[card,setCard]=useState(null);
+ // Ready before he taps Send: a phone only opens its share menu straight from the tap.
+ const invited=made?.name;
+ useEffect(()=>{
+  if(!invited)return undefined;
+  let on=true,url='';
+  inviteCard(invited).then(file=>{if(!on)return;url=URL.createObjectURL(file);setCard({file,url});}).catch(()=>{});
+  return()=>{on=false;setCard(null);if(url)URL.revokeObjectURL(url);};
+ },[invited]);
+ const sendIt=()=>{const all={text:made.text,...(card?{files:[card.file]}:{})};navigator.share(card&&navigator.canShare?.(all)?all:{text:made.text}).catch(()=>{});};
  const load=()=>door('list').then(r=>{setList(r);setNeed(false);setNote('');}).catch(e=>{if(e.reason==='owner-only')setNeed(true);else setNote(e.message);});
  useEffect(()=>{void load();},[]);
  async function confirm(){try{if(await confirmAccess())await load();}catch(e){setNote(e.message);}}
@@ -44,7 +55,7 @@ export default function People({onBack}){
   try{
    const who=name.trim(),r=await door('invite',{name:who,minutes:minutesIn(minutes)});
    try{localStorage.setItem(PASS,pass.trim());}catch{/* optional */}
-   setMade({name:who,text:inviteText(who,minutesIn(minutes),inviteLink(window.location.origin,r.code,token)),ends:r.ends});setName('');void load();
+   setMade({name:who,...words(who,minutesIn(minutes),inviteLink(window.location.origin,r.code,token),to),ends:r.ends});setName('');void load();
   }catch(e){if(e.reason==='owner-only')setNeed(true);setNote(e.message);}
   setBusy(false);
  }
@@ -64,9 +75,11 @@ export default function People({onBack}){
      <button className="nt-gold" disabled={busy||!name.trim()||Boolean(pass.trim()&&!token)}>{busy?'Making it…':'Make the link'}</button>
     </form>
     {made&&<section className="pp-made" aria-live="polite"><h3>{made.name}’s invitation</h3><p>It works for one person, until {day(made.ends)}. It won’t be shown again. Change the words if you like.</p>
-     <textarea className="ac-guide" aria-label="Your invitation text" rows={11} value={made.text} onChange={e=>setMade(m=>({...m,text:e.target.value}))}/>
-     <div className="ac-row ac-approve">{canShare&&<button type="button" className="is-yes" onClick={()=>navigator.share({text:made.text}).catch(()=>{})}>Send it</button>}
-      <button type="button" className={canShare?'':'is-yes'} onClick={async()=>{if(await copyText(made.text)){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy the text'}</button></div></section>}</>}
+     {card&&<img className="pp-card" src={card.url} width="1080" height="1350" alt={`Invitation picture for ${made.name}`}/>}
+     <div className="pp-to" role="group" aria-label="Who it’s for">{INVITE_WORDS.map(([id,label])=><button key={id} type="button" aria-pressed={to===id} onClick={()=>{setTo(id);setMade(m=>({...m,text:inviteText(m.name,m.minutes,m.link,id)}));}}>{label}</button>)}</div>
+     <textarea className="ac-guide" aria-label="Your invitation text" rows={16} value={made.text} onChange={e=>setMade(m=>({...m,text:e.target.value}))}/>
+     <div className="ac-row ac-approve">{canShare&&<button type="button" className="is-yes" onClick={sendIt}>Send it</button>}
+      <button type="button" className={canShare?'':'is-yes'} onClick={async()=>{if(await copyText(made.text)){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy the text'}</button>{card&&<a href={card.url} download={card.file.name}>Save the picture</a>}</div></section>}</>}
    {note&&<p className="nt-problem" role="alert">{note}</p>}
    {list&&!need&&<section className="ac-taught"><h2>Who can talk with him</h2>
     {!list.people.length&&<p>Only you so far.</p>}
