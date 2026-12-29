@@ -76,4 +76,5 @@ assert.equal(inviteLink('https://x.vercel.app','CODE','abc'),'https://x.vercel.a
  const fs=await import('node:fs'),dir=new URL('../public/bible/',import.meta.url),read=f=>JSON.parse(fs.readFileSync(new URL(f,dir),'utf8')),{bibleWords,notKjv}=await import('../src/core/ask/commonAnswers.js'),bible=bibleWords(read('manifest.json').chunks.flatMap(read));
  const card=fs.readFileSync(new URL('../src/features/live/inviteCard.js',import.meta.url),'utf8'),onCard=[...card.matchAll(/line\('(“For|children|as many)([^']*)'/g)].map(m=>m[1]+m[2]).join(' ');
  for(const x of [t,n,onCard]){assert.match(x,/“For the promise/);assert.deepEqual(notKjv(x,bible),[],'word for word');}}
+{const {JOHN_3_5,wordsLit}=await import('../src/account/johnThreeFive.js'),fs=await import('node:fs'),read=f=>JSON.parse(fs.readFileSync(new URL('../public/bible/'+f,import.meta.url),'utf8')),john=read('manifest.json').chunks.flatMap(read).find(b=>b.name==='John'||b.book==='John');assert.equal(JOHN_3_5.join(' '),john.chapters[2][4]);assert.equal(wordsLit(0),1);assert.equal(wordsLit(8),JOHN_3_5.length);}
 console.log('People: ok');process.exit(0); // the watches on her test calls are still waiting

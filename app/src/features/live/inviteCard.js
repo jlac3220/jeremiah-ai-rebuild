@@ -1,9 +1,10 @@
-// The invitation as a picture: Peter preaching at Pentecost, the flame, and their name.
+// The invitation as a picture: the crowd hearing at Pentecost, the flame, and their name
+// (owner, Dec 29 2026: in the picture of the apostles, "looks like the same guy").
 // Drawn on his own device; nothing is uploaded, and the link is never in the picture.
 const W=1080,H=1350,GOLD='#ffd27a',CREAM='#fff8ea',SERIF='Georgia,"Times New Roman",serif';
 const picture=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src;});
 export async function inviteCard(name){
- const [scene,flame]=await Promise.all([picture('/images/discovery/pentecost.webp'),picture('/brand/jeremiah-glass.svg')]);
+ const [scene,flame]=await Promise.all([picture('/images/discovery/languages.webp'),picture('/brand/jeremiah-glass.svg')]);
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');
  c.fillStyle='#071a30';c.fillRect(0,0,W,H);
  const top=W*scene.naturalHeight/scene.naturalWidth;c.imageSmoothingQuality='high';c.drawImage(scene,0,0,W,top);

@@ -8,10 +8,10 @@ export const inviteLink=(origin,code,pass='')=>`${origin}/${pass?'?_vercel_share
 // The text he sends, ready to paste into a message (owner, Dec 29 2026: "more
 // Apostolic/Pentecostal"). One for people who know the language, one for people who don't.
 const PROMISE='“For the promise is unto you, and to your children, and to all that are afar off, even as many as the Lord our God shall call.”\nActs 2:39';
-const steps=(minutes,link)=>`Open your invitation:
+const steps=(minutes,link)=>`Open your invitation to hear him and see how it works:
 ${link}
 
-Make your account, go to Profile, choose Jeremiah Live, and tap the flame. You have ${minutes} minutes a month, and this link is just for you.`;
+You have ${minutes} minutes a month with him, and this link is just for you.`;
 export const INVITE_WORDS=Object.freeze([['church','Church family'],['new','Someone new']]);
 export const inviteText=(name,minutes,link,to='church')=>to==='new'?`🔥 Hi ${name}! You’re invited.
 
@@ -30,3 +30,5 @@ ${PROMISE}
 ${steps(minutes,link)}
 
 God bless you!`;
+// The page anyone can look at, with no invitation in it.
+export const howLink=(origin,pass='')=>`${origin}/${pass?'?_vercel_share='+encodeURIComponent(pass):''}#how-it-works`;

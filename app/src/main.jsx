@@ -18,7 +18,7 @@ import {invitation,memberHere,takeInvitation} from './account/member.js'
 // from Sign in (?account=1). ?guest=1 skips them.
 const query = new URLSearchParams(location.search);
 if (!isStandalonePilot()) takeInvitation();
-const preview = !isStandalonePilot() && (query.get('account') === '1' || (query.get('guest') !== '1' && (memberHere() || Boolean(invitation()))));
+const preview = !isStandalonePilot() && (query.get('account') === '1' || location.hash === '#how-it-works' || (query.get('guest') !== '1' && (memberHere() || Boolean(invitation()))));
 const Gate = lazy(()=>import('./account/AccountPreview.jsx'));
 createRoot(document.getElementById('root')).render(
   <StrictMode>

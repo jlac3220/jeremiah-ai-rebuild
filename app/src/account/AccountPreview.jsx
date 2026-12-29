@@ -7,13 +7,14 @@ import {Portrait,ageText,portraitFile} from './Portrait';
 import {dropInvitation,invitation,memberHere,memberIn,memberOut} from './member.js';
 import {createOwnerPasskeyClient,passkeyProblem,passkeySupported} from '../features/live/ownerPasskeyClient.js';
 import {LIVE_MOCK_PREVIEW_BUILD} from '../features/live/liveRoute.js';
+import HowItWorks from './HowItWorks.jsx';
 import './account.css';
 
 function Brand(){
  return <div className="jf-brand"><BrandFlame />Jeremiah</div>;
 }
-function Login({busy,run,guest,clear,invited}){
- const [create,setCreate]=useState(invited);
+function Login({busy,run,guest,clear,invited,start,how}){
+ const [create,setCreate]=useState(start);
  const [show,setShow]=useState(false);
  const [message,setMessage]=useState('');
  const [email,setEmail]=useState('');
@@ -51,6 +52,7 @@ function Login({busy,run,guest,clear,invited}){
   <button className="jf-line" disabled={busy} onClick={toggle}>{create?'Already have an account? Sign in':'Create a new account'}</button>
   <div className="jf-or">or</div>
   <button className="jf-link" disabled={busy} onClick={guest}>Continue as guest</button>
+  <button className="jf-link" disabled={busy} onClick={how}>See how it works</button>
   {LIVE_MOCK_PREVIEW_BUILD&&!invited&&passkeySupported()&&<OwnerDoor/>}
  </>;
 }
@@ -140,6 +142,12 @@ export default function AccountPreview({children}){
  const [user,setUser]=useState(null),[details,setDetails]=useState(null);
  const [page,setPage]=useState('loading'),[edit,setEdit]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[invited,setInvited]=useState(()=>Boolean(invitation())),[suggest,setSuggest]=useState('');
+ // How it works comes first: from its own link for anyone, or from an invitation for someone new.
+ const [how,setHow]=useState(()=>location.hash==='#how-it-works'?'asked':invitation()?'first':''),[start,setStart]=useState(()=>Boolean(invitation()));
+ function leaveHow(create){
+  if(location.hash==='#how-it-works')window.history.replaceState(null,'',location.pathname+location.search);
+  setStart(create);setHow('');window.scrollTo(0,0);
+ }
  const [active,setActive]=useState(null),[status,setStatus]=useState('Ready');
  const sync=useRef(null),version=useRef(0),uid=useRef(null);
  function welcome(guest,data){
@@ -246,6 +254,7 @@ export default function AccountPreview({children}){
   {status.startsWith('Unsaved')&&<button className="jf-retry" onClick={()=>sync.current?.flush()}>{status} · Retry</button>}
  </FamilyContext.Provider>;
  const managing=page==='manage';
+ if(how==='asked'||(how==='first'&&page==='login'))return <HowItWorks invited={invited} onStart={()=>leaveHow(true)} onSignIn={()=>leaveHow(false)}/>;
  return <main className="jf"><div className="jf-wrap">
   <Brand/>
   {page==='login'&&<div className="jf-motto">
@@ -255,7 +264,7 @@ export default function AccountPreview({children}){
   <section className="jf-card">
    {page==='loading'&&<p role="status">Opening Jeremiah…</p>}
    {page==='retry'&&<><h1>Couldn’t load profiles</h1><button className="jf-hot" onClick={()=>location.reload()}>Try again</button><button className="jf-link" onClick={()=>leave()}>Sign out</button></>}
-   {page==='login'&&<Login busy={busy} run={run} guest={()=>{dropInvitation();location.replace('/?guest=1');}} clear={clear} invited={invited}/>}
+   {page==='login'&&<Login busy={busy} run={run} guest={()=>{dropInvitation();location.replace('/?guest=1');}} clear={clear} invited={invited} start={start} how={()=>setHow('asked')}/>}
    {page==='join'&&<Join user={user} busy={busy} join={join} leave={()=>leave()}/>}
    {(page==='picker'||managing)&&<>
     <h1>{managing?'Manage profiles':'Who’s studying today?'}</h1>
