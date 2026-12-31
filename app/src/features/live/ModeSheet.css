@@ -40,3 +40,4 @@ html[data-mode=live] :is(.study-aloud,.pf-row) .mode-tag{display:none}
 .mode-pick label:has(input:focus-visible){outline:3px solid #0051c1;outline-offset:2px}
 .mode-more{margin:14px 2px 0;font:450 .97rem/1.5 var(--font-body);color:#3b4c61}
 .mode-more p{margin:0 0 8px}
+.rt-link.rt-link{padding:0;border:0;background:none;font:inherit;font-weight:650;color:#0051c1;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}

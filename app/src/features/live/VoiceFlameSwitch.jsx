@@ -1,7 +1,9 @@
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {getVoice,subscribeVoice,setVoiceFlame} from './liveVoiceStore.js';
 import {useLiveMode} from './useLiveMode.js';
-import {createOwnerPasskeyClient} from './ownerPasskeyClient.js';
+import {memberHere} from '../../account/member.js';
+import {openThoughts} from './thoughts.js';
+import {createOwnerPasskeyClient,ownerHere} from './ownerPasskeyClient.js';
 import LiveMinutes from './LiveMinutes.jsx';
 import './ModeSheet.css';
 
@@ -21,6 +23,7 @@ export default function VoiceFlameSwitch(){
   </fieldset>
   <div className="mode-more">
    {live&&<LiveMinutes live={v.live}/>}
+   {(memberHere()||ownerHere())&&<p><button type="button" className="ld-link rt-link" onClick={()=>openThoughts(true)}>Record what you think while you look around</button></p>}
    <p><a className="ld-link" href="#tell-jeremiah">Tell Jeremiah what you think of the app</a></p>
    {model&&<p>Teaching model: <strong>{model}</strong><br/><a className="ld-link" href="#answerCheck">Check his answers</a></p>}
    {model&&<p><a className="ld-link" href="#people">Invite people to Jeremiah Live</a></p>}
