@@ -23,6 +23,8 @@ const listeners=new Set();
 const set=p=>{state={...state,...p};if('notes' in p||'saidMs' in p)try{if(state.notes.length)box()?.setItem(KEY,JSON.stringify({notes:state.notes,ms:state.saidMs}));else box()?.removeItem(KEY);}catch{/* this visit only */}listeners.forEach(f=>f());};
 export const getThoughts=()=>state;
 export const subscribeThoughts=f=>{listeners.add(f);return()=>{listeners.delete(f);};};
+// How many top bars have a place for the button. With none (some lessons), the page holds it.
+export const placeButton=()=>{set({placed:(state.placed||0)+1});return()=>set({placed:state.placed-1});};
 export const openThoughts=open=>set({open,problem:''});
 export const editNote=(i,text)=>set({notes:state.notes.map((n,j)=>j===i?{...n,text}:n)});
 

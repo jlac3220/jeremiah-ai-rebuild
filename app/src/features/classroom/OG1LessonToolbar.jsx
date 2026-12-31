@@ -1,6 +1,7 @@
 import {BrandFlame} from '../../shared/brand/BrandLogo';
 import {useEffect,useRef,useState} from 'react';
 import {ROUTES} from '../../app/routes';
+import RecordButton from '../live/RecordButton.jsx';
 import LessonIcon from '../../shared/lesson/LessonIcon';
 
 export default function OG1LessonToolbar({narration,narrationText,onNavigate,onRestart,onOpenMap,guided=false,standalone=false}) {
@@ -20,6 +21,7 @@ export default function OG1LessonToolbar({narration,narrationText,onNavigate,onR
   <button type="button" className="ogp-toolbar-back" aria-label={standalone?'Pause OG.1 and return to welcome':'Return to classroom'} onClick={()=>{narration.stop();onNavigate(standalone?ROUTES.PILOT:ROUTES.CLASSROOM_STUDY)}}><LessonIcon name="back"/><span>{standalone?'Pause OG.1':guided?'Lessons':'Classroom'}</span></button>
   <div className="ogp-toolbar-brand"><BrandFlame />{guided?<strong>Jeremiah</strong>:<strong>JEREMIAH<small>THE ONE TRUE GOD</small></strong>}</div>
   <div className="ogp-toolbar-actions">
+   {!standalone&&<RecordButton at="lesson"/>}
    <button type="button" className="ogp-audio-setting" aria-pressed={narration.enabled} aria-label={narration.enabled?'Turn narration off':'Turn narration on'} onClick={narration.toggle}><LessonIcon name={narration.enabled?'sound':'muted'}/><span>Audio {narration.enabled?'on':'off'}</span></button>
    {narration.enabled&&narrationText&&<button type="button" className="ogp-audio-replay" aria-label={narration.loading?'Preparing narration':narration.speaking?'Stop narration':'Replay narration'} disabled={narration.loading} onClick={()=>narration.speaking?narration.stop():narration.speak(narrationText)}><LessonIcon name={narration.speaking?'stop':'replay'}/></button>}
    <button type="button" ref={trigger} className="ogp-options-trigger" aria-label="Lesson options" aria-expanded={open} aria-controls="ogp-lesson-options" onClick={()=>setOpen(value=>!value)}><LessonIcon name="more"/></button>

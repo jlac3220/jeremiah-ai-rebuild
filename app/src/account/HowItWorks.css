@@ -44,7 +44,7 @@
 .hiw-red p{margin-top:14px;font-size:1.14rem;text-align:center;text-wrap:balance}
 .hiw-red figure{position:relative;margin:26px 0 6px}
 .hiw-red img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 14px 34px #4a0805aa}
-.hiw-red figure span{position:absolute;left:39.5%;right:-9px;top:37%;height:26%;border:5px solid #ffd27a;border-radius:99px}
+.hiw-red figure span{position:absolute;left:68.2%;top:3.8%;width:17.5%;aspect-ratio:1;border:5px solid #ffd27a;border-radius:50%}
 .hiw-red ol{counter-reset:r;display:grid;gap:18px;margin-top:26px;font-size:1.1rem}
 .hiw-red li{counter-increment:r;position:relative;padding-left:46px}
 .hiw-red li:before{content:counter(r);position:absolute;left:0;top:-3px;font:700 2.3rem/1 var(--serif);color:#ffd27a}

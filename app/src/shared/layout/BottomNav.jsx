@@ -1,6 +1,7 @@
 import ProfileMark from '../../account/ProfileMark.jsx';
 import { NAV_ITEMS, navItems } from './navItems';
 import { ROUTES } from '../../app/routes';
+import RecordButton from '../../features/live/RecordButton.jsx';
 import NavFlame from '../../features/live/NavFlame.jsx';
 
 // The Jeremiah flame (preview builds, owner switch in Profile) sits raised in
@@ -28,7 +29,7 @@ export default function BottomNav({ currentRoute, onNavigate }) {
  const onHome = currentRoute === ROUTES.HOME;
  return <>{!onHome && <button type="button" className="app-home-corner" onClick={() => onNavigate(ROUTES.HOME)} aria-label="Home">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={HOME_PATH}/></svg>
- </button>}{!onHome && currentRoute !== ROUTES.PROFILE && <button type="button" className="app-profile-corner" onClick={() => onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
+ </button>}{!onHome && <RecordButton at="in"/>}{!onHome && currentRoute !== ROUTES.PROFILE && <button type="button" className="app-profile-corner" onClick={() => onNavigate(ROUTES.PROFILE)} aria-label="Open profile">
   <ProfileMark/>
  </button>}<nav className="app-nav" aria-label="Main navigation"><div className="app-nav-rail" style={columns !== NAV_ITEMS.length ? { gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` } : undefined}>{buttons}</div></nav></>;
 }

@@ -3,6 +3,7 @@ import {discoveryForDay,verseArt} from '../../data/curriculum/dailyDiscovery.js'
 import {parseStandardReference,verifiedItemFor} from '../../core/practice/standardsPractice.js';
 import {loadKjvChapter,buildPassageItem} from '../../core/practice/passageSource.js';
 import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
+import RecordButton from '../live/RecordButton.jsx';
 import {useLiveMode} from '../live/useLiveMode.js';
 import '../live/ModeSheet.css';
 import LessonStudy from '../live/LessonStudy.jsx';
@@ -101,6 +102,7 @@ export default function HomePage({onNavigate}) {
      <div className="fire-wordmark"><h1>Jeremiah</h1>
       <p>{greeting}{name && ", " + name}{live&&<span className="mode-tag">Live</span>}</p>
      </div>
+     <RecordButton at="home"/>
      <button type="button" className="hm-profile" aria-label="Open profile" onClick={()=>onNavigate(ROUTES.PROFILE)}><ProfileMark/></button>
     </header>
     <DailyDiscovery withPractice={withPractice} onNavigate={onNavigate}

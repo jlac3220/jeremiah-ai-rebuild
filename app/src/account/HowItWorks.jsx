@@ -48,9 +48,9 @@ export default function HowItWorks({invited,onStart,onSignIn}){
   {/* Owner, Dec 31 2026: "emphasize the red button much more". */}
   <section className="hiw-red" aria-labelledby="hiw-red"><div>
    <h2 id="hiw-red"><i aria-hidden="true"/>Look for the red button</h2>
-   <p>It’s on the right edge of the screen once you’re in. Press it and tell us what you think.</p>
-   <figure><img src="/welcome/record.webp" alt="The app’s home screen, with a red button on the right edge that says Record what you think" width="780" height="560" loading="lazy"/><span aria-hidden="true"/></figure>
-   <ol><li><strong>Press it.</strong> Tap it, or swipe it out, then tap Record.</li>
+   <p>It’s at the top of the screen once you’re in. Press it and tell us what you think.</p>
+   <figure><img src="/welcome/record.webp" alt="The app’s home screen, with a red button at the top that says Record what you think" width="780" height="560" loading="lazy"/><span aria-hidden="true"/></figure>
+   <ol><li><strong>Press it.</strong> Then tap Record and start talking.</li>
     <li><strong>Look around and talk.</strong> Say what you like, what’s confusing and what doesn’t work.</li>
     <li><strong>Send it.</strong> Tap Stop, read it over, and send it.</li></ol>
    <p>Use it as often as you like. It’s the best way to help make this better.</p>
