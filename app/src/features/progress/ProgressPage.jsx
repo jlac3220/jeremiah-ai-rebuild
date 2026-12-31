@@ -8,7 +8,7 @@ import '../classroom/JeremiahClassroomTheme.css';
 
 // Progress (owner, Dec 15 2026: "Scan the whole app" for the Practice verse
 // card): the lesson to continue on the verse card, then every course with one
-// lesson per domain and its status. Replaces the list of all 133 standards.
+// lesson per domain and its status. Replaces the list of all 135 standards.
 export default function ProgressPage({ onNavigate }) {
   const data = getLearningDashboard();
   const pool = lessonPool(data);

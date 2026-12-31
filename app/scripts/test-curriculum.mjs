@@ -14,7 +14,7 @@ import {getLessonFrame, LESSON_PHASES} from '../src/core/classroom/lessonBluepri
 import { teachWithJeremiah } from '../server/teacherCore.mjs';
 const saved = new Map();
 globalThis.window = { localStorage: { getItem: key=>saved.get(key)||null, setItem:(key,value)=>saved.set(key,value) } };
-assert.equal(CURRICULUM_STUDIES.reduce((n,s)=>n+s.standards.length,0),133);
+assert.equal(CURRICULUM_STUDIES.reduce((n,s)=>n+s.standards.length,0),135);
 assert.equal(CURRICULUM_STUDIES.reduce((n,s)=>n+s.domains.length,0),31);
 for (const study of CURRICULUM_STUDIES) {
   for (const domain of study.domains) {
@@ -121,4 +121,4 @@ try {
  assert.equal(decision.evidenceObserved.length,0,'Unavailable assessment must not grant mastery');
  assert.match(decision.teacherMessage,/not been marked as mastered/);
 } finally {if(previousKey) process.env.OPENAI_API_KEY=previousKey;}
-console.log('Curriculum: 133 standards, 31 domains, reusable interactive practice, Scripture, independent saves and assessment retries passed.');
+console.log('Curriculum: 135 standards, 31 domains, reusable interactive practice, Scripture, independent saves and assessment retries passed.');

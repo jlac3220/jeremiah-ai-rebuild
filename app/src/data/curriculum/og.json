@@ -75,8 +75,8 @@
         },
         {
           "term": "Monotheistic exclusivity",
-          "definition": "The biblical claim that God alone exists as",
-          "relevance": "Grounded in Isaiah's declarations; refutes"
+          "definition": "The biblical claim that God alone exists as God, with no other god beside Him, before Him, or after Him.",
+          "relevance": "Grounded in Isaiah's declarations; refutes every idea of a second or lesser god."
         },
         {
           "term": "Philosophical theism",
@@ -155,8 +155,8 @@
         },
         {
           "term": "Omnipresence",
-          "definition": "God is fully present everywhere simultaneously — not distributed or",
-          "relevance": "Provides the ground for the Holy Spirit's universal operation and the indwelling of"
+          "definition": "God is fully present everywhere simultaneously — not distributed or divided into parts. All of God is present in every place.",
+          "relevance": "Provides the ground for the Holy Spirit's universal operation and the indwelling of every believer at the same time."
         },
         {
           "term": "Holiness",
@@ -210,6 +210,11 @@
           "reference": "Ps. 19:1",
           "excerpt": "The heavens declare the glory of God.",
           "function": "Creation's testimony to its Creator — general revelation as the first witness to divine glory."
+        },
+        {
+          "reference": "Isaiah 44:24",
+          "excerpt": "Thus saith the LORD, thy redeemer, and he that formed thee from the womb, I am the LORD that maketh all things; that stretcheth forth the heavens alone; that spreadeth abroad the earth by myself;",
+          "function": "The LORD created alone and by Himself."
         }
       ],
       "vocabulary": [
@@ -230,8 +235,8 @@
         },
         {
           "term": "General revelation",
-          "definition": "God's self-disclosure through creation, conscience, and history — available to all",
-          "relevance": "Establishes human moral accountability even without the written Word (Rom."
+          "definition": "God's self-disclosure through creation, conscience, and history — available to all people everywhere.",
+          "relevance": "Establishes human moral accountability even without the written Word (Rom. 1:20; 2:15)."
         },
         {
           "term": "Special revelation",
@@ -290,6 +295,21 @@
           "reference": "John 1:14",
           "excerpt": "The Word was made flesh, and dwelt (tabernacled) among us, and we beheld his glory.",
           "function": "The incarnation as the ultimate tabernacle — God's presence permanently structured in human flesh."
+        },
+        {
+          "reference": "John 8:24",
+          "excerpt": "I said therefore unto you, that ye shall die in your sins: for if ye believe not that I am he, ye shall die in your sins.",
+          "function": "Jesus says that believing who He is matters for eternity."
+        },
+        {
+          "reference": "John 8:28",
+          "excerpt": "Then said Jesus unto them, When ye have lifted up the Son of man, then shall ye know that I am he, and that I do nothing of myself; but as my Father hath taught me, I speak these things.",
+          "function": "The cross would show who Jesus is."
+        },
+        {
+          "reference": "John 18:5–6",
+          "excerpt": "They answered him, Jesus of Nazareth. Jesus saith unto them, I am he. And Judas also, which betrayed him, stood with them. As soon then as he had said unto them, I am he, they went backward, and fell to the ground.",
+          "function": "The men who came for Jesus fell to the ground at His words."
         }
       ],
       "vocabulary": [
@@ -310,8 +330,8 @@
         },
         {
           "term": "Holy of Holies",
-          "definition": "The innermost chamber of the tabernacle/temple containing the ark of",
-          "relevance": "Represents the inaccessibility of God's presence to sinful humanity — resolved by"
+          "definition": "The innermost chamber of the tabernacle/temple containing the ark of the covenant, where God met with Israel and only the high priest entered, once a year.",
+          "relevance": "Represents the inaccessibility of God's presence to sinful humanity — resolved by the blood of Jesus and the torn veil (Matt. 27:51; Heb. 10:19–20)."
         },
         {
           "term": "Type / Antitype",
@@ -395,8 +415,8 @@
         },
         {
           "term": "Kyrios",
-          "definition": "Greek term for Lord — the LXX translation",
-          "relevance": "Establishes the identification of Jesus with"
+          "definition": "Greek term for Lord — the LXX translation uses it where the Hebrew has the divine name YHWH.",
+          "relevance": "Establishes the identification of Jesus with the LORD of the Old Testament when New Testament writers apply those verses to Him."
         },
         {
           "term": "Jesus / Yeshua",
@@ -465,8 +485,8 @@
         },
         {
           "term": "Prophetic fulfillment",
-          "definition": "The actualization in history of what the",
-          "relevance": "Demonstrates the divine authorship of"
+          "definition": "The actualization in history of what the prophets foretold.",
+          "relevance": "Demonstrates the divine authorship of Scripture and points to Jesus as the promised Messiah."
         },
         {
           "term": "Inaugurated eschatology",
@@ -545,6 +565,36 @@
           "reference": "Isaiah 43:25",
           "excerpt": "I, even I, am he that blotteth out thy transgressions for mine own sake, and will not remember thy sins.",
           "function": "The LORD alone blots out transgressions."
+        },
+        {
+          "reference": "Isaiah 40:25",
+          "excerpt": "To whom then will ye liken me, or shall I be equal? saith the Holy One.",
+          "function": "The Holy One says no one is His equal."
+        },
+        {
+          "reference": "Isaiah 43:15",
+          "excerpt": "I am the LORD, your Holy One, the creator of Israel, your King.",
+          "function": "The LORD calls Himself the Holy One."
+        },
+        {
+          "reference": "Isaiah 47:4",
+          "excerpt": "As for our redeemer, the LORD of hosts is his name, the Holy One of Israel.",
+          "function": "The Holy One of Israel is the redeemer."
+        },
+        {
+          "reference": "Mark 1:24",
+          "excerpt": "Saying, Let us alone; what have we to do with thee, thou Jesus of Nazareth? art thou come to destroy us? I know thee who thou art, the Holy One of God.",
+          "function": "An unclean spirit calls Jesus the Holy One of God."
+        },
+        {
+          "reference": "Acts 2:27",
+          "excerpt": "Because thou wilt not leave my soul in hell, neither wilt thou suffer thine Holy One to see corruption.",
+          "function": "Peter applies David’s words about the Holy One to the resurrection of Jesus."
+        },
+        {
+          "reference": "Acts 3:14",
+          "excerpt": "But ye denied the Holy One and the Just, and desired a murderer to be granted unto you;",
+          "function": "Peter calls Jesus the Holy One and the Just."
         }
       ],
       "vocabulary": [
@@ -565,8 +615,8 @@
         },
         {
           "term": "Full deity",
-          "definition": "The theological claim that Jesus is not partially divine or derivatively divine but",
-          "relevance": "Distinguishes Oneness Christology from Arianism (derivative deity) and from"
+          "definition": "The theological claim that Jesus is not partially divine or derivatively divine but fully God, because all the fulness of the Godhead dwells in Him bodily.",
+          "relevance": "Distinguishes Oneness Christology from Arianism (derivative deity) and from every teaching that makes Him less than the one true God."
         },
         {
           "term": "Express image (charakter)",
@@ -582,6 +632,11 @@
           "term": "Confession of Thomas",
           "definition": "“My Lord and my God” (John 20:28), spoken to the risen Jesus.",
           "relevance": "A direct statement that Jesus is God."
+        },
+        {
+          "term": "The Holy One",
+          "definition": "A title the LORD uses for Himself, given to Jesus in the New Testament.",
+          "relevance": "Shows that the New Testament gives Jesus a title the LORD uses for Himself."
         }
       ]
     },
@@ -645,8 +700,8 @@
         },
         {
           "term": "Word (Logos)",
-          "definition": "John 1:1 — the eternal self-expression,",
-          "relevance": "The eternal dimension of Christ: the Word"
+          "definition": "John 1:1 — the eternal self-expression, mind, and plan of God, which is God Himself and not another person beside Him.",
+          "relevance": "The eternal dimension of Christ: the Word was God from the beginning and was made flesh in time (John 1:1, 14)."
         },
         {
           "term": "Kenosis",
@@ -800,8 +855,8 @@
         },
         {
           "term": "Subordination texts",
-          "definition": "Passages in which Jesus appears",
-          "relevance": "The set of texts that trinitarians sometimes"
+          "definition": "Passages in which Jesus appears to be less than the Father, such as John 14:28 and Mark 13:32.",
+          "relevance": "The set of texts that trinitarians sometimes use to argue for a separate person, and that Oneness reads as Jesus speaking from His true humanity."
         },
         {
           "term": "Gethsemane prayer",
@@ -895,8 +950,8 @@
         },
         {
           "term": "Indwelling",
-          "definition": "God's own presence within His people",
-          "relevance": "Shows that Spirit language is"
+          "definition": "God's own presence within His people, by His Spirit living in them.",
+          "relevance": "Shows that Spirit language is personal: the God who fills believers is the one God Himself, not a force and not a third person."
         },
         {
           "term": "Monotheistic interpretation",
@@ -1474,7 +1529,7 @@
         {
           "level": 4,
           "label": "Defense",
-          "text": "Addresses the apparent tension between divine wrath and divine love (often raised by critics of atonement theology) by showing how Oneness theology uniquely"
+          "text": "Addresses the apparent tension between divine wrath and divine love (often raised by critics of atonement theology) by showing how Oneness theology uniquely answers it: the one God did not punish someone else in our place. He came Himself in flesh, and at the cross His justice and His love are seen together."
         }
       ],
       "sourcePages": [
@@ -1552,7 +1607,7 @@
       "title": "Jesus as Creator — John 1 and Colossians 1",
       "domain": 3,
       "statement": "The student can demonstrate from John 1:1–3 and Colossians 1:16–17 that the Creator of Genesis 1 is identified with Jesus Christ — showing that the one God who created all things is the same God who became incarnate, not a second divine person acting as God's agent in creation.",
-      "scope": "This standard directly addresses the Arian and Jehovah's Witness claim that Jesus was the first created being through whom God created everything else. The student must show that John 1:3 (\"all things were made by him; and without him was not any thing made\") closes off any middle category — nothing was created through an intermediary. The Word is not a created instrument of creation; the Word is God (John 1:1), and therefore the Creator of Genesis 1.",
+      "scope": "This standard directly addresses the Arian and Jehovah's Witness claim that Jesus was the first created being through whom God created everything else. The student must show that John 1:3 (\"all things were made by him; and without him was not any thing made\") closes off any middle category — nothing was created through an intermediary. The Word is not a created instrument of creation; the Word is God (John 1:1), and therefore the Creator of Genesis 1. The LORD says He “stretcheth forth the heavens alone” and “spreadeth abroad the earth by myself” (Isaiah 44:24). Paul says all things were created by Jesus (Colossians 1:16). So Jesus is not a helper beside the Creator. He is that one God, come in flesh.",
       "focus": "This is a crucial standard for evangelistic and apologetic work. Students in Birmingham and across America will encounter Jehovah's Witnesses regularly. This standard gives them biblical ground to stand on.",
       "evidence": [
         {
@@ -1717,7 +1772,7 @@
       "title": "The I AM Declaration and Covenant Identity",
       "domain": 4,
       "statement": "The student can expound Exodus 3:14 (\"I AM THAT I AM\") as God's definitive self-declaration — explaining what \"I AM\" means (eternal, self-existent, dependent on nothing outside himself), how this name grounds all covenant identity, and how Jesus's \"I AM\" declarations in John's Gospel constitute a direct claim to be this same God.",
-      "scope": "The divine name YHWH (I AM / He who is) is the most significant name in the Old Testament. The student must understand that this name does not simply mean \"I exist\" in a generic sense — it means God's existence is entirely self-generated and eternal. He has no beginning and needs no cause. The New Testament's identification of Jesus with this name (John 8:58 — \"Before Abraham was, I AM\") is therefore a direct claim to divine identity, not merely to pre- existence. The audience's response (taking up stones) confirms they understood the claim perfectly.",
+      "scope": "The divine name YHWH (I AM / He who is) is the most significant name in the Old Testament. The student must understand that this name does not simply mean \"I exist\" in a generic sense — it means God's existence is entirely self-generated and eternal. He has no beginning and needs no cause. The New Testament's identification of Jesus with this name (John 8:58 — \"Before Abraham was, I AM\") is therefore a direct claim to divine identity, not merely to pre- existence. The audience's response (taking up stones) confirms they understood the claim perfectly. Jesus also said, “if ye believe not that I am he, ye shall die in your sins” (John 8:24), and told them they would know who He was when they had “lifted up the Son of man” (John 8:28). When He said “I am he” in the garden, the men who came for Him “went backward, and fell to the ground” (John 18:6).",
       "focus": "Teach this passage as one of the most electrifying moments in Scripture. When Jesus says \"Before Abraham was, I AM\" — he is not offering a philosophical claim about duration. He is standing in the same burning bush. Help students feel the power of that moment.",
       "evidence": [
         {
@@ -1926,7 +1981,7 @@
         {
           "level": 2,
           "label": "Explanation",
-          "text": "Explains the etymological and theological"
+          "text": "Explains the etymological and theological meaning of the name Jesus: it joins the LORD’s own name to His saving work, so that Matthew 1:21 tells us both who He is and what He came to do."
         },
         {
           "level": 3,
@@ -2063,7 +2118,7 @@
         {
           "level": 3,
           "label": "Application",
-          "text": "Connects the new covenant components to the new birth: repentance (new heart, turning from sin) → baptism (forgiveness, covenant entry) → Spirit reception (indwelling, Ezek. 36:27) — showing Acts 2:38 as the new covenant application"
+          "text": "Connects the new covenant components to the new birth: repentance (new heart, turning from sin) → baptism (forgiveness, covenant entry) → Spirit reception (indwelling, Ezek. 36:27) — showing Acts 2:38 as the new covenant application of what Jeremiah and Ezekiel promised."
         },
         {
           "level": 4,
@@ -2152,7 +2207,7 @@
         {
           "level": 1,
           "label": "Recognition",
-          "text": "Quotes John 14:9 and states Jesus"
+          "text": "Quotes John 14:9 and states Jesus is telling Philip that to see Him is to see the Father."
         },
         {
           "level": 2,
@@ -2200,7 +2255,7 @@
         {
           "level": 4,
           "label": "Defense",
-          "text": "Uses the Col. 1:15–2:10 passage as a sustained response to the claim that Jesus"
+          "text": "Uses the Col. 1:15–2:10 passage as a sustained response to the claim that Jesus is a created being or a lesser god, showing that Paul calls Him before all things, the creator of all things, and the one in whom all the fulness of the Godhead dwells bodily."
         }
       ],
       "sourcePages": [
@@ -2240,6 +2295,38 @@
       "approvedByOwner": "2026-12-31"
     },
     {
+      "id": "OG.7.6.18",
+      "title": "“The Holy One”: God’s Own Title Given to Jesus",
+      "domain": 7,
+      "statement": "The student can show that Scripture gives Jesus the title “the Holy One,” which the LORD uses for Himself, and explain what this says about who Jesus is.",
+      "scope": "The LORD says, “I am the LORD, your Holy One” (Isa. 43:15), and asks, “To whom then will ye liken me, or shall I be equal? saith the Holy One” (Isa. 40:25). Isaiah calls Him “our redeemer, the LORD of hosts is his name, the Holy One of Israel” (Isa. 47:4). In the Gospels an unclean spirit cries out to Jesus, “I know thee who thou art, the Holy One of God” (Mark 1:24). At Pentecost Peter applies David’s words to the resurrection of Jesus: “neither wilt thou suffer thine Holy One to see corruption” (Acts 2:27, from Ps. 16:10). Soon after, he tells the people, “ye denied the Holy One and the Just” (Acts 3:14). The student must handle this fairly. In Mark 1:24 and Acts 2:27 the title also points to Jesus as the man God set apart, so it should be taught together with Colossians 2:9 and John 20:28 and not made to carry the whole case alone.",
+      "focus": "Read the Isaiah verses first and let the student hear how God uses the title. Then read Mark 1 and Acts 3. Ask, “Who does Isaiah say the Holy One is?” Point out that Isaiah says One, never two or three.",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "States that the LORD calls Himself the Holy One and that the New Testament gives Jesus this title; can cite Isaiah 43:15 and Acts 3:14."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains why the title matters, using Isaiah 40:25, where the Holy One says He has no equal."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Connects Isaiah 47:4, where the Holy One is the redeemer, with Jesus as our redeemer."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to the claim that the title only means a holy man, admitting what Mark 1:24 and Acts 2:27 say about His humanity and showing from the whole witness of Scripture that Jesus is the LORD come in flesh."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
+    },
+    {
       "id": "OG.8.1.18",
       "title": "The Incarnational Origin of the Son",
       "domain": 8,
@@ -2265,7 +2352,7 @@
         {
           "level": 4,
           "label": "Defense",
-          "text": "Responds to the trinitarian claim that \"only begotten Son\" (John 3:16; 1:18) implies eternal generation, showing that monogenes means \"unique\" or \"one-of-a- kind\" rather than \"eternally generated\" — and that the begetting in Hebrews 1:5 is"
+          "text": "Responds to the trinitarian claim that \"only begotten Son\" (John 3:16; 1:18) implies eternal generation, showing that monogenes means \"unique\" or \"one-of-a- kind\" rather than \"eternally generated\" — and that the begetting in Hebrews 1:5 is tied to “this day,” a point in time and not an eternal process."
         }
       ],
       "sourcePages": [
@@ -2397,7 +2484,7 @@
         {
           "level": 4,
           "label": "Defense",
-          "text": "Responds to the claim that the Acts formula is an abbreviation of the Matthew"
+          "text": "Responds to the claim that the Acts formula is an abbreviation of the Matthew formula, or only means “by the authority of Jesus,” showing that Acts records the name again and again and that Saul was baptized “calling on the name of the Lord” (Acts 22:16)."
         }
       ],
       "sourcePages": [
@@ -2524,7 +2611,7 @@
         {
           "level": 3,
           "label": "Application",
-          "text": "Applies the dual nature to at least five"
+          "text": "Applies the dual nature to at least five pairs of sayings or acts of Jesus, such as sleeping in the ship and calming the storm, and tells which show Him as man and which show Him as God."
         },
         {
           "level": 4,
@@ -2562,7 +2649,7 @@
         {
           "level": 4,
           "label": "Defense",
-          "text": "Responds to the trinitarian use of this verse to argue for the Son being a permanently lesser divine person than the Father — showing that \"lesser\" applies only to the human nature in the incarnational economy, not to the divine nature; and that the Son's not-knowing is a"
+          "text": "Responds to the trinitarian use of this verse to argue for the Son being a permanently lesser divine person than the Father — showing that \"lesser\" applies only to the human nature in the incarnational economy, not to the divine nature; and that the Son's not-knowing is a mark of His real humanity, not proof of a second divine person."
         }
       ],
       "sourcePages": [
@@ -2882,7 +2969,7 @@
         {
           "level": 2,
           "label": "Explanation",
-          "text": "Explains how the apostles move from historical events to identity"
+          "text": "Explains how the apostles move from historical events to identity: the Jesus whom men crucified, God raised up and exalted, and this shows that He is “both Lord and Christ” (Acts 2:36)."
         },
         {
           "level": 3,
@@ -3009,7 +3096,7 @@
         {
           "level": 1,
           "label": "Recognition",
-          "text": "States that Greek philosophy influenced early Christian theology on the doctrine of"
+          "text": "States that Greek philosophy influenced early Christian theology on the doctrine of God, and names the Logos idea as one example."
         },
         {
           "level": 2,

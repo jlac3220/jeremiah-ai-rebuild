@@ -2,11 +2,11 @@
 // If the approved source changes, compile teaching and assessment from the new text
 // and mark the regenerated experience for editorial review before public release.
 export const APPROVED_OG1_SIGNATURES = Object.freeze({
-  "OG.1.1.18": "0964e424",
-  "OG.1.2.18": "9e65f216",
-  "OG.1.3.18": "a6c1d023",
-  "OG.1.4.18": "8c67c447",
-  "OG.1.5.18": "565bf5bf"
+  "OG.1.1.18": "3602e0a8",
+  "OG.1.2.18": "04c1f62e",
+  "OG.1.3.18": "01f4b505",
+  "OG.1.4.18": "6934e391",
+  "OG.1.5.18": "494dc109"
 });
 
 export function standardSignature(standard,domain) {

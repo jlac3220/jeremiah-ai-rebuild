@@ -2,7 +2,7 @@
 // standard IDs so edits or additions to the underlying curriculum require review.
 // Lesson and Practice narrow this list on the server. Minors remain unpublished.
 export const LIVE_CORPUS_MANIFEST=Object.freeze({
- version:'live-corpus-2026-12-31.1',
+ version:'live-corpus-2026-12-31.2',
  studies:Object.freeze({
   OG:Object.freeze({sourceSha256:'682919ef5b382fb91e31e41fff2193cb9aca03ef03380d8368374e414c123916'}),
   NB:Object.freeze({sourceSha256:'943dbcdc819ea4c1bc4625849ae0225550a1f54285fea3fd4a6cba23735ab8fb'})
@@ -14,7 +14,7 @@ export const LIVE_CORPUS_MANIFEST=Object.freeze({
   'OG.4.1.18','OG.4.2.18','OG.4.3.18','OG.4.4.18',
   'OG.5.1.18','OG.5.2.18','OG.5.3.18',
   'OG.6.1.18','OG.6.2.18','OG.6.3.18','OG.6.4.18',
-  'OG.7.1.18','OG.7.2.18','OG.7.3.18','OG.7.4.18','OG.7.5.18',
+  'OG.7.1.18','OG.7.2.18','OG.7.3.18','OG.7.4.18','OG.7.5.18','OG.7.6.18',
   'OG.8.1.18','OG.8.2.18','OG.8.3.18','OG.8.4.18',
   'OG.9.1.18','OG.9.2.18','OG.9.3.18','OG.9.4.18',
   'OG.10.1.18','OG.10.2.18','OG.10.3.18','OG.10.4.18',
@@ -37,7 +37,7 @@ export const LIVE_CORPUS_MANIFEST=Object.freeze({
   'NB.12.1.18','NB.12.2.18','NB.12.3.18','NB.12.4.18',
   'NB.13.1.18','NB.13.2.18','NB.13.3.18',
   'NB.14.1.18','NB.14.2.18','NB.14.3.18','NB.14.4.18','NB.14.5.18',
-  'NB.15.1.18','NB.15.2.18','NB.15.3.18',
+  'NB.15.1.18','NB.15.2.18','NB.15.3.18','NB.15.4.18',
   'NB.16.1.18','NB.16.2.18','NB.16.3.18','NB.16.4.18','NB.16.5.18','NB.16.6.18',
  ]),minor:Object.freeze([])}),
 });
