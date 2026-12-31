@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {bibleWords,forgetCommonAnswers,notKjv} from '../../core/ask/commonAnswers.js';
+import ToolWait from './ToolWait.jsx';
 import {listBasicAnswers,saveBasicAnswer} from '../../services/askJeremiah.js';
 
 // The owner reads each common answer once and approves it, in his own words if he likes.
@@ -34,9 +35,9 @@ function Answer({a,onChange}){
  </li>;
 }
 export default function BasicAnswers(){
- const [answers,setAnswers]=useState(null),[all,setAll]=useState(false);
- useEffect(()=>{let on=true;listBasicAnswers().then(r=>{if(on)setAnswers(r.answers||[]);}).catch(()=>{});return()=>{on=false;};},[]);
- if(!answers?.length)return null;
+ const [answers,setAnswers]=useState(null),[all,setAll]=useState(false),[failed,setFailed]=useState(false);
+ useEffect(()=>{let on=true;listBasicAnswers().then(r=>{if(on)setAnswers(r.answers||[]);}).catch(()=>{if(on)setFailed(true);});return()=>{on=false;};},[]);
+ if(!answers?.length)return <ToolWait failed={failed||Boolean(answers)}/>;
  const done=answers.filter(a=>a.status==='approved').length;
  // What is still to read comes first, but a row never jumps while he is on this page.
  const shown=all?answers:answers.slice(0,3);

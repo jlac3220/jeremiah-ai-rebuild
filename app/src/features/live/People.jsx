@@ -63,7 +63,7 @@ export default function People({onBack}){
  return <div className="ld-page ld-nav-page pf-page nt-page"><div className="ld-content">
   <header className="ld-header page-bar"><h1 className="page-bar-title">People</h1></header>
   <div className="ac-body">
-   <button type="button" className="nt-back" onClick={onBack}>‹ Profile</button>
+   <button type="button" className="nt-back" onClick={onBack}>‹ Admin</button>
    {need?<><h2>Confirm it’s you</h2><button type="button" className="nt-gold" onClick={confirm}>{accessLabel()}</button></>
    :<><h2>Invite someone to Jeremiah Live</h2>
     <p>You get a link for one person. They make an account, and Jeremiah can talk with them up to the minutes you give. An hour costs you up to about $6.</p>

@@ -2,7 +2,8 @@ import SectionMark from '../../shared/layout/SectionMark.jsx';
 import {FamilyContext} from '../../account/FamilyContext.js';
 import {Portrait} from '../../account/Portrait.jsx';
 import {learnerStorage} from '../../account/learnerStorage.js';
-import { useState,useContext } from 'react';
+import { lazy,Suspense,useEffect,useState,useContext } from 'react';
+import { createOwnerPasskeyClient,ownerHere } from '../live/ownerPasskeyClient.js';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { loadLedger, learnedEntries, masteredEntries } from '../../core/practice/masteryEvidence';
@@ -19,14 +20,34 @@ import VoiceFlameSwitch from '../live/VoiceFlameSwitch.jsx';
 import '../home/LearningDashboard.css';
 import './ProfilePage.css';
 
+const OwnerMenu = lazy(() => import('../live/OwnerMenu.jsx'));
+
 // Profile (owner, Dec 15 2026: "work on profile"). Everything the person has
 // done across the app, not only lessons: some people may never do lessons.
 const store = () => { try { return learnerStorage(); } catch { return null; } };
+
+// The owner's Profile has three sides, and opens on Admin. Everyone else's is one page.
+// The server decides who he is; this device only remembers which way to open.
+const ADMIN='jeremiah.admin.v1',SIDES=[['admin','Admin'],['study','My study'],['settings','Settings']];
+const kept=(box,k,v)=>{try{const b=window[box];if(v!==undefined)b.setItem(k,v);return b.getItem(k);}catch{return null;}};
+function useOwner(){
+  const [o,setO]=useState({owner:LIVE_MOCK_PREVIEW_BUILD&&(ownerHere()||kept('localStorage',ADMIN)==='1'),model:'',failed:false}),[turn,setTurn]=useState(0);
+  useEffect(()=>{
+    if(!LIVE_MOCK_PREVIEW_BUILD)return undefined;
+    let on=true;const again=()=>setTurn(n=>n+1);window.addEventListener('jeremiah:tools-open',again);
+    createOwnerPasskeyClient().status().then(s=>{const model=s?.models?.teaching||'';if(!on)return;if(model)kept('localStorage',ADMIN,'1');setO(x=>({owner:x.owner||Boolean(model),model,failed:!model}));}).catch(()=>{if(on)setO(x=>({...x,failed:true}));});
+    return()=>{on=false;window.removeEventListener('jeremiah:tools-open',again);};
+  },[turn]);
+  return o;
+}
 
 const Chevron = () => <span className="pf-go" aria-hidden="true">›</span>;
 
 export default function ProfilePage({ onNavigate }) {
   const family = useContext(FamilyContext);
+  const { owner, model, failed } = useOwner();
+  const [side, setSide] = useState(() => kept('sessionStorage', 'jeremiah.profile.side') || 'admin');
+  const show = (x) => !owner || side === x;
   const data = getLearningDashboard();
   const withPractice = practiceEnabled();
   const ledger = withPractice ? loadLedger(store()) : null;
@@ -55,10 +76,13 @@ export default function ProfilePage({ onNavigate }) {
       <div><strong>{family.active.name}</strong><small role="status">{family.status}</small></div>
       <button onClick={family.switchProfile}>Switch profile</button>
     </section> : new URLSearchParams(location.search).get('guest')==='1' && <a className="pf-row" href="/?account=1">Sign in or create an account</a>}
+    {owner && <div className="pf-sides" role="group" aria-label="Profile">{SIDES.map(([id, label]) =>
+      <button key={id} type="button" aria-pressed={side === id} onClick={() => { kept('sessionStorage', 'jeremiah.profile.side', id); setSide(id); }}>{label}</button>)}</div>}
+    {owner && side === 'admin' && <Suspense fallback={null}><OwnerMenu model={model} failed={failed}/></Suspense>}
     {/* Owner, Dec 22 2026: "make it nice too". What you have done, then what is
         yours. Practice, Lessons and Bible are already in the menu below, so
         the numbers open them instead of a second list of the same places. */}
-    <section className="pf-hero" aria-labelledby="pf-hero-title">
+    {show('study') && <><section className="pf-hero" aria-labelledby="pf-hero-title">
       <h2 id="pf-hero-title">{weekDone ? weekDone === 7 ? 'Every day this week.' : `${weekDone} ${weekDone === 1 ? 'day' : 'days'} in the Word this week.` : 'A new week in the Word.'}</h2>
       <ol className="pf-week">{week.map((d) => <li key={d.key} className={(d.done ? 'is-done' : '') + (d.today ? ' is-today' : '')}>
         <span aria-hidden="true">{d.letter}</span><i aria-hidden="true">{d.done ? '✓' : ''}</i>
@@ -96,7 +120,8 @@ export default function ProfilePage({ onNavigate }) {
       </button>
     </section>
 
-    <section className="pf-section pf-settings" aria-labelledby="pf-settings-title">
+    </>}
+    {show('settings') && <><section className="pf-section pf-settings" aria-labelledby="pf-settings-title">
       <h2 id="pf-settings-title" className="pf-h">Settings and help</h2>
       <VoiceFlameSwitch />
       {/* Always-available guide (owner, Dec 15 2026), folded into one line. */}
@@ -106,6 +131,6 @@ export default function ProfilePage({ onNavigate }) {
       </details>
     </section>
 
-    <p className="pf-privacy">{family?'Your progress is kept with your account. Sermon notes stay on this device.':'Kept in this browser on this device. Clearing your browser data removes it.'}</p>
+    <p className="pf-privacy">{family?'Your progress is kept with your account. Sermon notes stay on this device.':'Kept in this browser on this device. Clearing your browser data removes it.'}</p></>}
   </div></div>;
 }

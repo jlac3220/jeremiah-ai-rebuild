@@ -1,14 +1,15 @@
 import {useEffect,useState} from 'react';
 import {copyText} from '../ask-jeremiah/copyText.js';
+import ToolWait from './ToolWait.jsx';
 import {feedbackText} from './feedbackDraft.js';
 
 // What people told him about the app, for the owner. A short summary, then their words.
 const door=(action,body={})=>fetch('/api/jeremiah/live-voice?action='+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const Part=({title,items})=>items?.length?<><h4>{title}</h4><ul>{items.map((x,i)=><li key={i}>{x}</li>)}</ul></>:null;
 export default function FeedbackList(){
- const [items,setItems]=useState(null);const [copied,setCopied]=useState(false);const [note,setNote]=useState('');
- useEffect(()=>{let on=true;door('talk-feedback-list').then(r=>r.ok?r.json():null).then(j=>{if(on&&j)setItems(j.items||[]);}).catch(()=>{});return()=>{on=false;};},[]);
- if(!items)return null;
+ const [items,setItems]=useState(null),[failed,setFailed]=useState(false);const [copied,setCopied]=useState(false);const [note,setNote]=useState('');
+ useEffect(()=>{let on=true;door('talk-feedback-list').then(r=>r.ok?r.json():null).then(j=>{if(on)j?setItems(j.items||[]):setFailed(true);}).catch(()=>{if(on)setFailed(true);});return()=>{on=false;};},[]);
+ if(!items)return <ToolWait failed={failed}/>;
  async function remove(id){
   setNote('');const r=await door('talk-feedback-remove',{id}).catch(()=>null);
   if(r?.ok)setItems(x=>x.filter(f=>f.id!==id));else setNote('That didn’t remove. Try again.');

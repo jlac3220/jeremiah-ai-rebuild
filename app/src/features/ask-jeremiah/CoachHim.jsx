@@ -47,7 +47,7 @@ export default function CoachHim({question,first,history,onKept,onClose}){
  }
  if(state==='kept')return <div className="aj-coach" ref={box} role="status">
   <p className="aj-coach-done">Got it. He’ll remember the guideline, not the answer, so he won’t repeat it word for word.</p>
-  <div className="aj-coach-row"><button type="button" onClick={onClose}>Done</button><a href="#answerCheck">What you’ve taught him</a></div>
+  <div className="aj-coach-row"><button type="button" onClick={onClose}>Done</button><a href="#answerCheck/coaching">What you’ve taught him</a></div>
  </div>;
  if(state==='guide'||state==='keeping')return <form className="aj-coach" ref={box} onSubmit={keep} aria-label="What he should remember">
   <label htmlFor="aj-coach-guide">{rounds.length?'Here’s what I think you were teaching him. Change anything that’s off.':'What did he do right that he should always do?'}</label>

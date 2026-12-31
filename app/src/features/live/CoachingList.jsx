@@ -1,3 +1,4 @@
+import ToolWait from './ToolWait.jsx';
 import {useEffect,useState} from 'react';
 import {draftGuideline,editGuideline,listCoaching,removeCoaching} from '../../services/askJeremiah.js';
 import {copyText} from '../ask-jeremiah/copyText.js';
@@ -23,9 +24,9 @@ function Lesson({lesson:l,onChange,onRemove}){
  </li>;
 }
 export default function CoachingList(){
- const [lessons,setLessons]=useState(null);const [note,setNote]=useState('');const [copied,setCopied]=useState(false);
- useEffect(()=>{let on=true;listCoaching().then(r=>{if(on)setLessons(r.lessons||[]);}).catch(()=>{});return()=>{on=false;};},[]);
- if(!lessons)return null;
+ const [lessons,setLessons]=useState(null),[failed,setFailed]=useState(false);const [note,setNote]=useState('');const [copied,setCopied]=useState(false);
+ useEffect(()=>{let on=true;listCoaching().then(r=>{if(on)setLessons(r.lessons||[]);}).catch(()=>{if(on)setFailed(true);});return()=>{on=false;};},[]);
+ if(!lessons)return <ToolWait failed={failed}/>;
  async function remove(id){setNote('');try{await removeCoaching(id);setLessons(x=>x.filter(l=>l.id!==id));}catch(e){setNote(e.message);}}
  return <section className="ac-taught" aria-labelledby="ac-taught">
   <h2 id="ac-taught">What you’ve taught him</h2>

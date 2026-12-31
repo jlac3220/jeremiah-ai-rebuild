@@ -10,7 +10,7 @@ import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '.
 import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../core/classroom/classroomEntryIntent';
 import { applyClassroomTestEntry } from './applyClassroomTestEntry';
 function readRoute() {
-  const route = window.location.hash.slice(1);
+  const route = window.location.hash.slice(1).replace(/^(answerCheck)\/.*/, '$1'); // each owner tool has its own page
   return [...MAIN_NAV_ROUTES, ...(LIVE_MOCK_PREVIEW_BUILD ? [ROUTES.NOTES, ROUTES.ANSWER_CHECK, ROUTES.PEOPLE] : []), ROUTES.CLASSROOM_STUDY, ROUTES.CLASSROOM_LESSON, ROUTES.PILOT, ROUTES.PILOT_FEEDBACK].includes(route) ? route : ROUTES.HOME;
 }
 export default function AppShell() {
