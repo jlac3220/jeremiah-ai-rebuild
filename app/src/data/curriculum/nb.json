@@ -143,7 +143,7 @@
         },
         {
           "reference": "Lev. 16:1–34",
-          "excerpt": "And Aaron shall make an atonement for the holy sanctuary... for all the congregation of Israel.",
+          "excerpt": "And he shall make an atonement for the holy place... and for all the congregation of Israel.",
           "function": "The Day of Atonement — annual sacrifice for sin’s removal that prefigures and is superseded by the once-for-all work of Christ."
         },
         {
@@ -165,6 +165,26 @@
           "reference": "Heb. 10:19–22",
           "excerpt": "Having therefore, brethren, boldness to enter into the holiest by the blood of Jesus... let us draw near with a true heart in full assurance of faith.",
           "function": "Access to God through covenant blood — the new-covenant reality of which tabernacle and temple were only types."
+        },
+        {
+          "reference": "1 Peter 3:20–21",
+          "excerpt": "Which sometime were disobedient, when once the longsuffering of God waited in the days of Noah, while the ark was a preparing, wherein few, that is, eight souls were saved by water. The like figure whereunto even baptism doth also now save us (not the putting away of the filth of the flesh, but the answer of a good conscience toward God,) by the resurrection of Jesus Christ:",
+          "function": "Peter calls baptism the like figure of the flood."
+        },
+        {
+          "reference": "1 Corinthians 10:1–2",
+          "excerpt": "Moreover, brethren, I would not that ye should be ignorant, how that all our fathers were under the cloud, and all passed through the sea; And were all baptized unto Moses in the cloud and in the sea;",
+          "function": "Paul calls the Red Sea a baptism."
+        },
+        {
+          "reference": "Exodus 14:30",
+          "excerpt": "Thus the LORD saved Israel that day out of the hand of the Egyptians; and Israel saw the Egyptians dead upon the sea shore.",
+          "function": "Israel’s old masters were left behind in the water."
+        },
+        {
+          "reference": "Exodus 30:18–20",
+          "excerpt": "Thou shalt also make a laver of brass, and his foot also of brass, to wash withal: and thou shalt put it between the tabernacle of the congregation and the altar, and thou shalt put water therein. For Aaron and his sons shall wash their hands and their feet thereat: When they go into the tabernacle of the congregation, they shall wash with water, that they die not; or when they come near to the altar to minister, to burn offering made by fire unto the LORD:",
+          "function": "The priests washed at the laver before going in."
         }
       ],
       "vocabulary": [
@@ -217,6 +237,16 @@
           "term": "Access to God",
           "definition": "Approach to the divine presence made possible through divine provision rather than human effort.",
           "relevance": "Places the new birth in the context of restored access — what was lost in the fall is restored through the new covenant."
+        },
+        {
+          "term": "Laver",
+          "definition": "The brass basin where priests washed before entering the tabernacle (Exod. 30:18–20).",
+          "relevance": "A picture of washing on the way into God’s presence."
+        },
+        {
+          "term": "Figure",
+          "definition": "A real event that God also used as a picture of something to come.",
+          "relevance": "Peter’s own word for the flood as a picture of baptism."
         }
       ]
     },
@@ -233,7 +263,7 @@
         },
         {
           "reference": "Matt. 27:45–54",
-          "excerpt": "And about the ninth hour Jesus cried with a loud voice... and gave up the ghost.",
+          "excerpt": "And about the ninth hour Jesus cried with a loud voice... yielded up the ghost.",
           "function": "The historical event of the crucifixion — the new birth is grounded in the death of a specific person in real history."
         },
         {
@@ -373,7 +403,7 @@
         },
         {
           "reference": "Acts 17:30–31",
-          "excerpt": "God... now commandeth all men every where to repent: Because he hath appointed a day in which he will judge the world.",
+          "excerpt": "God... now commandeth all men every where to repent: Because he hath appointed a day, in the which he will judge the world.",
           "function": "Paul’s global call to repentance before judgment — universal, urgent, and doctrinally serious."
         },
         {
@@ -495,6 +525,26 @@
           "reference": "Acts 8:12–16",
           "excerpt": "When they believed Philip preaching... they were baptized, both men and women...",
           "function": "The Samaritan pattern: belief followed by baptism followed by apostolic concern for Spirit reception — demonstrating the apostolic insistence on the full pattern."
+        },
+        {
+          "reference": "Acts 2:41",
+          "excerpt": "Then they that gladly received his word were baptized: and the same day there were added unto them about three thousand souls.",
+          "function": "Those who gladly received the word were the ones baptized."
+        },
+        {
+          "reference": "Acts 8:36–37",
+          "excerpt": "And as they went on their way, they came unto a certain water: and the eunuch said, See, here is water; what doth hinder me to be baptized? And Philip said, If thou believest with all thine heart, thou mayest. And he answered and said, I believe that Jesus Christ is the Son of God.",
+          "function": "Philip names the one thing needed before baptism: believing with all the heart."
+        },
+        {
+          "reference": "Acts 16:32–34",
+          "excerpt": "And they spake unto him the word of the Lord, and to all that were in his house. And he took them the same hour of the night, and washed their stripes; and was baptized, he and all his, straightway. And when he had brought them into his house, he set meat before them, and rejoiced, believing in God with all his house.",
+          "function": "The whole household heard the word and believed."
+        },
+        {
+          "reference": "Acts 19:1–6",
+          "excerpt": "And it came to pass, that, while Apollos was at Corinth, Paul having passed through the upper coasts came to Ephesus: and finding certain disciples, He said unto them, Have ye received the Holy Ghost since ye believed? And they said unto him, We have not so much as heard whether there be any Holy Ghost. And he said unto them, Unto what then were ye baptized? And they said, Unto John's baptism. Then said Paul, John verily baptized with the baptism of repentance, saying unto the people, that they should believe on him which should come after him, that is, on Christ Jesus. When they heard this, they were baptized in the name of the Lord Jesus. And when Paul had laid his hands upon them, the Holy Ghost came on them; and they spake with tongues, and prophesied.",
+          "function": "Disciples who had only John’s baptism were baptized again in the name of the Lord Jesus."
         }
       ],
       "vocabulary": [
@@ -547,6 +597,16 @@
           "term": "One Baptism",
           "definition": "The doctrinal seriousness and unity of Christian baptism — Ephesians 4:5 places it alongside one Lord and one faith.",
           "relevance": "Establishes that baptism cannot be treated as a matter of preference; its unity is as serious as the unity of the gospel."
+        },
+        {
+          "term": "Believer’s baptism",
+          "definition": "Baptism of a person who has heard the gospel, believed, and repented.",
+          "relevance": "Explains why the apostles did not baptize infants."
+        },
+        {
+          "term": "John’s baptism",
+          "definition": "The baptism of repentance that prepared people to believe on Christ Jesus, who was coming after John (Acts 19:4).",
+          "relevance": "Shows why sincere, already baptized disciples were baptized again in Jesus’ name."
         }
       ]
     },
@@ -605,6 +665,21 @@
           "reference": "Eph. 1:13–14",
           "excerpt": "In whom also after that ye believed, ye were sealed with that holy Spirit of promise, Which is the earnest of our inheritance...",
           "function": "The Spirit as seal and earnest — Spirit reception is not only entry into covenant life but the divine guarantee of future inheritance."
+        },
+        {
+          "reference": "Luke 11:9–13",
+          "excerpt": "And I say unto you, Ask, and it shall be given you; seek, and ye shall find; knock, and it shall be opened unto you. For every one that asketh receiveth; and he that seeketh findeth; and to him that knocketh it shall be opened. If a son shall ask bread of any of you that is a father, will he give him a stone? or if he ask a fish, will he for a fish give him a serpent? Or if he shall ask an egg, will he offer him a scorpion? If ye then, being evil, know how to give good gifts unto your children: how much more shall your heavenly Father give the Holy Spirit to them that ask him?",
+          "function": "The Father gives the Holy Spirit to those who ask Him."
+        },
+        {
+          "reference": "Acts 5:32",
+          "excerpt": "And we are his witnesses of these things; and so is also the Holy Ghost, whom God hath given to them that obey him.",
+          "function": "God gives the Holy Ghost to those who obey Him."
+        },
+        {
+          "reference": "Acts 8:15–17",
+          "excerpt": "Who, when they were come down, prayed for them, that they might receive the Holy Ghost: (For as yet he was fallen upon none of them: only they were baptized in the name of the Lord Jesus.) Then laid they their hands on them, and they received the Holy Ghost.",
+          "function": "The apostles prayed and laid hands on people who then received the Holy Ghost."
         }
       ],
       "vocabulary": [
@@ -657,6 +732,16 @@
           "term": "Necessary Gift",
           "definition": "A gift essential to salvation, not merely an optional benefit — established by Christ’s own words in John 3:5 and Paul’s declaration in Romans 8:9.",
           "relevance": "Prevents Spirit reception from being treated as a secondary experience available to some believers but not required for all."
+        },
+        {
+          "term": "Laying on of hands",
+          "definition": "Placing hands on a person in prayer, as the apostles did at Samaria and Paul did at Ephesus.",
+          "relevance": "A help in receiving the Holy Ghost, but not a requirement (Acts 10:44)."
+        },
+        {
+          "term": "Yielding",
+          "definition": "Giving God full control, including the tongue, while He gives the utterance (Acts 2:4).",
+          "relevance": "Keeps the learner from thinking the gift is earned or taught."
         }
       ]
     },
@@ -1235,6 +1320,31 @@
           "reference": "Eph. 1:13–14",
           "excerpt": "In whom also after that ye believed, ye were sealed",
           "function": "The Spirit as seal and earnest of the covenant inheritance — Spirit reception"
+        },
+        {
+          "reference": "1 Corinthians 12:10",
+          "excerpt": "To another the working of miracles; to another prophecy; to another discerning of spirits; to another divers kinds of tongues; to another the interpretation of tongues:",
+          "function": "Tongues and interpretation listed among the gifts of the Spirit."
+        },
+        {
+          "reference": "1 Corinthians 12:28–30",
+          "excerpt": "And God hath set some in the church, first apostles, secondarily prophets, thirdly teachers, after that miracles, then gifts of healings, helps, governments, diversities of tongues. Are all apostles? are all prophets? are all teachers? are all workers of miracles? Have all the gifts of healing? do all speak with tongues? do all interpret?",
+          "function": "These gifts are set in the church. That is the setting of Paul’s question, “do all speak with tongues?”"
+        },
+        {
+          "reference": "1 Corinthians 14:18",
+          "excerpt": "I thank my God, I speak with tongues more than ye all:",
+          "function": "Paul himself spoke with tongues."
+        },
+        {
+          "reference": "1 Corinthians 14:27–28",
+          "excerpt": "If any man speak in an unknown tongue, let it be by two, or at the most by three, and that by course; and let one interpret. But if there be no interpreter, let him keep silence in the church; and let him speak to himself, and to God.",
+          "function": "The order for tongues and interpretation when the church meets."
+        },
+        {
+          "reference": "1 Corinthians 14:39",
+          "excerpt": "Wherefore, brethren, covet to prophesy, and forbid not to speak with tongues.",
+          "function": "Paul forbids anyone to forbid speaking with tongues."
         }
       ],
       "vocabulary": [
@@ -1277,6 +1387,16 @@
           "term": "Recognition",
           "definition": "The apostolic acknowledgment that the Spirit has been received — based on the observable evidence the apostles recognized (Acts 10:46–47).",
           "relevance": "Establishes why the sign matters pastorally: it allows the believer and the community to recognize and confirm Spirit reception."
+        },
+        {
+          "term": "Gift of tongues",
+          "definition": "One of the gifts of the Spirit, used in the church along with interpretation to build others up.",
+          "relevance": "Must not be confused with tongues as the initial evidence."
+        },
+        {
+          "term": "Interpretation of tongues",
+          "definition": "The gift that gives the church the meaning of a message in tongues.",
+          "relevance": "Shows that 1 Corinthians 14 is about building up the church when it meets."
         }
       ]
     },
@@ -1293,7 +1413,7 @@
         },
         {
           "reference": "Jer. 31:31–34",
-          "excerpt": "I will make a new covenant... I will be their God, and they shall be my people.",
+          "excerpt": "I will make a new covenant... and will be their God, and they shall be my people.",
           "function": "The promise of a covenant people — “they shall be my people” is corporate, not only individual. The new birth brings people into a new-covenant people."
         },
         {
@@ -1445,6 +1565,26 @@
           "reference": "I Pet. 1:13–16",
           "excerpt": "Be sober, and hope to the end for the grace... As obedient children, not fashioning yourselves according to the former lusts... Be ye holy; for I am holy.",
           "function": "Peter’s call to holy living grounded in the divine nature and the gospel — holiness is the appropriate response of those who have received the mercy of new-birth salvation."
+        },
+        {
+          "reference": "1 John 1:7",
+          "excerpt": "But if we walk in the light, as he is in the light, we have fellowship one with another, and the blood of Jesus Christ his Son cleanseth us from all sin.",
+          "function": "The blood of Jesus Christ keeps cleansing those who walk in the light."
+        },
+        {
+          "reference": "1 John 1:9",
+          "excerpt": "If we confess our sins, he is faithful and just to forgive us our sins, and to cleanse us from all unrighteousness.",
+          "function": "God’s promise to the believer who confesses sin."
+        },
+        {
+          "reference": "1 John 2:1–2",
+          "excerpt": "My little children, these things write I unto you, that ye sin not. And if any man sin, we have an advocate with the Father, Jesus Christ the righteous: And he is the propitiation for our sins: and not for our's only, but also for the sins of the whole world.",
+          "function": "The call not to sin, and the Advocate for anyone who does."
+        },
+        {
+          "reference": "Proverbs 28:13",
+          "excerpt": "He that covereth his sins shall not prosper: but whoso confesseth and forsaketh them shall have mercy.",
+          "function": "Confessing and forsaking go together."
         }
       ],
       "vocabulary": [
@@ -1497,6 +1637,16 @@
           "term": "Newness of Life",
           "definition": "The changed pattern of living that flows from salvation — Romans 6:4 declares that burial and resurrection in baptism issues in walking in newness of life.",
           "relevance": "Connects transformed living directly to the new-birth doctrine of Domain 5."
+        },
+        {
+          "term": "Advocate",
+          "definition": "One who speaks for another. Jesus Christ the righteous speaks for us (1 John 2:1).",
+          "relevance": "Gives the believer hope without excusing sin."
+        },
+        {
+          "term": "Confession",
+          "definition": "Honestly telling God our sin, joined with forsaking it (Prov. 28:13).",
+          "relevance": "The way back for a believer who has sinned."
         }
       ]
     },
@@ -1878,7 +2028,7 @@
       "domain": 2,
       "statement": "The learner demonstrates that sacrifice, blood, and cleansing are essential preparatory biblical categories for understanding the new birth — and can explain how each prepares the logic of salvation.",
       "scope": "The new birth cannot be fully understood apart from the categories of sacrifice and cleansing. Blood and washing are not decorative biblical themes — they carry doctrinal weight. The Day of Atonement establishes the annual need for blood-sacrifice that Hebrews declares is met once for all by Christ. Removing this background flattens the meaning of remission, washing, and the blood of Christ in apostolic proclamation.",
-      "focus": "Walk learners through the sacrificial system not as religious archaeology but as doctrinal preparation. The categories of blood, atonement, washing, and cleansing are not superseded without trace — they are fulfilled and given their ultimate meaning in Christ. Instructional Focus Extension: Old Covenant Remembrance and New Covenant Remission Insert Text: Teach the contrast between Old Covenant remembrance of sins and New Covenant remission. Under the sacrificial system, sin was addressed in a temporary and anticipatory way, but the conscience-cleansing and final remission promised in the new covenant required the death, blood, and mediating work of Jesus Christ. The new birth should therefore be taught not merely as forgiveness language but as covenant application: the saving work of Christ is applied through the apostolic response of repentance, baptism in Jesus’ name for remission, and reception of the Spirit. This strengthens the learner’s ability to connect Hebrews 9–10, Jeremiah 31, Ezekiel 36, Acts 2:38, and Acts 22:16 without treating baptism as a disconnected ritual.",
+      "focus": "Walk learners through the sacrificial system not as religious archaeology but as doctrinal preparation. The categories of blood, atonement, washing, and cleansing are not superseded without trace — they are fulfilled and given their ultimate meaning in Christ. Teach the contrast between Old Covenant remembrance of sins and New Covenant remission. Under the sacrificial system, sin was addressed in a temporary and anticipatory way, but the conscience-cleansing and final remission promised in the new covenant required the death, blood, and mediating work of Jesus Christ. The new birth should therefore be taught not merely as forgiveness language but as covenant application: the saving work of Christ is applied through the apostolic response of repentance, baptism in Jesus’ name for remission, and reception of the Spirit. This strengthens the learner’s ability to connect Hebrews 9–10, Jeremiah 31, Ezekiel 36, Acts 2:38, and Acts 22:16 without treating baptism as a disconnected ritual.",
       "evidence": [
         {
           "level": 1,
@@ -1970,6 +2120,38 @@
       "sourcePages": [
         17
       ]
+    },
+    {
+      "id": "NB.2.5.18",
+      "title": "Baptism Pictured in the Old Testament: the Flood, the Red Sea, and the Laver",
+      "domain": 2,
+      "statement": "The learner demonstrates that God pictured water baptism beforehand in the flood, the Red Sea, and the laver of the tabernacle.",
+      "scope": "The New Testament makes the first two connections itself. Peter says of Noah’s house that “eight souls were saved by water,” and calls baptism “the like figure” (1 Peter 3:20–21). Paul says Israel was “baptized unto Moses in the cloud and in the sea” (1 Cor. 10:2). They left Egypt, passed through the water, and saw their old masters “dead upon the sea shore” (Exod. 14:30). In the tabernacle, the laver stood between the altar and the tent, and the priests washed there before going in (Exod. 30:18–20). The learner must keep the difference clear: Scripture states the first two pictures directly, while the laver is a fitting picture drawn from the order of the tabernacle.",
+      "focus": "Tell the stories first and let the learner see the order: leaving the old life, passing through water, and going on with God. Then turn to Acts 2:38. A picture helps explain a doctrine. It does not replace the verses that teach it.",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "Names three Old Testament pictures of baptism."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains what the water did in each story and how it points to baptism."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Connects the order of the altar, the laver, and the holy place to repentance, baptism, and the Holy Ghost."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to the claim that baptism is a new idea with no Old Testament root, using 1 Corinthians 10:1–2 and 1 Peter 3:20–21."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
     },
     {
       "id": "NB.3.1.18",
@@ -2467,6 +2649,70 @@
       ]
     },
     {
+      "id": "NB.5.7.18",
+      "title": "Who Should Be Baptized: Faith and Repentance Before Baptism",
+      "domain": 5,
+      "statement": "The learner demonstrates that baptism is for the person who hears the gospel, believes, and repents, and can explain why the apostles did not baptize infants.",
+      "scope": "In Acts, people hear the word and believe before they are baptized. At Pentecost, “they that gladly received his word were baptized” (Acts 2:41). In Samaria they were baptized “when they believed” (Acts 8:12). When the eunuch asked what hindered him, Philip answered, “If thou believest with all thine heart, thou mayest” (Acts 8:37). A baby cannot hear, believe, or repent. The jailer’s household does not change this, because the word was spoken “to all that were in his house” and he rejoiced, “believing in God with all his house” (Acts 16:32–34). The learner must also understand that children are welcome to Jesus: “Suffer little children, and forbid them not, to come unto me” (Matt. 19:14).",
+      "focus": "Teach this gently. Many people were brought to baptism as babies by parents who loved God, and that love should be honored. Then show from Acts that their own faith and repentance come before baptism, and that the step is now theirs to take.",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "States that a person believes and repents before being baptized; can cite Acts 2:38 and Acts 8:37."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains why an infant cannot meet what Acts shows before baptism."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Traces hearing, believing, and baptism through Acts 2, 8, and 16."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to the claim that household baptisms included infants, showing from Acts 16:32–34 that the household heard the word and believed."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
+    },
+    {
+      "id": "NB.5.8.18",
+      "title": "Baptized Again in the Name of the Lord Jesus",
+      "domain": 5,
+      "statement": "The learner demonstrates from Acts 19:1–5 that people who had already been baptized were baptized again in the name of the Lord Jesus, and can explain what this means for someone baptized another way.",
+      "scope": "The disciples at Ephesus were sincere and had already been baptized unto John’s baptism. Paul asked, “Unto what then were ye baptized?” (Acts 19:3). He explained that John pointed to Christ Jesus, and “when they heard this, they were baptized in the name of the Lord Jesus” (Acts 19:5). Paul did not criticize what they had done. He showed them more, and they gladly obeyed. The learner must understand that this is about being baptized in Jesus’ name, not about repeating baptism each time a person sins. One who has repented and been baptized in Jesus’ name and later sins returns by repentance (1 John 1:9).",
+      "focus": "Honor the first baptism as a sincere step toward God. Ask Paul’s own question, “Unto what then were ye baptized?”, and let Acts 19 answer it.",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "States that the disciples in Acts 19 were baptized again in the name of the Lord Jesus."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains why Paul baptized them again although they had already received John’s baptism."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Applies Acts 19:1–5 with kindness to a person baptized as an infant or with the titles only."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to the view that any earlier baptism is enough, showing from Acts 19 that how and into whom a person is baptized mattered to Paul."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
+    },
+    {
       "id": "NB.6.1.18",
       "title": "The Necessity of Spiritual Birth in the Doctrine of the New Birth",
       "domain": 6,
@@ -2597,6 +2843,38 @@
       "sourcePages": [
         48
       ]
+    },
+    {
+      "id": "NB.6.5.18",
+      "title": "How a Person Receives the Holy Ghost",
+      "domain": 6,
+      "statement": "The learner demonstrates from Scripture how a person receives the Holy Ghost: by repenting, believing, asking, and yielding to God, sometimes with prayer and the laying on of hands.",
+      "scope": "The Holy Ghost is a gift. Peter told those who asked to repent and be baptized, and promised, “ye shall receive the gift of the Holy Ghost” (Acts 2:38). Jesus said the Father will “give the Holy Spirit to them that ask him” (Luke 11:13), and that He was speaking of the Spirit “which they that believe on him should receive” (John 7:39). God gives Him “to them that obey him” (Acts 5:32). At Samaria the apostles prayed and “laid they their hands on them” (Acts 8:17), and Paul did the same at Ephesus (Acts 19:6). At Cornelius’ house no one laid hands on anyone; the Holy Ghost fell while Peter was still preaching (Acts 10:44). The learner must understand that laying on of hands helps a person but is not required, and that no one earns this gift or teaches another person to speak.",
+      "focus": "Teach this so that a hungry person leaves with hope. The promise is “to all that are afar off” (Acts 2:39). If someone has prayed and not yet received, encourage them to keep asking. Never treat the wait as a failure.",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "States that the Holy Ghost is God’s gift to those who repent, believe, and ask; can cite Acts 2:38 and Luke 11:13."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains what repentance, faith, asking, and yielding each have to do with receiving the Spirit."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Compares Acts 2, 8, 10, and 19 and shows what is the same and what differs."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to the ideas that the Spirit must be earned, comes only by the laying on of hands, or was only for the first believers."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
     },
     {
       "id": "NB.7.1.18",
@@ -2835,7 +3113,7 @@
       "domain": 8,
       "statement": "The learner demonstrates that the apostolic doctrine of the new birth remains consistent across multiple conversion settings — and that this cross-cultural consistency is itself a doctrinal argument for the pattern’s normative force.",
       "scope": "The new birth is not redefined for different peoples. Jews, Samaritans, Gentiles, and later disciples are all brought into one apostolic salvation pattern. If the pattern were merely Jewish or early-church cultural practice, it would not be demanded of Samaritans, Gentiles, and disciples from completely different backgrounds. Its universality across these groups is evidence of its doctrinal necessity.",
-      "focus": "Help learners understand why the breadth of Acts is itself a doctrinal argument. Luke chose accounts that demonstrate the apostolic pattern crossing the most significant boundaries of the ancient world: Jewish/Samaritan, Jew/Gentile, disciples of John/disciples of Jesus. Instructional Focus Extension: Apparent Variation in Acts Does Not Cancel the Pattern Insert Text: Teach learners to read the Acts conversion accounts as a coherent apostolic pattern rather than as isolated fragments. Variation in sequence or narrative emphasis should not be treated as contradiction or optionality. Instead, the apostles continue pressing toward complete new-birth response whenever an element is missing, misunderstood, or not yet received. Samaria shows people who believed and were baptized in the name of the Lord Jesus, yet still needed prayer to receive the Holy Ghost. Cornelius shows the Spirit falling before water baptism, yet Peter still commanded baptism. Ephesus shows disciples whose prior baptism was insufficient once the fuller apostolic message was preached. The Ethiopian eunuch shows that preaching Jesus naturally led to water baptism. These accounts should be taught together because the pattern becomes clearer when the accounts are compared rather than flattened. The teaching goal is not to force every account into the same order. The goal is to show that the apostles did not treat repentance, baptism in Jesus’ name, and Spirit reception as disposable pieces. When one element was missing, they addressed it. When one element appeared first, they did not use it to dismiss the others.",
+      "focus": "Help learners understand why the breadth of Acts is itself a doctrinal argument. Luke chose accounts that demonstrate the apostolic pattern crossing the most significant boundaries of the ancient world: Jewish/Samaritan, Jew/Gentile, disciples of John/disciples of Jesus. Teach learners to read the Acts conversion accounts as a coherent apostolic pattern rather than as isolated fragments. Variation in sequence or narrative emphasis should not be treated as contradiction or optionality. Instead, the apostles continue pressing toward complete new-birth response whenever an element is missing, misunderstood, or not yet received. Samaria shows people who believed and were baptized in the name of the Lord Jesus, yet still needed prayer to receive the Holy Ghost. Cornelius shows the Spirit falling before water baptism, yet Peter still commanded baptism. Ephesus shows disciples whose prior baptism was insufficient once the fuller apostolic message was preached. The Ethiopian eunuch shows that preaching Jesus naturally led to water baptism. These accounts should be taught together because the pattern becomes clearer when the accounts are compared rather than flattened. The teaching goal is not to force every account into the same order. The goal is to show that the apostles did not treat repentance, baptism in Jesus’ name, and Spirit reception as disposable pieces. When one element was missing, they addressed it. When one element appeared first, they did not use it to dismiss the others.",
       "evidence": [
         {
           "level": 1,
@@ -3099,7 +3377,7 @@
       "domain": 10,
       "statement": "The learner demonstrates that the invocation of the name of Jesus is tied to apostolic repentance, baptism, and remission teaching — and can explain what the name does in each context.",
       "scope": "Repentance is preached “in his name” (Luke 24:47). Baptism is commanded “in the name of Jesus Christ” for remission (Acts 2:38). Sins are washed away by calling on the name (Acts 22:16). The name is invoked because of who He is — the risen Lord exalted above every name (Phil. 2:9–11). The consistent invocation of Jesus’ name across repentance, baptism, and remission establishes it as the covenantal authority structure of the entire new-birth entry.",
-      "focus": "Teach the three name-invocation contexts together — proclamation, baptism, remission — and help learners see the pattern. The name is the acknowledgment of who Jesus is and submission to the authority God has given Him. Instructional Focus Extension: “Calling on the Name of the Lord” as Covenant Response Insert Text: Teach “calling on the name of the Lord” as an apostolic covenant-response theme, not as an isolated verbal phrase detached from baptism, remission, and Spirit response. The phrase should be traced through the biblical chain rather than handled as a single proof text: Joel 2:32 announces the promise; Acts 2:21 declares the promise active at Pentecost; Acts 2:38 gives the explicit name-response; Romans 10:13 repeats the promise; and Acts 22:16 connects Paul’s own calling on the name with baptism and washing away sins. The goal is not to deny confession, prayer, or faith. The goal is to prevent a reduced reading that separates “calling on the name” from the apostolic response Scripture itself connects to the name. The learner should be able to show that calling on the name includes submission to the authority of Jesus in the form the apostles preached.",
+      "focus": "Teach the three name-invocation contexts together — proclamation, baptism, remission — and help learners see the pattern. The name is the acknowledgment of who Jesus is and submission to the authority God has given Him. Teach “calling on the name of the Lord” as an apostolic covenant-response theme, not as an isolated verbal phrase detached from baptism, remission, and Spirit response. The phrase should be traced through the biblical chain rather than handled as a single proof text: Joel 2:32 announces the promise; Acts 2:21 declares the promise active at Pentecost; Acts 2:38 gives the explicit name-response; Romans 10:13 repeats the promise; and Acts 22:16 connects Paul’s own calling on the name with baptism and washing away sins. The goal is not to deny confession, prayer, or faith. The goal is to prevent a reduced reading that separates “calling on the name” from the apostolic response Scripture itself connects to the name. The learner should be able to show that calling on the name includes submission to the authority of Jesus in the form the apostles preached.",
       "evidence": [
         {
           "level": 1,
@@ -3165,7 +3443,7 @@
       "domain": 11,
       "statement": "The learner demonstrates that remission of sins is a doctrinal category tied to the revealed gospel response — not generic religious comfort but a specific provision attached to apostolic proclamation.",
       "scope": "Remission is not generic religious comfort but a doctrinal category tied to apostolic preaching. Acts 2:38 attaches remission to baptism in Jesus’ name. Acts 10:43 connects remission to the prophetic witness fulfilled in Christ. Matthew 26:28 grounds remission in the blood of the new covenant. The learner must understand that remission is not separated from repentance, baptism, the name of Jesus, and covenant fulfillment in apostolic doctrine.",
-      "focus": "Teach remission by returning to Christ’s own words: “This is my blood of the new testament, which is shed for many for the remission of sins” (Matt. 26:28). The blood was shed for remission. Baptism in Jesus’ name applies that blood for remission (Acts 2:38). The prophets testified that remission would come through His name (Acts 10:43).",
+      "focus": "Teach remission by returning to Christ’s own words: “This is my blood of the new testament, which is shed for many for the remission of sins” (Matt. 26:28). The blood was shed for remission. The blood is at work all through the new birth, and baptism in Jesus’ name applies it for remission (Acts 2:38). The prophets testified that remission would come through His name (Acts 10:43).",
       "evidence": [
         {
           "level": 1,
@@ -3295,14 +3573,14 @@
       "id": "NB.12.2.18",
       "title": "The Sign Dimension of Spirit Reception in Relation to Apostolic Witness",
       "domain": 12,
-      "statement": "The learner demonstrates that Spirit reception includes a sign dimension in key apostolic texts — specifically tongues as the Spirit gives utterance — and can explain why this sign is doctrinally significant in the apostolic witness.",
+      "statement": "The learner demonstrates that speaking in tongues as the Spirit gives utterance is the initial evidence for everyone who receives the Holy Ghost — and can explain why this sign is doctrinally significant in the apostolic witness.",
       "scope": "Acts 10:46–47 is the interpretive key: Peter and the circumcision believers knew the Gentiles had received the Holy Spirit because they heard them speak with tongues. Tongues is explicitly the basis for apostolic recognition. The sign dimension belongs to apostolic recognition, fulfillment of the Joel promise, and public witness.",
       "focus": "Focus on Acts 10:46–47 as the interpretive key. Ask the learner: How did Peter and the circumcision believers know the Gentiles had received the Holy Ghost? The text answers: “For they heard them speak with tongues, and magnify God.” Tongues is explicitly the basis for recognition.",
       "evidence": [
         {
           "level": 1,
           "label": "Recognition",
-          "text": "States that some Spirit-reception accounts in Acts include observable manifestation (tongues) and that the apostles treated this as evidence of Spirit reception; can cite Acts 10:46–47."
+          "text": "States that tongues is the initial evidence of receiving the Holy Ghost, and that the apostles treated it as evidence; can cite Acts 10:46–47."
         },
         {
           "level": 2,
@@ -3356,6 +3634,38 @@
       "sourcePages": [
         94
       ]
+    },
+    {
+      "id": "NB.12.4.18",
+      "title": "The First Evidence and the Gift of Tongues",
+      "domain": 12,
+      "statement": "The learner demonstrates the difference between speaking in tongues as the first evidence of receiving the Holy Ghost and the gift of tongues used to build up the church.",
+      "scope": "In Acts, tongues show that a person has received the Holy Ghost: “For they heard them speak with tongues, and magnify God” (Acts 10:46). In 1 Corinthians 12 and 14, Paul writes to people who already have the Spirit about gifts used when the church meets. There he lists “divers kinds of tongues” and “the interpretation of tongues” (1 Cor. 12:10), and says that if no interpreter is present the speaker should “speak to himself, and to God” (1 Cor. 14:28). His question “do all speak with tongues?” (1 Cor. 12:30) is about these gifts in the church, not about how people first received the Spirit. Paul also says, “I speak with tongues more than ye all” (1 Cor. 14:18) and “forbid not to speak with tongues” (1 Cor. 14:39).",
+      "focus": "Begin with the setting. Acts tells how people received the Holy Ghost. 1 Corinthians tells a Spirit-filled church how to keep order. Read 1 Corinthians 12:28–30 aloud and ask, “Where does Paul say these gifts are set?” The text answers: “in the church.”",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "States that the first evidence and the gift of tongues are different; can cite Acts 10:46 and 1 Corinthians 12:10."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains why the rules in 1 Corinthians 14 about interpreters are for church meetings."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Shows how Acts and 1 Corinthians agree once the setting of each is understood."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to “do all speak with tongues?” (1 Cor. 12:30), showing from verse 28 that Paul is speaking of gifts set in the church."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
     },
     {
       "id": "NB.13.1.18",
@@ -3461,7 +3771,7 @@
       "title": "Transformed Living as the Fruit of the New Birth",
       "domain": 14,
       "statement": "The learner demonstrates that transformed living is the fruit of the new birth and the expected continuation of salvation in covenant life — Spirit-produced, not self-generated, and inseparable from the new birth that produces it.",
-      "scope": "The new birth produces change. The new birth is not merely a status claim but brings newness of life (Rom. 6:4), makes a person a new creature (2 Cor. 5:17), and issues in walking in the Spirit (Gal. 5:16). The Spirit is the source of transformed living — not willpower applied to moral categories but the Spirit within producing what Ezekiel promised: “I will cause you to walk in my statutes” (Ezek. 36:27).",
+      "scope": "The new birth produces change. The new birth is not merely a status claim but brings newness of life (Rom. 6:4), makes a person a new creature (2 Cor. 5:17), and issues in walking in the Spirit (Gal. 5:16). The Spirit is the source of transformed living — not willpower applied to moral categories but the Spirit within producing what Ezekiel promised: “and cause you to walk in my statutes” (Ezek. 36:27).",
       "focus": "If a person has truly been born of the Spirit, they have received new life — and new life produces new living. The Spirit that gives life (John 6:63) is the Spirit that produces fruit (Gal. 5:22–23). A learner who understands this will pursue holiness not as a condition of acceptance but as the natural expression of the life they have been given.",
       "evidence": [
         {
@@ -3587,6 +3897,38 @@
       "sourcePages": [
         109
       ]
+    },
+    {
+      "id": "NB.14.5.18",
+      "title": "When a Believer Sins: Confession, Cleansing, and Going On",
+      "domain": 14,
+      "statement": "The learner demonstrates that the new birth calls a believer to live free from sin, and that a believer who does sin returns to God through honest confession and repentance.",
+      "scope": "The goal is stated first: “these things write I unto you, that ye sin not” (1 John 2:1). The same verse gives hope: “if any man sin, we have an advocate with the Father, Jesus Christ the righteous.” God’s way back is plain: “If we confess our sins, he is faithful and just to forgive us our sins, and to cleanse us from all unrighteousness” (1 John 1:9). A believer still faces temptation and a daily struggle with the flesh, but “sin shall not have dominion over you” (Rom. 6:14). The learner must avoid two mistakes: treating sin lightly (Rom. 6:1–2), and giving up after a failure. A believer already baptized in Jesus’ name does not need to be baptized again after each sin.",
+      "focus": "Teach this to someone who is discouraged. Read 1 John 1:9 and 2:1 together so that neither the call to holiness nor the promise of forgiveness is lost. Never use a person’s failure to declare where they stand with God. Point them back to Him.",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "Quotes 1 John 1:9 and states that a believer who sins should confess and turn from it."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains how 1 John 2:1 holds together the call not to sin and the help God gives when a person does."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Shows how a believer can go on after failure through confession, repentance, and the power of the Spirit."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to both errors, that sin no longer matters and that one failure ends a person’s walk with God, using Romans 6:1–2 and 1 John 1:9."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
     },
     {
       "id": "NB.15.1.18",

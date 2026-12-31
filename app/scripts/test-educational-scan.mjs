@@ -9,7 +9,7 @@ const [og, nb, sources, scan] = await Promise.all([
   read('research/standards-educational-scan-2026-10-22.json'),
 ]);
 
-const original = [...og.standards, ...nb.standards].filter(x => x.id !== 'OG.1.1.18');
+const original = [...og.standards, ...nb.standards].filter(x => x.id !== 'OG.1.1.18' && !x.approvedByOwner); // Standards the owner added later are not in the October scan.
 const expected = new Set(original.map(x => x.id));
 const sourceIds = new Set(sources.sources.map(x => x.id));
 assert.equal(original.length, 125);

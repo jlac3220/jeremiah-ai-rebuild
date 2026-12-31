@@ -113,7 +113,7 @@
         },
         {
           "reference": "Isa. 40:28",
-          "excerpt": "His understanding is unsearchable.",
+          "excerpt": "There is no searching of his understanding.",
           "function": "Divine omniscience and transcendence — God's knowledge has no limits and no external source."
         },
         {
@@ -198,7 +198,7 @@
         },
         {
           "reference": "Gen. 9:12–13",
-          "excerpt": "The token of the covenant... a bow in the cloud.",
+          "excerpt": "This is the token of the covenant... I do set my bow in the cloud.",
           "function": "God's covenantal commitment to creation — sovereignty expressed through binding promise."
         },
         {
@@ -530,6 +530,21 @@
           "reference": "Isa. 9:6",
           "excerpt": "His name shall be called... The mighty God, The everlasting Father.",
           "function": "Isaiah names the Messiah with divine names belonging to YHWH — confirming full deity, not honorary titles."
+        },
+        {
+          "reference": "John 20:27–29",
+          "excerpt": "Then saith he to Thomas, Reach hither thy finger, and behold my hands; and reach hither thy hand, and thrust it into my side: and be not faithless, but believing. And Thomas answered and said unto him, My Lord and my God. Jesus saith unto him, Thomas, because thou hast seen me, thou hast believed: blessed are they that have not seen, and yet have believed.",
+          "function": "Thomas calls the risen Jesus “My Lord and my God,” and Jesus accepts it as faith."
+        },
+        {
+          "reference": "Mark 2:5–12",
+          "excerpt": "When Jesus saw their faith, he said unto the sick of the palsy, Son, thy sins be forgiven thee. But there were certain of the scribes sitting there, and reasoning in their hearts, Why doth this man thus speak blasphemies? who can forgive sins but God only? And immediately when Jesus perceived in his spirit that they so reasoned within themselves, he said unto them, Why reason ye these things in your hearts? Whether is it easier to say to the sick of the palsy, Thy sins be forgiven thee; or to say, Arise, and take up thy bed, and walk? But that ye may know that the Son of man hath power on earth to forgive sins, (he saith to the sick of the palsy,) I say unto thee, Arise, and take up thy bed, and go thy way into thine house. And immediately he arose, took up the bed, and went forth before them all; insomuch that they were all amazed, and glorified God, saying, We never saw it on this fashion.",
+          "function": "Jesus forgives sins, which only God can do."
+        },
+        {
+          "reference": "Isaiah 43:25",
+          "excerpt": "I, even I, am he that blotteth out thy transgressions for mine own sake, and will not remember thy sins.",
+          "function": "The LORD alone blots out transgressions."
         }
       ],
       "vocabulary": [
@@ -562,6 +577,11 @@
           "term": "Reconciliation",
           "definition": "The act by which God, in Christ, restored the broken relationship between humanity and himself — paying the debt of sin and removing the enmity.",
           "relevance": "The purpose clause of the incarnation — God became flesh in order to accomplish what only God could accomplish."
+        },
+        {
+          "term": "Confession of Thomas",
+          "definition": "“My Lord and my God” (John 20:28), spoken to the risen Jesus.",
+          "relevance": "A direct statement that Jesus is God."
         }
       ]
     },
@@ -593,7 +613,7 @@
         },
         {
           "reference": "Heb. 2:17",
-          "excerpt": "He had to be made like his brothers in every way... to make atonement for the sins of the people.",
+          "excerpt": "In all things it behoved him to be made like unto his brethren... to make reconciliation for the sins of the people.",
           "function": "True humanity is not incidental but necessary — atonement requires a genuine human mediator."
         },
         {
@@ -711,7 +731,7 @@
         {
           "term": "Holy Spirit (as divine designation)",
           "definition": "God in his active, operative presence — particularly the Spirit of God at work in the world and in believers; not a third person but God himself in active spiritual operation.",
-          "relevance": "The Holy Spirit is the Spirit of the Father (Matt. 10:20), the Spirit of Christ (Rom. 8:9), and the Spirit of Jesus (Acts 16:7) — consistently identified with the one God."
+          "relevance": "The Holy Spirit is the Spirit of the Father (Matt. 10:20), the Spirit of Christ (Rom. 8:9), and the Spirit of Jesus Christ (Phil. 1:19) — consistently identified with the one God."
         },
         {
           "term": "Comforter (Paraclete)",
@@ -785,7 +805,7 @@
         },
         {
           "term": "Gethsemane prayer",
-          "definition": "Jesus's prayer in Matthew 26:39 — \"not my will, but thine.\" The expression of the human will of Jesus in its moment of greatest strain — not a conflict between two divine persons.",
+          "definition": "Jesus's prayer in Gethsemane — \"not my will, but thine, be done\" (Luke 22:42; see also Matthew 26:39). The expression of the human will of Jesus in its moment of greatest strain — not a conflict between two divine persons.",
           "relevance": "One of the most pastorally and theologically important passages for understanding the dual nature."
         },
         {
@@ -1058,17 +1078,17 @@
         },
         {
           "reference": "Acts 20:29–30",
-          "excerpt": "Grievous wolves shall enter... speaking perverse things, to draw away disciples after them.",
+          "excerpt": "Shall grievous wolves enter in among you... speaking perverse things, to draw away disciples after them.",
           "function": "Paul's prophecy of internal doctrinal corruption — not from outside attack but from within the leadership."
         },
         {
           "reference": "2 Thess. 2:3",
-          "excerpt": "There shall come a falling away first.",
+          "excerpt": "Except there come a falling away first.",
           "function": "The apostasy predicted as preceding the end — a broad doctrinal departure from apostolic foundations."
         },
         {
           "reference": "2 Tim. 4:3–4",
-          "excerpt": "They shall not endure sound doctrine... and shall be turned unto fables.",
+          "excerpt": "They will not endure sound doctrine... and shall be turned unto fables.",
           "function": "The progressive doctrinal drift away from apostolic teaching — predicted by Paul himself."
         },
         {
@@ -1138,7 +1158,7 @@
         },
         {
           "reference": "1 John 4:1",
-          "excerpt": "Try the spirits whether they are of God: for many false prophets are gone out into the world.",
+          "excerpt": "Try the spirits whether they are of God: because many false prophets are gone out into the world.",
           "function": "The command to doctrinal testing — discernment is a spiritual responsibility, not optional."
         },
         {
@@ -1829,7 +1849,7 @@
       "title": "YHWH — The Covenant Name and Its New Testament Application",
       "domain": 5,
       "statement": "The student can explain the meaning and significance of the divine name YHWH, trace its use throughout the Old Testament as the exclusive personal name of Israel's God, and demonstrate from Philippians 2:9–11, Romans 10:13, and Acts 2:21 that the New Testament applies this name — and the salvation connected to it — directly to Jesus.",
-      "scope": "The identification of Jesus with YHWH is one of the most important and frequently overlooked moves in New Testament theology. The student must be able to show that when Paul says Jesus has received \"the name which is above every name\" and \"every tongue shall confess that Jesus Christ is Lord,\" he is quoting Isaiah 45:23 — a YHWH text — and applying it to Jesus. Joel 2:32 (\"call on the name of the LORD\") is applied to Jesus in Acts 2:21 and Romans 10:13. This is not a metaphor; it is an identification.",
+      "scope": "The identification of Jesus with YHWH is one of the most important and frequently overlooked moves in New Testament theology. The student must be able to show that when Paul says Jesus has received \"a name which is above every name\" and that \"every tongue should confess that Jesus Christ is Lord,\" he is quoting Isaiah 45:23 — a YHWH text — and applying it to Jesus. Joel 2:32 (\"call on the name of the LORD\") is applied to Jesus in Acts 2:21 and Romans 10:13. This is not a metaphor; it is an identification.",
       "focus": "This is one of the most powerful arguments for the deity of Christ from the OT. Walk students through it slowly. The OT-LXX-NT chain is not coincidence — it is the apostles' intentional identification of Jesus as YHWH in human form.",
       "evidence": [
         {
@@ -1928,7 +1948,7 @@
       "title": "The Structure of Progressive Revelation",
       "domain": 6,
       "statement": "The student can explain what progressive revelation means, demonstrate it from Hebrews 1:1–2, and show how it accounts for both the genuine authority of Old Testament revelation and the incompleteness that required a final, definitive word in Jesus Christ.",
-      "scope": "Progressive revelation does not mean earlier Scripture is wrong or inferior — it means it is partial and preparatory. The student must be able to explain why God revealed himself incrementally (the redemptive-historical narrative requires it) and why Jesus is the terminus rather than one more installment. Hebrews is the primary text: God spoke \"in many portions and many ways\" (polumeros kai polutropos) — the word for \"portions\" implies that no single prior revelation was complete in itself.",
+      "scope": "Progressive revelation does not mean earlier Scripture is wrong or inferior — it means it is partial and preparatory. The student must be able to explain why God revealed himself incrementally (the redemptive-historical narrative requires it) and why Jesus is the terminus rather than one more installment. Hebrews is the primary text: God spoke \"at sundry times and in divers manners\" (polumeros kai polutropos) — the word for \"portions\" implies that no single prior revelation was complete in itself.",
       "focus": "Help students see the Bible as a single unfolding story rather than two disconnected books. The OT is not a foreword to be discarded — it is the necessary context without which Jesus cannot be properly understood.",
       "evidence": [
         {
@@ -1961,7 +1981,7 @@
       "title": "Isaiah 53 as Evangelistic Centerpiece",
       "domain": 6,
       "statement": "The student can expound Isaiah 53:1–12 as the fullest OT portrait of the atoning work of the Messiah — showing how the servant's suffering, substitution, and vindication point directly to Jesus — and can use this passage as an evangelistic bridge with Jewish, Muslim, and secular interlocutors.",
-      "scope": "Isaiah 53 is the apostolic church's primary OT evangelistic text. Philip used it with the Ethiopian eunuch (Acts 8:32–35); Paul built his resurrection argument on the servant's suffering and vindication. The student must be able to walk through the chapter verse by verse and show: (1) substitutionary atonement — \"he bore our griefs,\" \"he was wounded for our transgressions\"; (2) vicarious suffering — \"the LORD hath laid on him the iniquity of us all\"; (3) silent submission — \"he opened not his mouth\"; (4) death and burial; (5) vindication — \"he shall see his seed, he shall prolong his days.\" This is the full gospel narrative in one OT chapter.",
+      "scope": "Isaiah 53 is the apostolic church's primary OT evangelistic text. Philip used it with the Ethiopian eunuch (Acts 8:32–35); Paul built his resurrection argument on the servant's suffering and vindication. The student must be able to walk through the chapter verse by verse and show: (1) substitutionary atonement — \"he hath borne our griefs,\" \"he was wounded for our transgressions\"; (2) vicarious suffering — \"the LORD hath laid on him the iniquity of us all\"; (3) silent submission — \"he opened not his mouth\"; (4) death and burial; (5) vindication — \"he shall see his seed, he shall prolong his days.\" This is the full gospel narrative in one OT chapter.",
       "focus": "Every disciple should be able to lead someone through Isaiah 53. This is not academic theology — this is evangelism. Help students feel the beauty and power of this chapter so that teaching it becomes a natural part of their witness.",
       "evidence": [
         {
@@ -2093,7 +2113,7 @@
       "title": "1 Timothy 3:16 — God Manifest in the Flesh",
       "domain": 7,
       "statement": "The student can expound 1 Timothy 3:16 as Paul's concise statement of the incarnation mystery, demonstrating that \"God was manifest in the flesh\" means God himself — not a divine representative or second person — took on human flesh, and can relate this to the six-line confession that follows.",
-      "scope": "1 Timothy 3:16 is structured as an early Christian hymn or confession. The subject is God (the strongest manuscript reading has \"He who\" but the context — \"the mystery of godliness\" in verse 15 which is God — makes God the subject). The six phrases trace the arc of the incarnation: manifest in flesh → justified in Spirit → seen of angels → preached among Gentiles → believed on in the world → received up in glory. Each phrase corresponds to an event in Jesus's life. The student must be able to match the phrases to the events and explain why the subject must be God himself.",
+      "scope": "1 Timothy 3:16 is structured as an early Christian hymn or confession. The subject is God: \"great is the mystery of godliness: God was manifest in the flesh.\" The six phrases trace the arc of the incarnation: manifest in flesh → justified in Spirit → seen of angels → preached among Gentiles → believed on in the world → received up in glory. Each phrase corresponds to an event in Jesus's life. The student must be able to match the phrases to the events and explain why the subject must be God himself.",
       "focus": "This verse is a confession, a creed, a doxology. Teach it that way. Help students feel the weight of confessing \"God was manifest in the flesh\" — this is not theological data to be processed, it is a declaration of worship.",
       "evidence": [
         {
@@ -2159,7 +2179,7 @@
       "title": "The Fifteen Descriptions of Christ in Colossians 1:15–2:10",
       "domain": 7,
       "statement": "The student can walk through the fifteen descriptions of Christ in Colossians 1:15–2:10 as a cumulative argument for full deity, demonstrating that Paul is building a sustained case for the conclusion of Colossians 2:9 — and can use this passage as an integrated theological unit.",
-      "scope": "The fifteen descriptions (image of the invisible God; firstborn of all creation; creator of all things; before all things; by him all things consist; head of the church; firstborn from the dead; all fullness dwelling in him; reconciler of all things; all treasures of wisdom in him; head of all principality and power; complete in him, etc.) are not a random list of titles — they are a systematic presentation of Christ's divine identity organized around creation, redemption, and authority. The student who can walk through this passage has one of the most powerful Christological arguments in Scripture at their fingertips.",
+      "scope": "The fifteen descriptions (1:15 the image of the invisible God; 1:15 the firstborn of every creature; 1:16 by him were all things created; 1:17 before all things; 1:17 by him all things consist; 1:18 the head of the body, the church; 1:18 the beginning; 1:18 the firstborn from the dead; 1:18 in all things the preeminence; 1:19 in him all fulness dwells; 1:20 peace through the blood of his cross; 1:27 Christ in you, the hope of glory; 2:3 in him all the treasures of wisdom and knowledge; 2:9 in him all the fulness of the Godhead bodily; 2:10 the head of all principality and power) are not a random list of titles — they are a systematic presentation of Christ's divine identity organized around creation, redemption, and authority. The student who can walk through this passage has one of the most powerful Christological arguments in Scripture at their fingertips.",
       "focus": "Teach this as a unit, not a verse list. Consider having students create a visual map of the fifteen descriptions — clustered by theme — so they can see the architecture of Paul's argument before they learn to use it in discussion.",
       "evidence": [
         {
@@ -2186,6 +2206,38 @@
       "sourcePages": [
         36
       ]
+    },
+    {
+      "id": "OG.7.5.18",
+      "title": "“My Lord and My God”: Jesus Called God and Acting as God",
+      "domain": 7,
+      "statement": "The student can show from John 20:28 and Mark 2:5–12 that Jesus received the name God and did what only God can do.",
+      "scope": "When Thomas saw the risen Jesus he answered, “My Lord and my God” (John 20:28). Jesus did not correct him. He said, “thou hast believed” (John 20:29). In Mark 2 Jesus told a sick man, “thy sins be forgiven thee.” The scribes asked, “who can forgive sins but God only?” (Mark 2:7). Their question was right, because the LORD says, “I, even I, am he that blotteth out thy transgressions” (Isa. 43:25). Jesus answered by healing the man, that they might know “that the Son of man hath power on earth to forgive sins” (Mark 2:10). The student must understand that Jesus is not a second God beside the Father. The one God of Isaiah has come in flesh.",
+      "focus": "Let the student feel the moment. Thomas moves from doubt to worship. Ask, “What did Jesus do when Thomas called Him God?” Then read Isaiah 43:25 beside Mark 2:7 and let the student make the connection.",
+      "evidence": [
+        {
+          "level": 1,
+          "label": "Recognition",
+          "text": "Quotes John 20:28 and states that Thomas called Jesus Lord and God."
+        },
+        {
+          "level": 2,
+          "label": "Explanation",
+          "text": "Explains why the scribes said only God can forgive sins, and what Jesus showed by healing the man."
+        },
+        {
+          "level": 3,
+          "label": "Application",
+          "text": "Connects Mark 2:5–12 with Isaiah 43:25 and with Colossians 2:9."
+        },
+        {
+          "level": 4,
+          "label": "Defense",
+          "text": "Responds to the claim that Thomas was only speaking in surprise, showing that he “said unto him,” and that Jesus accepted his words as faith."
+        }
+      ],
+      "sourcePages": [],
+      "approvedByOwner": "2026-12-31"
     },
     {
       "id": "OG.8.1.18",
@@ -2241,7 +2293,7 @@
         {
           "level": 3,
           "label": "Application",
-          "text": "Uses the Word-Son framework to interpret apparently contradictory sayings of Jesus: \"the Father is greater than I\" (human dimension speaking) vs. \"I and my Father are one\" (divine dimension declared)."
+          "text": "Uses the Word-Son framework to interpret apparently contradictory sayings of Jesus: \"my Father is greater than I\" (human dimension speaking) vs. \"I and my Father are one\" (divine dimension declared)."
         },
         {
           "level": 4,
@@ -2324,7 +2376,7 @@
       "title": "Matthew 28:19 — One Name, Three Titles",
       "domain": 9,
       "statement": "The student can demonstrate from Matthew 28:19 that the great commission commands baptism \"in the name\" (singular) of the Father, Son, and Holy Spirit — that one name encompasses all three titles — and can show from the Acts baptismal records that the apostles understood that name to be Jesus.",
-      "scope": "Matthew 28:19 is the most frequently cited baptismal proof text for the trinitarian formula \"Father, Son, and Holy Spirit.\" The student must be able to show: (1) \"name\" is singular (onoma), requiring one name — not three; (2) the apostles who received this command baptized in \"the name of Jesus Christ\" (Acts 2:38), \"the Lord Jesus\" (Acts 8:16; 19:5), and \"the Lord Jesus Christ\" (Acts 10:48) — always in the name of Jesus; (3) therefore the apostles understood Jesus's name to be the singular \"name\" of Matt. 28:19. This is not a contradiction between Matthew and Acts — it is Matthew filled in by its apostolic interpretation.",
+      "scope": "Matthew 28:19 is the most frequently cited baptismal proof text for the trinitarian formula \"Father, Son, and Holy Spirit.\" The student must be able to show: (1) \"name\" is singular (onoma), requiring one name — not three; (2) the apostles who received this command baptized in \"the name of Jesus Christ\" (Acts 2:38), \"the Lord Jesus\" (Acts 8:16; 19:5), and \"the Lord\" (Acts 10:48), whom Peter had just preached as Jesus Christ (Acts 10:36) — always in the name of Jesus; (3) therefore the apostles understood Jesus's name to be the singular \"name\" of Matt. 28:19. This is not a contradiction between Matthew and Acts — it is Matthew filled in by its apostolic interpretation.",
       "focus": "Drill students on all five Acts baptismal accounts until they can cite them from memory. The historical record of apostolic practice is the most powerful single argument. Matthew gives the command; Acts shows what it means.",
       "evidence": [
         {
@@ -2356,8 +2408,8 @@
       "id": "OG.9.2.18",
       "title": "The Three Meanings of \"Father\" in Scripture",
       "domain": 9,
-      "statement": "The student can identify and distinguish the three biblical uses of the title \"Father\" as applied to God — (1) creator/sovereign Father of all; (2) Father of Israel/covenant Father; (3) incarnational Father — the divine Spirit dwelling in the Son — and can explain which usage applies in any given passage.",
-      "scope": "Many apparent contradictions in Oneness theology arise from reading the word \"Father\" as always referring to the same thing. The student must be able to navigate all three uses: (1) God as Father of creation (Acts 17:28; \"in him we live and move and have our being\") — applicable to all people; (2) God as covenantal Father of Israel (Isa. 63:16; \"thou art our father\") — applicable to the covenant people; (3) God as the divine Spirit (Father) dwelling in and acting through the human Son (Jesus) — the incarnational use (John 14:10; \"the Father that dwelleth in me, he doeth the works\"). The third use is the one most specifically relevant to the Jesus-Father relationship.",
+      "statement": "The student can identify and distinguish the three biblical uses of the title \"Father\" as applied to God — (1) Father of all creation and of Israel; (2) Father of Jesus — the divine Spirit dwelling in the Son; (3) Father of believers by the new birth — and can explain which usage applies in any given passage.",
+      "scope": "Many apparent contradictions in Oneness theology arise from reading the word \"Father\" as always referring to the same thing. The student must be able to navigate all three uses: (1) God as Father of all creation (Acts 17:28; \"in him we live, and move, and have our being\") and of Israel (Isa. 63:16; \"thou, O LORD, art our father\"); (2) God as the divine Spirit (Father) dwelling in and acting through the human Son (Jesus) — the incarnational use (John 14:10; \"the Father that dwelleth in me, he doeth the works\"); (3) God as Father of believers (Rom. 8:15; \"whereby we cry, Abba, Father\"). The second use is the one most specifically relevant to the Jesus-Father relationship.",
       "focus": "This standard requires careful teaching. The three meanings of Father are not obvious to students accustomed to reading \"Father\" as a name for the first person of the trinity. Build the framework explicitly before testing application.",
       "evidence": [
         {
@@ -2373,7 +2425,7 @@
         {
           "level": 3,
           "label": "Application",
-          "text": "Applies the correct \"Father\" meaning to specific passages — e.g., \"I go to my Father\" (incarnational), \"Our Father in heaven\" (covenantal/relational for believers), \"Father of lights\" (creator sense)."
+          "text": "Applies the correct \"Father\" meaning to specific passages — e.g., \"I go to my Father\" (incarnational), \"Our Father which art in heaven\" (Father of believers), \"Father of lights\" (creator sense)."
         },
         {
           "level": 4,
@@ -2389,8 +2441,8 @@
       "id": "OG.9.3.18",
       "title": "The Holy Spirit as the Spirit of the One God",
       "domain": 9,
-      "statement": "The student can demonstrate from multiple scriptural designations that the Holy Spirit is not a third divine person but the Spirit of God and the Spirit of Christ — one and the same divine Spirit identified variously as the Spirit of the Father, the Spirit of Christ, and the Spirit of Jesus.",
-      "scope": "The biblical evidence for the Spirit's identification with the one God is extensive: (1) \"Spirit of God\" (Gen. 1:2; Matt. 3:16); (2) \"Spirit of the Father\" (Matt. 10:20); (3) \"Spirit of Christ\" (Rom. 8:9; Phil. 1:19); (4) \"Spirit of Jesus\" (Acts 16:7); (5) \"Spirit of his Son\" (Gal. 4:6); (6) \"The Lord is that Spirit\" (2 Cor. 3:17). The student must show that these are not three different spirits or three different persons — they are the same divine Spirit described from different angles. Acts 5:3–4 is decisive: lying to the Holy Spirit = lying to God.",
+      "statement": "The student can demonstrate from multiple scriptural designations that the Holy Spirit is not a third divine person but the Spirit of God and the Spirit of Christ — one and the same divine Spirit identified variously as the Spirit of the Father, the Spirit of Christ, and the Spirit of Jesus Christ.",
+      "scope": "The biblical evidence for the Spirit's identification with the one God is extensive: (1) \"Spirit of God\" (Gen. 1:2; Matt. 3:16); (2) \"Spirit of the Father\" (Matt. 10:20); (3) \"Spirit of Christ\" (Rom. 8:9); (4) \"Spirit of Jesus Christ\" (Phil. 1:19); (5) \"Spirit of his Son\" (Gal. 4:6); (6) \"The Lord is that Spirit\" (2 Cor. 3:17). The student must show that these are not three different spirits or three different persons — they are the same divine Spirit described from different angles. Acts 5:3–4 is decisive: lying to the Holy Spirit = lying to God.",
       "focus": "The identification of the Spirit with Jesus is one of the most powerful Oneness arguments. 2 Corinthians 3:17 is stunning: \"The Lord is that Spirit.\" Help students see that this is not a theological conclusion — it is Paul's direct statement.",
       "evidence": [
         {
@@ -2401,7 +2453,7 @@
         {
           "level": 2,
           "label": "Explanation",
-          "text": "Cites at least five of the designations (Spirit of God, Spirit of Father, Spirit of Christ, Spirit of Jesus, The Lord is that Spirit) with references."
+          "text": "Cites at least five of the designations (Spirit of God, Spirit of Father, Spirit of Christ, Spirit of Jesus Christ, The Lord is that Spirit) with references."
         },
         {
           "level": 3,
@@ -2423,7 +2475,7 @@
       "title": "The Comforter — Jesus Coming in the Spirit",
       "domain": 9,
       "statement": "The student can expound John 14:16–18 and demonstrate that Jesus's promise of \"another Comforter\" is fulfilled in the coming of his own Spirit — showing that verse 18 (\"I will come to you\") identifies Jesus with the Comforter — and that this is confirmed by the events of Acts 2.",
-      "scope": "John 14:16–18 contains one of the most important self-referential statements Jesus makes about the Spirit. He promises \"another Comforter\" — and immediately says \"I will come to you\" (v.18). The student must show: (1) \"another\" (allos in Greek) does not necessarily mean \"another separate person\" — it means \"in another form/mode\"; (2) Jesus identifies himself as the Comforter: \"I will not leave you orphans: I will come to you\"; (3) John 14:23 confirms — \"we will come unto him\" — Father and Son together making their abode in the believer = the Spirit coming; (4) this is fulfilled in Acts 2 when the Spirit of Jesus fills the 120.",
+      "scope": "John 14:16–18 contains one of the most important self-referential statements Jesus makes about the Spirit. He promises \"another Comforter\" — and immediately says \"I will come to you\" (v.18). The student must show: (1) \"another Comforter\" does not mean another separate person — Jesus said the disciples already knew the Comforter, \"for he dwelleth with you, and shall be in you\" (v.17); (2) Jesus identifies himself as the Comforter: \"I will not leave you comfortless: I will come to you\"; (3) John 14:23 confirms — \"we will come unto him\" — Father and Son together making their abode in the believer = the Spirit coming; (4) this is fulfilled in Acts 2 when the Spirit of Jesus fills the 120.",
       "focus": "This standard resolves one of the most common trinitarian proof texts. Help students see that Jesus did not promise to send a third divine being — he promised to come back in Spirit. That is the gift of Acts 2, and it is the gift that keeps on giving.",
       "evidence": [
         {
@@ -2439,12 +2491,12 @@
         {
           "level": 3,
           "label": "Application",
-          "text": "Traces the fulfilment in Acts 2 — the Spirit that filled the disciples was the Spirit of Jesus (Acts 16:7; \"Spirit of Jesus\"), confirming the identification."
+          "text": "Traces the fulfilment in Acts 2 — the Spirit that filled the disciples was the Spirit of Jesus Christ (Phil. 1:19), confirming the identification."
         },
         {
           "level": 4,
           "label": "Defense",
-          "text": "Responds to the trinitarian reading that \"another Comforter\" proves a distinct third person — showing (a) allos in context can mean \"in another mode,\" (b) Jesus's own identification in verse 18 is decisive, and (c) the Spirit's consistent identification as \"Spirit of Jesus/Christ\" in the NT forecloses a completely separate person."
+          "text": "Responds to the trinitarian reading that \"another Comforter\" proves a distinct third person — showing (a) the Comforter already dwelt with the disciples and would be in them (v.17), (b) Jesus's own identification in verse 18 is decisive, and (c) the Spirit's consistent identification as \"Spirit of Christ\" (Rom. 8:9) in the NT forecloses a completely separate person."
         }
       ],
       "sourcePages": [
@@ -2456,7 +2508,7 @@
       "title": "The Dual Nature Principle as Interpretive Key",
       "domain": 10,
       "statement": "The student can articulate the dual nature principle — that Jesus's statements and actions must be assigned to either his divine nature or his human nature — and can apply it consistently to resolve apparent contradictions in the Gospels without creating two persons.",
-      "scope": "The dual nature principle is the fundamental hermeneutical tool for reading the Gospels. Without it, the Jesus of Scripture appears self-contradictory: omniscient yet ignorant, omnipotent yet helpless, eternal yet born, divine yet dying. With it, the apparent contradictions are resolved: when Jesus says \"the Father is greater than I\" — the human nature acknowledges the divine; when Jesus says \"I and my Father are one\" — the divine nature declares its unity. The student must be able to apply this consistently without either collapsing the two natures into one (confusion) or separating them into two persons (division).",
+      "scope": "The dual nature principle is the fundamental hermeneutical tool for reading the Gospels. Without it, the Jesus of Scripture appears self-contradictory: omniscient yet ignorant, omnipotent yet helpless, eternal yet born, divine yet dying. With it, the apparent contradictions are resolved: when Jesus says \"my Father is greater than I\" — the human nature acknowledges the divine; when Jesus says \"I and my Father are one\" — the divine nature declares its unity. The student must be able to apply this consistently without either collapsing the two natures into one (confusion) or separating them into two persons (division).",
       "focus": "Teach this with a two-column exercise: put difficult Jesus-sayings on the board, and have students assign them to divine or human nature with reasons. The exercise builds fluency that enables real-time application in conversation.",
       "evidence": [
         {
@@ -2477,7 +2529,7 @@
         {
           "level": 4,
           "label": "Defense",
-          "text": "Responds to the trinitarian use of subordination texts (\"the Father is greater than I\") to argue for eternal subordination of the Son — showing that (a) the Oneness reading (human nature speaking) is simpler and more consistent; (b) trinitarian \"eternal subordination of the Son\" creates problems within trinitarianism itself (ontological inequality)."
+          "text": "Responds to the trinitarian use of subordination texts (\"my Father is greater than I\") to argue for eternal subordination of the Son — showing that (a) the Oneness reading (human nature speaking) is simpler and more consistent; (b) trinitarian \"eternal subordination of the Son\" creates problems within trinitarianism itself (ontological inequality)."
         }
       ],
       "sourcePages": [
@@ -2951,7 +3003,7 @@
       "title": "The Greek Philosophical Pressure — Logos Theology and Person-Language",
       "domain": 14,
       "statement": "The student can explain how Greek philosophical categories — particularly the Stoic/Platonic Logos concept and the Latin term persona — entered Christian theology in the 2nd–3rd centuries and how their adoption created conceptual frameworks that eventually produced the trinitarian formulation.",
-      "scope": "The Greek Apologists (Justin Martyr in particular) identified the Logos of John 1:1 with the Stoic Logos — the divine rational principle animating the universe. This move was initially apologetically motivated (making Christianity intelligible to educated Greeks) but theologically consequential: it introduced a sub-divine mediating figure (the Logos/Son) between God and creation. Tertullian's use of persona (originally a Latin theater term for a character's mask) to describe Father, Son, and Spirit introduced the \"person\" language — but Tertullian's \"persons\" were more like roles or aspects than the full ontological persons of later orthodoxy. The student must understand how these terminological introductions shaped the subsequent debate.",
+      "scope": "The Greek Apologists (Justin Martyr in particular) identified the Logos of John 1:1 with the Stoic Logos — the divine rational principle animating the universe. This move was initially apologetically motivated (making Christianity intelligible to educated Greeks) but theologically consequential: it introduced a sub-divine mediating figure (the Logos/Son) between God and creation. Tertullian's use of persona (originally a Latin theater term for a character's mask) to describe Father, Son, and Spirit introduced the \"person\" language. Tertullian taught three distinct persons, though not yet the full doctrine of the later creeds. The student must understand how these terminological introductions shaped the subsequent debate.",
       "focus": "This is the most historically demanding standard. Approach it carefully — you are not asking students to be church historians, but to understand the mechanism of the drift. Help them see that the shift from apostolic to trinitarian theology was gradual, philosophically motivated, and politically enabled — not a direct divine revelation.",
       "evidence": [
         {
@@ -3150,7 +3202,7 @@
       "domain": 15,
       "statement": "The student can maintain doctrinal clarity and spiritual composure when facing alternate religions, counterfeit Christian claims, academic skepticism, and relational pressure concerning the identity of God.",
       "scope": "This standard extends doctrinal maturity into real adult environments. The student must be ready not only for formal debate, but for the subtler pressures that come from persuasive teachers, admired friends, family tension, college settings, missionary situations, and competing religious systems. The issue is not merely whether the student can repeat arguments, but whether the student can remain stable, charitable, and unshaken while hearing serious alternate claims. A .18-level disciple should be able to enter a world of religious diversity and intellectual pressure without surrendering the apostolic doctrine of God.",
-      "focus": "Build this standard through realistic scenarios. Students should practice responding to trinitarian claims, Jehovah’s Witness argumentation, Unitarian reductionism, Mormon polytheism, secular skepticism, and interreligious pressure with scripture, composure, and unmistakable doctrinal steadiness. SUBJECT COMPLETION STATEMENT A disciple who has met all standards in Subject 01: The One True God at the .18 readiness benchmark demonstrates: ● A comprehensive, scripturally grounded understanding of the absolute unity and singularity of God — rooted in the Shema, reinforced by the prophets, and confirmed by the apostolic witness. ● A coherent, defensible Christology — understanding Jesus Christ as the full, bodily revelation of the one God, the incarnate Word, the eternal Father made visible in human flesh, possessing all the fullness of the Godhead. ● A precise and confident interpretation of the Father-Son-Holy Spirit language of Scripture — not as three co-equal divine persons but as the one God revealed through three relational and revelatory designations, interpreted through the incarnational and new covenant framework. ● A worshiping and ministry-ready understanding of the doctrine of God — able to connect divine identity to prayer, baptism, worship, proclamation, and exclusive devotion to Jesus Christ in the life of the church. ● A thorough understanding of the new birth — the death, burial, and resurrection pattern of Acts 2:38, its grounding in the new covenant promises of Jeremiah and Ezekiel, and its necessity for entry into the kingdom of God. ● An accurate understanding of the historical development from apostolic Oneness monotheism to trinitarian formulation — and the ability to engage that history with doctrinal precision and historical honesty. ● The temperamental and dispositional readiness to hold these convictions with stability, clarity, and love — not as a theological club but as a life-giving witness to the God who is one Lord, who became flesh for our salvation, and who pours out his Spirit on all who call on his name. ● A practical readiness to enter settings shaped by alternate Christianity, other religions, social pressure, and intellectual challenge without surrendering apostolic conviction concerning the one true God. \"Hear, O Israel: The LORD our God is one LORD: And thou shalt love the LORD thy God with all thine heart, and with all thy soul, and with all thy might.\" Deuteronomy 6:4–5 Discipleship Formation Standards — Subject 01: The One True God .18 Readiness Benchmark | Apostolic Formation Framework",
+      "focus": "Build this standard through realistic scenarios. Students should practice responding to trinitarian claims, Jehovah’s Witness argumentation, Unitarian reductionism, Mormon polytheism, secular skepticism, and interreligious pressure with scripture, composure, and unmistakable doctrinal steadiness. SUBJECT COMPLETION STATEMENT A disciple who has met all standards in Subject 01: The One True God at the .18 readiness benchmark demonstrates: ● A comprehensive, scripturally grounded understanding of the absolute unity and singularity of God — rooted in the Shema, reinforced by the prophets, and confirmed by the apostolic witness. ● A coherent, defensible Christology — understanding Jesus Christ as the full, bodily revelation of the one God, the incarnate Word, the eternal Father made visible in human flesh, possessing all the fullness of the Godhead. ● A precise and confident interpretation of the Father-Son-Holy Spirit language of Scripture — not as three co-equal divine persons but as the one God revealed through three relational and revelatory designations, interpreted through the incarnational and new covenant framework. ● A worshiping and ministry-ready understanding of the doctrine of God — able to connect divine identity to prayer, baptism, worship, proclamation, and exclusive devotion to Jesus Christ in the life of the church. ● A thorough understanding of the new birth — the death, burial, and resurrection pattern of Acts 2:38, its grounding in the new covenant promises of Jeremiah and Ezekiel, and its necessity for entry into the kingdom of God. ● An accurate understanding of the historical development from apostolic Oneness monotheism to trinitarian formulation — and the ability to engage that history with doctrinal precision and historical honesty. ● The temperamental and dispositional readiness to hold these convictions with stability, clarity, and love — not as a theological club but as a life-giving witness to the God who is one Lord, who became flesh for our salvation, and who pours out his Spirit on all who call on his name. ● A practical readiness to enter settings shaped by alternate Christianity, other religions, social pressure, and intellectual challenge without surrendering apostolic conviction concerning the one true God. \"Hear, O Israel: The LORD our God is one LORD: And thou shalt love the LORD thy God with all thine heart, and with all thy soul, and with all thy might.\" Deuteronomy 6:4–5",
       "evidence": [
         {
           "level": 1,
