@@ -76,7 +76,7 @@ export default function People({onBack}){
     </form>
     <p className="pp-how"><button type="button" onClick={async()=>{if(await copyText(howLink(window.location.origin,token))){setHow(true);setTimeout(()=>setHow(false),1800);}}}>{how?'Copied':'Copy the How it works page'}</button> Send it to anyone. It doesn’t use an invitation. <a href="/#how-it-works" onClick={e=>{e.preventDefault();window.location.hash='how-it-works';window.location.reload();}}>Look at it</a></p>
     {made&&<section className="pp-made" aria-live="polite"><h3>{made.name}’s invitation</h3><p>It works for one person, until {day(made.ends)}. It won’t be shown again.</p>
-     <img className="pp-card" src="/welcome/invited.jpg" width="1080" height="1080" alt="You’re invited. Sit down with Jeremiah. He’ll open the Bible and talk with you. Tap to open the app."/>
+     <img className="pp-card" src="/welcome/invited.jpg" width="1080" height="1080" alt="Jeremiah. You’re invited. He’ll open the Bible and talk with you. Tap to open the app."/>
      <div className="ac-row ac-approve">{canShare&&<button type="button" className="is-yes" onClick={()=>{navigator.share({url:made.link}).catch(()=>{});}}>Send it</button>}
       <button type="button" className={canShare?'':'is-yes'} onClick={async()=>{if(await copyText(made.link)){setLinked(true);setTimeout(()=>setLinked(false),1800);}}}>{linked?'Copied':'Copy the link'}</button></div>
      <p>The picture is the whole message, and tapping it opens the app. Wait for it to show up in your message before you send.</p>
