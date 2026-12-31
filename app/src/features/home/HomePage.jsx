@@ -108,7 +108,7 @@ export default function HomePage({onNavigate}) {
    </section>
    <div className="fire-today">
     {resume&&<button type="button" className={'fire-banner ft-'+resume.kind} data-resume-area={resume.kind} onClick={()=>openLast(resume)}>
-     {['lesson','bible'].includes(resume.kind)
+     {resume.kind==='bible'
       ? <img className="fire-resume-icon" src="/brand/resume-book.svg" alt=""/>
       : <DestinationIcon kind={resume.kind} className="fire-resume-icon"/>}
      <span className="fire-invite">
