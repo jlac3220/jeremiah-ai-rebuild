@@ -14,11 +14,16 @@ import './theme/pcLayout.css'
 
 import {isStandalonePilot} from './features/pilot/standalonePilot.js'
 import {invitation,memberHere,takeInvitation} from './account/member.js'
-// Accounts open from an invitation, for someone who already joined on this device, or
-// from Sign in (?account=1). ?guest=1 skips them.
+import {ownerHere} from './features/live/ownerPasskeyClient.js'
+import {LIVE_MOCK_PREVIEW_BUILD} from './features/live/liveRoute.js'
+// On the trial link everyone signs in (owner, Dec 31 2026: "I don’t want them to login as a
+// guest"); only the owner's own device, which uses his passkey, opens without it. Elsewhere
+// accounts open from an invitation, for someone who already joined on this device, or from
+// Sign in (?account=1), and ?guest=1 skips them.
 const query = new URLSearchParams(location.search);
 if (!isStandalonePilot()) takeInvitation();
-const preview = !isStandalonePilot() && (query.get('account') === '1' || location.hash === '#how-it-works' || (query.get('guest') !== '1' && (memberHere() || Boolean(invitation()))));
+const signIn = LIVE_MOCK_PREVIEW_BUILD && !ownerHere();
+const preview = !isStandalonePilot() && (signIn || query.get('account') === '1' || location.hash === '#how-it-works' || (query.get('guest') !== '1' && (memberHere() || Boolean(invitation()))));
 const Gate = lazy(()=>import('./account/AccountPreview.jsx'));
 createRoot(document.getElementById('root')).render(
   <StrictMode>

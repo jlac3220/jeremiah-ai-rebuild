@@ -51,7 +51,7 @@ function Login({busy,run,guest,clear,invited,start,how}){
   </form>
   <button className="jf-line" disabled={busy} onClick={toggle}>{create?'Already have an account? Sign in':'Create a new account'}</button>
   <div className="jf-or">or</div>
-  <button className="jf-link" disabled={busy} onClick={guest}>Continue as guest</button>
+  {!LIVE_MOCK_PREVIEW_BUILD&&<button className="jf-link" disabled={busy} onClick={guest}>Continue as guest</button>}
   <button className="jf-link" disabled={busy} onClick={how}>See how it works</button>
   {LIVE_MOCK_PREVIEW_BUILD&&!invited&&passkeySupported()&&<OwnerDoor/>}
  </>;
@@ -72,7 +72,7 @@ function Join({user,busy,join,leave}){
   </form>
   <button className="jf-link" disabled={busy} onClick={leave}>Use a different account</button></>;
 }
-function Edit({person,index,back,save,busy,suggest=''}){
+function Edit({person,index,back,save,busy,suggest='',first=false}){
  const [name,setName]=useState(person?.name||suggest);
  const [photo,setPhoto]=useState(person?.profile_image_url||null);
  const [processing,setProcessing]=useState(false);
@@ -86,7 +86,7 @@ function Edit({person,index,back,save,busy,suggest=''}){
  }
  const today=new Date();
  const max=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
- return <><h1>{person?'Edit profile':suggest?'What should we call you?':'Add a profile'}</h1>
+ return <><h1>{person?'Edit profile':first?'Create your profile':'Add a profile'}</h1>
   <form onSubmit={e=>{e.preventDefault();save({name:name.trim(),date_of_birth:e.currentTarget.elements.birthday.value||null,profile_image_url:photo});}}>
    <div className="jf-picture"><Portrait person={{name,profile_image_url:photo}} index={index}/>
     <label className="jf-photo">{processing?'Preparing…':photo?'Change photo':'Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={processing||busy} onChange={pick}/></label>
@@ -96,7 +96,7 @@ function Edit({person,index,back,save,busy,suggest=''}){
    <label>First name or nickname<input value={name} required maxLength={50} onChange={e=>setName(e.target.value)}/></label>
    <label>Birthday <small>Optional</small><input name="birthday" type="date" max={max} defaultValue={person?.date_of_birth||''}/></label>
    <button className="jf-hot" disabled={processing||busy||!name.trim()}>Save profile</button>
-   <button type="button" className="jf-link" onClick={back} disabled={busy}>Cancel</button>
+   {!first&&<button type="button" className="jf-link" onClick={back} disabled={busy}>Cancel</button>}
   </form></>;
 }
 function NewPassword({busy,change}){
@@ -152,7 +152,7 @@ export default function AccountPreview({children}){
  const sync=useRef(null),version=useRef(0),uid=useRef(null);
  function welcome(guest,data){
   setInvited(false);setSuggest(guest&&!data.profiles.length?guest.name:'');
-  setPage(guest&&!data.profiles.length?'edit':'picker');
+  setPage(data.profiles.length?'picker':'edit');
  }
  function join(){
   run(async v=>{
@@ -210,12 +210,15 @@ export default function AccountPreview({children}){
   catch(e){if(v===version.current)setError(e.code==='weak_password'?'Choose a stronger password.':e.status===429?'Too many attempts. Please wait a few minutes.':fallback);}
   finally{if(v===version.current)setBusy(false);}
  }
+ async function enter(p,v){
+  const row=await learning(p);
+  if(v!==version.current)return;
+  sync.current=openProfile(row,(data,rev)=>writeProgress(p,data,rev),setStatus);
+  setStatus('Ready');setEdit(null);setActive(p);go('app');
+ }
  function choose(p){
   run(async v=>{
-   const row=await learning(p);
-   if(v!==version.current)return;
-   sync.current=openProfile(row,(data,rev)=>writeProgress(p,data,rev),setStatus);
-   setStatus('Ready');setEdit(null);setActive(p);go('app');
+   await enter(p,v);
   },'Could not open this profile. Please try again.');
  }
  function changePassword(password,done){
@@ -239,6 +242,8 @@ export default function AccountPreview({children}){
    const p=await saveProfile(user,owner,edit,values);
    if(v!==version.current)return;
    setDetails({account:owner,profiles:edit?profiles.map(x=>x.id===p.id?p:x):[...profiles,p]});
+   // Their first profile opens the app; there is nobody else to pick yet.
+   if(!edit&&!profiles.length)try{await enter(p,v);return;}catch{/* the picker still has it */}
    go('picker');
   },'Your profile could not be saved. Try again.');
  }
@@ -278,9 +283,9 @@ export default function AccountPreview({children}){
     </div>
     <button className="jf-line" disabled={busy} onClick={()=>go(managing?'picker':'manage')}>{managing?'Done':'Manage profiles'}</button>
     <button className="jf-link" disabled={busy} onClick={()=>go('settings')}>Account settings</button>
-    <div className="jf-foot"><button disabled={busy} onClick={()=>leave(true)}>Continue as guest</button><button disabled={busy} onClick={()=>leave()}>Sign out</button></div>
+    <div className="jf-foot">{!LIVE_MOCK_PREVIEW_BUILD&&<button disabled={busy} onClick={()=>leave(true)}>Continue as guest</button>}<button disabled={busy} onClick={()=>leave()}>Sign out</button></div>
    </>}
-   {page==='edit'&&<Edit suggest={suggest} person={edit} index={edit?profiles.findIndex(p=>p.id===edit.id):profiles.length} busy={busy} save={savePerson} back={()=>go(edit?'manage':'picker')}/>}
+   {page==='edit'&&<Edit first={!profiles.length} suggest={suggest} person={edit} index={edit?profiles.findIndex(p=>p.id===edit.id):profiles.length} busy={busy} save={savePerson} back={()=>go(edit?'manage':'picker')}/>}
    {page==='settings'&&<Settings user={user} account={account} save={update} change={changePassword} busy={busy} back={()=>go('picker')} leave={()=>leave()}/>}
    {error&&<p role="alert">{error}</p>}
   </section>
