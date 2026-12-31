@@ -1,4 +1,4 @@
-.rt-tab{position:fixed;right:0;top:46%;z-index:55;display:flex;align-items:center;gap:8px;min-width:30px;min-height:96px;padding:10px 6px;border:1px solid #ffc45488;border-right:0;border-radius:14px 0 0 14px;background:#071a30;color:#fff4db;font:700 .82rem/1 Inter,system-ui,sans-serif;writing-mode:vertical-rl;box-shadow:0 4px 14px #0005;cursor:pointer}
+.rt-tab{position:fixed;right:12px;top:calc(80px + env(safe-area-inset-top,0px));z-index:49;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 14px 0 12px;border:1px solid #ffc454aa;border-radius:99px;background:#071a30;color:#fff4db;font:700 .9rem/1 Inter,system-ui,sans-serif;box-shadow:0 3px 12px #0005;cursor:pointer}
 .rt-tab i,.rt-bar i{display:block;width:11px;height:11px;border-radius:50%;background:#ff4b3a}
 .rt-bar{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top,0px));z-index:70;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border:1px solid #ffc454;border-radius:99px;background:#071a30;color:#fff4db;font:650 1rem/1 Inter,system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px #0007}
 .rt-bar button{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:#ffc454;color:#112032;font:750 1rem/1 Inter,system-ui,sans-serif;cursor:pointer}
@@ -11,3 +11,10 @@
 .rt-sheet button:disabled{opacity:.55}
 @media(prefers-reduced-motion:no-preference){.rt-bar i{animation:rt-pulse 1.1s ease-in-out infinite alternate}}
 @keyframes rt-pulse{to{opacity:.35}}
+/* Profile's heading runs the full width: just the red dot there. */
+.rt-tab.is-dot{width:40px;padding:0;justify-content:center}
+/* An open chapter and an open lesson keep their own buttons under the header. */
+body:has(.bible-views) .rt-tab{top:auto;bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+body:not(:has(.app-nav)) .rt-tab{top:auto;right:auto;left:12px;bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+/* Vercel's own toolbar sits on top of the app on trial links (owner, Dec 31 2026: "Can that vercel thing go away ?"). */
+vercel-live-feedback{display:none!important}

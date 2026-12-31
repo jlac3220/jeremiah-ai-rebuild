@@ -17,6 +17,7 @@ export default function RecordThoughts(){
  useEffect(()=>{const d=sheet.current;if(!d)return;if(t.open&&!d.open)d.showModal();if(!t.open&&d.open)d.close();},[t.open]);
  const allowed=memberHere()||ownerHere();
  if(!allowed||!voice.ready)return null;
+ const dot=/^#\/?profile/.test(hash);
  const has=t.notes.length>0||t.writing>0,recording=t.phase==='recording';
  const close=()=>{openThoughts(false);setNote('');setSent(false);};
  async function send(){
@@ -27,7 +28,7 @@ export default function RecordThoughts(){
  const start=()=>{setSent(false);setNote('');void startThoughts();};
  return <>
   {recording?<div className="rt-bar" role="status"><i aria-hidden="true"/><span>Recording {clock(t.ms)}</span><button type="button" onClick={()=>{void stopThoughts();}}>Stop</button></div>
-   :!voice.live&&!sermon.recording&&!AWAY.test(hash)&&<button type="button" className="rt-tab" onClick={()=>openThoughts(true)} aria-label={has?'Finish and send what you recorded':'Record what you think of the app'}><i aria-hidden="true"/>{has?'Send it':'Record'}</button>}
+   :!voice.live&&!sermon.recording&&!AWAY.test(hash)&&<button type="button" className={'rt-tab'+(dot?' is-dot':'')} onClick={()=>openThoughts(true)} aria-label={has?'Finish and send what you recorded':'Record what you think of the app'}><i aria-hidden="true"/>{!dot&&(has?'Send it':'Record')}</button>}
   <dialog ref={sheet} className="mode-sheet rt-sheet" aria-labelledby="rt-title" onClose={close} onClick={e=>{if(e.target===sheet.current)close();}}>
    <div className="mode-inside">
     <button type="button" className="mode-close" aria-label="Close" onClick={close}>×</button>

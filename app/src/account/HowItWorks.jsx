@@ -51,7 +51,7 @@ export default function HowItWorks({invited,onStart,onSignIn}){
     <li><h3>{invited?'Accept your invitation':'Make an account'}</h3><p>Use your email and a password. It keeps your lessons and verses for you.</p></li>
     <li><h3>Turn him on</h3><p>Go to Profile and choose Jeremiah Live.</p></li>
     <li><h3>Tap the flame and say hello</h3><p>Allow the microphone, then talk like you would to anyone across the table. Tap the flame again when you’re done.</p></li>
-    <li><h3>Tell us what you think</h3><p>Tap Record at the side of any screen and talk while you look around. You read it before it’s sent.</p></li>
+    <li><h3>Tell us what you think</h3><p>Tap Record near the top of the screen and talk while you look around. You read it before it’s sent.</p></li>
    </ol>
   </section>
 
