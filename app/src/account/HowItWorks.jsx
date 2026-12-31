@@ -45,13 +45,23 @@ export default function HowItWorks({invited,onStart,onSignIn}){
    </blockquote>
   </header>
 
+  {/* Owner, Dec 31 2026: "emphasize the red button much more". */}
+  <section className="hiw-red" aria-labelledby="hiw-red"><div>
+   <h2 id="hiw-red"><i aria-hidden="true"/>Look for the red button</h2>
+   <p>It’s on the right edge of the screen once you’re in. Press it and tell us what you think.</p>
+   <figure><img src="/welcome/record.webp" alt="The app’s home screen, with a red button on the right edge that says Record what you think" width="780" height="560" loading="lazy"/><span aria-hidden="true"/></figure>
+   <ol><li><strong>Press it.</strong> Tap it, or swipe it out, then tap Record.</li>
+    <li><strong>Look around and talk.</strong> Say what you like, what’s confusing and what doesn’t work.</li>
+    <li><strong>Send it.</strong> Tap Stop, read it over, and send it.</li></ol>
+   <p>Use it as often as you like. It’s the best way to help make this better.</p>
+  </div></section>
+
   <section className="hiw-steps" aria-labelledby="hiw-steps">
    <h2 id="hiw-steps">How it works</h2>
    <ol>
     <li><h3>{invited?'Accept your invitation':'Make an account'}</h3><p>Use your email and a password. It keeps your lessons and verses for you.</p></li>
     <li><h3>Turn him on</h3><p>Go to Profile and choose Jeremiah Live.</p></li>
     <li><h3>Tap the flame and say hello</h3><p>Allow the microphone, then talk like you would to anyone across the table. Tap the flame again when you’re done.</p></li>
-    <li><h3>Tell us what you think</h3><p>Tap or swipe the red dot on the right edge of the screen, then talk while you look around. You read it before it’s sent.</p></li>
    </ol>
   </section>
 
@@ -67,6 +77,7 @@ export default function HowItWorks({invited,onStart,onSignIn}){
   </section>
 
   <footer className="hiw-end">
+   <p className="hiw-remind"><i aria-hidden="true"/>Don’t forget the red button.</p>
    <p>Apostles’ Doctrine • Pentecostal Experience</p>
    {!invited&&<p className="hiw-small">Talking with Jeremiah out loud is by invitation right now. Ask the person who sent you this page.</p>}
    <button type="button" className="hiw-link" onClick={onSignIn}>Already have an account? Sign in</button>

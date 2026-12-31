@@ -2,11 +2,12 @@
    2026: "somewhere that they know ... even if it's a swipe to unveil"). It slides out with its
    name when they arrive, then tucks away. The touch area is wider than what shows. */
 .rt-tab{position:fixed;right:0;top:46%;z-index:49;display:flex;align-items:center;justify-content:flex-end;min-height:88px;padding:0 0 0 12px;border:0;background:none;touch-action:pan-y;cursor:pointer}
-.rt-tab>span{display:flex;align-items:center;gap:0;min-height:72px;padding:0 3px;border:1px solid #ffc454;border-right:0;border-radius:10px 0 0 10px;background:#071a30;color:#fff4db;font:700 1rem/1 Inter,system-ui,sans-serif;box-shadow:0 2px 8px #0005}
-.rt-tab b{max-width:0;overflow:hidden;white-space:nowrap;font-weight:700}
+.rt-tab>span{display:flex;align-items:center;gap:0;min-height:72px;padding:0 3px;border:1px solid #ffffffb3;border-right:0;border-radius:10px 0 0 10px;background:#c1231b;color:#fff;font:700 1rem/1 Inter,system-ui,sans-serif;box-shadow:0 2px 8px #0005}
+.rt-tab b{line-height:1.4;max-width:0;overflow:hidden;white-space:nowrap;font-weight:700}
 .rt-tab.is-out>span{gap:9px;min-height:52px;padding:0 14px 0 16px;border-radius:26px 0 0 26px}
 .rt-tab.is-out b{max-width:240px}
 .rt-tab i,.rt-bar i{flex:none;display:block;width:11px;height:11px;border-radius:50%;background:#ff4b3a}
+.rt-tab i{width:14px;height:14px;background:#fff}
 .rt-tab:not(.is-out) i{width:8px;height:8px}
 .rt-bar{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top,0px));z-index:70;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border:1px solid #ffc454;border-radius:99px;background:#071a30;color:#fff4db;font:650 1rem/1 Inter,system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px #0007}
 .rt-bar button{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:#ffc454;color:#112032;font:750 1rem/1 Inter,system-ui,sans-serif;cursor:pointer}

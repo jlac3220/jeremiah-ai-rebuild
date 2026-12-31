@@ -42,7 +42,7 @@ export default function RecordThoughts(){
     {sent?<><h2 id="rt-title">Thank you</h2><p>It’s been sent, just as you said it.</p><button type="button" className="mode-go" onClick={close}>Keep looking around</button><button type="button" className="mode-quiet" onClick={start}>Record more</button></>
     :!has?<><h2 id="rt-title">Tell us what you think</h2>
       <p>Tap Record, then look around the app and talk. Say what you like, what’s confusing and what doesn’t work. You can stop anytime.</p>
-      <p className="rt-small">You’ll always find this at the red dot on the right edge. Tap it or swipe it out.</p>
+      <p className="rt-small">You’ll always find the red button on the right edge. Tap it or swipe it out.</p>
       <p className="rt-small">OpenAI turns your voice into words, and the app doesn’t keep the sound. You read it before it’s sent. Your words, the screen you were on and your name go to the person who invited you.</p>
       {t.problem&&<p className="rt-problem" role="alert">{t.problem}</p>}
       <button type="button" className="mode-go" disabled={t.phase==='starting'} onClick={start}>{t.phase==='starting'?'One moment…':'Record'}</button>
