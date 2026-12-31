@@ -160,3 +160,14 @@ html body .br-topbar.page-bar .br-top-title small span{display:none}
 .br-page .br-sheet .ra-key{color:#334155}
 .br-page .br-sheet .ra-key .ra-mark{color:var(--bv-blue)}
 .br-page .br-chapter-grid button>.ra-mark{top:5px;right:5px;width:16px;height:16px}
+
+/* "Read to me": only the chapters he has recorded */
+.br-page .ra-list{display:grid;margin-top:12px}
+.br-page .ra-list button{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 6px;border:0;border-bottom:1px solid #e5e7eb;background:none;color:#1f2937;font-size:1.05rem;text-align:left;cursor:pointer}
+.br-page .ra-list small{margin-left:auto;color:#475569;font-size:.85rem}
+.br-page .ra-list .ra-mark{position:static;width:22px;height:22px;color:var(--bv-blue)}
+.br-page .ra-more{margin:16px 0 0;color:#475569;font-size:.9rem}
+.br-page .ra-open{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:12px;padding:0 14px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;color:#1f2937;font-weight:700;font-size:.95rem;text-align:left;cursor:pointer}
+.br-page .ra-open>.ra-mark,.br-page .ra-today>.ra-mark{position:static;flex:none;width:18px;height:18px}
+.br-page .ra-today>.ra-mark{color:inherit}
+.br-page .ra-today{display:inline-flex;align-items:center;justify-content:center;gap:8px}

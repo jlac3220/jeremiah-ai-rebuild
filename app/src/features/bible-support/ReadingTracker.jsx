@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { BIBLE_BOOKS as books } from '../../core/bible/bibleCatalog';
 import { READING_PLANS, dayKey, totals, streak, planSequence, planToday, startPlan, stopPlan, isRead, markRead, unmarkRead, chapterStrip, lastMarkedIndex } from '../../core/bible/bibleReading';
 import './ReadingTracker.css';
-import {ReadAloudKey,ReadAloudMark} from './ReadAloudMark.jsx';
+import {ReadAloudKey,ReadAloudMark,Speaker} from './ReadAloudMark.jsx';
 import {aloudLabel} from './bibleListen.js';
 
 const sequence = planSequence(READING_PLANS[0], books);
@@ -114,7 +114,7 @@ function BookMap({aloud,reading,setReading,onOpen,location,total}){
  </>;
 }
 
-export default function ReadingTracker({aloud,reading,setReading,onOpen,location,tab,onTab,onChoose}){
+export default function ReadingTracker({aloud,onReadToMe,reading,setReading,onOpen,location,tab,onTab,onChoose}){
  const [undo,setUndo]=useState(null);
  useEffect(()=>setUndo(null),[tab]);
  const [now,setNow]=useState(()=>new Date());
@@ -190,7 +190,10 @@ export default function ReadingTracker({aloud,reading,setReading,onOpen,location
      {pending?<div className="today-options">
       <button onClick={()=>open(c)}>Not yet, keep reading</button>
       <button onClick={()=>setReading({...reading,pending:null})}>Skip</button>
-     </div>:<button className="today-choose" onClick={onChoose}>Choose another chapter</button>}
+     </div>:<div className="today-options">
+      {onReadToMe&&<button className="ra-today" onClick={onReadToMe}><Speaker/>Read to me</button>}
+      <button onClick={onChoose}>Choose another chapter</button>
+     </div>}
      {undo&&<button className="log-link log-undo" onClick={()=>{setReading({...unmarkRead(reading,undo.book,undo.chapter),pending:undo});setUndo(null)}}>✓ {label(undo)} marked as read <span>Undo</span></button>}
     </div>
     <BookStrip aloud={aloud} reading={reading} current={undo||c} onOpen={open}/>

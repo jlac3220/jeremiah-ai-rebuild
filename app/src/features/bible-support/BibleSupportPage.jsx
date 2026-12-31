@@ -29,7 +29,7 @@ import "./BibleRedesign.css";
 import ChapterPages from './ChapterPages.jsx';
 import ListenBar from './ListenBar.jsx';
 import {ReadAloudKey,ReadAloudMark,Speaker} from './ReadAloudMark.jsx';
-import {aloudLabel,audioCount,getListen,hasAudio,jumpTo,loadListenIndex,queueListen,subscribeListen} from './bibleListen.js';
+import {aloudLabel,audioCount,getListen,hasAudio,listenPlace,jumpTo,loadListenIndex,queueListen,subscribeListen} from './bibleListen.js';
 import ReadingTracker, {nextReading} from "./ReadingTracker.jsx";
 import {
   loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
@@ -105,6 +105,8 @@ export default function BibleSupportPage({ onNavigate }) {
   const [showTranslationPicker, setShowTranslationPicker] = useState(false);
   const [showBookPicker, setShowBookPicker] = useState(false);
   const [showChapterPicker, setShowChapterPicker] = useState(false);
+  const [showAloud, setShowAloud] = useState(false);
+  const [aloudTurn, setAloudTurn] = useState(0);
   const [bookQuery, setBookQuery] = useState("");
   const [readingProgress, setReadingProgress] = useState(0);
   const [loadingBook, setLoadingBook] = useState(false);
@@ -309,6 +311,17 @@ export default function BibleSupportPage({ onNavigate }) {
     setShowTranslationPicker(false);
     setShowBookPicker(false);
     setShowChapterPicker(false);
+    setShowAloud(false);
+  }
+
+  // "Read to me" offers only the chapters he has recorded (owner, Dec 31 2026).
+  // Picking one opens it and he starts, from where they stopped if they did.
+  function readToMe(bookName, ch) {
+    closeSheets();
+    setTranslationId("kjv");
+    queueListen({book:bookName, chapter:ch, verse:listenPlace(bookName, ch)?.verse || 1});
+    setAloudTurn(n => n + 1);
+    openFromTracker(bookName, ch);
   }
 
   function selectTranslation(nextId) {
@@ -431,7 +444,7 @@ export default function BibleSupportPage({ onNavigate }) {
   }
 
   const hasSheetOpen =
-    showTranslationPicker || showBookPicker || showChapterPicker;
+    showTranslationPicker || showBookPicker || showChapterPicker || showAloud;
 
   return (
     <div className={"br-page edition"+(view==="tracker"?" ledger-open":"")+(paged&&view==="read"&&!focusVerse?" is-paged":"")}>
@@ -539,6 +552,7 @@ export default function BibleSupportPage({ onNavigate }) {
         {view === "tracker" ? (
           <ReadingTracker
             tab={trackerTab} onTab={chooseView} onChoose={()=>setShowBookPicker(true)}
+            onReadToMe={readings&&Object.keys(readings).length?()=>setShowAloud(true):null}
             reading={reading} aloud={aloud}
             setReading={setReading}
             onOpen={openFromTracker}
@@ -561,7 +575,7 @@ export default function BibleSupportPage({ onNavigate }) {
           </h1>
           <LogRange compact reading={reading} setReading={setReading} book={currentBook.name} chapter={chapter}/>
         </div>
-        {translationId==="kjv" && !focusVerse && <ListenBar book={currentBook.name} chapter={chapter} read={chapterRead} onFinished={()=>markChapter()} onNext={goNext}/>}
+        {translationId==="kjv" && !focusVerse && <ListenBar key={aloudTurn} book={currentBook.name} chapter={chapter} read={chapterRead} onFinished={()=>markChapter()} onNext={goNext}/>}
 
 
         {/* Reminder: they reached the end of a chapter last time but did not mark it. */}
@@ -743,6 +757,29 @@ export default function BibleSupportPage({ onNavigate }) {
         </p>
       </aside>
 
+      <aside className={`br-sheet ${showAloud ? "is-open" : ""}`} aria-hidden={!showAloud}>
+        <div className="br-sheet-handle" />
+        <div className="br-sheet-header">
+          <div>
+            <small>Jeremiah reads the King James Bible</small>
+            <strong>Read to me</strong>
+          </div>
+          <button type="button" onClick={() => setShowAloud(false)} aria-label="Close">×</button>
+        </div>
+        {showAloud && BIBLE_BOOKS.filter(b => audioCount(readings, b.name)).map(b => (
+          <section className="ra-list" key={b.osis} aria-label={b.name}>
+            {Array.from({length:b.chapters}, (_, i) => i + 1).filter(ch => hasAudio(readings, b.name, ch)).map(ch => {
+              const from = listenPlace(b.name, ch)?.verse;
+              return <button type="button" key={ch} onClick={() => readToMe(b.name, ch)}>
+                <Speaker/><strong>{b.name} {ch}</strong>
+                <small>{from > 1 ? `From verse ${from}` : isRead(reading, b.name, ch) ? "✓ Read" : ""}</small>
+              </button>;
+            })}
+          </section>
+        ))}
+        <p className="ra-more">More chapters will show up here as he records them.</p>
+      </aside>
+
       <aside
         className={`br-sheet ${showBookPicker ? "is-open" : ""}`}
         aria-hidden={!showBookPicker}
@@ -765,6 +802,7 @@ export default function BibleSupportPage({ onNavigate }) {
           placeholder="Find a book…"
         />
 
+        {Object.keys(readings||{}).length>0 && <button type="button" className="ra-open" onClick={()=>{setShowBookPicker(false);setShowAloud(true);}}><Speaker/>Only chapters Jeremiah can read to me</button>}
         <div className="br-book-list">
           {filteredBooks.map((book) => (
             <button
