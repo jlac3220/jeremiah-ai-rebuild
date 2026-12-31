@@ -28,7 +28,8 @@ import { chooseDiscovery, noteActivity } from "../../core/lastActivity";
 import "./BibleRedesign.css";
 import ChapterPages from './ChapterPages.jsx';
 import ListenBar from './ListenBar.jsx';
-import {getListen,hasAudio,jumpTo,loadListenIndex,queueListen,subscribeListen} from './bibleListen.js';
+import {ReadAloudKey,ReadAloudMark,Speaker} from './ReadAloudMark.jsx';
+import {aloudLabel,audioCount,getListen,hasAudio,jumpTo,loadListenIndex,queueListen,subscribeListen} from './bibleListen.js';
 import ReadingTracker, {nextReading} from "./ReadingTracker.jsx";
 import {
   loadReading, saveReading, isRead, markRead, unmarkRead, setPending, clearPending,
@@ -123,6 +124,8 @@ export default function BibleSupportPage({ onNavigate }) {
   const heard = useSyncExternalStore(subscribeListen, getListen, getListen);
   const heardVerse = heard.book === currentBook.name && heard.chapter === chapter && (heard.playing || heard.loading) ? heard.verse : null;
   const [readings, setReadings] = useState(null);
+  // The recordings are King James only.
+  const aloud = translationId === "kjv" ? readings : null;
   useEffect(() => { let live = true; loadListenIndex().then(x => { if (live) setReadings(x); }); return () => { live = false; }; }, []);
   const tapVerse = item => { if (jumpTo(currentBook.name, chapter, item.verse)) touched.current = 0; else focusOn(item); };
   const touched = useRef(0);
@@ -518,13 +521,14 @@ export default function BibleSupportPage({ onNavigate }) {
               key={number}
               className={number === chapter ? "is-current" : ""}
               aria-current={number === chapter ? "page" : undefined}
-              aria-label={`${currentBook.name} ${number}`}
+              aria-label={`${currentBook.name} ${number}${aloudLabel(aloud,currentBook.name,number)}`}
               onClick={() => selectChapter(number)}
             >
-              {number}
+              {number}<ReadAloudMark all={aloud} book={currentBook.name} chapter={number}/>
             </button>
           ))}
         </div>
+        <ReadAloudKey all={aloud} book={currentBook.name}/>
       </nav>
       <main className="br-shell">
         {(view==='read'||trackerTab!=='Today')&&<nav className="bible-views" aria-label="Bible sections">
@@ -535,7 +539,7 @@ export default function BibleSupportPage({ onNavigate }) {
         {view === "tracker" ? (
           <ReadingTracker
             tab={trackerTab} onTab={chooseView} onChoose={()=>setShowBookPicker(true)}
-            reading={reading}
+            reading={reading} aloud={aloud}
             setReading={setReading}
             onOpen={openFromTracker}
             location={readSavedLocation()}
@@ -770,7 +774,7 @@ export default function BibleSupportPage({ onNavigate }) {
               onClick={() => selectBook(book.index)}
             >
               <span>{book.name}</span>
-              <small>{book.chapters} chapters</small>
+              <small>{audioCount(aloud,book.name)>0 && <em className="ra-count"><Speaker/>{audioCount(aloud,book.name)} to hear</em>}{book.chapters} {book.chapters === 1 ? "chapter" : "chapters"}</small>
             </button>
           ))}
         </div>
@@ -798,13 +802,15 @@ export default function BibleSupportPage({ onNavigate }) {
                 type="button"
                 key={number}
                 className={number === chapter ? "is-current" : ""}
+                aria-label={`${currentBook.name} ${number}${aloudLabel(aloud,currentBook.name,number)}`}
                 onClick={() => selectChapter(number)}
               >
-                {number}
+                {number}<ReadAloudMark all={aloud} book={currentBook.name} chapter={number}/>
               </button>
             )
           )}
         </div>
+        <ReadAloudKey all={aloud} book={currentBook.name}/>
       </aside>
     </div>
   );

@@ -147,3 +147,16 @@ html body .br-topbar.page-bar .br-top-title small span{display:none}
 .br-page .bl-bar.is-playing .bl-play{pointer-events:auto;box-shadow:0 4px 14px #0c2a4840}
 .br-page:not(.is-paged) .bl-bar.is-playing .bl-keep{visibility:hidden}
 .br-page.is-paged .bl-bar.is-playing{position:static;pointer-events:auto}
+
+/* Chapters Jeremiah can read aloud (owner, Dec 31 2026) */
+.br-chapter-grid button,.bv-side-grid button,.log-chapters button,.strip-cells button{position:relative}
+.br-page button>.ra-mark{position:absolute;top:3px;right:3px;color:var(--bv-blue)}
+.br-page button.is-current>.ra-mark,.br-page .log-chapters button>.ra-mark,.br-page .strip-cells button>.ra-mark{color:inherit}
+.br-page .bv-side-grid button>.ra-mark{top:2px;right:2px;width:11px;height:11px}
+.br-page .ra-key{display:flex;align-items:center;gap:7px;margin:14px 0 0;font-size:.88rem;line-height:1.4}
+.br-page .ra-key .ra-mark{flex:none;width:16px;height:16px}
+.br-page .ra-count{display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-style:normal;font-weight:700;color:var(--bv-blue)}
+.br-page .br-book-list button.is-current .ra-count{color:inherit}
+.br-page .br-sheet .ra-key{color:#334155}
+.br-page .br-sheet .ra-key .ra-mark{color:var(--bv-blue)}
+.br-page .br-chapter-grid button>.ra-mark{top:5px;right:5px;width:16px;height:16px}

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { BIBLE_BOOKS as books } from '../../core/bible/bibleCatalog';
 import { READING_PLANS, dayKey, totals, streak, planSequence, planToday, startPlan, stopPlan, isRead, markRead, unmarkRead, chapterStrip, lastMarkedIndex } from '../../core/bible/bibleReading';
 import './ReadingTracker.css';
+import {ReadAloudKey,ReadAloudMark} from './ReadAloudMark.jsx';
+import {aloudLabel} from './bibleListen.js';
 
 const sequence = planSequence(READING_PLANS[0], books);
 const label = c => c.book + ' ' + c.chapter;
@@ -27,7 +29,7 @@ export function nextReading(reading, location, plan) {
 
 // The book you are in, one box per chapter: read a chapter and it turns gold.
 // Long books show the stretch around your place (chapterStrip).
-function BookStrip({reading,current,onOpen}){
+function BookStrip({reading,current,onOpen,aloud}){
  const book=books.find(b=>b.name===current.book);
  const done=Math.min(reading.read[book.name]?.length||0,book.chapters);
  const {from,to}=chapterStrip(book.chapters,current.chapter);
@@ -37,9 +39,10 @@ function BookStrip({reading,current,onOpen}){
   <div className="strip-cells">{Array.from({length:to-from+1},(_,i)=>from+i).map(ch=>{
    const yes=isRead(reading,book.name,ch), here=ch===current.chapter;
    return <button type="button" key={ch} className={yes?'logged':here?'here':''} aria-current={here?'true':undefined}
-    aria-label={book.name+' '+ch+(yes?', read':here?', your place':', not read yet')} onClick={()=>onOpen({book:book.name,chapter:ch})}>{ch}</button>;
+    aria-label={book.name+' '+ch+(yes?', read':here?', your place':', not read yet')+aloudLabel(aloud,book.name,ch)} onClick={()=>onOpen({book:book.name,chapter:ch})}>{ch}<ReadAloudMark all={aloud} book={book.name} chapter={ch}/></button>;
   })}</div>
   <p className="strip-key"><i className="logged"/>Read <i className="here"/>Your place</p>
+  <ReadAloudKey all={aloud} book={book.name}/>
  </section>;
 }
 
@@ -72,7 +75,7 @@ function Calendar({reading,now,onOpen}){
  </>;
 }
 
-function BookMap({reading,setReading,onOpen,location,total}){
+function BookMap({aloud,reading,setReading,onOpen,location,total}){
  const [filter,setFilter]=useState('');
  const [log,setLog]=useState(false);
  const [book,setBook]=useState(location?.book||'Genesis');
@@ -101,16 +104,17 @@ function BookMap({reading,setReading,onOpen,location,total}){
      {Array.from({length:b.chapters},(_,i)=>i+1).map(ch=>{
       const yes=isRead(reading,b.name,ch);
       return <button key={ch} className={yes?'logged':''} aria-pressed={log?yes:undefined}
-       aria-label={(log?(yes?'Undo ':'Mark as read '):'Read ')+b.name+' '+ch+(yes?', completed':'')}
-       onClick={()=>log?setReading((yes?unmarkRead:markRead)(reading,b.name,ch)):onOpen(b.name,ch)}>{ch}</button>
+       aria-label={(log?(yes?'Undo ':'Mark as read '):'Read ')+b.name+' '+ch+(yes?', completed':'')+aloudLabel(aloud,b.name,ch)}
+       onClick={()=>log?setReading((yes?unmarkRead:markRead)(reading,b.name,ch)):onOpen(b.name,ch)}>{ch}<ReadAloudMark all={aloud} book={b.name} chapter={ch}/></button>
      })}
     </div>}
+    {active&&<ReadAloudKey all={aloud} book={b.name}/>}
    </div>
   })}
  </>;
 }
 
-export default function ReadingTracker({reading,setReading,onOpen,location,tab,onTab,onChoose}){
+export default function ReadingTracker({aloud,reading,setReading,onOpen,location,tab,onTab,onChoose}){
  const [undo,setUndo]=useState(null);
  useEffect(()=>setUndo(null),[tab]);
  const [now,setNow]=useState(()=>new Date());
@@ -163,7 +167,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
  function change(name){setUndo(null);onTab(name)}
  return <section className="reading-log" aria-label="Bible reading tracker">
   {tab==='Calendar'?<Calendar reading={reading} now={now} onOpen={onOpen}/>:
-   tab==='Books'?<BookMap {...{reading,setReading,onOpen,location,total}}/>:<>
+   tab==='Books'?<BookMap aloud={aloud} {...{reading,setReading,onOpen,location,total}}/>:<>
     <div className="today-reading">
      <div className="today-date">Today · {dateLabel(now)}</div>
      <div aria-live="polite">
@@ -189,7 +193,7 @@ export default function ReadingTracker({reading,setReading,onOpen,location,tab,o
      </div>:<button className="today-choose" onClick={onChoose}>Choose another chapter</button>}
      {undo&&<button className="log-link log-undo" onClick={()=>{setReading({...unmarkRead(reading,undo.book,undo.chapter),pending:undo});setUndo(null)}}>✓ {label(undo)} marked as read <span>Undo</span></button>}
     </div>
-    <BookStrip reading={reading} current={undo||c} onOpen={open}/>
+    <BookStrip aloud={aloud} reading={reading} current={undo||c} onOpen={open}/>
     <div className="today-week">
      <button className="today-calendar" aria-label={'Open calendar. '+count(weekly)+' this week.'} onClick={()=>change('Calendar')}>
       <span className="today-caption"><strong>This week</strong><span>Calendar ›</span></span>

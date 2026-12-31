@@ -11,6 +11,9 @@ export async function loadListenIndex(fetcher=fetch){
  return index;
 }
 export const hasAudio=(all,book,chapter)=>Array.isArray(all?.[book]?.[chapter]);
+export const audioCount=(all,book)=>Object.values(all?.[book]||{}).filter(Array.isArray).length;
+// Added to a chapter button's spoken name, so the mark is heard as well as seen.
+export const aloudLabel=(all,book,chapter)=>hasAudio(all,book,chapter)?', Jeremiah can read it to you':'';
 // Verse being read at this second. The last number is the end of the chapter.
 export function verseAt(times,t){let v=1;while(v<times.length-1&&times[v]<=t+.05)v++;return v;}
 // Checked off only when it was really heard: skipping to the end does not count.
