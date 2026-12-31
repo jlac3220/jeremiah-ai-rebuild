@@ -15,6 +15,7 @@
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {ownerOnly,readAudioBody} from './practiceTranscribeHandler.mjs';
 import {createLiveBudget} from './liveTalkHandler.mjs';
+import {verifyMember} from './members.mjs';
 import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {mp4DurationMs} from './audioDuration.mjs';
@@ -39,6 +40,10 @@ const TYPES=new Map([['audio/mp4','sermon.m4a'],['audio/webm','sermon.webm']]);
 const HINT='A sermon in an Apostolic Pentecostal church, quoting the King James Bible: thee, thou, ye, hath, saith, unto, Holy Ghost, Acts, Deuteronomy, Ephesians, Corinthians.';
 // The owner talking to Jeremiah's coach box uses the same way in, at the same cost.
 const COACH_HINT='Someone coaching a Bible teacher named Jeremiah on how he answered: Nicodemus, Philip, Pentecost, Holy Ghost, Acts, John, Matthew.';
+
+// What someone says about the app while they look around it (src/features/live/thoughts.js).
+// The people the owner invited may use this one, on the same budget.
+const THOUGHTS_HINT='Someone saying what they think of a Bible study app: Jeremiah, the flame, lessons, Practice, Chat, the Bible page, Profile.';
 
 export const NOTES_INSTRUCTIONS=[
  'You turn a sermon transcript into short notes for someone who was there.',
@@ -73,14 +78,15 @@ async function readTranscript(req){
  return JSON.parse(raw||'{}');
 }
 
-export async function handleSermon(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly}={}){
- const query=new URL(req.url||'/','http://x').searchParams,action=query.get('action')||'',hint=query.get('for')==='coaching'?COACH_HINT:HINT;
+export async function handleSermon(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,member=verifyMember}={}){
+ const query=new URL(req.url||'/','http://x').searchParams,action=query.get('action')||'',thoughts=action==='sermon-transcribe'&&query.get('for')==='thoughts',hint=thoughts?THOUGHTS_HINT:query.get('for')==='coaching'?COACH_HINT:HINT;
  const gate=voicePreviewGate(env,req);
  if(!gate.enabled){sendJson(res,404,{ok:false,reason:'off'});return;}
  if(!['sermon-transcribe','sermon-notes'].includes(action)){sendJson(res,404,{ok:false,reason:'unknown'});return;}
  if(req.method!=='POST'){sendJson(res,405,{ok:false,reason:'method'});return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
- if(!(isOwnerReq(req)||pk.owner)){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
+ const guest=thoughts&&!isOwnerReq(req)&&!pk.owner?await member(req,{env}):null;
+ if(!(isOwnerReq(req)||pk.owner||guest)){sendJson(res,403,{ok:false,reason:'owner-only'});return;}
  if(!env.OPENAI_API_KEY){sendJson(res,503,{ok:false,reason:'missing_api_key'});return;}
 
  // Read and check the request before anything is held or sent.
@@ -130,5 +136,5 @@ export async function handleSermon(req,res,{env=process.env,store=redisPasskeySt
   log({action,status:notes?200:502});
   if(!notes){sendJson(res,502,{ok:false,reason:'notes-incomplete'});return;}
   sendJson(res,200,{ok:true,notes});
- },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
+ },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:guest?{verifiedOwner:{secret:guest.secret,id:guest.id}}:{})});
 }

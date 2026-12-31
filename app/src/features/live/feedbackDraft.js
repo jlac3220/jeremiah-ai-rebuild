@@ -8,5 +8,5 @@ export function keepDraft(box,draft){try{if(draft)box.setItem(KEY,JSON.stringify
 // For the owner to read, copy or paste to Claude.
 export function feedbackText(f){
  const n=f.notes,part=(t,x)=>x?.length?[t,...x.map(v=>'- '+v)]:[];
- return [`Feedback, ${new Date(f.at).toLocaleDateString()}, ${f.minutes} min`,...(n?[n.gist,...part('Helped:',n.helped),...part('Trouble:',n.trouble),...part('Wants:',n.wants)]:[]),'','What was said:',...f.lines.map(l=>(l.who==='you'?'THEM: ':'JEREMIAH: ')+l.text)].join('\n');
+ return [`Feedback${f.by?' from '+f.by:''}, ${new Date(f.at).toLocaleDateString()}, ${f.minutes} min`,...(n?[n.gist,...part('Helped:',n.helped),...part('Trouble:',n.trouble),...part('Wants:',n.wants)]:[]),'','What was said:',...f.lines.map(l=>(l.who==='you'?`THEM${l.page?` (${l.page})`:''}: `:'JEREMIAH: ')+l.text)].join('\n');
 }

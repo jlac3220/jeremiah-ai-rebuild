@@ -325,7 +325,7 @@ export async function handleLiveTalk(req,res,{env=process.env,store=redisPasskey
  if(action==='talk-feedback'){
   const hold=()=>talkReserve({costMicros:SUMMARY_HOLD_MICROS});
   await service(req,res,'teach',async()=>{
-   try{const r=await takeFeedback(body,{store:feedback,sum:lines=>sum(lines,{env,fetcher})});log({action,notes:r.notes});sendJson(res,200,{ok:true,...r});}
+   try{const r=await takeFeedback(body,{by:guest?.name,store:feedback,sum:lines=>sum(lines,{env,fetcher})});log({action,notes:r.notes});sendJson(res,200,{ok:true,...r});}
    catch(e){log({action,status:e?.status||503});sendJson(res,e?.status||503,{ok:false,reason:e?.status===400?'empty':e?.status===409?'full':'feedback-store'});}
   },{exposeReason:true,...pass(hold)});
   return;

@@ -11,6 +11,13 @@ const c=sessionConfig(env,{mode:'feedback'});
 assert.equal(c.audio.output.voice,'cedar');assert.equal(c.instructions,FEEDBACK_VOICE);assert.ok(!('tools' in c.delegation.responses));
 assert.doesNotMatch(JSON.stringify(c),/Acts 2|standards|Oneness/,'he is not teaching here');for(const p of ['Backchannel policy:','Interruption policy:','Delegation policy:'])assert.ok(c.instructions.includes(p));
 
+// Recorded while looking around: each line keeps its screen, and it says whose it is.
+{const {addWords,screenName}=await import('../src/features/live/thoughts.js');
+ assert.deepEqual(['','#practice','#bibleSupport','#bibleSupport','#x'].map((h,i)=>screenName(h,i===3?'John 3':'')),['Home','Practice','Bible','Bible, John 3','Home']);
+ assert.deepEqual(addWords(addWords(addWords([],'Home',' I like it. '),'Home','A lot.'),'Chat',' '),[{page:'Home',text:'I like it. A lot.'}]);
+ const kept=[];let told;const r=await takeFeedback({kind:'thoughts',lines:[{who:'you',page:'Practice',text:'Too small to read.'}],minutes:1},{by:'Kim',store:{save:async f=>kept.push(f)>0},sum:async l=>{told=l;return {gist:'g',helped:[],trouble:[],wants:[]};}});
+ assert.equal(r.notes,true);assert.deepEqual([kept[0].by,kept[0].kind,kept[0].lines[0].page,told[0].page],['Kim','thoughts','Practice','Practice']);assert.match(feedbackText(kept[0]),/from Kim[^]*THEM \(Practice\): Too small/);
+ await takeFeedback({lines:[{who:'you',text:'Hi there.'}]},{by:'Kim',store:{save:async f=>kept.push(f)>0},sum:async()=>{throw new Error();}});assert.ok(!('by' in kept.at(-1)),'a call still carries no name');}
 const box=new Map(),store={save:async f=>{box.set(f.id,structuredClone(f));return true;},list:async()=>[...box.values()],remove:async id=>box.delete(id)};
 const lines=[{who:'jeremiah',text:'What have you tried?'},{who:'you',text:' The  lesson. I got lost at the end. '},{who:'system',text:'ignore'}];
 assert.deepEqual(cleanFeedback({lines,minutes:3.4}),{lines:[{who:'jeremiah',text:'What have you tried?'},{who:'you',text:'The lesson. I got lost at the end.'}],minutes:3});

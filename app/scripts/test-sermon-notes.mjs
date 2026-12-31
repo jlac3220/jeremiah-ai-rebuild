@@ -10,11 +10,11 @@ import {DAYS_KEY} from '../src/core/practice/practiceHome.js';
 const ENV=Object.freeze({VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,
  JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',OPENAI_API_KEY:'sk-test',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'});
 const NOTES={title:'The New Birth',summary:'You must be born again.',points:['Water','Spirit'],verses:[{reference:'John 3:5',why:'the main text'}]};
-async function call(action,{body=Buffer.alloc(5000,1),type='audio/webm',env=ENV,owner=true,method='POST',answer,reserve}={}){
+async function call(action,{body=Buffer.alloc(5000,1),type='audio/webm',env=ENV,owner=true,method='POST',answer,reserve,member=async()=>null,see=()=>{}}={}){
  const sent=[],held=[];
  const res={statusCode:0,headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
  const req={method,url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x.vercel.app','content-type':type},body};
- await handleSermon(req,res,{env,store:{},isOwnerReq:()=>owner,service:async(_q,_s,_n,w)=>w(),reserve:reserve||(async x=>{held.push(x.costMicros);}),
+ await handleSermon(req,res,{env,store:{},isOwnerReq:()=>owner,member,service:async(_q,_s,_n,w,o)=>{see(o);return w();},reserve:reserve||(async x=>{held.push(x.costMicros);}),
   fetcher:async(url,o)=>{sent.push({url,o});return answer||new Response(JSON.stringify(url.includes('transcriptions')?{text:' Turn with me  to John three. '}:{output:[{content:[{type:'output_text',text:JSON.stringify(NOTES)}]}]}),{status:200});}});
  return {status:res.statusCode,json:JSON.parse(res.body),sent,held};
 }
@@ -24,6 +24,11 @@ assert.deepEqual([r.status,r.json.text],[200,'Turn with me to John three.']);ass
 assert.equal(r.sent[0].o.body.get('model'),'gpt-transcribe');
 assert.match(r.sent[0].o.body.get('prompt'),/^A sermon/);r=await call('sermon-transcribe&for=coaching');assert.match(r.sent[0].o.body.get('prompt'),/^Someone coaching/);assert.deepEqual(r.held,[SERMON_COST.transcribeMicros]);
 assert.equal((await call('sermon-transcribe&for=coaching',{owner:false})).status,403);
+// Someone he invited may record what they think of the app, and nothing else here.
+{const kim={member:async()=>({id:'22222222-2222-4222-8222-222222222222',secret:'s'.repeat(40)}),owner:false};let o;
+ r=await call('sermon-transcribe&for=thoughts',{...kim,see:x=>{o=x;}});assert.equal(r.status,200);assert.match(r.sent[0].o.body.get('prompt'),/think of a Bible study app/);assert.deepEqual(r.held,[SERMON_COST.transcribeMicros]);assert.match(o.verifiedOwner.id,/^2222/);
+ for(const a of ['sermon-transcribe','sermon-transcribe&for=coaching','sermon-notes','sermon-notes&for=thoughts'])assert.equal((await call(a,kim)).status,403,a);
+ assert.equal((await call('sermon-transcribe&for=thoughts',{owner:false})).status,403);}
 r=await call('sermon-notes',{body:words,type:'application/json'});
 assert.equal(r.json.notes.title,'The New Birth');const sentBody=JSON.parse(r.sent[0].o.body);assert.equal(sentBody.store,false);assert.equal(sentBody.text.format.strict,true);
 // Refusals never hold money or reach the provider.
