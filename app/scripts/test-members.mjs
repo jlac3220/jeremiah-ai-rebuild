@@ -7,7 +7,7 @@ import {handleLiveTalk} from '../server/liveTalkHandler.mjs';
 import {handleAskJeremiah} from '../server/askJeremiahHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {verifyOwnerPasskeySession} from '../server/ownerPasskey.mjs';
-import {inviteLink,inviteText,vercelPass} from '../src/features/live/inviteLink.js';
+import {inviteLink,inviteText,splitLink,vercelPass} from '../src/features/live/inviteLink.js';
 import {fakeRedis} from './liveMinutesRedis.mjs';
 const B='codex/jeremiah-iphone-trial',env={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:B,JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:B,JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna',OPENAI_API_KEY:'k'};
 let t=Date.parse('2026-12-28T18:00:00Z');const now=()=>t;
@@ -72,9 +72,12 @@ assert.equal(await accountOf(tok,u(200,{id:ANNA})),ANNA);assert.equal(await acco
 // The link.
 assert.equal(vercelPass('https://x.vercel.app/?_vercel_share=abc','x.vercel.app'),'abc');assert.equal(vercelPass('https://y.vercel.app/?_vercel_share=abc','x.vercel.app'),'');assert.equal(vercelPass('nope','x'),'');
 assert.equal(inviteLink('https://x.vercel.app','CODE','abc'),'https://x.vercel.app/?_vercel_share=abc#join=CODE');
-{const l=inviteLink('https://x.vercel.app','C'.repeat(24),'abc'),t=inviteText('Ruth',30,l),n=inviteText('Ruth',30,l,'new');for(const x of [t,n])assert.ok(x.includes('Ruth')&&x.includes('30 minutes')&&x.split('\n').includes(l),'the link is on its own line');
+{const l=inviteLink('https://x.vercel.app','C'.repeat(24),'abc'),t=inviteText('Ruth',30,l),n=inviteText('Ruth',30,l,'new');for(const x of [t,n])assert.ok(x.includes('Ruth')&&x.includes('30 minutes')&&x.endsWith('\n\n'+l),'the link comes last, on its own');
+ assert.deepEqual(splitLink(t+'\n',l),{text:t.slice(0,-l.length-2),url:l});assert.deepEqual(splitLink(t+' Amen',l),{text:t+' Amen'});
  const fs=await import('node:fs'),dir=new URL('../public/bible/',import.meta.url),read=f=>JSON.parse(fs.readFileSync(new URL(f,dir),'utf8')),{bibleWords,notKjv}=await import('../src/core/ask/commonAnswers.js'),bible=bibleWords(read('manifest.json').chunks.flatMap(read));
  const card=fs.readFileSync(new URL('../src/features/live/inviteCard.js',import.meta.url),'utf8'),onCard=[...card.matchAll(/line\('(“For|children|as many)([^']*)'/g)].map(m=>m[1]+m[2]).join(' ');
  for(const x of [t,n,onCard]){assert.match(x,/“For the promise/);assert.deepEqual(notKjv(x,bible),[],'word for word');}}
 {const {JOHN_3_5,wordsLit}=await import('../src/account/johnThreeFive.js'),fs=await import('node:fs'),read=f=>JSON.parse(fs.readFileSync(new URL('../public/bible/'+f,import.meta.url),'utf8')),john=read('manifest.json').chunks.flatMap(read).find(b=>b.name==='John'||b.book==='John');assert.equal(JOHN_3_5.join(' '),john.chapters[2][4]);assert.equal(wordsLit(0),1);assert.equal(wordsLit(8),JOHN_3_5.length);}
+{const fs=await import('node:fs'),html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),pic=html.match(/og:image" content="([^"]+)"/)[1];
+ assert.match(pic,/^https:\/\/raw\.githubusercontent\.com\/jlac3220\/jeremiah-ai-rebuild\/[0-9a-f]{40}\/app\/public\/welcome\/invited\.jpg$/,'a phone can fetch the picture without Vercel’s login');}
 console.log('People: ok');process.exit(0); // the watches on her test calls are still waiting

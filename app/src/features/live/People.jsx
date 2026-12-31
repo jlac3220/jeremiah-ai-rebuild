@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {copyText} from '../ask-jeremiah/copyText.js';
 import {accessLabel,confirmAccess} from './access.js';
-import {INVITE_WORDS,howLink,inviteLink,inviteText,vercelPass} from './inviteLink.js';
+import {INVITE_WORDS,howLink,inviteLink,inviteText,vercelPass,splitLink} from './inviteLink.js';
 import {inviteCard} from './inviteCard.js';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
@@ -36,7 +36,7 @@ function Person({p,onChange,onRemove}){
 const words=(name,minutes,link,to)=>({minutes,link,text:inviteText(name,minutes,link,to)});
 export default function People({onBack}){
  const [list,setList]=useState(null),[need,setNeed]=useState(false),[note,setNote]=useState('');
- const [name,setName]=useState(''),[minutes,setMinutes]=useState('60'),[pass,setPass]=useState(saved),[busy,setBusy]=useState(false),[made,setMade]=useState(null),[copied,setCopied]=useState(false),[to,setTo]=useState('church'),[card,setCard]=useState(null),[how,setHow]=useState(false);
+ const [name,setName]=useState(''),[minutes,setMinutes]=useState('60'),[pass,setPass]=useState(saved),[busy,setBusy]=useState(false),[made,setMade]=useState(null),[copied,setCopied]=useState(false),[linked,setLinked]=useState(false),[to,setTo]=useState('church'),[card,setCard]=useState(null),[how,setHow]=useState(false);
  // Ready before he taps Send: a phone only opens its share menu straight from the tap.
  const invited=made?.name;
  useEffect(()=>{
@@ -45,7 +45,7 @@ export default function People({onBack}){
   inviteCard(invited).then(file=>{if(!on)return;url=URL.createObjectURL(file);setCard({file,url});}).catch(()=>{});
   return()=>{on=false;setCard(null);if(url)URL.revokeObjectURL(url);};
  },[invited]);
- const sendIt=()=>{const all={text:made.text,...(card?{files:[card.file]}:{})};navigator.share(card&&navigator.canShare?.(all)?all:{text:made.text}).catch(()=>{});};
+ const sendIt=()=>{navigator.share(splitLink(made.text,made.link)).catch(()=>{});};
  const load=()=>door('list').then(r=>{setList(r);setNeed(false);setNote('');}).catch(e=>{if(e.reason==='owner-only')setNeed(true);else setNote(e.message);});
  useEffect(()=>{void load();},[]);
  async function confirm(){try{if(await confirmAccess())await load();}catch(e){setNote(e.message);}}
@@ -75,12 +75,17 @@ export default function People({onBack}){
      <button className="nt-gold" disabled={busy||!name.trim()||Boolean(pass.trim()&&!token)}>{busy?'Making it…':'Make the link'}</button>
     </form>
     <p className="pp-how"><button type="button" onClick={async()=>{if(await copyText(howLink(window.location.origin,token))){setHow(true);setTimeout(()=>setHow(false),1800);}}}>{how?'Copied':'Copy the How it works page'}</button> Send it to anyone. It doesn’t use an invitation. <a href="/#how-it-works" onClick={e=>{e.preventDefault();window.location.hash='how-it-works';window.location.reload();}}>Look at it</a></p>
-    {made&&<section className="pp-made" aria-live="polite"><h3>{made.name}’s invitation</h3><p>It works for one person, until {day(made.ends)}. It won’t be shown again. Change the words if you like.</p>
-     {card&&<img className="pp-card" src={card.url} width="1080" height="1350" alt={`Invitation picture for ${made.name}`}/>}
-     <div className="pp-to" role="group" aria-label="Who it’s for">{INVITE_WORDS.map(([id,label])=><button key={id} type="button" aria-pressed={to===id} onClick={()=>{setTo(id);setMade(m=>({...m,text:inviteText(m.name,m.minutes,m.link,id)}));}}>{label}</button>)}</div>
-     <textarea className="ac-guide" aria-label="Your invitation text" rows={16} value={made.text} onChange={e=>setMade(m=>({...m,text:e.target.value}))}/>
-     <div className="ac-row ac-approve">{canShare&&<button type="button" className="is-yes" onClick={sendIt}>Send it</button>}
-      <button type="button" className={canShare?'':'is-yes'} onClick={async()=>{if(await copyText(made.text)){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy the text'}</button>{card&&<a href={card.url} download={card.file.name}>Save the picture</a>}</div></section>}</>}
+    {made&&<section className="pp-made" aria-live="polite"><h3>{made.name}’s invitation</h3><p>It works for one person, until {day(made.ends)}. It won’t be shown again.</p>
+     <img className="pp-card" src="/welcome/invited.jpg" width="1080" height="1080" alt="You’re invited. Sit down with Jeremiah. He’ll open the Bible and talk with you. Tap to open the app."/>
+     <div className="ac-row ac-approve">{canShare&&<button type="button" className="is-yes" onClick={()=>{navigator.share({url:made.link}).catch(()=>{});}}>Send it</button>}
+      <button type="button" className={canShare?'':'is-yes'} onClick={async()=>{if(await copyText(made.link)){setLinked(true);setTimeout(()=>setLinked(false),1800);}}}>{linked?'Copied':'Copy the link'}</button></div>
+     <p>The picture is the whole message, and tapping it opens the app. Wait for it to show up in your message before you send.</p>
+     <details className="pp-named"><summary>Send it with words instead</summary>
+      <div className="pp-to" role="group" aria-label="Who it’s for">{INVITE_WORDS.map(([id,label])=><button key={id} type="button" aria-pressed={to===id} onClick={()=>{setTo(id);setMade(m=>({...m,text:inviteText(m.name,m.minutes,m.link,id)}));}}>{label}</button>)}</div>
+      <textarea className="ac-guide" aria-label="Your invitation text" rows={16} value={made.text} onChange={e=>setMade(m=>({...m,text:e.target.value}))}/>
+      <p>Keep the link last, with nothing after it, so the picture still shows.</p>
+      <div className="ac-row ac-approve">{canShare&&<button type="button" onClick={sendIt}>Send the words and picture</button>}<button type="button" onClick={async()=>{if(await copyText(made.text)){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy the text'}</button>{card&&<a href={card.url} download={card.file.name}>Save a picture with their name</a>}</div>
+     </details></section>}</>}
    {note&&<p className="nt-problem" role="alert">{note}</p>}
    {list&&!need&&<section className="ac-taught"><h2>Who can talk with him</h2>
     {!list.people.length&&<p>Only you so far.</p>}
