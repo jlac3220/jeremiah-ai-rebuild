@@ -122,3 +122,13 @@ try {
  assert.match(decision.teacherMessage,/not been marked as mastered/);
 } finally {if(previousKey) process.env.OPENAI_API_KEY=previousKey;}
 console.log('Curriculum: 135 standards, 31 domains, reusable interactive practice, Scripture, independent saves and assessment retries passed.');
+
+// People's own words find the lesson they are about (owner, Dec 31 2026).
+{
+ const {talkCorpus}=await import('../server/liveTalkHandler.mjs');
+ const find=q=>talkCorpus().retrieve(q,{audience:'adult'}).map(s=>s.id);
+ for(const q of ['I accepted Jesus as my personal Savior','I accepted Christ when I was ten','I said the sinners prayer','I asked Jesus into my heart'])assert.equal(find(q)[0],'NB.15.4.18',q);
+ for(const q of ['Who is the Holy One','Who is the Holy One of Israel','Why is Jesus called the Holy One'])assert.equal(find(q)[0],'OG.7.6.18',q);
+ for(const q of ['I accepted a new job','Which one is holy'])assert.deepEqual(find(q),[],q);
+ console.log('People\'s own words find the right lesson');
+}

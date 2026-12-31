@@ -62,6 +62,10 @@ export function liveTranscriptNormalize(text){
  return t.replace(/\b(?:ehad|achad|echod|ekhad|akhad|ehhad)\b/gi,'echad');
 }
 const tokens=text=>[...new Set(normalizeQuery(liveTranscriptNormalize(text)).split(/\s+/).filter(w=>w.length>2&&!STOP.has(w)))];
+// "accepted" and "Accepting" are one word to the person asking. Used only
+// against a standard's own title and statement.
+const PERSON=new Set(['god','lord','jesus','christ']);
+const family=w=>w.length>6?w.replace(/(?:ing|ed)$/,''):w;
 // "The LORD is one" is the Shema's own wording; the shared Ask theme only
 // recognises "god" (askJeremiahCore.mjs, unchanged here).
 // Used only when the question has no other subject word (see scored()).
@@ -98,6 +102,10 @@ export function createApprovedCorpus({studies,manifest}){
     id,studyId:study.id,title:standard.title,statement:standard.statement,scope:standard.scope||'',focus:standard.focus||'',
     domainTitle:domain.title||'',anchor:domain.anchor||'',scripture:Object.freeze(scripture),
     vocabulary:Object.freeze((domain.vocabulary||[]).map(v=>Object.freeze({term:v.term,definition:v.definition}))),
+    // A term from the word list that this standard's own title is about
+    // ("The Holy One"). Only terms whose words are nearly all too
+    // common to count: asked for by name, such a term is the subject.
+    namedTerms:Object.freeze((domain.vocabulary||[]).map(v=>normalizeQuery(v.term)).filter(t=>t.includes(' ')&&tokens(t).length<2&&tokens(t).every(w=>GENERIC.has(w))&&(' '+normalizeQuery(standard.title)+' ').includes(' '+t+' '))),
     keyTerms:new Set(tokens([standard.title,domain.title||'',domain.anchor||'',...(domain.vocabulary||[]).map(v=>v.term),...scripture.flatMap(v=>[v.reference,v.excerpt])].join(' '))),
     quotes:Object.freeze([...scripture.map(v=>v.excerpt),...anchorQuotes]),
     references:Object.freeze([...scripture.flatMap(v=>parseReferences(v.reference)),...parseReferences(domain.anchor||'')]),
@@ -111,11 +119,15 @@ export function createApprovedCorpus({studies,manifest}){
  for(const id of Object.keys(pins))if(!byStudy.has(id))throw new CorpusManifestError('Pinned study not found: '+id);
  Object.freeze(audiences);
 
- const scored=(entry,query,sharedTheme,refs,altTheme)=>{
+ const scored=(entry,query,sharedTheme,refs,altTheme,asked='')=>{
   const headline=new Set(tokens([entry.title,entry.statement].join(' ')));
+  const families=new Set([...headline].filter(w=>/(?:ing|ed)$/.test(w)).map(family));
+  // "I accepted Jesus" is about "Accepting Jesus"; "I accepted a job" is not.
+  const aboutHim=query.some(t=>PERSON.has(t));
+  const inHeadline=t=>headline.has(t)||aboutHim&&/(?:ing|ed)$/.test(t)&&families.has(family(t));
   const domain=new Set(tokens([entry.domainTitle,entry.anchor].join(' ')));
   const detail=new Set(tokens([entry.scope,entry.focus,...entry.scripture.flatMap(v=>[v.reference,v.excerpt]),...entry.vocabulary.flatMap(v=>[v.term,v.definition])].join(' ')));
-  const matches=query.filter(t=>headline.has(t)||domain.has(t)||detail.has(t));
+  const matches=query.filter(t=>inHeadline(t)||domain.has(t)||detail.has(t));
   // Only the standard's KEY terms (title, domain, anchor, vocabulary terms,
   // Scripture) can establish relevance. A word that merely occurs in its
   // prose ("revelation", "foundation") cannot: "Explain the book of
@@ -132,7 +144,9 @@ export function createApprovedCorpus({studies,manifest}){
   const unmatched=query.filter(t=>!matches.includes(t)&&!GENERIC.has(t)&&!DISCOURSE.has(t)&&!citedBooks.has(t));
   const narrow=!unmatched.length;
   const glossary=narrow?new Set(tokens(entry.vocabulary.map(v=>v.term).join(' '))):new Set();
-  let score=matches.reduce((n,t)=>n+(headline.has(t)?6:glossary.has(t)?3:domain.has(t)?2:1),0);
+  let score=matches.reduce((n,t)=>n+(inHeadline(t)?6:glossary.has(t)?3:domain.has(t)?2:1),0);
+  if(query.some(t=>PERSON.has(t)&&headline.has(t))&&query.some(t=>!headline.has(t)&&inHeadline(t)))specific.push('family');
+  if(entry.namedTerms.some(t=>(' '+asked+' ').includes(' '+t+' '))){score+=12;specific.push('named');}
   // A passage the standard itself cites as evidence ("Tell me about Mark
   // 12:29") is about this standard (#124). Every named reference must be
   // one of the standard's own; fits() below still checks the same.
@@ -174,7 +188,7 @@ export function createApprovedCorpus({studies,manifest}){
   const fits=entry=>refs.every(r=>referenceSupported(r,entry.references))&&books.every(b=>entry.references.some(r=>r.book===b));
   return allowed.map(id=>{
    const entry=entries.get(id);
-   const match=scored(entry,query,theme,refs,altTheme);
+   const match=scored(entry,query,theme,refs,altTheme,title);
    if(rebaptism&&entry.studyId==='NB'&&referenceSupported(EPHESUS_BAPTISM,entry.references)){
     return {entry,score:match.score+40,specific:['rebaptism']};
    }
