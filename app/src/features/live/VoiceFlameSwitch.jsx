@@ -1,9 +1,6 @@
 import {useSyncExternalStore} from 'react';
 import {getVoice,subscribeVoice,setVoiceFlame} from './liveVoiceStore.js';
 import {useLiveMode} from './useLiveMode.js';
-import {memberHere} from '../../account/member.js';
-import {openThoughts} from './thoughts.js';
-import {ownerHere} from './ownerPasskeyClient.js';
 import LiveMinutes from './LiveMinutes.jsx';
 import './ModeSheet.css';
 
@@ -18,10 +15,6 @@ export default function VoiceFlameSwitch(){
    {choice(false,'Basic','Read or listen to the lessons, practice verses, read the Bible, and type your questions.')}
    {choice(true,'Jeremiah Live','Everything in Basic, and he comes alive: talk with him on any page, take lesson one out loud, and say your verses while he coaches you.')}
   </fieldset>
-  <div className="mode-more">
-   {live&&<LiveMinutes live={v.live}/>}
-   {(memberHere()||ownerHere())&&<p><button type="button" className="ld-link rt-link" onClick={()=>openThoughts(true)}>Record what you think while you look around</button></p>}
-   <p><a className="ld-link" href="#tell-jeremiah">Tell Jeremiah what you think of the app</a></p>
-  </div>
+  {live&&<div className="mode-more"><LiveMinutes live={v.live}/></div>}
  </section>;
 }
