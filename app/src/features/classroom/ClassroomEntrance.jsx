@@ -6,6 +6,7 @@ import {LIVE_MOCK_PREVIEW_BUILD} from '../live/liveRoute.js';
 import {isStandalonePilot} from '../pilot/standalonePilot.js';
 import { courseOutline, lessonPassage, lessonTitle } from '../../core/classroom/courseGuide.js';
 import {practiceArt} from '../../data/curriculum/dailyDiscovery.js';
+import { canOpenLesson, openToUsers } from '../../core/classroom/lessonAccess.js';
 import { ROUTES } from '../../app/routes';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { CURRICULUM_STUDIES } from '../../core/classroom/content/curriculumContent';
@@ -55,7 +56,11 @@ export function courseDomains(study,pool){
     return {domain,next,mastered,started};
   }).filter((d)=>d.next);
 }
-export function currentLesson(pool){return pool.filter((s)=>s.started).sort((a,b)=>b.state.lastUpdatedAt-a.state.lastUpdatedAt)[0]||pool.find((s)=>s.content.studyId===CURRICULUM_STUDIES[0].id);}
+// A lesson that isn't open yet stays listed, but can't be tapped. The owner can
+// still open it, and sees that users can't.
+const Lock=()=><svg className="ln-lock" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>;
+const lockNote=id=>openToUsers(id)?null:canOpenLesson(id)?'Locked for users':'Coming soon';
+export function currentLesson(all){const pool=all.filter((s)=>canOpenLesson(s.content.standardId));return pool.filter((s)=>s.started).sort((a,b)=>b.state.lastUpdatedAt-a.state.lastUpdatedAt)[0]||pool.find((s)=>s.content.studyId===CURRICULUM_STUDIES[0].id);}
 export function enterLesson(lesson,onNavigate){
   setActiveClassroomStudyId(lesson.content.studyId);
   setActiveClassroomStandardId(lesson.content.standardId);
@@ -65,10 +70,10 @@ export function enterLesson(lesson,onNavigate){
 }
 export function LessonRows({ domains, onPick }){
   const status=(d)=>d.mastered?'Mastered':d.started?'In progress':'Not started';
-  return domains.map((d)=><button type="button" className={`pf-row ln-row${d.mastered?' is-done':''}`} key={d.domain.id} onClick={()=>onPick(d.next)}>
+  return domains.map((d)=>({...d,id:d.next.content.standardId})).map((d)=><button type="button" disabled={!canOpenLesson(d.id)} className={`pf-row ln-row${d.mastered?' is-done':''}`} key={d.domain.id} onClick={()=>onPick(d.next)}>
     <span className="ln-num" aria-hidden="true">{d.mastered?'✓':String(d.domain.number).padStart(2,'0')}</span>
-    <span className="pf-row-text"><strong>{lessonTitle(d.next.content)}</strong><small>{status(d)}</small></span>
-    <span className="pf-go" aria-hidden="true">›</span>
+    <span className="pf-row-text"><strong>{lessonTitle(d.next.content)}</strong><small>{lockNote(d.id)||status(d)}</small></span>
+    {canOpenLesson(d.id)?<span className="pf-go" aria-hidden="true">›</span>:<Lock/>}
   </button>);
 }
 
@@ -115,17 +120,18 @@ function FeaturedLesson({study,lesson,onGo,inCourse=false}){
 
 function CourseItem({item, onNavigate}) {
   const {domain, next, mastered, started} = item;
+  const open = canOpenLesson(next.content.standardId), note = lockNote(next.content.standardId);
   const passage = splitAnchor(domain.anchor)?.ref;
   const art = practiceArt(lessonPassage(domain.id) || passage);
   return <li>
-    <button type="button" className="course-item" onClick={()=>enterLesson(next,onNavigate)}>
+    <button type="button" className="course-item" disabled={!open} onClick={()=>enterLesson(next,onNavigate)}>
       {art && <img src={art.src} alt="" loading="lazy" style={{objectPosition:art.focal}}/>}
       <span className="course-text">
         <small>Lesson {domain.number}{passage && <span> · {passage}</span>}</small>
         <strong>{lessonTitle(next.content)}</strong>
-        {(mastered || started) && <span className="course-status">{mastered?'✓ Mastered':'In progress'}</span>}
+        {note ? <span className="course-status">{note}</span> : (mastered || started) && <span className="course-status">{mastered?'✓ Mastered':'In progress'}</span>}
       </span>
-      <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="m5 2 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      {open ? <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="m5 2 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg> : <Lock/>}
     </button>
   </li>;
 }
@@ -134,10 +140,12 @@ export function ClassroomStudyRoom({ onNavigate }) {
   const study = CURRICULUM_STUDIES.find(s=>s.id===getActiveClassroomStudyId()) || CURRICULUM_STUDIES[0];
   const pool = lessonPool(getLearningDashboard()).filter(s=>s.content.studyId===study.id);
   const domains = courseDomains(study,pool);
-  const selected = pool.find(s=>s.content.standardId===getActiveClassroomStandardId());
-  const recent = selected || currentLesson(pool) || pool[0];
+  const openPool = pool.filter(s=>canOpenLesson(s.content.standardId));
+  const selected = openPool.find(s=>s.content.standardId===getActiveClassroomStandardId());
+  const recent = selected || currentLesson(openPool) || openPool[0];
   // A completed standard may still have unfinished work in the same lesson.
-  const active = recent?.mastered ? domains.find(d=>d.domain.id===recent.content.domainId)?.next || recent : recent;
+  const after = recent?.mastered && domains.find(d=>d.domain.id===recent.content.domainId)?.next;
+  const active = after && canOpenLesson(after.content.standardId) ? after : recent;
   const sections = courseOutline(domains,active?.content.domainId);
   const done = domains.filter(d=>d.mastered).length;
   return <div className="ld-page ld-nav-page pf-page ln-page study-door ln-course"><div className="ld-content">
@@ -147,11 +155,12 @@ export function ClassroomStudyRoom({ onNavigate }) {
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20"><path d="m12 4-6 6 6 6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
       </button>
       {active && <FeaturedLesson inCourse study={study} lesson={active} onGo={()=>enterLesson(active,onNavigate)}/>}
+      {!active && <p className="ln-soon">These lessons are coming soon. You can start now with lesson 1 of One God.</p>}
     </div>
     <div className="course-list">
       {sections.map(({section,items},index)=><section key={section} aria-labelledby={'course-part-'+index}>
         <div className="course-heading">
-          <h2 id={'course-part-'+index}>{index===0 && section!=='Earlier lessons'?'Up next':section||'More lessons'}</h2>
+          <h2 id={'course-part-'+index}>{index===0 && section!=='Earlier lessons'?(items.some(i=>canOpenLesson(i.next.content.standardId))?'Up next':'Coming soon'):section||'More lessons'}</h2>
           {index===0 && <span>{done} of {domains.length} mastered</span>}
         </div>
         <ol start={items[0].domain.number}>
@@ -176,10 +185,11 @@ export default function ClassroomEntrance({ onNavigate }) {
     // A domain's lesson is mastered when everything left to learn in it is mastered.
     const mastered=study.domains.filter((d)=>{const list=inStudy.filter((s)=>s.content.domainId===d.id);return list.length>0&&list.every((s)=>s.mastered);}).length;
     const started=inStudy.some((s)=>s.started);
-    return {study,lessons:study.domains.length,mastered,started};
+    const ready=study.domains.filter((d)=>openToUsers(d.id+'.')).length;
+    return {study,lessons:study.domains.length,mastered,started,ready};
   });
   const pool=data.standards.filter((s)=>!covered.has(s.content.standardId));
-  const current=pool.filter((s)=>s.started).sort((a,b)=>b.state.lastUpdatedAt-a.state.lastUpdatedAt)[0]||pool.find((s)=>s.content.studyId===CURRICULUM_STUDIES[0].id);
+  const current=currentLesson(pool);
   const currentStudy=CURRICULUM_STUDIES.find((st)=>st.id===current?.content.studyId);
   function enterCurrent(){
     setActiveClassroomStudyId(currentStudy.id);
@@ -206,12 +216,12 @@ export default function ClassroomEntrance({ onNavigate }) {
         <span className="pf-row-text"><strong>Lesson one, out loud <span className="mode-tag">Live</span></strong><small>Jeremiah teaches it. Just talk or listen.</small></span>
         <span className="pf-go" aria-hidden="true">›</span>
        </button>}
-       {courses.map(({study,lessons,mastered,started})=>{
+       {courses.map(({study,lessons,mastered,started,ready})=>{
         const cover=practiceArt(({OG:'Deuteronomy 6:4',NB:'John 3:5'})[study.id]);
         return <button type="button" className="pf-row" key={study.id} onClick={()=>open(study.id)}>
         {cover&&<img className="course-art" alt="" src={cover.src}/>} 
         <span className="pf-row-text"><strong>{study.title}</strong>
-          <small>{lessons} {lessons===1?'lesson':'lessons'}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small>{mastered>0&&<progress aria-label="Lessons mastered" max={lessons} value={mastered}/>}</span>
+          <small>{!ready?'Coming soon':ready<lessons?`${ready} of ${lessons} lessons open`:`${lessons} lessons`}{mastered?` · ${mastered} mastered`:started?' · in progress':''}</small>{mastered>0&&<progress aria-label="Lessons mastered" max={lessons} value={mastered}/>}</span>
         <span className="pf-go" aria-hidden="true">›</span>
       </button>})}
       </div>

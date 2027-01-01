@@ -4,16 +4,21 @@ import {
   getClassroomContentByStandardId,
 } from "./content/classroomContentRegistry";
 
+import { canOpenLesson, FIRST_LESSON_ID } from "./lessonAccess.js";
+
 const STORAGE_KEY = "jeremiah-ai-active-classroom-session";
 const ACTIVE_STANDARD_KEY = "jeremiah-active-standard";
 const ACTIVE_STUDY_KEY = "jeremiah-active-study";
 
 export function getActiveClassroomStandardId() {
   if (typeof window === "undefined") return DEFAULT_CLASSROOM_STANDARD_ID;
-  return window.sessionStorage.getItem(ACTIVE_STANDARD_KEY) || DEFAULT_CLASSROOM_STANDARD_ID;
+  // Every way into a lesson reads this, so a closed one can never open, even from an old link.
+  const id = window.sessionStorage.getItem(ACTIVE_STANDARD_KEY);
+  if (!id) return DEFAULT_CLASSROOM_STANDARD_ID;
+  return canOpenLesson(id) ? id : FIRST_LESSON_ID;
 }
 export function setActiveClassroomStandardId(id) {
-  if (typeof window !== "undefined" && getClassroomContentByStandardId(id)) {
+  if (typeof window !== "undefined" && canOpenLesson(id) && getClassroomContentByStandardId(id)) {
     window.sessionStorage.setItem(ACTIVE_STANDARD_KEY, id);
     window.sessionStorage.setItem(ACTIVE_STUDY_KEY, getClassroomContentByStandardId(id).studyId);
   }

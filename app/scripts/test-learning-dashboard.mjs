@@ -37,3 +37,17 @@ assert.equal(data.inProgress, 0);
 assert.equal(data.reviewNeeded, 0);
 assert.equal(data.active.percent, 100);
 console.log('Learning dashboard: fresh, resume, review, and completion passed');
+
+// Only OG.1 is open to users; the owner's device opens everything (owner, Dec 31 2026).
+{
+ const {canOpenLesson,openToUsers,OPEN_LESSONS}=await import('../src/core/classroom/lessonAccess.js');
+ const {classroomContentRegistry}=await import('../src/core/classroom/content/classroomContentRegistry.js');
+ const ids=Object.keys(classroomContentRegistry),had=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const use=v=>Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>k==='jeremiah.owner.device'?v:null,setItem(){}}});
+ use(null);
+ if(OPEN_LESSONS.join()!=='OG.1'||ids.some(id=>canOpenLesson(id)!==id.startsWith('OG.1.'))||openToUsers('OG.10.1.18'))throw new Error('only OG.1 may open for users');
+ use('true');
+ if(!ids.every(canOpenLesson))throw new Error('the owner can open every lesson');
+ if(had)Object.defineProperty(globalThis,'localStorage',had);else delete globalThis.localStorage;
+ console.log('Lesson access: only OG.1 opens for users');
+}

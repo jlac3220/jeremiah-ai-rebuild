@@ -1,5 +1,6 @@
 import { classroomContentRegistry } from './content/classroomContentRegistry.js';
 import { loadLearningState, getStandardProgress, getInstructionalMove } from './learningEngine.js';
+import { canOpenLesson } from './lessonAccess.js';
 
 export function getLearningDashboard() {
   const covered = new Set(Object.values(classroomContentRegistry).flatMap(c=>c.coveredStandards?.map(s=>s.id) || []));
@@ -14,7 +15,7 @@ export function getLearningDashboard() {
     const needsReview = !mastered && (active.state.misconceptions?.length || 0) > 0;
     return { content, ...active, mastered, needsReview, move: getInstructionalMove(content, active.state.currentMoveId) };
   });
-  const active = standards.filter((s) => s.started).sort((a, b) => b.state.lastUpdatedAt - a.state.lastUpdatedAt)[0] || standards[0];
+  const active = standards.filter((s) => s.started && canOpenLesson(s.content.standardId)).sort((a, b) => b.state.lastUpdatedAt - a.state.lastUpdatedAt)[0] || standards[0];
   return {
     standards, active,
     mastered: standards.filter((s) => s.mastered).length,

@@ -18,6 +18,7 @@ import { loadLessonStore } from '../../core/practice/memoryLesson.js';
 import { ROUTES } from '../../app/routes';
 import { CLASSROOM_ENTRY_INTENTS, setClassroomEntryIntent } from '../../core/classroom/classroomEntryIntent';
 import { setActiveClassroomStudyId, setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../../core/classroom/classroomSessionData';
+import { canOpenLesson } from '../../core/classroom/lessonAccess.js';
 import { getLearningDashboard } from '../../core/classroom/learningDashboard';
 import { loadProgress } from '../../core/practice/spacedRepetition';
 import { summarize, practiceStreak } from '../../core/practice/practiceHome';
@@ -185,7 +186,7 @@ function DailyDiscovery({withPractice,onNavigate,standards,openLesson}){
   return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',refresh);};
  },[]);
  const {art,question,id,passage}=discoveryForDay(day);
- const lesson=standards.find(s=>s.content.standardId===id);
+ const lesson=canOpenLesson(id)?standards.find(s=>s.content.standardId===id):null;
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState('');
  const request=useRef(0);

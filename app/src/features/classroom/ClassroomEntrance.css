@@ -106,3 +106,9 @@ button.ce-door:hover { background: #f8fafc; transform: translateY(-3px); }
 .ce-door:hover { background: #F8FAFC; }
 .ce-feature { background: #F8FAFC; }
 @media(max-width:640px){.ce-page,.ce-door,.ce-door.ce-door-active { background: #fff; }.ce-feature { background: #F8FAFC; }}
+
+/* Lessons that aren't open yet (owner, Dec 31 2026) */
+.ln-page .course-item:disabled,.ln-page .ln-row:disabled{cursor:default;opacity:1}
+.ln-page .course-item:disabled img{filter:grayscale(1);opacity:.55}
+.ln-page .ln-lock{flex:none;margin-left:auto;opacity:.8}
+.ld-page.ln-page .course-cover .ln-soon{color:#fff;margin:0;padding:72px 22px 24px;font-size:1.05rem;line-height:1.5;text-align:center}
