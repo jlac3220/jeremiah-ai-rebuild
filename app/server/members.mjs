@@ -14,7 +14,7 @@
 //
 // Actions (on /api/jeremiah/live-voice):
 //   members-in {token, code?, adult?} -> {member:{name,minutes}}    members-out {}
-//   members-list, members-invite {name,minutes}, members-change {id,minutes}, members-remove {id}: the owner
+//   members-list, members-invite {name,minutes}, members-change {id, minutes?, name?}, members-remove {id}: the owner
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {LIMIT_SCRIPT,redisEval} from './pilotSecurity.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
@@ -49,9 +49,12 @@ if redis.call('HLEN',KEYS[1])>=tonumber(ARGV[4]) then return -1 end
 redis.call('HSET',KEYS[1],ARGV[2],cjson.encode({name=i.name,minutes=i.minutes,joined=tonumber(ARGV[3])}))
 redis.call('HDEL',KEYS[2],ARGV[1])
 return 1`;
+// KEYS: people or invites. ARGV: id, minutes ('' keeps them), name ('' keeps it).
 const CHANGE=`local raw=redis.call('HGET',KEYS[1],ARGV[1])
 if not raw then return 0 end
-local p=cjson.decode(raw) p.minutes=tonumber(ARGV[2])
+local p=cjson.decode(raw)
+if ARGV[2]~='' then p.minutes=tonumber(ARGV[2]) end
+if ARGV[3]~='' then p.name=ARGV[3] end
 redis.call('HSET',KEYS[1],ARGV[1],cjson.encode(p))
 return 1`;
 export function memberStore(evalFn=redisEval){
@@ -64,7 +67,8 @@ export function memberStore(evalFn=redisEval){
   people:()=>all(PEOPLE),invites:()=>all(INVITES),
   invite:(id,v)=>evalFn("return redis.call('HSET',KEYS[1],ARGV[1],ARGV[2])",[INVITES],[id,JSON.stringify(v)]),
   join:async(invite,person,now)=>Number(await evalFn(JOIN,[PEOPLE,INVITES],[invite,person,now,MEMBER_LIMITS.people])),
-  change:async(id,minutes)=>Number(await evalFn(CHANGE,[PEOPLE],[id,minutes]))===1,
+  // Someone who has joined, or an invitation still waiting.
+  change:async(id,{minutes=null,name=''}={})=>Number(await evalFn(CHANGE,[UUID.test(id)?PEOPLE:INVITES],[id,minutes===null?'':minutes,name]))===1,
   remove:async id=>{for(const k of [PEOPLE,INVITES])await evalFn("return redis.call('HDEL',KEYS[1],ARGV[1])",[k],[id]);},
   tries:async now=>!Number(await evalFn(LIMIT_SCRIPT,[P+'tries:'+Math.floor(now/3600000)],[MEMBER_LIMITS.triesPerHour,3700,1])),
  };
@@ -141,9 +145,10 @@ export async function handleMembers(req,res,{env=process.env,store=memberStore()
   if(action==='members-change'||action==='members-remove'){
    const id=String(body.id||'');if(!UUID.test(id)&&!/^[0-9a-f]{40}$/.test(id)){no(400,'details');return;}
    if(action==='members-remove'){await store.remove(id);sendJson(res,200,{ok:true});return;}
-   const m=cleanMinutes(body.minutes);if(m===null){no(400,'details');return;}
-   if(!await store.change(id,m)){no(404,'gone');return;}
-   sendJson(res,200,{ok:true,minutes:m});return;
+   const m=body.minutes===undefined?null:cleanMinutes(body.minutes),name=cleanName(body.name);
+   if((m===null&&!name)||(body.minutes!==undefined&&m===null)||(body.name!==undefined&&!name)){no(400,'details');return;}
+   if(!await store.change(id,{minutes:m,name})){no(404,'gone');return;}
+   sendJson(res,200,{ok:true,...(m===null?{}:{minutes:m}),...(name?{name}:{})});return;
   }
   const people=await Promise.all((await store.people()).map(async p=>({...p,used:Math.ceil((await minutes.used('user:'+p.id)).seconds/60)})));
   sendJson(res,200,{ok:true,people:people.sort((a,b)=>a.joined-b.joined),waiting:(await store.invites()).filter(i=>i.ends>now()).sort((a,b)=>b.made-a.made)});

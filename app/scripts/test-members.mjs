@@ -69,6 +69,18 @@ const old=(await door('invite',{name:'Bob',minutes:5},true)).body;t+=(MEMBER_LIM
 // Whose sign-in it is comes from the accounts service.
 const u=(status,body)=>async(url,o)=>{assert.match(url,/\/auth\/v1\/user$/);assert.equal(o.headers.Authorization,'Bearer '+'a'.repeat(30));return {ok:status===200,status,json:async()=>body};},tok='a'.repeat(30);
 assert.equal(await accountOf(tok,u(200,{id:ANNA})),ANNA);assert.equal(await accountOf(tok,u(401,{})),null);assert.equal(await accountOf(tok,u(200,{id:ANNA,is_anonymous:true})),null);assert.equal(await accountOf('no'),null);await assert.rejects(accountOf(tok,u(500,{})));
+// A name he typed can be fixed, and nothing else moves (owner, Dec 31 2026).
+{
+ const w='e'.repeat(40);await store.invite(w,{name:'Jon',minutes:7,made:t,ends:t+1e6});
+ assert.deepEqual((await door('change',{id:w,name:' John  <i>'},true)).body,{ok:true,name:'John i'});
+ const i=(await store.invites()).find(x=>x.id===w);assert.equal(i.name,'John i');assert.equal(i.minutes,7);assert.equal(i.ends,t+1e6,'the same link keeps working');
+ const id='33333333-3333-4333-8333-333333333333';assert.equal(await store.join(w,id,t),1);
+ assert.equal((await door('change',{id,name:'Johnny'},true)).statusCode,200);assert.equal((await store.find(id)).name,'Johnny');assert.equal((await store.find(id)).minutes,7);
+ assert.equal((await door('change',{id,minutes:9},true)).statusCode,200);assert.equal((await store.find(id)).name,'Johnny','minutes leave the name');assert.equal((await store.find(id)).minutes,9);
+ for(const bad of [{id},{id,name:' '},{id,name:5},{id,name:'A',minutes:'5'}])assert.equal((await door('change',bad,true)).body.reason,'details');
+ assert.equal((await door('change',{id,name:'X'})).body.reason,'owner-only');assert.equal((await door('change',{id:'d'.repeat(40),name:'X'},true)).body.reason,'gone');
+ await store.remove(id);
+}
 // The link.
 assert.equal(vercelPass('https://x.vercel.app/?_vercel_share=abc','x.vercel.app'),'abc');assert.equal(vercelPass('https://y.vercel.app/?_vercel_share=abc','x.vercel.app'),'');assert.equal(vercelPass('nope','x'),'');
 assert.equal(inviteLink('https://x.vercel.app','CODE','abc'),'https://x.vercel.app/?_vercel_share=abc#join=CODE');

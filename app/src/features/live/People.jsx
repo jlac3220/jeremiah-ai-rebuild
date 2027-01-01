@@ -20,17 +20,31 @@ async function door(action,body={}){
 const minutesIn=v=>/^\d{1,3}$/.test(v.trim())?Number(v):NaN;
 const day=ms=>new Date(ms).toLocaleDateString([],{month:'long',day:'numeric'});
 
+// A name he typed can be fixed, before or after they join (owner, Dec 31 2026).
+function NameForm({p,onSaved,onCancel}){
+ const [name,setName]=useState(p.name),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ return <form className="ac-row pp-edit" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{const r=await door('change',{id:p.id,name:name.trim()});onSaved(r.name);}catch(x){setError(x.message);setBusy(false);}}}>
+  <label>Name<input value={name} maxLength={40} required autoFocus autoComplete="off" onChange={e=>setName(e.target.value)}/></label><button disabled={busy||!name.trim()}>Save</button><button type="button" onClick={onCancel}>Cancel</button>
+  {error&&<p className="nt-problem" role="alert">{error}</p>}</form>;
+}
+function Waiting({i,onName,onCancel}){
+ const [naming,setNaming]=useState(false);
+ return <li><h3>{i.name}</h3><p>Hasn’t joined yet. The link works until {day(i.ends)}.</p>
+  {naming?<NameForm p={i} onCancel={()=>setNaming(false)} onSaved={name=>{onName(name);setNaming(false);}}/>
+   :<div className="ac-row"><button type="button" onClick={()=>setNaming(true)}>Change name</button><button type="button" className="is-remove" onClick={onCancel}>Cancel the invitation</button></div>}</li>;
+}
 function Person({p,onChange,onRemove}){
- const [edit,setEdit]=useState(null),[sure,setSure]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [edit,setEdit]=useState(null),[naming,setNaming]=useState(false),[sure,setSure]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function work(job){setBusy(true);setError('');try{await job();}catch(e){setError(e.message);}setBusy(false);}
  return <li><h3>{p.name}</h3>
   <p>{p.used} of {p.minutes} minutes used this month</p>
   {error&&<p className="nt-problem" role="alert">{error}</p>}
-  {edit!==null?<form className="ac-row pp-edit" onSubmit={e=>{e.preventDefault();void work(async()=>{const r=await door('change',{id:p.id,minutes:minutesIn(edit)});onChange({...p,minutes:r.minutes});setEdit(null);});}}>
+  {naming?<NameForm p={p} onCancel={()=>setNaming(false)} onSaved={name=>{onChange({...p,name});setNaming(false);}}/>
+   :edit!==null?<form className="ac-row pp-edit" onSubmit={e=>{e.preventDefault();void work(async()=>{const r=await door('change',{id:p.id,minutes:minutesIn(edit)});onChange({...p,minutes:r.minutes});setEdit(null);});}}>
     <label>Minutes a month<input inputMode="numeric" value={edit} onChange={e=>setEdit(e.target.value)}/></label><button disabled={busy}>Save</button><button type="button" onClick={()=>setEdit(null)}>Cancel</button></form>
    :sure?<><p>Take {p.name} off? They won’t be able to talk with Jeremiah. Their account and progress stay.</p>
      <div className="ac-row"><button type="button" className="is-remove" disabled={busy} onClick={()=>work(async()=>{await door('remove',{id:p.id});onRemove();})}>Take off</button><button type="button" onClick={()=>setSure(false)}>Keep</button></div></>
-   :<div className="ac-row"><button type="button" onClick={()=>setEdit(String(p.minutes))}>Change minutes</button><button type="button" className="is-remove" onClick={()=>setSure(true)}>Take off</button></div>}
+   :<div className="ac-row"><button type="button" onClick={()=>setNaming(true)}>Change name</button><button type="button" onClick={()=>setEdit(String(p.minutes))}>Change minutes</button><button type="button" className="is-remove" onClick={()=>setSure(true)}>Take off</button></div>}
  </li>;
 }
 const words=(name,minutes,link,to)=>({minutes,link,text:inviteText(name,minutes,link,to)});
@@ -90,8 +104,8 @@ export default function People({onBack}){
    {list&&!need&&<section className="ac-taught"><h2>Who can talk with him</h2>
     {!list.people.length&&<p>Only you so far.</p>}
     <ol className="ac-list">{list.people.map(p=><Person key={p.id} p={p} onChange={n=>setList(l=>({...l,people:l.people.map(o=>o.id===n.id?n:o)}))} onRemove={()=>setList(l=>({...l,people:l.people.filter(o=>o.id!==p.id)}))}/>)}</ol>
-    {list.waiting.length>0&&<><h2>Waiting</h2><ol className="ac-list">{list.waiting.map(i=><li key={i.id}><h3>{i.name}</h3><p>Hasn’t joined yet. The link works until {day(i.ends)}.</p>
-     <div className="ac-row"><button type="button" className="is-remove" onClick={async()=>{try{await door('remove',{id:i.id});setList(l=>({...l,waiting:l.waiting.filter(o=>o.id!==i.id)}));}catch(e){setNote(e.message);}}}>Cancel the invitation</button></div></li>)}</ol></>}
+    {list.waiting.length>0&&<><h2>Waiting</h2><ol className="ac-list">{list.waiting.map(i=><Waiting key={i.id} i={i} onName={name=>setList(l=>({...l,waiting:l.waiting.map(o=>o.id===i.id?{...o,name}:o)}))}
+     onCancel={async()=>{try{await door('remove',{id:i.id});setList(l=>({...l,waiting:l.waiting.filter(o=>o.id!==i.id)}));}catch(e){setNote(e.message);}}}/>)}</ol></>}
    </section>}
   </div>
  </div></div>;
