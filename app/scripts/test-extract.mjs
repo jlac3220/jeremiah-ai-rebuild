@@ -85,6 +85,7 @@ let hits=await findPassages([scanned,{...scanned,id:'x2',title:'Other',texts:['N
 // The library: who preached it, what is being asked for, and what goes in.
 {const L=await import('../server/studyLibrary.mjs');
 for(const [t,who] of [['The God Connection | Senior Pastor Kenneth Carpenter','Kenneth Carpenter'],['Two Crosses | Dr. James Hughes','James Hughes'],['Do You Love Me - Mark Condon, Life at Tupelo | Sunday Online Worship Service','Mark Condon'],['Your Strength & Your Shield - Paul J. Pamer 09.20.2026','Paul J. Pamer'],['Wednesday Night Bible Study',''],['Life at Tupelo | Sunday Online Worship Service | 12.27.2026','']])assert.equal(L.preacherIn(t),who,t);
+assert.equal(L.preacherIn('Armor | KidzQuest Pastor Nolan Carpenter','FAC'),'Nolan Carpenter');assert.equal(L.preacherIn('Sunday Service - Life At Tupelo','Life at Tupelo'),'','a church is not a preacher');
 let q=L.readQuery('OG.1.2 Bernard');assert.deepEqual([q.standards,q.words,'ref' in q],[['OG.1.2'],['bernard'],false]);assert(q.std_refs.length>3);
 q=L.readQuery('Acts 2:38 FAC Knoxville');assert.deepEqual([q.ref,q.words,'standards' in q],[{book:'acts',chapter:2,from:38,to:38},['fac','knoxville'],false]);assert.equal(L.readQuery('OG.1').standards.length,5);assert.deepEqual(L.readQuery('the').words,[]);
 assert.deepEqual(L.refsIn('Acts chapter two, verse thirty-eight and 1 Tim. 2:5').map(r=>r.book+r.chapter+':'+r.from),['acts2:38','1 timothy2:5']);

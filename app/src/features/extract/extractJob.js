@@ -135,10 +135,27 @@ export async function syncChurches(send=op=>ask('churches',op)){
 // subject before anyone has listened to it. Free, and only what hasn't gone yet.
 export async function catalogLists(send=b=>ask('study',b)){
  for(const f of await listFollows()){
-  const mark=`${f.episodes?.length||0}|${f.episodes?.[0]?epKey(f.episodes[0]):''}`;if(!f.episodes?.length||f.cataloged===mark)continue;
+  const mark=`v2|${f.episodes?.length||0}|${f.episodes?.[0]?epKey(f.episodes[0]):''}`;if(!f.episodes?.length||f.cataloged===mark)continue;
   for(let i=0;i<f.episodes.length;i+=500)await send({op:'catalog',place:f.title,kind:kindOf(f),rows:f.episodes.slice(i,i+500).map(({title,audio,link,date,seconds})=>({title,audio,link,date,seconds}))});
   const now=await getNote(f.id);if(now)await putNote({...now,cataloged:mark});
  }
+}
+// Brings in every older page of every list, a page at a time, so the library has them all.
+let filling=null;
+export function fillLists(find=(url,church)=>ask('find',{url,church}),onEach){
+ filling=filling||(async()=>{
+  for(const f0 of await listFollows()){
+   let f=f0;
+   for(let i=0;f.more&&i<80;i++){
+    const {found}=await find(f.more,f.church),have=new Set(f.episodes.map(epKey)),add=(found.episodes||[]).filter(e=>!have.has(epKey(e))),more=found.more&&found.more!==f.more?found.more:'';
+    const now=await getNote(f.id);if(!now)break;
+    f={...now,episodes:[...now.episodes,...add.filter(e=>!now.episodes.some(x=>epKey(x)===epKey(e)))].slice(0,KEEP),seen:[...new Set([...now.seen,...add.map(epKey)])].slice(-3000),more,full:!more};
+    await putNote(f);
+   }
+   onEach?.();
+  }
+ })().finally(()=>{filling=null;});
+ return filling;
 }
 let checking=null;
 export function checkFollows({force=false,now=Date.now(),find=(url,church)=>ask('find',{url,church}),sync=syncChurches,onEach}={}){

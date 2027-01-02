@@ -6,7 +6,7 @@ import {accessLabel,confirmAccess} from '../live/access.js';
 import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getPieces,listNotes,putNote} from '../notes/notesStore.js';
-import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
+import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,fillLists,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
 import NoteCheck from './NoteCheck.jsx';
 import Outline from './Outline.jsx';
 import Subject from './Subject.jsx';
@@ -42,7 +42,7 @@ export default function ExtractPage({onNavigate}){
  const scans=list?.filter(n=>n.ideas).length;
  useEffect(()=>{if(scans!==undefined&&ownerHere())void syncLibrary({onEach:load}).catch(()=>{});},[scans,load]);
  const titles=follows.reduce((t,f)=>t+(f.episodes?.length||0),0);
- useEffect(()=>{if(titles&&ownerHere()){const t=setTimeout(()=>void catalogLists().catch(()=>{}),4000);return()=>clearTimeout(t);}return undefined;},[titles]);
+ useEffect(()=>{if(titles&&ownerHere()){const t=setTimeout(()=>void fillLists(undefined,again).catch(()=>{}).then(()=>catalogLists()).catch(()=>{}),4000);return()=>clearTimeout(t);}return undefined;},[titles,again]);
  const item=list?.find(n=>n.id===openId);
  return <div className="ld-page ld-nav-page pf-page nt-page ex-page"><div className="ld-content">
   <header className="ld-header page-bar"><h1 className="page-bar-title">Get ideas</h1></header>

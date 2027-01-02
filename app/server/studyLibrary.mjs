@@ -24,12 +24,16 @@ export async function opener({evalFn,fetcher=fetch}){
 const one=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
 const TITLE=/^(?:(?:guest|senior|lead|student|youth|associate|assistant|visiting|evangelist|missionary|minister|elder|apostle|bishop|prophet|pastors?|dr|rev|reverend|bro|brother|sis|sister|speaker|speakers|by|with)\.?\s+)+/i;
 const HONOR=/\b(?:pastors?|bishop|dr|rev|reverend|bro|brother|sis|sister|evangelist|elder|apostle|minister|missionary)\b\.?\s/i;
-const NOT_NAME=/\b(service|church|worship|live|stream|online|sunday|monday|tuesday|wednesday|thursday|friday|saturday|morning|evening|night|bible|study|episode|season|part|ep|am|pm|youth|conference|revival|camp|choir|series|lesson|the|of|and the|in|to|is|a)\b/i;
+const NOT_NAME=/\b(service|church|worship|live|stream|online|sunday|monday|tuesday|wednesday|thursday|friday|saturday|morning|evening|night|bible|study|episode|season|part|ep|am|pm|youth|training|ministry|ministries|panel|testimony|testimonies|worship|praise|music|trailer|promo|highlights|prayer|devotion|conference|revival|camp|choir|series|lesson|the|of|and the|in|to|is|a)\b/i;
 export const cleanName=s=>one(s,160).replace(/^["'“]|["'”]$/g,'').replace(TITLE,'').replace(/\s*[,|].*$/,'').trim();
 // "The God Connection | Senior Pastor Kenneth Carpenter" -> Kenneth Carpenter
-export function preacherIn(title){
+export function preacherIn(title,place=''){
+ const same=s=>s.toLowerCase().replace(/[^a-z]/g,''),home=same(place);
+ const name=read(title);return home&&(home.includes(same(name))||same(name).includes(home))?'':name;
+}
+function read(title){
  const parts=one(title,300).replace(/\s*\d{1,2}[./]\d{1,2}[./]\d{2,4}/g,'').split(/\s*[|–—•]\s*|\s+-\s+|\s*[()[\]]\s*/).filter(Boolean);
- for(const p of parts)if(HONOR.test(p+' ')&&TITLE.test(p)){const n=cleanName(p);if(/^[A-Z][\w.'’-]+(?: (?:and|&) | )?[A-Z]?/.test(n)&&n.split(' ').length<=7&&!/\d/.test(n))return n;}
+ for(const whole of parts)if(HONOR.test(whole+' ')){const p=whole.slice(whole.search(HONOR)),n=cleanName(TITLE.test(whole)?whole:p);if(/^[A-Z][\w.'’-]+(?: (?:and|&) | )?[A-Z]?/.test(n)&&n.split(' ').length<=7&&!/\d/.test(n))return n;}
  for(const p of parts.slice(1).reverse().map(x=>x.replace(/,.*$/,'')))if(!NOT_NAME.test(p)&&!/\d/.test(p)&&/^(?:[A-Z][a-z.'’]+(?:[A-Z][a-z]+)?|[A-Z]{2}|[A-Z]\.?)(?: (?:[A-Z][a-z.'’]+(?:[A-Z][a-z]+)?|[A-Z]{2}|[A-Z]\.?|&|and)){1,5}$/.test(p))return cleanName(p);
  return '';
 }
@@ -40,7 +44,7 @@ const keyOf=(entry,audio,link,id)=>audio?.startsWith('youtube:')?audio:entry||au
 // One saved scan from his device -> what the library keeps.
 export function rowsFor(n){
  const texts=(n.kind==='pdf'?n.pages:n.texts)||[],author=n.kind==='pdf'||n.kind==='book'?one(n.author,160).replace(TITLE,''):'',place=one(n.source,160)===author?'':one(n.source,160);
- const person=author||preacherIn(n.title)||(/\b(hosts?|speakers?|unnamed|not named|author|church|podcast)\b/i.test(n.ideas?.who||'')?'':cleanName(n.ideas?.who||''));
+ const person=author||preacherIn(n.title,n.source)||(/\b(hosts?|speakers?|unnamed|not named|author|church|podcast)\b/i.test(n.ideas?.who||'')?'':cleanName(n.ideas?.who||''));
  const kind=KINDS.includes(n.shelf)?n.shelf:n.kind==='audio'?'podcast':n.kind==='page'?'website':n.kind==='pdf'||n.kind==='book'?n.kind:'other';
  const link=n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):one(n.link,2000);
  const words=texts.reduce((t,x)=>t+(String(x||'').match(/\S+/g)||[]).length,0);
@@ -60,7 +64,7 @@ export async function keepScan(data,db){
  return id;
 }
 // Every sermon on his churches' lists, before anyone has listened: title, preacher, date, link.
-export const catalogRows=(rows,{place,kind})=>rows.slice(0,600).map(e=>{const audio=one(e.audio,2000),link=audio.startsWith('youtube:')?'https://www.youtube.com/watch?v='+audio.slice(8):one(e.link,2000);return {key:one(keyOf(audio||e.link,audio,e.link,''),2000),kind:kind==='podcast'?'podcast':'sermon',title:one(e.title,300),person:preacherIn(e.title),place:one(place,160),link,audio,said_on:day(e.date),seconds:Math.round(Number(e.seconds)||0)};}).filter(r=>r.title&&(r.audio||r.link));
+export const catalogRows=(rows,{place,kind})=>rows.slice(0,600).map(e=>{const audio=one(e.audio,2000),link=audio.startsWith('youtube:')?'https://www.youtube.com/watch?v='+audio.slice(8):one(e.link,2000);return {key:one(keyOf(audio||e.link,audio,e.link,''),2000),kind:kind==='podcast'?'podcast':'sermon',title:one(e.title,300),person:preacherIn(e.title,place),place:one(place,160),link,audio,said_on:day(e.date),seconds:Math.round(Number(e.seconds)||0)};}).filter(r=>r.title&&(r.audio||r.link));
 const COMMON=new Set('the a an and or of in on to for by with from is are was be that this it as at about what who does do did how why'.split(' '));
 const SAME=[['baptism','baptize'],['holy ghost','holy spirit'],['godhead','god head'],['savior','saviour'],['shema','hear o israel'],['reborn','born again','new birth']];
 // "OG.1.2 Bernard", "Acts 2:38 FAC", "\"born again\" nicodemus": one box for all of it.
