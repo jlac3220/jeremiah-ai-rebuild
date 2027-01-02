@@ -168,7 +168,7 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
    return;
   }
   if(action==='extract-share'){
-   try{sendJson(res,200,{ok:true,...await shareNotes(body?.op,body,{evalFn})});log({action,status:200});}catch(e){no(e?.status||503,e?.reason||'list');}
+   try{sendJson(res,200,{ok:true,...await shareNotes(body?.op,body,{evalFn,pictures:()=>opener({evalFn,fetcher})})});log({action,status:200});}catch(e){no(e?.status||503,e?.reason||'list');}
    return;
   }
   if(action==='extract-style'){

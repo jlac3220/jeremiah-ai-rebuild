@@ -7,6 +7,7 @@ import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGa
 import {sendJson} from './httpUtils.mjs';
 import {cleanOutline} from './preachersNotes.mjs';
 import {fingerprint} from './onceOnly.mjs';
+import {ACCOUNTS_KEY,ACCOUNTS_ORIGIN} from '../src/account/project.js';
 const P='{jeremiah-extract-v1}:shared:',GET="return redis.call('GET',KEYS[1])",SET="return redis.call('SET',KEYS[1],ARGV[1])",DEL="return redis.call('DEL',unpack(KEYS))";
 const ID=/^[A-Za-z0-9_-]{22}$/,clip=(s,n)=>typeof s==='string'?s.replace(/\s+/g,' ').trim().slice(0,n):'';
 const web=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href.slice(0,600):'';}catch{return '';}};
@@ -19,12 +20,15 @@ export function cleanShared(b){
  return title&&outlines.length?{title,scene:SCENES.includes(b.scene)?b.scene:SCENES[0],person:clip(b.person,160),place:clip(b.place,160),date:clip(b.date,40),link:web(b.link),outlines}:null;
 }
 const bad=(reason,status)=>Object.assign(new Error(reason),{reason,status});
-export async function shareNotes(op,b,{evalFn=redisEval,make=()=>randomBytes(16).toString('base64url')}={}){
+export async function shareNotes(op,b,{evalFn=redisEval,make=()=>randomBytes(16).toString('base64url'),pictures=null}={}){
  const of=P+'of:'+fingerprint(web(b?.link)||'',clip(b?.title,200)),had=await evalFn(GET,[of],[]);
- if(op==='stop'){if(had)await evalFn(DEL,[of,P+had],[]);return {};}
+ if(op==='stop'){if(had){await evalFn(DEL,[of,P+had],[]);if(pictures)await pictures().then(db=>db('unpicture',{id:had}));}return {};}
  const v=op==='put'&&cleanShared(b);if(!v)throw bad('body',400);
  // The same message keeps the same link, so one already sent opens the newest notes.
- const id=ID.test(had||'')?had:make();await evalFn(SET,[P+id],[JSON.stringify(v)]);if(id!==had)await evalFn(SET,[of],[id]);
+ const id=ID.test(had||'')?had:make();
+ // Its own picture, with the message's name on it. Without one, a ready-made picture stands in.
+ if(pictures&&typeof b.pic==='string'&&b.pic.length<900_000&&/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(b.pic))try{await (await pictures())('picture',{id,pic:b.pic});v.pic=true;}catch{/* the ready-made one */}
+ await evalFn(SET,[P+id],[JSON.stringify(v)]);if(id!==had)await evalFn(SET,[of],[id]);
  return {id};
 }
 export async function handleSharedNotes(req,res,{env=process.env,evalFn=redisEval}={}){
@@ -36,13 +40,14 @@ export async function handleSharedNotes(req,res,{env=process.env,evalFn=redisEva
 }
 
 // What his message shows before anyone taps: a picture, the message and who preached it. The
-// pictures are in the public repository, like the invitation's, because Vercel's login would
-// turn away the phone that fetches them. Tapping opens the notes right here.
+// picture comes from Supabase, or a ready-made one from the public repository, because
+// Vercel's login would turn away the phone that fetches it. Tapping opens the notes right here.
 export const COVERS='https://raw.githubusercontent.com/jlac3220/jeremiah-ai-rebuild/31b52fe2ec1ea86374fe459595391ba7a5f598f2/app/public/share/';
-const esc=s=>String(s||'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>c==='&'?'&amp;':`&#${c.charCodeAt(0)};`);
+export const pictureLink=id=>`${ACCOUNTS_ORIGIN}/rest/v1/rpc/shared_picture?id=${id}&apikey=${ACCOUNTS_KEY}`;
 export function sharedPage(shell,id,n){
  const title=[n.title,n.person].filter(Boolean).join(' • '),say=n.outlines[0]?.thought||'Complete notes from the message.';
- const tags=[['og:type','article'],['og:site_name','Jeremiah'],['og:title',title],['og:description',say],['og:image',COVERS+n.scene+'.jpg'],['og:image:type','image/jpeg'],['og:image:width','1080'],['og:image:height','1080'],['og:image:alt',`${title}. Tap to open.`]].map(([k,v])=>`<meta property="${k}" content="${esc(v)}" />`).join('\n    ');
+ const tags=[['og:type','article'],['og:site_name','Jeremiah'],['og:title',title],['og:description',say],['og:image',n.pic?pictureLink(id):COVERS+n.scene+'.jpg'],['og:image:type','image/jpeg'],['og:image:width','1080'],['og:image:height','1080'],['og:image:alt',`${title}. Tap to open.`]].map(([k,v])=>`<meta property="${k}" content="${esc(v)}" />`).join('\n    ');
  return shell.replace(/\s*<meta property="og:[^>]*>/g,'').replace(/<title>[^<]*<\/title>/,()=>`<title>${esc(title)}</title>\n    ${tags}\n    <meta name="jeremiah-notes" content="${id}" />`);
 }
 export async function handleSharedPage(req,res,{env=process.env,evalFn=redisEval,fetcher=fetch}={}){
