@@ -18,6 +18,7 @@ export default function ShareSermon({share}){
  return <section className="sh" aria-label="Share this message">
   <div className="sh-scenes" role="group" aria-label="Picture">{SCENES.map(([id,name])=><button type="button" key={id} aria-pressed={scene===id} aria-label={name} onClick={()=>setScene(id)}><img src={`/images/discovery/${id}.webp`} alt=""/></button>)}</div>
   {bad?<p className="nt-problem" role="alert">The picture didn’t load. Check your connection and tap a picture above.</p>:card?<img className="sh-card" src={card.url} alt={`${share.title}${share.person?`, ${share.person}`:''}${notes?'. With notes.':''}`}/>:<p role="status">Making the picture…</p>}
+  {card&&share.link&&<p>The link is in the picture. They can hold a finger on the code to open it, or scan it with a camera.</p>}
   {!notes&&<p>This one has no notes yet. Get its points first and they’ll go on the picture.</p>}
   {can?<button type="button" className="nt-gold" onClick={send}>Send the picture and link</button>:card&&<a className="nt-gold sh-save" href={card.url} download={card.file.name}>Save the picture</a>}
   <div className="ac-row"><button type="button" onClick={async()=>{if(await copyText(shareText(share))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':notes?'Copy the notes as words':'Copy the words and link'}</button><button type="button" onClick={()=>setOpen(false)}>Close</button></div>

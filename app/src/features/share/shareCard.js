@@ -1,4 +1,5 @@
 // The picture itself. Drawn on his own device; nothing is uploaded.
+import qrcode from 'qrcode-generator';
 import {OURS} from './sermonShare.js';
 export const SCENES=[['heavens','Night sky'],['scrolls','Scroll'],['lamp','Lamp'],['sinai','Mountain'],['cross','The cross']];
 const W=1080,M=84,IN=W-M*2,GOLD='#ffd27a',CREAM='#fff8ea',SOFT='#d5dfeb',SERIF='Georgia,"Times New Roman",serif',SANS='-apple-system,"Helvetica Neue",Arial,sans-serif';
@@ -29,7 +30,10 @@ export async function shareCard(s,scene='heavens'){
   if(x.verses.length)y=put(x.verses.join('   '),{...o,size:34,color:GOLD,style:'bold',lead:1.5},y+2);
  });
  if(s.appeal){y+=34;y=put(s.appeal,{size:42,color:CREAM,style:'italic',lead:1.36},y);}
- const foot=Math.max(y+56,notes?1350-130:1350-130),H=Math.round(foot+130);
+ // The link itself: a code to scan or hold a finger on, and the address in print.
+ let qr=null;if(s.link&&s.link.length<=300)try{qr=qrcode(0,'L');qr.addData(s.link);qr.make();}catch{qr=null;}
+ const Q=270,plain=(s.link||'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''),low=qr?Q+70:130;
+ const foot=Math.max(y+56,1350-low),H=Math.round(foot+low);
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');c.textBaseline='alphabetic';c.imageSmoothingQuality='high';
  c.fillStyle='#071a30';c.fillRect(0,0,W,H);
  const ph=notes?820:1180,k=Math.max(W/bg.naturalWidth,ph/bg.naturalHeight),pw=bg.naturalWidth*k;c.drawImage(bg,(W-pw)/2,0,pw,bg.naturalHeight*k);
@@ -38,8 +42,15 @@ export async function shareCard(s,scene='heavens'){
  // A warm glow low on the page, the way a fire lights a room.
  g=c.createRadialGradient(W,H,40,W,H,900);g.addColorStop(0,'#ff6a1f40');g.addColorStop(1,'#ff6a1f00');c.fillStyle=g;c.fillRect(0,Math.max(0,H-900),W,900);
  for(const f of ops)f(c);
- const fh=78,fw=fh*(flame.naturalWidth||472)/(flame.naturalHeight||630);c.drawImage(flame,M,foot,fw,fh);
- c.textAlign='left';c.fillStyle=CREAM;c.font=`bold 38px ${SERIF}`;c.fillText('Jeremiah',M+fw+22,foot+36);c.fillStyle=SOFT;c.font=`28px ${SANS}`;c.fillText(notes?OURS:'Watch the message at the link',M+fw+22,foot+74);
+ if(qr){
+  const n=qr.getModuleCount(),cell=Math.floor(Q/(n+8)),pad=Math.round((Q-cell*n)/2),x0=W-M-Q;c.fillStyle='#fff';c.beginPath();c.roundRect(x0,foot,Q,Q,22);c.fill();
+  c.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(qr.isDark(r,k)){c.fillRect(x0+pad+k*cell,Math.round(foot)+pad+r*cell,cell,cell);}
+  c.textAlign='left';c.fillStyle=GOLD;c.font=`bold 36px ${SANS}`;c.fillText(/youtu\.be/.test(s.link)?'Watch the message':'Hear the message',M,foot+34);
+  const room=W-M*2-Q-36;let z=34;do{c.font=`${z}px ${SANS}`;z-=1;}while(c.measureText(plain).width>room&&z>22);
+  c.fillStyle=CREAM;c.fillText(c.measureText(plain).width<=room?plain:'Scan the code',M,foot+84);
+ }
+ const mark=qr?foot+Q-78:foot,fh=78,fw=fh*(flame.naturalWidth||472)/(flame.naturalHeight||630);c.drawImage(flame,M,mark,fw,fh);
+ c.textAlign='left';c.fillStyle=CREAM;c.font=`bold 38px ${SERIF}`;c.fillText('Jeremiah',M+fw+22,mark+36);c.fillStyle=SOFT;c.font=`28px ${SANS}`;c.fillText(notes?OURS:'Open the Word with Jeremiah',M+fw+22,mark+74);
  const blob=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.92));if(!blob)throw new Error('No picture');
  return new File([blob],`${s.title.replace(/[^\p{L}\p{N} ._-]+/gu,' ').trim()||'Message'}.jpg`,{type:'image/jpeg'});
 }

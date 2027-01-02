@@ -12,8 +12,17 @@ const DAY={month:'long',day:'numeric',year:'numeric'};
 export const sayDate=d=>!d?'':typeof d==='number'?new Date(d).toLocaleDateString('en-US',{...DAY,timeZone:'America/New_York'}):new Date(d+'T12:00:00').toLocaleDateString('en-US',DAY);
 // A section on the picture is its heading, the line that lands it, and its verses.
 const fromOutline=o=>o.sections.map(s=>{const ok=s.lines.filter(l=>!l.close),say=ok.filter(l=>l.kind==='turn').at(-1)||ok.find(l=>l.kind==='say'&&l.text);return {heading:s.heading,line:say?.text||'',verses:ok.filter(l=>l.kind==='verse'&&l.ref).map(l=>l.ref).slice(0,3)};});
+// The shortest honest form of the link: for the picture, and to send. A podcast's raw feed
+// isn't a page anyone can open, so it is left off.
+export function shareLink(link){
+ let u;try{u=new URL(link);}catch{return '';}
+ if(!/^https?:$/.test(u.protocol)||/(\/rss|\/feed)\/?$|\.(xml|rss)$/i.test(u.pathname))return '';
+ const v=/(^|\.)youtube\.com$/.test(u.hostname)&&u.searchParams.get('v');if(v)return 'https://youtu.be/'+v;
+ for(const k of [...u.searchParams.keys()])if(/^(utm_|_branch|%24|\$|si$|dlsi$|nd$|product$|feature$|fbclid|gclid)/.test(k))u.searchParams.delete(k);
+ return u.href;
+}
 export function shareOf({title,person='',place='',date='',link='',outline=null,points=[]}){
- const base={title:shortTitle(title,person,place),person,place:bare(place)===bare(person)?'':place,date:sayDate(date),link,text:'',thought:'',sections:[],appeal:''};
+ const base={title:shortTitle(title,person,place),person,place:bare(place)===bare(person)?'':place,date:sayDate(date),link:shareLink(link),text:'',thought:'',sections:[],appeal:''};
  if(outline?.sections?.length)return {...base,text:outline.text||'',thought:outline.thought||'',sections:fromOutline(outline).slice(0,6),appeal:outline.appeal||outline.closing?.at(-1)||''};
  return {...base,sections:points.filter(p=>p.fit!=='differs'&&!p.close).slice(0,5).map(p=>({heading:p.point,line:'',verses:(p.verses||[]).slice(0,3)}))};
 }
