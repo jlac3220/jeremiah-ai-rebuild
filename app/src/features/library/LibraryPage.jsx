@@ -6,6 +6,8 @@ import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getNote,listNotes} from '../notes/notesStore.js';
 import {ask,fromList,problem} from '../extract/extractJob.js';
+import ShareSermon from '../share/ShareSermon.jsx';
+import {shareOf} from '../share/sermonShare.js';
 import {findNames,HOURS,minutesFor,names,onNames,stopNames} from './findNames.js';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
@@ -91,9 +93,11 @@ function Sure({x,go,no}){
   <div className="lb-two"><button type="button" className="nt-gold" onClick={go}>Yes, look</button><button type="button" className="ex-pick" onClick={no}>Not now</button></div></>;
 }
 
+// Notes brought back from the library, when this phone doesn't have the full copy.
+const fromRows=rows=>rows.length?{sections:rows.map(r=>({heading:r.subject,lines:r.body.split('\n').map(t=>{const ref=r.verses.find(v=>t.startsWith(v));return ref?{kind:'verse',ref,text:t.slice(ref.length+2)}:{kind:'say',text:t};})}))}:null;
 function Item({id,onNavigate,onPerson}){
- const [i,setI]=useState(null),[why,setWhy]=useState(''),[q,setQ]=useState(last.q),[inside,setInside]=useState(null),[edit,setEdit]=useState(null),[here,setHere]=useState(false),[busy,setBusy]=useState(false);
- const load=useCallback(()=>study('item',{id}).then(r=>{setI(r.item);if(r.item.device_id)getNote(r.item.device_id).then(n=>setHere(Boolean(n))).catch(()=>{});}).catch(e=>setWhy(e.reason||'library-off')),[id]);
+ const [i,setI]=useState(null),[why,setWhy]=useState(''),[q,setQ]=useState(last.q),[inside,setInside]=useState(null),[edit,setEdit]=useState(null),[here,setHere]=useState(null),[busy,setBusy]=useState(false);
+ const load=useCallback(()=>study('item',{id}).then(r=>{setI(r.item);if(r.item.device_id)getNote(r.item.device_id).then(n=>setHere(n||null)).catch(()=>{});}).catch(e=>setWhy(e.reason||'library-off')),[id]);
  useEffect(()=>{void load();},[load]);
  if(why&&!i)return <p className="nt-problem" role="alert">{problem(why)}</p>;
  if(!i)return <p>Opening it…</p>;
@@ -107,7 +111,7 @@ function Item({id,onNavigate,onPerson}){
   catch(e){setWhy(e.reason||'storage');setBusy(false);}
  }
  async function look(e){e.preventDefault();if(!q.trim())return;try{setInside((await study('inside',{id,q})).rows);}catch(x){setWhy(x.reason||'library-off');}}
- const outline=i.notes.filter(n=>n.sort==='outline'),points=i.notes.filter(n=>n.sort==='point'),more=i.notes.filter(n=>n.sort==='note'),tube=i.audio.startsWith('youtube:');
+ const outline=i.notes.filter(n=>n.sort==='outline'),points=i.notes.filter(n=>n.sort==='point'),more=i.notes.filter(n=>n.sort==='note'),tube=i.audio.startsWith('youtube:'),few=i.state==='noted'&&['sermon','podcast'].includes(i.kind)&&i.seconds>=600&&i.words<i.seconds/60*15;
  const refs=l=><div className="ac-row">{l.map((ref,k)=>{const v=verseLink(ref);return v?<button type="button" key={k} onClick={()=>read(v)}>{v.reference}</button>:<span key={k}>{ref}</span>;})}</div>;
  return <article className="ex-item"><h2>{i.title}</h2><p className="nt-when">{[KIND[i.kind],i.date?date(i.date):'',i.seconds?lengthOf(i.seconds*1000):'',i.words?`${i.words.toLocaleString()} words`:''].filter(Boolean).join(' · ')}</p>
   {edit?<form className="pp-form" onSubmit={async e=>{e.preventDefault();await study('edit',{id,...edit}).catch(x=>setWhy(x.reason));setEdit(null);await load();}}><label>Preacher or author<input value={edit.person} onChange={e=>setEdit({...edit,person:e.target.value})}/></label><label>Church or source<input value={edit.place} onChange={e=>setEdit({...edit,place:e.target.value})}/></label><button className="nt-gold">Save</button></form>
@@ -115,6 +119,8 @@ function Item({id,onNavigate,onPerson}){
   {tube||i.link&&!i.audio?<a className="ex-watch" href={i.link} target="_blank" rel="noreferrer">{tube?'Watch on YouTube':'Open it on their site'}</a>:i.audio?<audio controls preload="none" src={i.audio}>Your browser can’t play this.</audio>:null}
   {here?<button type="button" className="ex-pick" onClick={()=>show(i.device_id)}>{i.state==='noted'?'Open it in Get ideas':'Open it to get its points'}</button>:(i.audio||i.link)&&i.state==='listed'&&<button type="button" className="nt-gold" disabled={busy} onClick={()=>void fetchIt()}>{busy?'Opening it…':'Get its points (shows the price first)'}</button>}
   {why&&<p className="nt-problem" role="alert">{problem(why)}</p>}
+  {['sermon','podcast'].includes(i.kind)&&!few&&<ShareSermon share={shareOf({title:i.title,person:i.person,place:i.place,date:i.date||'',link:tube?'https://www.youtube.com/watch?v='+i.audio.slice(8):i.link,outline:here?.ideas?.outlines?.[0]||fromRows(outline),points:points.map(p=>({point:p.body,fit:p.fit,close:p.too_close,verses:p.verses}))})}/>}
+  {few&&<p className="nt-problem">The app only caught {i.words} words of this one, so don’t use these notes yet. Open it in Get ideas and tap Listen again.</p>}
   {i.summary&&<p className="ex-sum">{i.summary}</p>}
   {i.words>0&&<form className="lb-inside" onSubmit={e=>void look(e)}><label className="ex-look">Find in the full text<input type="search" value={q} onChange={e=>setQ(e.target.value)}/></label><button className="ex-pick">Find</button></form>}
   {inside&&(inside.length?<ul className="lb-list">{inside.map(t=><li key={t.n}><p className="lb-snip">{t.page?<b>Page {t.page}. </b>:null}…<Marked text={t.text}/>…</p></li>)}</ul>:<p>Those words aren’t in this one.</p>)}

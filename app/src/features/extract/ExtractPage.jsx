@@ -6,7 +6,10 @@ import {accessLabel,confirmAccess} from '../live/access.js';
 import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getPieces,listNotes,putNote} from '../notes/notesStore.js';
-import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,fillLists,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
+import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,fillLists,findIn,fromList,getScan,isFollow,KEEP,listenAgain,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,thin,withNew} from './extractJob.js';
+import ShareSermon from '../share/ShareSermon.jsx';
+import {shareOf} from '../share/sermonShare.js';
+import {preacherIn} from './preacher.js';
 import NoteCheck from './NoteCheck.jsx';
 import Outline from './Outline.jsx';
 import Subject from './Subject.jsx';
@@ -247,6 +250,8 @@ function Watch({audio,link,onUse}){
 function Item({n,already,reload,onGone,onNavigate}){
  const [redoing,setRedoing]=useState(false),[busy,setBusy]=useState(()=>isRunning(n.id)),[sure,setSure]=useState(false),[copied,setCopied]=useState(false);
  const go=()=>{void runItem(n.id).catch(()=>{});setBusy(true);};
+ const hear=()=>{void listenAgain(n.id).catch(()=>{}).finally(()=>void reload());setTimeout(()=>{void reload();setBusy(true);},150);};
+ const again=`Listen again and write notes, about ${money(estimate([{...n,ideas:null}]).low)}`;
  // Uses the words already saved, so nothing is listened to again.
  const rewrite=()=>{if(n.kind!=='pdf'){go();return;}setRedoing(true);void finish(n.id,runItem,Date.now()).catch(()=>{}).finally(()=>void reload().then(()=>setRedoing(false)));};
  const pagesGo=async todo=>{await putNote({...n,todo,reason:''});go();};
@@ -269,9 +274,12 @@ function Item({n,already,reload,onGone,onNavigate}){
   {n.kind==='audio'&&<Watch audio={n.audio} link={n.link}/>}
   {(n.todo&&!fresh||!n.ideas&&n.kind!=='pdf'||busy&&!n.ideas)&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`The app is listening for you: part ${Math.min(heard+1,parts)} of ${parts}`:'The app is listening for you…':'Writing it up next to your standards…'}</p>
      {n.kind==='audio'&&parts>0&&<progress max={parts+1} value={heard}/>}<p>Keep the app open. {n.kind==='audio'?'A long episode takes several minutes.':'This takes a minute or so.'}</p></div>
+   :n.reason==='thin'?<div className="ex-wait"><p>{problem('thin')}</p><button type="button" className="nt-gold" onClick={hear}>{again}</button></div>
    :<div className="ex-wait"><p>{n.reason?problem(n.reason):heard&&n.kind==='audio'?'This one isn’t finished.':'Saved. You don’t have its points yet.'}</p><button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard&&n.kind==='audio'?'Keep going':`Get its points, about ${money(estimate([n]).low)}`}</button></div>)}
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
   {fresh&&!busy&&<Pages n={n} onGo={pagesGo}/>}
+  {n.ideas&&!busy&&thin(n)&&<div className="ex-wait"><p><strong>Don’t use these notes yet.</strong> The app only caught {n.texts.join(' ').split(/\s+/).filter(Boolean).length} words of this one. That’s fixed now.</p><button type="button" className="nt-gold" onClick={hear}>{again}</button></div>}
+  {(n.kind==='audio'||n.ideas)&&!busy&&!(n.ideas&&thin(n))&&<ShareSermon share={shareOf({title:n.title,person:n.author||preacherIn(n.title,n.source)||n.who||n.ideas?.who||'',place:n.source,date:n.date||'',link:n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):n.link,outline:n.ideas?.outlines?.[0],points:n.ideas?.points})}/>}
   {n.ideas&&<>{n.ideas.summary.split('\n\n').map((s,i)=><p className="ex-sum" key={i}>{s}</p>)}
    {n.ideas.outlines?.length>0?<Outline list={n.ideas.outlines} onRead={read}/>:<p className="ex-tip">These were written before preacher’s notes. Tap Write the notes again below to get them.</p>}
    <NoteCheck n={n} reload={reload}/>

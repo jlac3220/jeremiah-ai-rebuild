@@ -3,6 +3,8 @@
 // preacher"). One function opens it, and only with a key made here and kept on the server:
 // nobody types it, and the public key in the app can't read a line.
 import {randomBytes} from 'node:crypto';
+import {cleanName,preacherIn,TITLE} from '../src/features/extract/preacher.js';
+export {cleanName,preacherIn};
 import {gunzipSync} from 'node:zlib';
 import {ACCOUNTS_KEY,ACCOUNTS_ORIGIN} from '../src/account/project.js';
 import {writeReferences} from '../src/core/bible/spokenReference.js';
@@ -22,23 +24,9 @@ export async function opener({evalFn,fetcher=fetch}){
  };
 }
 const one=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
-const TITLE=/^(?:(?:guest|senior|lead|student|youth|associate|assistant|visiting|evangelist|missionary|minister|elder|apostle|bishop|prophet|pastors?|dr|rev|reverend|bro|brother|sis|sister|speaker|speakers|by|with)\.?\s+)+/i;
-const HONOR=/\b(?:pastors?|bishop|dr|rev|reverend|bro|brother|sis|sister|evangelist|elder|apostle|minister|missionary)\b\.?\s/i;
-const NOT_NAME=/\b(service|church|worship|live|stream|online|sunday|monday|tuesday|wednesday|thursday|friday|saturday|morning|evening|night|bible|study|episode|season|part|ep|am|pm|youth|training|ministry|ministries|panel|testimony|testimonies|worship|praise|music|trailer|promo|highlights|prayer|devotion|conference|revival|camp|choir|series|lesson|the|of|and the|in|to|is|a)\b/i;
-export const cleanName=s=>one(s,160).replace(/^["'“]|["'”]$/g,'').replace(TITLE,'').replace(/\s*[,|“"].*$/,'').trim();
-// "The God Connection | Senior Pastor Kenneth Carpenter" -> Kenneth Carpenter
-export function preacherIn(title,place=''){
- const same=s=>s.toLowerCase().replace(/[^a-z]/g,''),home=same(place);
- const name=read(title);return home&&(home.includes(same(name))||same(name).includes(home))?'':name;
-}
-function read(title){
- const parts=one(title,300).replace(/\s*\d{1,2}[./]\d{1,2}[./]\d{2,4}/g,'').split(/\s*[|–—•]\s*|\s+-\s+|\s*[()[\]]\s*/).filter(Boolean);
- for(const whole of parts)if(HONOR.test(whole+' ')){const p=whole.slice(whole.search(HONOR)),n=cleanName(TITLE.test(whole)?whole:p);if(/^[A-Z][\w.'’-]+(?: (?:and|&) | )?[A-Z]?/.test(n)&&n.split(' ').length<=7&&!/\d/.test(n))return n;}
- for(const p of parts.slice(1).reverse().map(x=>x.replace(/,.*$/,'')))if(!NOT_NAME.test(p)&&!/\d/.test(p)&&/^(?:[A-Z][a-z.'’]+(?:[A-Z][a-z]+)?|[A-Z]{2}|[A-Z]\.?)(?: (?:[A-Z][a-z.'’]+(?:[A-Z][a-z]+)?|[A-Z]{2}|[A-Z]\.?|&|and)){1,5}$/.test(p))return cleanName(p);
- return '';
-}
 const KINDS=['sermon','podcast','website','pdf','book','other'];
-const day=ms=>Number(ms)>0?new Date(Number(ms)).toISOString().slice(0,10):null;
+// YouTube gives London time, so a Sunday night service looked like Monday.
+const day=(ms,audio='')=>Number(ms)>0?new Date(Number(ms)).toLocaleDateString('en-CA',{timeZone:String(audio).startsWith('youtube:')?'America/New_York':'UTC'}):null;
 export const refsIn=text=>parseReferences(writeReferences(String(text||'')).replace(/,? and (?=(?:[123]|I{1,3}|First|Second|Third) ?[A-Z])/g,'; ')).filter(r=>r.valid!==false).map(r=>({book:r.book,chapter:r.chapter,from:r.from??null,to:r.to??r.from??null}));
 const keyOf=(entry,audio,link,id)=>audio?.startsWith('youtube:')?audio:entry||audio||link||'device:'+id;
 // One saved scan from his device -> what the library keeps.
@@ -53,7 +41,7 @@ export function rowsFor(n){
   ...(n.ideas?.notes||[]).map(t=>({sort:'note',subject:one(t.subject,120),body:one(t.what,900),verses:t.verses||[]}))].filter(x=>x.body).map((x,i)=>({...x,n:i}));
  const passages=[],refs=[];
  texts.forEach((t,page)=>{for(const body of pieces(String(t||'').replace(/\u0000/g,''))){const k=passages.length;passages.push({n:k,page:n.kind==='pdf'?page+1:null,body});for(const r of refsIn(body))refs.push({...r,n:k});}});
- return {item:{key:one(keyOf(n.entry,n.audio,n.link,n.id),2000),device_id:n.id,kind,title:one(n.title,300),person,place,link,audio:one(n.audio,2000),said_on:day(n.date),seconds:Math.round((n.ms||0)/1000),words,summary:one(n.ideas?.summary,1500),state:n.ideas?'noted':'text'},
+ return {item:{key:one(keyOf(n.entry,n.audio,n.link,n.id),2000),device_id:n.id,kind,title:one(n.title,300),person,place,link,audio:one(n.audio,2000),said_on:day(n.date,n.audio),seconds:Math.round((n.ms||0)/1000),words,summary:one(n.ideas?.summary,1500),state:n.ideas?'noted':'text'},
   notes,noteRefs:notes.flatMap(x=>refsIn(x.verses.join('; '))),passages,refs};
 }
 export async function keepScan(data,db){
@@ -64,7 +52,7 @@ export async function keepScan(data,db){
  return id;
 }
 // Every sermon on his churches' lists, before anyone has listened: title, preacher, date, link.
-export const catalogRows=(rows,{place,kind})=>rows.slice(0,600).map(e=>{const audio=one(e.audio,2000),link=audio.startsWith('youtube:')?'https://www.youtube.com/watch?v='+audio.slice(8):one(e.link,2000);return {key:one(keyOf(audio||e.link,audio,e.link,''),2000),kind:kind==='podcast'?'podcast':'sermon',title:one(e.title,300),person:preacherIn(e.title,place),place:one(place,160),link,audio,said_on:day(e.date),seconds:Math.round(Number(e.seconds)||0)};}).filter(r=>r.title&&(r.audio||r.link));
+export const catalogRows=(rows,{place,kind})=>rows.slice(0,600).map(e=>{const audio=one(e.audio,2000),link=audio.startsWith('youtube:')?'https://www.youtube.com/watch?v='+audio.slice(8):one(e.link,2000);return {key:one(keyOf(audio||e.link,audio,e.link,''),2000),kind:kind==='podcast'?'podcast':'sermon',title:one(e.title,300),person:preacherIn(e.title,place),place:one(place,160),link,audio,said_on:day(e.date,audio),seconds:Math.round(Number(e.seconds)||0)};}).filter(r=>r.title&&(r.audio||r.link));
 const COMMON=new Set('the a an and or of in on to for by with from is are was be that this it as at about what who does do did how why'.split(' '));
 const SAME=[['baptism','baptize'],['holy ghost','holy spirit'],['godhead','god head'],['savior','saviour'],['shema','hear o israel'],['reborn','born again','new birth']];
 // "OG.1.2 Bernard", "Acts 2:38 FAC", "\"born again\" nicodemus": one box for all of it.

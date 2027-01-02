@@ -1,0 +1,8 @@
+.nt-page .sh{margin-top:16px;padding:16px;border:1px solid #123e6440;border-radius:16px;background:#fff}
+.nt-page .sh p{margin:12px 0;font:400 1rem/1.5 var(--body)}
+.nt-page .sh .sh-scenes{display:flex;gap:10px;margin-bottom:14px;overflow-x:auto}
+.nt-page .sh .sh-scenes button{flex:none;width:58px;height:58px;padding:0;border:3px solid transparent;border-radius:14px;background:none;overflow:hidden}
+.nt-page .sh .sh-scenes button[aria-pressed=true]{border-color:#d97a06}
+.nt-page .sh .sh-scenes img{display:block;width:100%;height:100%;object-fit:cover;border-radius:10px}
+.nt-page .sh .sh-card{display:block;width:100%;height:auto;margin-bottom:16px;border-radius:12px}
+.nt-page .sh .sh-save{display:grid;place-items:center;text-decoration:none}

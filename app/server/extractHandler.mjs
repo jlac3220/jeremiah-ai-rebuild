@@ -35,7 +35,7 @@ import {fingerprint,onceOnly} from './onceOnly.mjs';
 import {createYoutube,hearPart,lookAt,whoPreached} from './youtube.mjs';
 import PASSAGES from './data/studyPassages.mjs';
 
-export const EXTRACT_COST=Object.freeze({minuteMicros:4_500,watchMicros:1_300,lookMicros:1_800,ideasMicros:200_000});
+export const EXTRACT_COST=Object.freeze({minuteMicros:4_500,watchMicros:1_300,lookMicros:1_800,strongMicros:6_000,ideasMicros:200_000});
 const MAX_WORDS=120_000,FILE_PART=3_000_000,MAX_FILE=60_000_000;
 const HINT='A Bible teaching podcast or sermon, quoting the King James Bible: thee, thou, hath, saith, Holy Ghost, Shema, Pentecost, Deuteronomy, Isaiah, Corinthians.';
 export const FITS=Object.freeze(['adds','has','differs','outside']);
@@ -191,7 +191,7 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
   const tube=action==='extract-words'&&/^youtube:([\w-]{11})$/.exec(typeof body?.audio==='string'?body.audio:'')?.[1];
   if(!tube&&!naming&&!env.OPENAI_API_KEY){no(503,'missing_api_key');return;}
   // Everything from here costs something, so each answer is worked out once and held.
-  const words0=action==='extract-words',id=fingerprint(action,...(naming?[String(body.id),String(body.part)]:words0?[String(body?.audio),String(body?.part)]:[String(body?.title||''),String(body?.words||''),JSON.stringify([body?.points||0,body?.no||0,body?.again||0,body?.subject||0,body?.passages||0,body?.ours||0,body?.real||0])]));
+  const words0=action==='extract-words',id=fingerprint(action,...(naming?[String(body.id),String(body.part)]:words0?[String(body?.audio),String(body?.part),JSON.stringify(body?.again||0)]:[String(body?.title||''),String(body?.words||''),JSON.stringify([body?.points||0,body?.no||0,body?.again||0,body?.subject||0,body?.passages||0,body?.ours||0,body?.real||0])]));
   const paid=async()=>{
    let out={s:502,b:{ok:false,reason:'incomplete'}};
    const done=b=>{out={s:200,b};},no=(s,reason,more)=>{out={s,b:{ok:false,reason,...more}};},say=e=>no(e?.reason?e.status||422:502,e?.reason||'unreachable');
@@ -218,7 +218,10 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
    const part=body?.part;if(!Number.isInteger(part)||part<0||part>200){no(400,'body');return;}
    if(tube){
     if(!youtube){no(503,'youtube');return;}
-    try{const {seconds}=await youtube.video(tube);if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.watchMicros)))return;const h=await hearPart(tube,part,seconds,{env,fetcher});log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts,...(h.who&&{who:cleanName(h.who)})});}
+    try{const {seconds}=await youtube.video(tube);if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.watchMicros)))return;let h=await hearPart(tube,part,seconds,{env,fetcher});
+     // Hardly a word from a long stretch: listen again, harder. What it has is kept if that fails.
+     if(h.thin){try{await reserve({costMicros:Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.strongMicros)});const again=await hearPart(tube,part,seconds,{env,fetcher,strong:true});if(again.text.length>h.text.length)h={...again,who:again.who||h.who};log({action,again:true,better:!again.thin});}catch(e){log({action,again:true,reason:e?.reason||e?.code||'error'});}}
+     log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts,...(h.who&&{who:cleanName(h.who)})});}
     catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
     return;
    }

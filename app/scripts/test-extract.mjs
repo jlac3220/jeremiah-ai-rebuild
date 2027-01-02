@@ -125,7 +125,7 @@ assert.equal((await findLink('https://beth.example/',{read:beth(lately),youtube:
 assert.equal((await findLink('https://beth.example/',{read:beth('09 Aug 2024'),youtube:tube})).title,'FAC');
 assert.equal((await findLink('https://beth.example/',{read:beth('09 Aug 2024')})).title,'Good Show');
 assert.equal((await findLink('https://tupelo.example/',{read:site({'https://tupelo.example/watch':'<p>x</p>','https://tupelo.example/':`<title>Life at Tupelo</title><p>${'Everyone is welcome here with us. '.repeat(20)}</p><a href="/watch">Watch</a><a href="http://youtube.com/lifeattupelo">YouTube</a>`}),youtube:tube,church:true})).title,'FAC','a church on his list is treated as one, whatever its page says');
-googled.length=0;assert.deepEqual(await hearPart('aaaaaaaaaaa',5,4800,{env:KEYS,fetcher:google}),{text:'He taught that God is one.',parts:6});
+googled.length=0;assert.deepEqual(await hearPart('aaaaaaaaaaa',5,4800,{env:KEYS,fetcher:google}),{text:'He taught that God is one.',parts:6,thin:true});
 const said2=JSON.parse(googled[0].o.body).contents[0].parts[0];assert.deepEqual([said2.videoMetadata.startOffset,said2.videoMetadata.endOffset],['4500s','4800s']);assert(!googled.some(g=>/secret/.test(g.u)),'keys never in an address');
 await assert.rejects(hearPart('aaaaaaaaaaa',0,60,{env:KEYS,fetcher:async()=>new Response('{}',{status:429})}),e=>e.reason==='google-limit');
 // New standards: only what stands on Scripture and on points he saved, and never one that conflicts.
@@ -181,14 +181,20 @@ r=await call('extract-words',{audio:'https://cdn.example/secret.mp3',part:0});as
 r=await call('extract-ideas',{title:'Idols',words:said.repeat(4)});assert.equal(r.json.ideas.points.length,2);assert.match(JSON.parse(r.sent[0].o.body).instructions,/Words taught here: [^\n]*Echad[\s\S]*OG\.1\.1 [\s\S]*Isaiah 40–46 constitutes[\s\S]*NB\.15\.4 /,'compares with the teaching notes, verses and words too');assert.equal(JSON.parse(r.sent[0].o.body).store,false);
 r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal(r.status,200);assert(PDF.equals(r.raw));
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
-r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500]]);
+r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500,90_000]],'hardly any words: heard again by the stronger model');assert(r.sent.some(x=>String(x.url).includes('gemini-3.8-flash')));
+{const {thin}=await import('../src/features/extract/extractJob.js'),n=w=>({kind:'audio',ms:1_674_000,parts:2,texts:[w,'']});assert.equal(thin(n('My brethren count it all joy')),true);assert.equal(thin(n('word '.repeat(3000))),false);assert.equal(thin({...n('x'),parts:3}),false,'still listening');
+const {shareOf,shareText,shortTitle}=await import('../src/features/share/sermonShare.js');
+assert.deepEqual([shortTitle('Remember - Bro. Christian Johnson','Christian Johnson','The Promise'),shortTitle('What Will You Do With Jesus? | Life at Tupelo | Sunday Online Worship Service | 12.06.2026','','Life at Tupelo'),shortTitle('"Baptism the Bible Way (Part 4) - Pastor Jonathan Vazquez [June 26, 2024]','Jonathan Vazquez','Bethlehem Church')],['Remember','What Will You Do With Jesus?','Baptism the Bible Way (Part 4)']);
+const sh=shareOf({title:'Remember - Bro. Christian Johnson',person:'Christian Johnson',place:'The Promise',date:'2023-04-16',link:'https://y/',outline:{text:'Acts 2:38',thought:'T',opening:[],closing:['C'],appeal:'',sections:[{heading:'H',lines:[{kind:'say',text:'copied',ref:'',close:true},{kind:'say',text:'ours',ref:''},{kind:'verse',text:'',ref:'Acts 2:38'}]}]}});
+assert.deepEqual([sh.title,sh.date,sh.sections,sh.appeal],['Remember','April 16, 2023',[{heading:'H',line:'ours',verses:['Acts 2:38']}],'C'],'a line too close to his words never goes out');assert(shareText(sh).endsWith('https://y/'));
+assert.deepEqual(shareOf({title:'T',points:[{point:'A',fit:'differs'},{point:'B',fit:'adds'}]}).sections.map(x=>x.heading),['B']);}
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
 // Who preached, when the title doesn't say: only a name shown or said, kept so it's paid for once.
 {const L=await import('../server/studyLibrary.mjs'),{whoPreached,lookAt}=await import('../server/youtube.mjs'),gem=t=>({env:KEYS,fetcher:async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:t}]}}]}))});
 assert.deepEqual(await whoPreached('aaaaaaaaaaa',0,4800,gem('{"name":"Nate Whitley","how":"screen"}')),{name:'Nate Whitley',how:'screen'});
 for(const t of ['{"name":"Nate Whitley","how":"none"}','{"name":"Unknown","how":"said"}','{"name":"the man in the blue suit","how":"said"}','sorry'])assert.equal((await whoPreached('aaaaaaaaaaa',0,4800,gem(t))).name,'');
 assert.deepEqual([lookAt(4800,0),lookAt(4800,1)],[{from:1200,to:2400},{from:240,to:1200}]);
-assert.deepEqual(await hearPart('aaaaaaaaaaa',0,800,gem('PREACHER: Pastor Nate Whitley\n\nGod is one.')),{text:'God is one.',parts:1,who:'Pastor Nate Whitley'});
+assert.deepEqual(await hearPart('aaaaaaaaaaa',0,800,gem('PREACHER: Pastor Nate Whitley\n\nGod is one.')),{text:'God is one.',parts:1,who:'Pastor Nate Whitley',thin:true});
 assert.equal((await hearPart('aaaaaaaaaaa',0,800,gem('PREACHER: Nate Whitley\nNONE'))).text,'');
 assert.equal(L.cleanName('Dr. Anthony McCool “Remember the Rags.”'),'Anthony McCool');assert.equal(L.rowsFor({id:'n1',title:'Sunday Evening Worship Service',source:'FAC',who:'Pastor Nate Whitley',texts:['x']}).item.person,'Nate Whitley');
 const {findNames}=await import('../src/features/library/findNames.js');let n=0;

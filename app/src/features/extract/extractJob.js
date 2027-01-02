@@ -29,6 +29,7 @@ export const PROBLEMS={
  'no-sermons':'I found the church’s site, but its sermons are in a player I can’t read. Look for their podcast on Apple Podcasts or Spotify and paste that link.',
  'youtube-church':'This church keeps its sermons on YouTube, and the app needs your Google keys before it can open YouTube. Until then, if you have a sermon’s words, add them under Church sermons.',
  'video-only':'That sermon is only on video, and I can’t open video. Look for the church’s podcast, or an audio link.',
+ thin:'The app caught hardly any words of this one, so it didn’t write notes, and the write-up wasn’t charged. If it’s a sermon, tap Listen again. If it’s mostly singing, there isn’t much to write.',
  youtube:'The app needs your Google keys before it can open YouTube. If the same teaching is a podcast or on a web page, use that link for now.',
  'youtube-key':'Google didn’t accept the YouTube key. Check it in Vercel.','gemini-key':'Google didn’t accept the Gemini key. Check it in Vercel.','google-limit':'Google’s limit for now is used up. Your place is saved. Try again later.',
  'youtube-closed':'Google couldn’t open that video. It may be private, live right now, or blocked. Your place is saved.',
@@ -135,7 +136,7 @@ export async function syncChurches(send=op=>ask('churches',op)){
 // subject before anyone has listened to it. Free, and only what hasn't gone yet.
 export async function catalogLists(send=b=>ask('study',b)){
  for(const f of await listFollows()){
-  const mark=`v3|${f.episodes?.length||0}|${f.episodes?.[0]?epKey(f.episodes[0]):''}`;if(!f.episodes?.length||f.cataloged===mark)continue;
+  const mark=`v4|${f.episodes?.length||0}|${f.episodes?.[0]?epKey(f.episodes[0]):''}`;if(!f.episodes?.length||f.cataloged===mark)continue;
   for(let i=0;i<f.episodes.length;i+=500)await send({op:'catalog',place:f.title,kind:kindOf(f),rows:f.episodes.slice(i,i+500).map(({title,audio,link,date,seconds})=>({title,audio,link,date,seconds}))});
   const now=await getNote(f.id);if(now)await putNote({...now,cataloged:mark});
  }
@@ -212,6 +213,9 @@ export function bySource(list,shelf){
 }
 export async function moveItem(id,shelf){const n=await getNote(id);if(n)await putNote({...n,shelf});}
 
+// Ten minutes or more of sound with under 15 words a minute wasn't really heard.
+export const thin=n=>n.kind==='audio'&&n.ms>=600_000&&n.parts>0&&n.texts.filter(t=>typeof t==='string').length===n.parts&&n.texts.join(' ').split(/\s+/).filter(Boolean).length<n.ms/60_000*15;
+export async function listenAgain(id){const n=await getNote(id);if(n)await putNote({...n,texts:[],parts:0,ideas:null,reason:'',listened:Date.now()});return runItem(id);}
 const running=new Map();
 export const isRunning=id=>running.has(id);
 // Each finished part is saved, so the page reads progress from the saved item.
@@ -222,7 +226,7 @@ export function runItem(id){
    let n=await save({reason:''});
    // Several parts are heard at once, but saved one after another so none is lost.
    let line=Promise.resolve();const keep=f=>{const p=line.then(f);line=p.catch(()=>{});return p;};
-   const words=async part=>{const r=await ask('words',{audio:n.audio,part});await keep(async()=>{const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});
+   const words=async part=>{const r=await ask('words',{audio:n.audio,part,...(n.listened&&{again:n.listened})});await keep(async()=>{const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});
     const texts=[...now.texts];for(let i=texts.length;i<r.parts;i++)texts[i]=null;texts[part]=r.text;n={...now,texts,parts:r.parts,...(r.who&&!now.who&&{who:r.who})};await putNote(n);});};
    if(n.kind==='audio'){
      if(!n.parts)await words(0);
@@ -230,6 +234,8 @@ export function runItem(id){
     const ear=async()=>{while(todo.length)await words(todo.shift());};
     const done=await Promise.allSettled(Array.from({length:n.audio.startsWith('youtube:')?1:3},ear)),bad=done.find(d=>d.status==='rejected');if(bad)throw bad.reason;
    }
+   // Notes made from a handful of words would be made up from almost nothing.
+   if(thin(n))throw Object.assign(new Error('thin'),{reason:'thin'});
    const at=n.kind==='pdf'&&n.todo;if(n.kind==='pdf'&&!at)return;
    const again=n.ideas&&!at?Date.now():0; // a fresh comparison, not the held one
    const {ideas,stamp}=await ask('ideas',{title:[n.title,n.kind==='book'&&n.source!==n.title?n.source:'',n.author].filter(Boolean).join(', '),again,words:at?n.pages.slice(at.from-1,at.to).join('\n'):n.texts.join('\n')});
