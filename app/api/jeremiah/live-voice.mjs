@@ -9,6 +9,7 @@ import {handleLiveVoice} from '../../server/liveVoiceHandler.mjs';
 import {handleOwnerPasskey,redisPasskeyStore} from '../../server/ownerPasskey.mjs';
 import {redisEval} from '../../server/pilotSecurity.mjs';
 import {handleSermon} from '../../server/sermonHandler.mjs';
+import {handleExtract} from '../../server/extractHandler.mjs';
 import {handleBibleRead} from '../../server/bibleReadHandler.mjs';
 import {handleAnswerWays} from '../../server/answerWays.mjs';
 import {handleMembers} from '../../server/members.mjs';
@@ -22,6 +23,8 @@ export default async function handler(req,res){
  if(action.startsWith('members-')){await handleMembers(req,res);return;}
  // `?action=sermon-*`: recorded sermons to text and notes (server/sermonHandler.mjs).
  if(action.startsWith('sermon-')){await handleSermon(req,res);return;}
+ // `?action=extract-*`: ideas from a podcast or web page (server/extractHandler.mjs).
+ if(action.startsWith('extract-')){await handleExtract(req,res);return;}
  // `?action=answer-ways`: one answer three ways, by ear (server/answerWays.mjs).
  if(action==='answer-ways'){await handleAnswerWays(req,res);return;}
  // `?action=bible-read`: Jeremiah reads a chapter (server/bibleReadHandler.mjs).

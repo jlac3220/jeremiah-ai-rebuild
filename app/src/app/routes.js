@@ -12,6 +12,7 @@ export const ROUTES = {
   ANSWER_CHECK: "answerCheck",
   PEOPLE: "people",
   TEACH: "teach",
+  EXTRACT: "extract",
   BIBLE_SUPPORT: "bibleSupport",
   ASK_JEREMIAH: "askJeremiah",
   PILOT: "pilot",

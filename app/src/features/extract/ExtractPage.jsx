@@ -1,0 +1,93 @@
+import {useCallback,useEffect,useState} from 'react';
+import {ROUTES} from '../../app/routes';
+import {setBibleReaderIntent} from '../../core/bible/bibleReaderIntent.js';
+import {copyText} from '../ask-jeremiah/copyText.js';
+import {accessLabel,confirmAccess} from '../live/access.js';
+import {ownerHere} from '../live/ownerPasskeyClient.js';
+import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
+import {deleteNote,listNotes,putNote} from '../notes/notesStore.js';
+import {ask,GROUPS,ideasAsText,isRunning,newItem,problem,runItem} from './extractJob.js';
+import '../profile/ProfilePage.css';
+import '../notes/NotesPage.css';
+import '../live/AnswerCheck.css';
+import './ExtractPage.css';
+
+// Get ideas from a link (owner, Jan 2 2027). Information only: nothing here reaches
+// his standards or what Jeremiah teaches until he says so.
+const OPEN='jeremiah.extract.open';
+const kept=()=>{try{return sessionStorage.getItem(OPEN)||'';}catch{return '';}};
+export default function ExtractPage({onNavigate}){
+ const [list,setList]=useState(null),[openId,setOpenId]=useState(kept),[note,setNote]=useState('');
+ const load=useCallback(()=>listNotes().then(l=>setList(l.filter(n=>n.folder==='Links'))).catch(()=>{setList([]);setNote('This browser isn’t letting the app save. Turn off private browsing and try again.');}),[]);
+ useEffect(()=>{void load();},[load]);
+ const open=id=>{try{sessionStorage.setItem(OPEN,id);}catch{/* optional */}setOpenId(id);void load();window.scrollTo(0,0);};
+ const item=list?.find(n=>n.id===openId);
+ return <div className="ld-page ld-nav-page pf-page nt-page ex-page"><div className="ld-content">
+  <header className="ld-header page-bar"><h1 className="page-bar-title">Get ideas</h1></header>
+  <div className="ac-body">
+   <button type="button" className="nt-back" onClick={()=>item?open(''):onNavigate(ROUTES.PROFILE)}>‹ {item?'All links':'Admin'}</button>
+   {!ownerHere()?<p>This page isn’t open.</p>
+    :item?<Item key={item.id} n={item} reload={load} onGone={()=>open('')} onNavigate={onNavigate}/>
+    :<Start list={list||[]} onOpen={open}/>}
+   {note&&<p className="nt-problem" role="alert">{note}</p>}
+  </div></div></div>;
+}
+
+function Start({list,onOpen}){
+ const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShow]=useState(null),[look,setLook]=useState('');
+ const begin=async found=>{const n=newItem(found,url.trim());await putNote(n);void runItem(n.id).catch(()=>{});onOpen(n.id);};
+ async function find(){
+  setBusy(true);setWhy('');setShow(null);
+  try{const {found}=await ask('find',{url:url.trim()});if(found.kind==='show'){setLook('');setShow(found);}else await begin(found);}
+  catch(e){setWhy(e.reason||'storage');}
+  setBusy(false);
+ }
+ async function confirm(){try{if(await confirmAccess())await find();}catch{/* they can tap again */}}
+ const episodes=show?.episodes.filter(e=>e.title.toLowerCase().includes(look.trim().toLowerCase()))||[];
+ return <><h2>Paste a link</h2>
+  <p>A podcast or a web page. You get its main points in fresh words, set beside your standards.</p>
+  <form className="pp-form" onSubmit={e=>{e.preventDefault();void find();}}>
+   <label>Link<input type="url" value={url} required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://" onChange={e=>{setUrl(e.target.value);setWhy('');}}/></label>
+   <button className="nt-gold" disabled={busy||!url.trim()}>{busy?'Opening it…':'Open it'}</button>
+  </form>
+  {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
+  {show&&<section className="ex-show"><h2>{show.title}</h2><p>Pick one episode. An hour costs about 30 to 50 cents.</p>
+   {show.episodes.length>8&&<label className="ex-look">Find an episode<input value={look} onChange={e=>setLook(e.target.value)}/></label>}
+   <ul>{episodes.map(e=><li key={e.audio}><button type="button" onClick={()=>void begin({kind:'audio',title:e.title,source:show.title,audio:e.audio,seconds:e.seconds})}><strong>{e.title}</strong><small>{[e.date?dayOf(e.date)+', '+new Date(e.date).getFullYear():'',e.seconds?lengthOf(e.seconds*1000):''].filter(Boolean).join(' · ')}</small></button></li>)}</ul>
+   {!episodes.length&&<p>No episode has those words in its title.</p>}</section>}
+  {!show&&list.length>0&&<section className="ex-show"><h2>Saved on this device</h2><ul>{list.map(n=><li key={n.id}><button type="button" onClick={()=>onOpen(n.id)}><strong>{n.title}</strong><small>{[n.source,n.ideas?`${n.ideas.points.length} points`:'not finished'].filter(Boolean).join(' · ')}</small></button></li>)}</ul></section>}
+ </>;
+}
+
+function Item({n,reload,onGone,onNavigate}){
+ const [busy,setBusy]=useState(()=>isRunning(n.id)),[sure,setSure]=useState(false),[copied,setCopied]=useState(false);
+ const go=()=>{void runItem(n.id).catch(()=>{});setBusy(true);};
+ // While it works, show how far it has got, then the finished page.
+ useEffect(()=>{
+  if(!busy)return undefined;
+  let on=true;const t=setInterval(reload,4000);
+  runItem(n.id).catch(()=>{}).finally(()=>{if(on)void reload().then(()=>{if(on)setBusy(false);});});
+  return()=>{on=false;clearInterval(t);};
+ },[busy,n.id,reload]);
+ async function confirm(){try{if(await confirmAccess())go();}catch{/* they can tap again */}}
+ const heard=n.texts.filter(t=>typeof t==='string').length,parts=n.parts;
+ const read=v=>{setBibleReaderIntent(v.open,{translation:'kjv',returnRoute:ROUTES.EXTRACT,source:'notes'});onNavigate(ROUTES.BIBLE_SUPPORT);};
+ return <article className="ex-item"><h2>{n.title}</h2>
+  <p className="nt-when">{[n.ideas?.who,n.source].filter(Boolean).join(' · ')} <a href={n.link} target="_blank" rel="noreferrer">Open the link</a></p>
+  {!n.ideas&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`Listening: part ${Math.min(heard+1,parts)} of ${parts}`:'Listening…':'Writing it up next to your standards…'}</p>
+     {n.kind==='audio'&&parts>0&&<progress max={parts+1} value={heard}/>}<p>Keep the app open. A long episode takes several minutes.</p></div>
+   :<div className="ex-wait"><p>{n.reason?problem(n.reason):'This one isn’t finished.'}</p><button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard?'Keep going':'Start'}</button></div>)}
+  {n.ideas&&<><p className="ex-sum">{n.ideas.summary}</p>
+   {GROUPS.map(([fit,name,line])=>{const l=n.ideas.points.filter(p=>p.fit===fit);return l.length>0&&<section key={fit} className={'ex-group ex-'+fit}><h3>{name}</h3>{line&&<p>{line}</p>}
+    <ul>{l.map((p,i)=><li key={i}><p className="ex-point">{p.point}</p>
+     {p.note&&<p>{p.note}</p>}
+     {p.check&&<p><strong>Check first: </strong>{p.check}</p>}
+     {p.close&&<p><strong>Too close to their words.</strong> Say it fresh before you use it.</p>}
+     {p.standards.map(s=><p className="ex-std" key={s.id}><b>{s.id}</b> {s.title}</p>)}
+     {p.verses.length>0&&<div className="ac-row">{p.verses.map((ref,k)=>{const v=verseLink(ref);return v?<button type="button" key={k} onClick={()=>read(v)}>{v.reference}</button>:<span key={k}>{ref}</span>;})}</div>}</li>)}</ul></section>;})}
+   <p className="nt-care">Written by AI from the {n.kind==='audio'?'recording':'page'}, so it can mishear or miss something. Check the verses. Nothing here has been added to your standards.</p>
+   <button type="button" className="nt-gold" onClick={async()=>{if(await copyText(ideasAsText(n))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy it all for Claude'}</button></>}
+  {n.kind==='audio'&&heard>0&&<details className="nt-words"><summary>What was said, for checking</summary><p>{n.texts.filter(Boolean).join('\n\n')}</p></details>}
+  <div className="ac-row ex-end">{sure?<><button type="button" className="is-remove" onClick={async()=>{await deleteNote(n.id);onGone();}}>Yes, delete it</button><button type="button" onClick={()=>setSure(false)}>Keep it</button></>:<button type="button" className="is-remove" onClick={()=>setSure(true)}>Delete</button>}</div>
+ </article>;
+}

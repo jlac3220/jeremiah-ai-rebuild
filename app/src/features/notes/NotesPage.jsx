@@ -19,7 +19,7 @@ export default function NotesPage({onNavigate}){
  const [notes,setNotes]=useState(null);
  const [openId,setOpenId]=useState(remembered);
  const [failed,setFailed]=useState(false);
- const load=useCallback(()=>listNotes().then(setNotes).catch(()=>{setNotes([]);setFailed(true);}),[]);
+ const load=useCallback(()=>listNotes().then(l=>setNotes(l.filter(n=>n.folder!=='Links'))).catch(()=>{setNotes([]);setFailed(true);}),[]);
  useEffect(()=>{recoverNotes().catch(()=>{}).then(load);},[load]);
  useEffect(()=>{void load();},[r.version,load]);
  const show=id=>{remember(id);setOpenId(id);window.scrollTo(0,0);};
