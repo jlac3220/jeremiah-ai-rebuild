@@ -1,6 +1,6 @@
 // A link -> its words -> ideas. Saved on this device after every step, so a long
 // episode picks up where it stopped.
-import {getNote,putNote,putPiece} from '../notes/notesStore.js';
+import {getNote,listNotes,putNote,putPiece} from '../notes/notesStore.js';
 import {lastThatFits,MAX_PDF,pdfPages} from './pdfPages.js';
 const ENDPOINT='/api/jeremiah/live-voice?action=extract-';
 export async function ask(action,body){
@@ -14,7 +14,12 @@ export async function ask(action,body){
 export const PROBLEMS={
  'owner-only':'Confirm it’s you first.',offline:'No internet right now. Try again when you’re connected.',
  link:'That doesn’t look like a web link. Copy the whole link and paste it again.',
- youtube:'I can’t open YouTube links. If the same teaching is a podcast or on a web page, use that link.',
+ 'no-sermons':'I found the church’s site, but its sermons are in a player I can’t read. Look for their podcast on Apple Podcasts or Spotify and paste that link.',
+ 'youtube-church':'This church keeps its sermons on YouTube, and the app needs your Google keys before it can open YouTube. Until then, if you have a sermon’s words, add them under Church sermons.',
+ 'video-only':'That sermon is only on video, and I can’t open video. Look for the church’s podcast, or an audio link.',
+ youtube:'The app needs your Google keys before it can open YouTube. If the same teaching is a podcast or on a web page, use that link for now.',
+ 'youtube-key':'Google didn’t accept the YouTube key. Check it in Vercel.','gemini-key':'Google didn’t accept the Gemini key. Check it in Vercel.','google-limit':'Google’s limit for now is used up. Your place is saved. Try again later.',
+ 'youtube-closed':'Google couldn’t open that video. It may be private, live right now, or blocked. Your place is saved.',
  spotify:'I couldn’t match that Spotify show. Try the show’s link from Apple Podcasts, or its own website.',
  'no-audio':'I couldn’t find an episode there. Try the link to the show, or to one episode.',
  'audio-kind':'I can’t open that kind of sound file. Try the same episode from another podcast site.',
@@ -26,7 +31,7 @@ export const PROBLEMS={
  budget:'Today’s limit for Jeremiah is used up. Your place is saved. Try again tomorrow.',
 };
 export const problem=r=>PROBLEMS[r]||`That didn’t finish${r?` (${r})`:''}. Your place is saved. Try again.`;
-export const newItem=(found,link)=>({id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),folder:'Links',kind:found.kind,link,title:found.title,source:found.source||'',audio:found.audio||'',ms:(found.seconds||0)*1000,createdAt:Date.now(),texts:found.kind==='page'?[found.text]:[],parts:found.kind==='page'?1:0,state:'saved',reason:''});
+export const newItem=(found,link)=>({id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),folder:'Links',kind:found.kind,link,...(found.church&&{shelf:'sermon'}),title:found.title,source:found.source||'',audio:found.audio||'',ms:(found.seconds||0)*1000,createdAt:Date.now(),texts:found.kind==='page'?[found.text]:[],parts:found.kind==='page'?1:0,state:'saved',reason:''});
 
 // A PDF from a link, brought down in parts.
 export async function fetchPdf(url){
@@ -41,10 +46,10 @@ export async function fetchPdf(url){
  return new Blob(got).arrayBuffer();
 }
 // Saves the PDF itself beside its words, so the page can disappear and he still has it.
-export async function savePdf(data,{name,link='',source=''}){
+export async function savePdf(data,{name,link='',source='',shelf='pdf'}){
  const {pages,title,author}=await pdfPages(data);
  const id='x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),readable=pages.join('').length>=300,to=readable?lastThatFits(pages,1):0;
- const n={id,folder:'Links',kind:'pdf',shelf:'pdf',link,title:title||name,source,author,file:`${(name||title||'document').replace(/[^\p{L}\p{N} ._-]+/gu,' ').trim()||'document'}.pdf`,audio:'',ms:0,createdAt:Date.now(),pages,todo:readable?{from:1,to}:null,done:[],texts:[],parts:1,state:'saved',reason:readable?'':'pdf-scan'};
+ const n={id,folder:'Links',kind:'pdf',shelf,link,title:title||name,source,author,file:`${(name||title||'document').replace(/[^\p{L}\p{N} ._-]+/gu,' ').trim()||'document'}.pdf`,audio:'',ms:0,createdAt:Date.now(),pages,todo:readable?{from:1,to}:null,done:[],texts:[],parts:1,state:'saved',reason:readable?'':'pdf-scan'};
  await putPiece({noteId:id,index:0,data,type:'application/pdf'});await putNote(n);
  return {...n,whole:readable&&to===pages.length};
 }
@@ -55,10 +60,65 @@ export function findIn(list,words){
  return list.filter(n=>{const t=[n.title,n.source,n.author,n.link,n.ideas?.who,n.ideas?.summary,...(n.ideas?.points||[]).flatMap(p=>[p.point,p.note,...p.verses,...p.standards.flatMap(s=>[s.id,s.title])])].filter(Boolean).join(' ').toLowerCase();return w.every(x=>t.includes(x));});
 }
 
+// A sermon or episode from a list. Some lists give the sound, some only the sermon's page.
+export async function fromList(e,show){
+ const found=e.audio?{kind:'audio',audio:e.audio,seconds:e.seconds}:(await ask('find',{url:e.link})).found;
+ if(found.kind==='show')throw Object.assign(new Error('list'),{reason:'no-audio'});
+ if(found.kind==='pdf')return savePdf(await fetchPdf(found.url),{name:e.title,link:e.link,source:show.title,shelf:show.church?'sermon':'pdf'});
+ const n=newItem({...found,title:e.title,source:show.title,church:show.church},e.link||show.link);await putNote(n);return {...n,whole:true};
+}
+
+// Shows and churches he has asked to keep an eye on. Checked when he opens his Admin or
+// this page and a week has gone by. Looking is free; listening is his choice.
+export const WEEK=7*86_400_000;
+export const epKey=e=>e.link||`${e.title}|${e.date||e.audio}`;
+export const listFollows=async()=>(await listNotes()).filter(n=>n.folder==='Follow');
+export const isFollow=(list,link)=>list.find(f=>sameLink(f.link,link));
+export async function follow(show){
+ const f={id:'f'+Date.now().toString(36),folder:'Follow',link:show.link,title:show.title,church:Boolean(show.church),seen:show.episodes.map(epKey),fresh:[],createdAt:Date.now(),checkedAt:Date.now(),reason:''};
+ await putNote(f);return f;
+}
+export function withNew(f,episodes,now){
+ const seen=new Set(f.seen),fresh=episodes.filter(e=>!seen.has(epKey(e)));
+ return {...f,seen:[...seen,...fresh.map(epKey)].slice(-3000),fresh:[...fresh,...f.fresh].slice(0,100),checkedAt:now,reason:''};
+}
+let checking=null;
+export function checkFollows({force=false,now=Date.now(),find=url=>ask('find',{url})}={}){
+ checking=checking||(async()=>{
+  for(const f of await listFollows()){
+   if(!force&&now-f.checkedAt<WEEK)continue;
+   let next;
+   try{const {found}=await find(f.link);if(found.kind!=='show')throw Object.assign(new Error('list'),{reason:'no-audio'});next=withNew(f,found.episodes,now);}
+   // A miss is tried again the next time he opens it.
+   catch(e){next={...f,reason:e?.reason||'unreachable'};}
+   if(await getNote(f.id))await putNote(next);
+  }
+  return listFollows();
+ })().finally(()=>{checking=null;});
+ return checking;
+}
+
+// Look across everything he has saved for teachings his standards leave out. Points the
+// standards conflict with are left behind here, so they can never become a suggestion.
+const SCAN='standards-scan';
+export const getScan=async()=>(await getNote(SCAN))||null;
+export const pointsFor=list=>list.filter(n=>n.ideas).flatMap(n=>n.ideas.points.filter(p=>p.fit==='adds'||p.fit==='outside').map(p=>({item:n.id,title:n.title,text:[p.point,p.note,p.verses.length?`(${p.verses.join('; ')})`:''].filter(Boolean).join(' ')})));
+export async function scanStandards(list){
+ const points=pointsFor(list).slice(0,400),old=await getScan(),ideas=old?.ideas||[];
+ const {ideas:got}=await ask('standards',{points:points.map(p=>p.text),no:ideas.filter(i=>i.say==='no').map(i=>i.title)});
+ // What he kept or turned down stays. Anything he hadn't answered gives way to the new look.
+ const answered=ideas.filter(i=>i.say),have=new Set(answered.map(i=>i.title.toLowerCase()));
+ const fresh=got.filter(i=>!have.has(i.title.toLowerCase())).map((i,k)=>({...i,id:Date.now().toString(36)+k,say:'',from:[...new Map(i.from.map(n=>[points[n-1].item,{id:points[n-1].item,title:points[n-1].title}])).values()]}));
+ const next={id:SCAN,folder:'Scan',title:'New standards',createdAt:old?.createdAt||Date.now(),lookedAt:Date.now(),count:points.length,ideas:[...fresh,...answered]};
+ await putNote(next);return next;
+}
+export async function answerScan(id,say){const s=await getScan();if(!s)return null;const next={...s,ideas:s.ideas.map(i=>i.id===id?{...i,say}:i)};await putNote(next);return next;}
+export const scanAsText=ideas=>['Possible standards I want to look at with you:',...ideas.flatMap(i=>['',`${i.kind==='add'?`Add to ${i.near.map(s=>s.id).join(', ')}`:`New (${i.area})`}: ${i.title}`,i.statement,i.verses.join('; '),'Why: '+i.why,'From: '+i.from.map(f=>f.title).join('; ')])].join('\n');
+
 // From a book there is no link: he types, pastes or scans the words himself.
-export const newBook=({book,author,part,words})=>({id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),folder:'Links',kind:'book',shelf:'book',link:'',title:part||book,source:book,author,audio:'',ms:0,createdAt:Date.now(),texts:[words.slice(0,120_000)],parts:1,state:'saved',reason:''});
+export const newBook=({book,author,part,words,shelf='book'})=>({id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),folder:'Links',kind:'book',shelf,link:'',title:part||book,source:book,author,audio:'',ms:0,createdAt:Date.now(),texts:[words.slice(0,120_000)],parts:1,state:'saved',reason:''});
 // The folders. Each saved item sits in one, and he can move it.
-export const SHELVES=[['podcast','Podcasts'],['website','Websites'],['pdf','PDFs'],['book','Books'],['other','Other']];
+export const SHELVES=[['sermon','Church sermons'],['podcast','Podcasts'],['website','Websites'],['pdf','PDFs'],['book','Books'],['other','Other']];
 export const shelfOf=n=>SHELVES.some(([id])=>id===n.shelf)?n.shelf:n.kind==='audio'?'podcast':['book','pdf'].includes(n.kind)?n.kind:'website';
 // One folder's items, kept together by show, site or book.
 export function bySource(list,shelf){

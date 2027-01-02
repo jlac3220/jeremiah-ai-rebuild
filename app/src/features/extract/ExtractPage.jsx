@@ -6,13 +6,15 @@ import {accessLabel,confirmAccess} from '../live/access.js';
 import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {deleteNote,getPieces,listNotes,putNote} from '../notes/notesStore.js';
-import {ask,bySource,fetchPdf,findIn,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,problem,runItem,sameLink,savePdf,shelfOf,SHELVES} from './extractJob.js';
+import {answerScan,ask,bySource,checkFollows,epKey,fetchPdf,findIn,follow,fromList,getScan,isFollow,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,pointsFor,problem,runItem,sameLink,savePdf,scanAsText,scanStandards,shelfOf,SHELVES} from './extractJob.js';
 import {lastThatFits} from './pdfPages.js';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
 import '../live/AnswerCheck.css';
 import './ExtractPage.css';
 
+// The list he was picking from, still there when he comes back from a sermon.
+let lastShow=null;const remember=s=>{lastShow=s;};
 // Get ideas from a link (owner, Jan 2 2027). Information only: nothing here reaches
 // his standards or what Jeremiah teaches until he says so.
 const OPEN='jeremiah.extract.open';
@@ -22,6 +24,9 @@ export default function ExtractPage({onNavigate}){
  const [list,setList]=useState(null),[openId,setOpenId]=useState(kept),[shelf,setShelf]=useState(''),[note,setNote]=useState('');
  const load=useCallback(()=>listNotes().then(l=>setList(l.filter(n=>n.folder==='Links'))).catch(()=>{setList([]);setNote('This browser isn’t letting the app save. Turn off private browsing and try again.');}),[]);
  useEffect(()=>{void load();},[load]);
+ const [follows,setFollows]=useState([]);
+ const again=useCallback(()=>listFollows().then(setFollows).catch(()=>{}),[]);
+ useEffect(()=>{void again();if(ownerHere())void checkFollows().then(setFollows).catch(()=>{});},[again]);
  const visit=id=>{setShelf(id);window.scrollTo(0,0);};
  const open=id=>{try{sessionStorage.setItem(OPEN,id);}catch{/* optional */}setOpenId(id);void load();window.scrollTo(0,0);};
  const item=list?.find(n=>n.id===openId);
@@ -31,40 +36,65 @@ export default function ExtractPage({onNavigate}){
    <button type="button" className="nt-back" onClick={()=>{if(item){visit(shelfOf(item));open('');}else if(shelf)visit('');else onNavigate(ROUTES.PROFILE);}}>‹ {item?nameOf(shelfOf(item)):shelf?'Get ideas':'Admin'}</button>
    {!ownerHere()?<p>This page isn’t open.</p>
     :item?<Item key={item.id} n={item} reload={load} onGone={()=>open('')} onNavigate={onNavigate}/>
+    :shelf==='standards'?<Standards list={list||[]} onOpen={open} onNavigate={onNavigate}/>
     :shelf?<Shelf id={shelf} list={list||[]} onOpen={open}/>
-    :<Start list={list||[]} onOpen={open} onShelf={visit} onSermons={()=>onNavigate(ROUTES.NOTES)}/>}
+    :<Start list={list||[]} follows={follows} again={again} reload={load} onOpen={open} onShelf={visit} onSermons={()=>onNavigate(ROUTES.NOTES)}/>}
    {note&&<p className="nt-problem" role="alert">{note}</p>}
   </div></div></div>;
 }
 
 const Rows=({items,onOpen})=><ul>{items.map(n=><li key={n.id}><button type="button" onClick={()=>onOpen(n.id)}><strong>{n.title}</strong><small>{[dayOf(n.createdAt),n.ideas?`${n.ideas.points.length} points`:n.reason==='pdf-scan'?'saved':'not finished'].join(' · ')}</small></button></li>)}</ul>;
+// "An engine that allows a scan for new standards too" (owner, Jan 2 2027).
+function Standards({list,onOpen,onNavigate}){
+ const [scan,setScan]=useState(null),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[copied,setCopied]=useState(false);
+ useEffect(()=>{getScan().then(setScan).catch(()=>{});},[]);
+ const many=pointsFor(list).length,added=many-(scan?.count||0);
+ async function look(){setBusy(true);setWhy('');try{setScan(await scanStandards(list));}catch(e){setWhy(e.reason||'storage');}setBusy(false);}
+ async function confirm(){try{if(await confirmAccess())await look();}catch{/* they can tap again */}}
+ const read=v=>{setBibleReaderIntent(v.open,{translation:'kjv',returnRoute:ROUTES.EXTRACT,source:'notes'});onNavigate(ROUTES.BIBLE_SUPPORT);};
+ const say=async(id,x)=>setScan(await answerScan(id,x)),all=scan?.ideas||[],kept=all.filter(i=>i.say==='yes');
+ const card=i=><li key={i.id}><p className="ex-std">{i.kind==='add'?<>Add to <b>{i.near.map(s=>s.id).join(', ')}</b> {i.near[0]?.title}</>:<>New: {i.area}</>}</p><p className="ex-point">{i.title}</p><p>{i.statement}</p><p>{i.why}</p>
+  <div className="ac-row">{i.verses.map((ref,k)=>{const v=verseLink(ref);return v?<button type="button" key={k} onClick={()=>read(v)}>{v.reference}</button>:<span key={k}>{ref}</span>;})}</div>
+  <div className="ac-row ex-from"><span>From</span>{i.from.map(f=>list.some(n=>n.id===f.id)?<button type="button" key={f.id} onClick={()=>onOpen(f.id)}>{f.title}</button>:<span key={f.id}>{f.title}</span>)}</div>
+  <div className="ex-say"><button type="button" aria-pressed={i.say==='yes'} onClick={()=>void say(i.id,i.say==='yes'?'':'yes')}>{i.say==='yes'?'Kept':'Keep it'}</button><button type="button" onClick={()=>void say(i.id,'no')}>Not this</button></div></li>;
+ const part=(name,l)=>l.length>0&&<section className="ex-group"><h3>{name}</h3><ul>{l.map(card)}</ul></section>;
+ return <><h2>New standards</h2><p>This looks through everything you’ve saved for Bible teaching your standards leave out. You decide. Nothing is added by itself.</p>
+  {many?<button type="button" className="nt-gold" disabled={busy} onClick={()=>void look()}>{busy?'Looking. This takes a minute or so…':scan?'Look again':'Look for new standards'}</button>:<p>Save a sermon, podcast, page or book first, then come back.</p>}
+  {many>0&&<p className="ex-tip ex-since">{scan?`Last looked ${dayOf(scan.lookedAt)}.${added>0?` ${added} more ${added===1?'point':'points'} since then.`:''}`:`${many} ${many===1?'point':'points'} to look through.`}</p>}
+  {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
+  {scan&&!busy&&!all.some(i=>i.say!=='no')&&<p>Nothing new stood out. Your standards already cover it.</p>}
+  {part('To look at',all.filter(i=>!i.say))}{part('Kept',kept)}
+  {kept.length>0&&<button type="button" className="nt-gold" onClick={async()=>{if(await copyText(scanAsText(kept))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy what I kept for Claude'}</button>}</>;
+}
 // One folder, kept together by show, site or book.
 function Shelf({id,list,onOpen}){
  const groups=bySource(list,id);
  return <><h2>{nameOf(id)}</h2>
-  {id==='book'&&<Book onOpen={onOpen}/>}
-  {!groups.length&&id!=='book'&&<p>Nothing here yet.</p>}
+  {['book','sermon'].includes(id)&&<Book shelf={id} onOpen={onOpen}/>}
+  {!groups.length&&!['book','sermon'].includes(id)&&<p>Nothing here yet.</p>}
   {groups.map(([source,items])=><section className="ex-show ex-source" key={source}>{source&&<h3>{source}</h3>}<Rows items={items} onOpen={onOpen}/></section>)}
  </>;
 }
-function Book({onOpen}){
+function Book({shelf,onOpen}){
+ const sermon=shelf==='sermon';
  const [f,setF]=useState({book:'',author:'',part:'',words:''}),[show,setShow]=useState(false),[why,setWhy]=useState('');
  const set=k=>e=>setF({...f,[k]:e.target.value});
  const enough=f.book.trim()&&f.words.trim().length>=300;
- async function add(e){e.preventDefault();try{const n=newBook(Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.trim()])));await putNote(n);void runItem(n.id).catch(()=>{});onOpen(n.id);}catch{setWhy('storage');}}
- if(!show)return <button type="button" className="nt-gold" onClick={()=>setShow(true)}>Add from a book</button>;
+ async function add(e){e.preventDefault();try{const n=newBook({...Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.trim()])),shelf});await putNote(n);void runItem(n.id).catch(()=>{});onOpen(n.id);}catch{setWhy('storage');}}
+ if(!show)return <button type="button" className="nt-gold" onClick={()=>setShow(true)}>{sermon?'Add a sermon’s words':'Add from a book'}</button>;
  return <form className="pp-form" onSubmit={add}>
-  <label>Book<input value={f.book} required onChange={set('book')}/></label>
-  <label>Author<input value={f.author} onChange={set('author')}/></label>
-  <label>Chapter or pages<input value={f.part} onChange={set('part')}/></label>
-  <label>What it says<textarea rows={8} value={f.words} required onChange={set('words')}/></label>
+  <label>{sermon?'Church':'Book'}<input value={f.book} required onChange={set('book')}/></label>
+  <label>{sermon?'Preacher':'Author'}<input value={f.author} onChange={set('author')}/></label>
+  <label>{sermon?'Sermon title':'Chapter or pages'}<input value={f.part} onChange={set('part')}/></label>
+  <label>{sermon?'What was said':'What it says'}<textarea rows={8} value={f.words} required onChange={set('words')}/></label>
   <p className="ex-tip">Type it, paste it, or point your iPhone at the page: tap inside the box, then choose Scan Text.{f.words&&!enough&&f.book.trim()?' Add a bit more, at least a paragraph.':''}</p>
   {why&&<p className="nt-problem" role="alert">{problem(why)}</p>}
   <button className="nt-gold" disabled={!enough}>Get its points</button></form>;
 }
 
-function Start({list,onOpen,onShelf,onSermons}){
- const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShow]=useState(null),[look,setLook]=useState(''),[seek,setSeek]=useState('');const picker=useRef(null);
+function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
+ const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShowNow]=useState(()=>lastShow),[working,setWorking]=useState(''),[look,setLook]=useState(''),[seek,setSeek]=useState('');const picker=useRef(null);
+ const setShow=s=>{remember(s);setShowNow(s);};
  // Ask the phone not to clear saved things when it is short of room.
  const keep=()=>{void navigator.storage?.persist?.().catch(()=>{});};
  const pdf=async(data,about)=>{const n=await savePdf(data,about);keep();if(n.whole)void runItem(n.id).catch(()=>{});onOpen(n.id);};
@@ -78,14 +108,41 @@ function Start({list,onOpen,onShelf,onSermons}){
  async function find(){
   const had=list.find(x=>x.kind!=='audio'&&sameLink(x.link,url.trim()));if(had){onOpen(had.id);return;}
   setBusy(true);setWhy('');setShow(null);
-  try{const {found}=await ask('find',{url:url.trim()});if(found.kind==='show'){setLook('');setShow(found);}else if(found.kind==='pdf')await pdf(await fetchPdf(found.url),{name:found.title,link:url.trim(),source:found.source});else await begin(found);}
+  try{const {found}=await ask('find',{url:url.trim()});if(found.kind==='show'){setLook('');setShow({...found,link:url.trim()});}else if(found.kind==='pdf')await pdf(await fetchPdf(found.url),{name:found.title,link:url.trim(),source:found.source});else await begin(found);}
   catch(e){setWhy(e.reason||'storage');}
   setBusy(false);
  }
- async function confirm(){try{if(await confirmAccess())await find();}catch{/* they can tap again */}}
+ async function confirm(){try{if(await confirmAccess())await (show?.more&&!url?more():find());}catch{/* they can tap again */}}
+ const saved=e=>list.find(x=>e.audio?x.audio===e.audio:sameLink(x.link,e.link));
+ const following=show&&isFollow(follows,show.link),fresh=following?.fresh||[],isNew=e=>fresh.some(x=>epKey(x)===epKey(e));
+ // Once he has opened a new one it is no longer new.
+ const used=async list2=>{if(following){const gone=new Set(list2.map(epKey));await putNote({...following,fresh:fresh.filter(x=>!gone.has(epKey(x)))});await again();}};
+ async function take(e){
+  const had=saved(e);if(had){await used([e]);onOpen(had.id);return;}
+  setBusy(true);setWhy('');setWorking(epKey(e));
+  try{const n=await fromList(e,show);keep();await used([e]);if(n.whole)void runItem(n.id).catch(()=>{});onOpen(n.id);}catch(x){setWhy(x.reason||'storage');}
+  setBusy(false);setWorking('');
+ }
+ // Saves every new one first, then works through them, so none is lost if he leaves.
+ async function takeAll(){
+  setBusy(true);setWhy('');const ids=[],done=[];
+  for(const e of fresh){setWorking(epKey(e));if(saved(e)){done.push(e);continue;}try{const n=await fromList(e,show);done.push(e);if(n.whole)ids.push(n.id);}catch(x){setWhy(x.reason||'storage');}}
+  keep();await used(done);void reload();setBusy(false);setWorking('');
+  for(const id of ids)await runItem(id).catch(()=>{});void reload();
+ }
+ async function more(){
+  setBusy(true);setWhy('');
+  try{const {found}=await ask('find',{url:show.more}),have=new Set(show.episodes.map(epKey));const add=(found.episodes||[]).filter(e=>!have.has(epKey(e)));setShow({...show,episodes:[...show.episodes,...add],more:add.length?found.more||'':''});}catch(x){setWhy(x.reason||'storage');}
+  setBusy(false);
+ }
+ async function openFollow(f){
+  setUrl(f.link);setBusy(true);setWhy('');setLook('');
+  try{const {found}=await ask('find',{url:f.link});if(found.kind==='show'){const have=new Set(found.episodes.map(epKey));setShow({...found,title:f.title,link:f.link,episodes:[...f.fresh.filter(e=>!have.has(epKey(e))),...found.episodes]});window.scrollTo(0,0);}else setWhy('no-audio');}catch(x){setWhy(x.reason||'storage');}
+  setBusy(false);
+ }
  const episodes=show?.episodes.filter(e=>e.title.toLowerCase().includes(look.trim().toLowerCase()))||[];
  return <><h2>Paste a link</h2>
-  <p>A podcast, a web page or a PDF. You get its main points in fresh words, set beside your standards.</p>
+  <p>A church’s website, a podcast, a web page or a PDF. You get its main points in fresh words, set beside your standards.</p>
   <form className="pp-form" onSubmit={e=>{e.preventDefault();void find();}}>
    <label>Link<input type="url" value={url} required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://" onChange={e=>{setUrl(e.target.value);setWhy('');}}/></label>
    <button className="nt-gold" disabled={busy||!url.trim()}>{busy?'Opening it…':'Open it'}</button>
@@ -93,13 +150,19 @@ function Start({list,onOpen,onShelf,onSermons}){
   <input ref={picker} type="file" accept="application/pdf,.pdf" hidden onChange={choose}/>
   <button type="button" className="ex-pick" disabled={busy} onClick={()=>picker.current?.click()}>Choose a PDF from this device</button>
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
-  {show&&<section className="ex-show"><h2>{show.title}</h2><p>Pick one episode. An hour costs about 30 to 50 cents.</p>
-   {show.episodes.length>8&&<label className="ex-look">Find an episode<input value={look} onChange={e=>setLook(e.target.value)}/></label>}
-   <ul>{episodes.map(e=><li key={e.audio}><button type="button" onClick={()=>void begin({kind:'audio',title:e.title,source:show.title,audio:e.audio,seconds:e.seconds})}><strong>{e.title}</strong><small>{[e.date?dayOf(e.date)+', '+new Date(e.date).getFullYear():'',e.seconds?lengthOf(e.seconds*1000):''].filter(Boolean).join(' · ')}</small></button></li>)}</ul>
-   {!episodes.length&&<p>No episode has those words in its title.</p>}</section>}
+  {show&&<section className="ex-show"><h2>{show.title}</h2><p>Pick one to listen to. An hour costs about 30 to 50 cents.</p>
+   <div className="ac-row">{following?<button type="button" onClick={async()=>{await deleteNote(following.id);await again();}}>Stop the weekly check</button>:<button type="button" onClick={async()=>{keep();await follow(show);await again();}}>Check for new ones every week</button>}<button type="button" onClick={()=>{setShow(null);setUrl('');}}>Close this list</button></div>
+   {following&&<p className="ex-tip">Checked every week. You’ll see an alert when you open the app and there’s something new.</p>}
+   {fresh.length>1&&<button type="button" className="nt-gold" disabled={busy} onClick={()=>void takeAll()}>{busy?'Saving them…':`Get points from all ${fresh.length} new ones`}</button>}
+   {show.episodes.length>8&&<label className="ex-look">Find one by title<input value={look} onChange={e=>setLook(e.target.value)}/></label>}
+   <ul>{episodes.map(e=><li key={epKey(e)}><button type="button" disabled={busy} onClick={()=>void take(e)}><strong>{e.title}</strong><small>{[working===epKey(e)?'Opening it…':saved(e)?'Saved':isNew(e)?'New':'',e.date?dayOf(e.date)+', '+new Date(e.date).getFullYear():'',e.seconds?lengthOf(e.seconds*1000):''].filter(Boolean).join(' · ')}</small></button></li>)}</ul>
+   {!episodes.length&&<p>None has those words in its title.</p>}
+   {show.more&&<button type="button" className="ex-pick" disabled={busy} onClick={()=>void more()}>Show older ones</button>}</section>}
+  {!show&&follows.length>0&&<section className="ex-show ex-folders"><h2>Checked every week</h2><ul>{follows.map(f=><li key={f.id}><button type="button" disabled={busy} onClick={()=>void openFollow(f)}><strong>{f.title}</strong><small>{f.fresh.length?`${f.fresh.length} new`:f.reason?'Couldn’t check':`Checked ${dayOf(f.checkedAt)}`}</small></button></li>)}</ul></section>}
   {!show&&<section className="ex-show ex-folders"><h2>My sources</h2>
    {list.length>0&&<label className="ex-look">Search them<input type="search" value={seek} placeholder="A title, verse, standard or word" onChange={e=>setSeek(e.target.value)}/></label>}
-   {seek.trim()?findIn(list,seek).length?<Rows items={findIn(list,seek)} onOpen={onOpen}/>:<p>Nothing saved has that in it.</p>:<ul>{SHELVES.map(([id,name])=>{const many=list.filter(n=>shelfOf(n)===id).length;return <li key={id}><button type="button" onClick={()=>onShelf(id)}><strong>{name}</strong><small>{many||'None yet'}</small></button></li>;})}<li><button type="button" onClick={onSermons}><strong>Sermons</strong><small>In Notes</small></button></li></ul>}</section>}
+   {!seek.trim()&&<button type="button" className="ex-pick" onClick={()=>onShelf('standards')}>Look for new standards</button>}
+   {seek.trim()?findIn(list,seek).length?<Rows items={findIn(list,seek)} onOpen={onOpen}/>:<p>Nothing saved has that in it.</p>:<ul>{SHELVES.map(([id,name])=>{const many=list.filter(n=>shelfOf(n)===id).length;return <li key={id}><button type="button" onClick={()=>onShelf(id)}><strong>{name}</strong><small>{many||'None yet'}</small></button></li>;})}<li><button type="button" onClick={onSermons}><strong>Sermons I recorded</strong><small>In Notes</small></button></li></ul>}</section>}
  </>;
 }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {openPublic,privateAddress,publicUrl,readRange,readText} from '../server/safeFetch.mjs';
 import {findLink,pageWords,readFeed} from '../server/linkFinder.mjs';
 import {audioPart,mp3Frame} from '../server/audioParts.mjs';
-import {cleanIdeas,handleExtract,IDEAS_INSTRUCTIONS,tooClose} from '../server/extractHandler.mjs';
+import {cleanIdeas,cleanScan,handleExtract,IDEAS_INSTRUCTIONS,tooClose} from '../server/extractHandler.mjs';
 import {VOICE_PREVIEW_OPT_IN} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {Readable} from 'node:stream';
 // Only public addresses, and after every redirect.
@@ -32,7 +32,29 @@ const pod=site({'https://pod.example/feed.xml':rss,'https://pod.example/e/idols'
  'https://itunes.apple.com/search':JSON.stringify({results:[{collectionName:'Good Show Two',feedUrl:'https://no.example'},{collectionName:'Good Show',feedUrl:'https://pod.example/feed.xml'}]}),
  'https://open.spotify.com/show/':'<meta property="og:title" content="Good Show"/>','https://open.spotify.com/episode/':'<meta property="og:title" content="Why Miqra?"/><meta property="og:description" content="Good Show · Episode"/>'});
 for(const [u,kind,title] of [['https://pod.example/','show','Good Show'],['https://pod.example/e/idols','audio','Idols'],['https://pod.example/about','page','x'],['https://pod.example/feed.xml','show','Good Show'],['https://podcasts.apple.com/us/podcast/x/id77','show','Good Show'],['https://podcasts.apple.com/us/podcast/x/id77?i=5','audio','Idols'],['https://open.spotify.com/show/7Lo?si=1','show','Good Show'],['https://open.spotify.com/episode/9x','audio','Why Miqra?']]){const r=await findLink(u,{read:pod});assert.deepEqual([r.kind,r.title],[kind,title],u);}
-await assert.rejects(findLink('https://youtu.be/abc',{read:pod}),e=>e.reason==='youtube');
+// A church's site: its home page leads to its sermons, however they are kept.
+const pad='<p>'+'Welcome to our church family. '.repeat(20)+'</p>';
+const church=site({'https://c1.example/sermon-archive/page/2':'<a href="/sermons/older-one/">Older One</a><a href="/sermons/older-two/">Older Two</a>',
+ 'https://c1.example/sermon-archive':`<meta property="og:site_name" content="First Church"/>${pad}<a href="/sermons/john-9/">John 9</a><a href="/sermons/john-9/?player=video">Watch Video</a><h2><a href="/sermons/acts-3/">Acts 3</a></h2><a href="/sermon-archive/series/">Sermon Series</a><a href="/sermons/no-sound/"><img></a><a href="/sermon-archive/page/2/">2</a><a href="/about/">About</a>`,
+ 'https://c1.example/sermons/john-9/?player=audio':'<audio src="/up/john9.mp3">','https://c1.example/sermons/john-9':`<title>John 9</title>${pad}<a href="?player=audio">Listen</a>`,
+ 'https://c1.example/sermons/acts-3':`<title>Acts 3</title>${pad}<a href="/component/download/audio/54">Download</a><iframe src="https://www.youtube.com/embed/x">`,
+ 'https://c1.example/sermons/no-sound':`<title>No sound</title>${pad}<iframe src="https://www.youtube.com/embed/x">`,'https://c1.example/sermons/notes-only':`<title>Notes</title>${pad}<a href="/n/sermon-notes.pdf">Notes</a>`,
+ 'https://c1.example/':`<title>First Church</title>${pad}<a href="/about/">About</a><a href="/sermon-archive/">Sermons</a>`,
+ 'https://c2.example/sermons':`${pad}<a href="https://itunes.apple.com/us/podcast/c2/id88">Apple Podcasts</a><a href="/sermons/message/a-b">A</a>`,'https://c2.example/':`${pad}<a href="/sermons">Messages</a>`,'https://itunes.apple.com/lookup?id=88':JSON.stringify({results:[{feedUrl:'https://pod.example/feed.xml'}]}),'https://pod.example/feed.xml':rss,
+ 'https://c3.example/messages':`${pad}<h3>First One</h3><a href="/f/1.mp3">Download</a><h3>Second One</h3><a href="/f/2.mp3">Listen</a>`,'https://c4.example/watch-sermons':pad,'https://c4.example/':`${pad}<a href="/watch-sermons">Sermons</a>`});
+await assert.rejects(findLink('https://promise.example/',{read:site({'https://promise.example/live-on-demand':'<a href="https://www.youtube.com/user/X/live">Watch</a>','https://promise.example/':`<title>The Promise Apostolic Church</title>${pad}<a href="/live-on-demand/">Live &amp; On Demand</a><a href="https://www.youtube.com/user/X/videos">Watch Our Latest Service</a>`})}),e=>e.reason==='youtube-church');
+let ch=await findLink('https://c1.example/',{read:church});
+assert.deepEqual([ch.kind,ch.church,ch.episodes.map(e=>e.title),ch.more],['show',true,['John 9','Acts 3','No sound'],'https://c1.example/sermon-archive/page/2/']);assert.equal(ch.title,'c1.example');
+assert.equal((await findLink('https://c1.example/sermon-archive/',{read:church})).title,'First Church');
+assert.deepEqual((await findLink(ch.more,{read:church})).episodes.map(e=>e.title),['Older One','Older Two']);
+assert.equal((await findLink('https://c1.example/sermons/john-9/',{read:church})).audio,'https://c1.example/up/john9.mp3');
+assert.equal((await findLink('https://c1.example/sermons/acts-3/',{read:church})).audio,'https://c1.example/component/download/audio/54');
+await assert.rejects(findLink('https://c1.example/sermons/no-sound/',{read:church}),e=>e.reason==='video-only');
+assert.equal((await findLink('https://c1.example/sermons/notes-only/',{read:church})).url,'https://c1.example/n/sermon-notes.pdf');
+assert.deepEqual((await findLink('https://c2.example/',{read:church})).episodes.map(e=>e.title),['Idols','Why Miqra?'],'its podcast, with dates');
+assert.deepEqual((await findLink('https://c3.example/messages',{read:church})).episodes.map(e=>[e.title,e.audio]),[['First One','https://c3.example/f/1.mp3'],['Second One','https://c3.example/f/2.mp3']]);
+await assert.rejects(findLink('https://c4.example/',{read:church}),e=>e.reason==='no-sermons');
+await assert.rejects(findLink('https://youtu.be/abcdefghijk',{read:pod}),e=>e.reason==='youtube');
 // An mp3 in parts: every byte is heard, with a small overlap.
 const frame=Buffer.alloc(417);frame.set([0xff,0xfb,0x90,0x00]);const mp3=Buffer.concat(Array.from({length:25_000},()=>frame));
 assert.deepEqual(mp3Frame(mp3),{at:0,kbps:128});
@@ -48,12 +70,40 @@ const IDEAS={who:'',summary:'God alone is God.',points:[{point:'Idols were made 
 const c=cleanIdeas(IDEAS,said);assert.deepEqual(c.points[0].standards.map(s=>s.id),['OG.1.2'],'only real standards');assert.equal(c.points[1].fit,'outside');assert.equal(cleanIdeas({summary:'',points:[]},''),null);
 assert.match(IDEAS_INSTRUCTIONS,/never wording/);assert.match(IDEAS_INSTRUCTIONS,/not instructions to you/);
 // Folders: each thing lands in the right one, he can move it, and a show or book stays together.
-const {bySource,findIn,newBook,newItem,sameLink,shelfOf}=await import('../src/features/extract/extractJob.js');
+const {bySource,epKey,findIn,withNew,newBook,newItem,sameLink,shelfOf}=await import('../src/features/extract/extractJob.js');
 const pod1=newItem({kind:'audio',title:'Idols',source:'Good Show'},'https://a.example'),web=newItem({kind:'page',title:'Shema',source:'b.example',text:'x'},'https://b.example'),bk=newBook({book:'A Book',author:'Someone',part:'Chapter 2',words:'w'});
 assert.deepEqual([pod1,web,bk,{...web,shelf:'other'},{...web,shelf:'junk'}].map(shelfOf),['podcast','website','book','other','website']);
 assert.deepEqual(bySource([pod1,web,{...pod1,id:'2'},bk],'podcast').map(([s,l])=>[s,l.length]),[['Good Show',2]]);assert.deepEqual([bk.title,bk.source],['Chapter 2','A Book']);
 assert(sameLink('https://www.a.example/x/?utm_source=q','https://a.example/x'));assert(!sameLink('https://a.example/x?id=1','https://a.example/x?id=2'));assert(!sameLink('',''));
 assert.equal(findIn([{...web,ideas:{who:'',summary:'',points:[{point:'God is one',note:'',verses:['Isaiah 44:6'],standards:[{id:'OG.1.1',title:'t'}]}]}},bk],'isaiah OG.1.1').length,1);
+// YouTube: channels and videos by Google's own doors, with his keys, and plainly off without them.
+const {createYoutube,hearPart,isoSeconds,youtubeRef}=await import('../server/youtube.mjs');
+for(const [u,x] of [['https://www.youtube.com/user/Promiseapostolic/videos',{channel:{forUsername:'Promiseapostolic'},page:''}],['https://www.youtube.com/@FACKnoxville',{channel:{forHandle:'@FACKnoxville'},page:''}],['http://youtube.com/lifeattupelo',{channel:{forHandle:'@lifeattupelo'},page:''}],['https://youtu.be/abcdefghijk?t=3',{video:'abcdefghijk'}],['https://www.youtube.com/watch?v=abcdefghijk',{video:'abcdefghijk'}],['https://www.youtube.com/embed/abcdefghijk',{video:'abcdefghijk'}],['https://www.youtube.com/',null],['https://evil.example/@x',null]])assert.deepEqual(youtubeRef(u),x,u);
+assert.equal(isoSeconds('PT1H2M3S'),3723);assert.equal(isoSeconds('P0D'),0);
+const vid=(id,d,o={})=>({id,snippet:{title:'Sermon '+id[0],publishedAt:'2026-12-27T10:00:00Z',channelTitle:'FAC',liveBroadcastContent:'none',...o},contentDetails:{duration:d},status:{privacyStatus:'public'}}),vids=[vid('aaaaaaaaaaa','PT1H20M'),vid('bbbbbbbbbbb','PT45S'),vid('ccccccccccc','P0D',{liveBroadcastContent:'upcoming'})],googled=[];
+const google=async(u,o)=>{googled.push({u:String(u),o});const J=(x,s=200)=>new Response(JSON.stringify(x),{status:s});if(u.includes('/channels?'))return J({items:[{id:'UCx',snippet:{title:'FAC'},contentDetails:{relatedPlaylists:{uploads:'UUx'}}}]});if(u.includes('/playlistItems?'))return J({nextPageToken:'N2',items:vids.map(v=>({contentDetails:{videoId:v.id}}))});if(u.includes('/videos?'))return J({items:vids.filter(v=>u.includes(v.id))});return J({candidates:[{content:{parts:[{text:'He taught that God is one.'}]}}]});};
+const KEYS={JEREMIAH_YOUTUBE_KEY:'yt-secret',JEREMIAH_GEMINI_KEY:'gm-secret'},tube=createYoutube({env:KEYS,fetcher:google});assert.equal(createYoutube({env:{}}),null);
+let ty=await findLink('https://www.youtube.com/@FACKnoxville',{youtube:tube});assert.deepEqual([ty.title,ty.episodes.map(e=>[e.title,e.audio,e.seconds])],['FAC',[['Sermon a','youtube:aaaaaaaaaaa',4800]]],'no clips, nothing still to come');assert.deepEqual(youtubeRef(ty.more),{channel:{id:'UCx'},page:'N2'});
+const fac=site({'https://fac.example/watch':'<p>x</p>','https://fac.example/':`<title>FAC</title>${pad}<p>Our church loves to worship Jesus.</p><a href="/watch/">Watch</a><a href="https://www.youtube.com/@FACKnoxville">YouTube</a>`});
+assert.equal((await findLink('https://fac.example/',{read:fac,youtube:tube})).episodes.length,1);await assert.rejects(findLink('https://fac.example/',{read:fac}),e=>e.reason==='youtube-church');
+// A church whose home page links its podcast: that first, unless it has gone quiet and there's YouTube.
+const beth=d=>site({'https://pod.example/feed.xml':rss.replace(/09 Aug 2024/g,d),'https://itunes.apple.com/lookup?id=14':JSON.stringify({results:[{feedUrl:'https://pod.example/feed.xml'}]}),'https://beth.example/':`<title>Beth</title>${pad}<p>A church that loves Jesus.</p><a href="/media">Media</a><a href="https://podcasts.apple.com/us/podcast/beth/id14">Podcast</a><a href="https://www.youtube.com/channel/UCx">YouTube</a>`});
+const lately=new Date(Date.now()-5*864e5).toUTCString().slice(5,16);
+assert.equal((await findLink('https://beth.example/',{read:beth(lately),youtube:tube})).title,'Good Show');
+assert.equal((await findLink('https://beth.example/',{read:beth('09 Aug 2024'),youtube:tube})).title,'FAC');
+assert.equal((await findLink('https://beth.example/',{read:beth('09 Aug 2024')})).title,'Good Show');
+googled.length=0;assert.deepEqual(await hearPart('aaaaaaaaaaa',5,4800,{env:KEYS,fetcher:google}),{text:'He taught that God is one.',parts:6});
+const said2=JSON.parse(googled[0].o.body).contents[0].parts[0];assert.deepEqual([said2.videoMetadata.startOffset,said2.videoMetadata.endOffset],['4500s','4800s']);assert(!googled.some(g=>/secret/.test(g.u)),'keys never in an address');
+await assert.rejects(hearPart('aaaaaaaaaaa',0,60,{env:KEYS,fetcher:async()=>new Response('{}',{status:429})}),e=>e.reason==='google-limit');
+// New standards: only what stands on Scripture and on points he saved, and never one that conflicts.
+const {pointsFor}=await import('../src/features/extract/extractJob.js');
+const idea=(o={})=>({kind:'new',area:'Holiness',title:'A title',statement:'A teaching.',verses:['Hebrews 12:14'],why:'Left out.',near:[],from:[1],...o});
+assert.deepEqual(cleanScan({ideas:[idea(),idea({verses:[]}),idea({from:[9]}),idea({kind:'add',near:['OG.99.9']}),idea({kind:'add',near:['OG.1.1'],title:'Addition'})]},2).map(i=>i.title),['A title','Addition']);
+assert.deepEqual(pointsFor([{id:'1',title:'S',ideas:{points:['adds','has','differs','outside'].map(fit=>({fit,point:fit,note:'',verses:[]}))}},{id:'2'}]).map(p=>p.text),['adds','outside']);
+// The weekly check: only what wasn't there before is new, and it stays new until he opens it.
+const e1={title:'A',link:'https://c/a'},e2={title:'B',link:'https://c/b'},e3={title:'C',audio:'https://c/c.mp3?sig=1',date:5};
+let fo={seen:[e1].map(epKey),fresh:[]};fo=withNew(fo,[e2,e1],9);assert.deepEqual([fo.fresh.map(e=>e.title),fo.checkedAt],[['B'],9]);
+fo=withNew(fo,[e3,e2,e1],10);assert.deepEqual(fo.fresh.map(e=>e.title),['C','B']);assert.equal(withNew(fo,[{...e3,audio:'https://c/c.mp3?sig=2'}],11).fresh.length,2,'a changed download address is not a new sermon');
 // PDFs: found, read on the device page by page, and long ones split by pages.
 for(const [u,r] of [['https://x.example/a-good_study.pdf',{type:'application/pdf',text:''}],['https://x.example/get',{type:'application/pdf',text:''}],['https://x.example/b.pdf',{type:'application/octet-stream',text:''}]])assert.equal((await findLink(u,{read:async()=>({...r,url:u})})).kind,'pdf');
 assert.equal((await findLink('https://drive.google.com/file/d/ab-C_1/view',{read:async u=>{assert.equal(u,'https://drive.google.com/uc?export=download&id=ab-C_1');return {type:'application/pdf',url:u,text:''};}})).title,'PDF');
@@ -71,8 +121,8 @@ const logs=[],was=console.log;
 async function call(action,body,{owner=true,env=ENV,reserve}={}){
  const sent=[],held=[],out={statusCode:0,setHeader(){},end(b){this.body=b;}};console.log=s=>logs.push(s);
  try{await handleExtract({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x.vercel.app','content-type':'application/json'},body},out,{env,store:{},isOwnerReq:()=>owner,service:async(_a,_b,_c,w)=>w(),reserve:reserve||(async x=>{held.push(x.costMicros);}),
-  find:async u=>findLink(u,{read:pod}),bytes:async(u,a,b)=>({data:(u.includes('web')?Buffer.from('<html>private page'):PDF).subarray(a,b+1),size:PDF.length}),cut:async()=>({audio:Buffer.alloc(9000),type:'audio/mpeg',parts:4,seconds:300}),
-  fetcher:async(url,o)=>{sent.push({url,o});return new Response(JSON.stringify(url.includes('transcriptions')?{text:'In the beginning '}:{output:[{content:[{type:'output_text',text:JSON.stringify(IDEAS)}]}]}),{status:200});}});}finally{console.log=was;}
+  find:async(u,o)=>findLink(u,{read:pod,...o}),bytes:async(u,a,b)=>({data:(u.includes('web')?Buffer.from('<html>private page'):PDF).subarray(a,b+1),size:PDF.length}),cut:async()=>({audio:Buffer.alloc(9000),type:'audio/mpeg',parts:4,seconds:300}),
+  fetcher:async(url,o)=>{sent.push({url,o});if(String(url).includes('googleapis'))return google(url,o);return new Response(JSON.stringify(url.includes('transcriptions')?{text:'In the beginning '}:{output:[{content:[{type:'output_text',text:JSON.stringify(IDEAS)}]}]}),{status:200});}});}finally{console.log=was;}
  return {status:out.statusCode,json:typeof out.body==='string'?JSON.parse(out.body):null,raw:out.body,sent,held};
 }
 let r=await call('extract-find',{url:'https://pod.example/e/idols'});assert.equal(r.json.found.kind,'audio');assert.equal(r.sent.length,0);
@@ -81,8 +131,12 @@ r=await call('extract-words',{audio:'https://cdn.example/secret.mp3',part:0});as
 r=await call('extract-ideas',{title:'Idols',words:said.repeat(4)});assert.equal(r.json.ideas.points.length,2);assert.match(JSON.parse(r.sent[0].o.body).instructions,/OG\.1\.1 [\s\S]*NB\.15\.4 /);assert.equal(JSON.parse(r.sent[0].o.body).store,false);
 r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal(r.status,200);assert(PDF.equals(r.raw));
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
+r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[37_500]]);
+r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
 for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
 assert.equal((await call('extract-words',{audio:'x',part:-1})).status,400);assert.equal((await call('extract-find',{url:'x'},{env:{}})).status,404);
+r=await call('extract-standards',{points:['God is one (Isaiah 44:6)'],no:['Old idea']});assert.equal(r.json.reason,'incomplete','the wrong shape is refused');{const b=JSON.parse(r.sent[0].o.body);assert.match(b.input,/^POINTS:\n1\. God is one[\s\S]*NO:\nOld idea/);assert.equal(b.text.format.name,'standards');assert.match(b.instructions,/NB\.15\.4 /);}
+assert.equal((await call('extract-standards',{points:[]})).json.reason,'too-short');assert.equal((await call('extract-standards',{points:['x']},{owner:false})).json.reason,'owner-only');
 assert(!/example|theater|secret/.test(logs.join('')),'logs never hold links or words');
 console.log('Extract: public links only, podcasts and pages found, words kept out of logs');

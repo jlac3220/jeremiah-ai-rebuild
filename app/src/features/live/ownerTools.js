@@ -7,7 +7,7 @@ export const OWNER_TOOLS=[
   ['how','How it works page','What an invited person sees first','#how-it-works']]],
  ['Teach and study',[
   ['teach','Teach One God','Slides, teacher’s guide, handout and quiz for lesson 1','#teach'],
-  ['extract','Get ideas from a link','A podcast or web page, checked against your standards','#extract']]],
+  ['extract','Get ideas from a link','Sermons, podcasts, pages, PDFs and books','#extract']]],
  ['What he says',[
   ['basic','Approve his answers','The questions people ask most, for Basic'],
   ['coaching','What you’ve taught him','Your guidelines from Coach him']]],
