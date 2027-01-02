@@ -2,6 +2,7 @@
 // link in it"). Owner only, behind the same gate, passkey and budget as his sermon notes.
 //
 //   extract-find   {url}                  -> page {title,text} | audio {title,audio} | show {episodes}
+//   extract-file   {url, from}            -> the PDF itself, a few MB at a time, for his device
 //   extract-words  {audio, part}          -> {text, parts}     a few minutes at a time
 //   extract-ideas  {title, source, words} -> {summary, points}
 //
@@ -17,10 +18,11 @@ import {readJsonBody,sendJson} from './httpUtils.mjs';
 import {TRANSCRIBE_FALLBACK,TRANSCRIBE_MODEL} from './sermonHandler.mjs';
 import {findLink} from './linkFinder.mjs';
 import {audioPart} from './audioParts.mjs';
+import {readRange} from './safeFetch.mjs';
 import PASSAGES from './data/studyPassages.mjs';
 
 export const EXTRACT_COST=Object.freeze({minuteMicros:6_000,ideasMicros:250_000});
-const MAX_WORDS=120_000;
+const MAX_WORDS=120_000,FILE_PART=3_000_000,MAX_FILE=60_000_000;
 const HINT='A Bible teaching podcast or sermon, quoting the King James Bible: thee, thou, hath, saith, Holy Ghost, Shema, Pentecost, Deuteronomy, Isaiah, Corinthians.';
 export const FITS=Object.freeze(['adds','has','differs','outside']);
 export const IDEAS_INSTRUCTIONS=[
@@ -64,10 +66,10 @@ const standardsText=()=>{const c=talkCorpus();return c.audiences.adult.map(id=>{
 const outputText=d=>(d?.output||[]).flatMap(o=>o?.content||[]).filter(c=>c?.type==='output_text').map(c=>c.text||'').join('');
 const log=o=>{try{console.log(JSON.stringify({event:'extract',...o}));}catch{/* logging only */}};
 
-export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart}={}){
+export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'',no=(s,reason,more)=>sendJson(res,s,{ok:false,reason,...more});
  if(!voicePreviewGate(env,req).enabled){no(404,'off');return;}
- if(!['extract-find','extract-words','extract-ideas'].includes(action)){no(404,'unknown');return;}
+ if(!['extract-find','extract-file','extract-words','extract-ideas'].includes(action)){no(404,'unknown');return;}
  if(req.method!=='POST'){no(405,'method');return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){no(403,'owner-only');return;}
@@ -76,6 +78,19 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
  await service(req,res,'sermon',async()=>{
   if(action==='extract-find'){
    try{sendJson(res,200,{ok:true,found:await find(clip(body?.url,2000))});log({action,status:200});}catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
+   return;
+  }
+  if(action==='extract-file'){
+   const from=body?.from;if(!Number.isInteger(from)||from<0||from>MAX_FILE){no(400,'body');return;}
+   try{
+    const {data,size}=await bytes(clip(body?.url,4000),from,from+FILE_PART-1);
+    // Only ever a PDF, and only ever as a download: this is not a way to look at other files.
+    const head=from?(await bytes(clip(body?.url,4000),0,1023)).data:data;
+    if(!head.subarray(0,1024).toString('latin1').includes('%PDF')){no(422,'pdf-bad');return;}
+    if(size>MAX_FILE){no(422,'pdf-big');return;}
+    res.statusCode=200;res.setHeader('Content-Type','application/octet-stream');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');
+    res.setHeader('X-More',data.length===FILE_PART&&(!size||from+FILE_PART<size)?'1':'0');res.end(data);log({action,status:200});
+   }catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
    return;
   }
   if(!env.OPENAI_API_KEY){no(503,'missing_api_key');return;}

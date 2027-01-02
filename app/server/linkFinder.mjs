@@ -22,7 +22,9 @@ export function readFeed(xml){
 }
 const AUDIO=/\.(mp3|m4a|mp4a|aac)(\?|$)/i;
 export async function findLink(input,{read=readText}={}){
- const u=publicUrl(input),host=u.hostname.replace(/^www\.|^m\./,'');
+ let u=publicUrl(input);
+ const drive=u.hostname==='drive.google.com'&&u.pathname.match(/^\/file\/d\/([\w-]+)/)?.[1];if(drive)u=publicUrl('https://drive.google.com/uc?export=download&id='+drive);
+ const host=u.hostname.replace(/^www\.|^m\./,'');
  if(/(^|\.)youtube\.com$|^youtu\.be$/.test(host))throw bad('youtube');
  const feed=async url=>{const r=await read(url,{max:12_000_000});const f=readFeed(r.text);if(!f.episodes.length)throw bad('no-audio');return f;};
  const show=f=>({kind:'show',title:f.title,episodes:f.episodes.slice(0,300).map(({link:_l,...e})=>e)});
@@ -47,7 +49,8 @@ export async function findLink(input,{read=readText}={}){
  }
  const r=await read(u.href);
  if(/^audio\//.test(r.type)||AUDIO.test(new URL(r.url).pathname)&&!r.text)return {kind:'audio',title:decodeURIComponent(new URL(r.url).pathname.split('/').pop()||'Audio').replace(/\.\w+$/,'').replace(/[-_]+/g,' ').slice(0,160),source:host,audio:r.url,seconds:0};
- if(r.type.includes('pdf'))throw bad('pdf');
+ if(r.type.includes('pdf')||r.text.startsWith('%PDF')||/\.pdf$/i.test(new URL(r.url).pathname)&&!r.text){let name='';try{name=decodeURIComponent(new URL(r.url).pathname.split('/').pop()||'');}catch{/* keep it plain */}
+  return {kind:'pdf',title:/\.pdf$/i.test(name)?name.replace(/\.pdf$/i,'').replace(/[-_+]+/g,' ').trim().slice(0,160)||'PDF':'PDF',source:host,url:r.url};}
  if(!r.text)throw bad('not-words');
  if(/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<rss\b/i.test(r.text)){const f=readFeed(r.text);if(!f.episodes.length)throw bad('no-audio');return show(f);}
  const m=metas(r.text),title=plain(m['og:title']||r.text.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||host).slice(0,200);

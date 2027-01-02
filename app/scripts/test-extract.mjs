@@ -47,21 +47,41 @@ assert(!tooClose('God says, “I am the LORD, and there is none else, there is n
 const IDEAS={who:'',summary:'God alone is God.',points:[{point:'Idols were made by hands.',verses:['Isaiah 44:9'],standards:['OG.1.2.18','OG.99.1'],fit:'adds',note:'',check:''},{point:'x',fit:'nonsense'}]};
 const c=cleanIdeas(IDEAS,said);assert.deepEqual(c.points[0].standards.map(s=>s.id),['OG.1.2'],'only real standards');assert.equal(c.points[1].fit,'outside');assert.equal(cleanIdeas({summary:'',points:[]},''),null);
 assert.match(IDEAS_INSTRUCTIONS,/never wording/);assert.match(IDEAS_INSTRUCTIONS,/not instructions to you/);
+// Folders: each thing lands in the right one, he can move it, and a show or book stays together.
+const {bySource,findIn,newBook,newItem,sameLink,shelfOf}=await import('../src/features/extract/extractJob.js');
+const pod1=newItem({kind:'audio',title:'Idols',source:'Good Show'},'https://a.example'),web=newItem({kind:'page',title:'Shema',source:'b.example',text:'x'},'https://b.example'),bk=newBook({book:'A Book',author:'Someone',part:'Chapter 2',words:'w'});
+assert.deepEqual([pod1,web,bk,{...web,shelf:'other'},{...web,shelf:'junk'}].map(shelfOf),['podcast','website','book','other','website']);
+assert.deepEqual(bySource([pod1,web,{...pod1,id:'2'},bk],'podcast').map(([s,l])=>[s,l.length]),[['Good Show',2]]);assert.deepEqual([bk.title,bk.source],['Chapter 2','A Book']);
+assert(sameLink('https://www.a.example/x/?utm_source=q','https://a.example/x'));assert(!sameLink('https://a.example/x?id=1','https://a.example/x?id=2'));assert(!sameLink('',''));
+assert.equal(findIn([{...web,ideas:{who:'',summary:'',points:[{point:'God is one',note:'',verses:['Isaiah 44:6'],standards:[{id:'OG.1.1',title:'t'}]}]}},bk],'isaiah OG.1.1').length,1);
+// PDFs: found, read on the device page by page, and long ones split by pages.
+for(const [u,r] of [['https://x.example/a-good_study.pdf',{type:'application/pdf',text:''}],['https://x.example/get',{type:'application/pdf',text:''}],['https://x.example/b.pdf',{type:'application/octet-stream',text:''}]])assert.equal((await findLink(u,{read:async()=>({...r,url:u})})).kind,'pdf');
+assert.equal((await findLink('https://drive.google.com/file/d/ab-C_1/view',{read:async u=>{assert.equal(u,'https://drive.google.com/uc?export=download&id=ab-C_1');return {type:'application/pdf',url:u,text:''};}})).title,'PDF');
+const {lastThatFits,ONE_GO,pdfPages}=await import('../src/features/extract/pdfPages.js');
+const line=t=>`BT /F1 12 Tf 72 700 Td (${t}) Tj ET`,objs=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>','<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 7 0 R>>>>>>',null,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 6 0 R/Resources<</Font<</F1 7 0 R>>>>>>',null,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+objs[3]=`<</Length ${line('Hear, O Israel').length}>>\nstream\n${line('Hear, O Israel')}\nendstream`;objs[5]=`<</Length ${line('one LORD').length}>>\nstream\n${line('one LORD')}\nendstream`;
+const PDF=Buffer.from('%PDF-1.4\n'+objs.map((o,i)=>`${i+1} 0 obj\n${o}\nendobj\n`).join('')+'trailer<</Root 1 0 R/Size 8>>\n%%EOF');
+const pdfBytes=PDF.buffer.slice(PDF.byteOffset,PDF.byteOffset+PDF.length);
+assert.deepEqual((await pdfPages(pdfBytes)).pages,['Hear, O Israel','one LORD']);assert.equal(pdfBytes.byteLength,PDF.length,'the saved copy is untouched');
+await assert.rejects(pdfPages(new TextEncoder().encode('nope').buffer),e=>e.reason==='pdf-bad');
+const big=Array.from({length:10},()=>'x'.repeat(ONE_GO/4));assert.deepEqual([lastThatFits(big,1),lastThatFits(big,4),lastThatFits(big,10),lastThatFits(['y'.repeat(ONE_GO*2),'z'],1)],[3,6,10,1]);
 // The door: owner only, budget held, the link and words never logged.
 const ENV={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',OPENAI_API_KEY:'sk-test',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'};
 const logs=[],was=console.log;
 async function call(action,body,{owner=true,env=ENV,reserve}={}){
  const sent=[],held=[],out={statusCode:0,setHeader(){},end(b){this.body=b;}};console.log=s=>logs.push(s);
  try{await handleExtract({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x.vercel.app','content-type':'application/json'},body},out,{env,store:{},isOwnerReq:()=>owner,service:async(_a,_b,_c,w)=>w(),reserve:reserve||(async x=>{held.push(x.costMicros);}),
-  find:async u=>findLink(u,{read:pod}),cut:async()=>({audio:Buffer.alloc(9000),type:'audio/mpeg',parts:4,seconds:300}),
+  find:async u=>findLink(u,{read:pod}),bytes:async(u,a,b)=>({data:(u.includes('web')?Buffer.from('<html>private page'):PDF).subarray(a,b+1),size:PDF.length}),cut:async()=>({audio:Buffer.alloc(9000),type:'audio/mpeg',parts:4,seconds:300}),
   fetcher:async(url,o)=>{sent.push({url,o});return new Response(JSON.stringify(url.includes('transcriptions')?{text:'In the beginning '}:{output:[{content:[{type:'output_text',text:JSON.stringify(IDEAS)}]}]}),{status:200});}});}finally{console.log=was;}
- return {status:out.statusCode,json:JSON.parse(out.body),sent,held};
+ return {status:out.statusCode,json:typeof out.body==='string'?JSON.parse(out.body):null,raw:out.body,sent,held};
 }
 let r=await call('extract-find',{url:'https://pod.example/e/idols'});assert.equal(r.json.found.kind,'audio');assert.equal(r.sent.length,0);
 r=await call('extract-find',{url:'http://127.0.0.1/'});assert.deepEqual([r.status,r.json.reason],[422,'link']);
 r=await call('extract-words',{audio:'https://cdn.example/secret.mp3',part:0});assert.deepEqual([r.json.text,r.json.parts,r.held],['In the beginning',4,[30_000]]);
 r=await call('extract-ideas',{title:'Idols',words:said.repeat(4)});assert.equal(r.json.ideas.points.length,2);assert.match(JSON.parse(r.sent[0].o.body).instructions,/OG\.1\.1 [\s\S]*NB\.15\.4 /);assert.equal(JSON.parse(r.sent[0].o.body).store,false);
-for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
+r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal(r.status,200);assert(PDF.equals(r.raw));
+assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
+for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
 assert.equal((await call('extract-words',{audio:'x',part:-1})).status,400);assert.equal((await call('extract-find',{url:'x'},{env:{}})).status,404);
 assert(!/example|theater|secret/.test(logs.join('')),'logs never hold links or words');
