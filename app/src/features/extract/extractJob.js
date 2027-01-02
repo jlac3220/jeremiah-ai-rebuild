@@ -50,6 +50,9 @@ export async function fetchPdf(url){
 // Saves the PDF itself beside its words, so the page can disappear and he still has it.
 export async function savePdf(data,{name,link='',source='',shelf='pdf'}){
  const {pages,title,author}=await pdfPages(data);
+ // The same PDF again, whatever it is called now, opens the one he has.
+ const words=pages.join('\n'),had=words.length>=300&&(await listNotes()).find(n=>n.folder==='Links'&&n.pages?.length===pages.length&&n.pages.join('\n').replace(/\s+/g,'')===words.replace(/\s+/g,''));
+ if(had)return {...had,had:true};
  const id='x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),readable=pages.join('').length>=300,to=readable?lastThatFits(pages,1):0;
  const n={id,folder:'Links',kind:'pdf',shelf,link,title:title||name,source,author,file:`${(name||title||'document').replace(/[^\p{L}\p{N} ._-]+/gu,' ').trim()||'document'}.pdf`,audio:'',ms:0,createdAt:Date.now(),pages,todo:readable?{from:1,to}:null,done:[],texts:[],parts:1,state:'saved',reason:readable?'':'pdf-scan'};
  await putPiece({noteId:id,index:0,data,type:'application/pdf'});await putNote(n);
