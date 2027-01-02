@@ -1,6 +1,6 @@
 // A link -> its words -> ideas. Saved on this device after every step, so a long
 // episode picks up where it stopped.
-import {getNote,listNotes,putNote,putPiece} from '../notes/notesStore.js';
+import {deleteNote,getNote,listNotes,putNote,putPiece} from '../notes/notesStore.js';
 import {lastThatFits,MAX_PDF,pdfPages} from './pdfPages.js';
 const ENDPOINT='/api/jeremiah/live-voice?action=extract-';
 export async function ask(action,body){
@@ -29,6 +29,7 @@ export const PROBLEMS={
  'not-words':'I couldn’t find enough to read on that page.','too-short':'There weren’t enough words there to work with.',
  slow:'That site took too long to answer. Try again.',unreachable:'I couldn’t open that link. Check it and try again.',
  budget:'The limit for this is used up for now ($5 a day, $20 a month). Your place is saved. Try again tomorrow.',
+ gate_limit:'It has asked for a lot at once, so it’s waiting a few minutes. It goes on by itself.',list:'I couldn’t reach your church list. Try again in a moment.',
  library:'That library file didn’t come through whole. Download it again and try once more.',
 };
 export const problem=r=>PROBLEMS[r]||`That didn’t finish${r?` (${r})`:''}. Your place is saved. Try again.`;
@@ -69,30 +70,56 @@ export async function fromList(e,show){
  const n=newItem({...found,title:e.title,source:show.title,church:show.church},e.link||show.link);await putNote(n);return {...n,whole:true};
 }
 
-// Shows and churches he has asked to keep an eye on. Checked when he opens his Admin or
-// this page and a week has gone by. Looking is free; listening is his choice.
-export const WEEK=7*86_400_000;
+// His churches and shows. The list lives on the server, so it's permanent and the same on
+// every device. Each one's sermons are kept here, ready to open, and looked at again weekly.
+// Looking is free. Listening is his choice.
+export const WEEK=7*86_400_000,KEEP=150;
 export const epKey=e=>e.link||`${e.title}|${e.date||e.audio}`;
-export const listFollows=async()=>(await listNotes()).filter(n=>n.folder==='Follow');
+export const listFollows=async()=>(await listNotes()).filter(n=>n.folder==='Follow').sort((a,b)=>a.title.localeCompare(b.title));
 export const isFollow=(list,link)=>list.find(f=>sameLink(f.link,link));
-export async function follow(show){
- const f={id:'f'+Date.now().toString(36),folder:'Follow',link:show.link,title:show.title,church:Boolean(show.church),seen:show.episodes.map(epKey),fresh:[],createdAt:Date.now(),checkedAt:Date.now(),reason:''};
- await putNote(f);return f;
+const blank=({link,title,church=true})=>({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),folder:'Follow',link,title,church,seen:[],fresh:[],episodes:[],more:'',synced:false,createdAt:Date.now(),checkedAt:0,reason:''});
+export function withNew(f,episodes,now,more=''){
+ // The first look fills the list. Nothing is "new" until a later one.
+ const first=!f.checkedAt&&!f.seen.length,seen=new Set(f.seen),fresh=first?[]:episodes.filter(e=>!seen.has(epKey(e)));
+ return {...f,seen:[...new Set([...seen,...episodes.map(epKey)])].slice(-3000),fresh:[...fresh,...f.fresh].slice(0,100),episodes:episodes.slice(0,KEEP),more,cut:episodes.length>KEEP,checkedAt:now,reason:''};
 }
-export function withNew(f,episodes,now){
- const seen=new Set(f.seen),fresh=episodes.filter(e=>!seen.has(epKey(e)));
- return {...f,seen:[...seen,...fresh.map(epKey)].slice(-3000),fresh:[...fresh,...f.fresh].slice(0,100),checkedAt:now,reason:''};
+export const addChurch=async(link,title='',show=null)=>{
+ const url=/^https?:\/\//i.test(link.trim())?link.trim():'https://'+link.trim();
+ const had=isFollow(await listFollows(),url);if(had)return had;
+ const name=title||show?.title||new URL(url).hostname.replace(/^www\./,'');
+ const f=show?{...withNew(blank({link:url,title:name,church:show.church}),show.episodes,Date.now(),show.more||'')}:blank({link:url,title:name});
+ await putNote(f);
+ // Kept here either way. If the server can't be reached it goes up the next time.
+ await ask('churches',{op:'add',church:{link:url,title:name}}).then(()=>putNote({...f,synced:true})).catch(()=>{});
+ return f;
+};
+export async function dropChurch(f){await ask('churches',{op:'remove',church:{link:f.link}});await deleteNote(f.id);}
+// Bring this device and the server's list together.
+export async function syncChurches(send=op=>ask('churches',op)){
+ let {churches}=await send({op:'list'});
+ for(const f of await listFollows()){
+  const there=churches.find(c=>sameLink(c.link,f.link));
+  if(there){if(!f.synced)await putNote({...f,synced:true});}
+  else if(f.synced)await deleteNote(f.id); // he took it off on another device
+  else{({churches}=await send({op:'add',church:{link:f.link,title:f.title}}));await putNote({...f,synced:true});}
+ }
+ const here=await listFollows();
+ for(const c of churches)if(!here.some(f=>sameLink(f.link,c.link)))await putNote({...blank(c),synced:true});
 }
 let checking=null;
-export function checkFollows({force=false,now=Date.now(),find=url=>ask('find',{url})}={}){
+export function checkFollows({force=false,now=Date.now(),find=url=>ask('find',{url}),sync=syncChurches,onEach}={}){
  checking=checking||(async()=>{
+  await sync().catch(()=>{});
   for(const f of await listFollows()){
    if(!force&&now-f.checkedAt<WEEK)continue;
    let next;
-   try{const {found}=await find(f.link);if(found.kind!=='show')throw Object.assign(new Error('list'),{reason:'no-audio'});next=withNew(f,found.episodes,now);}
+   try{const {found}=await find(f.link);if(found.kind!=='show')throw Object.assign(new Error('list'),{reason:'no-audio'});
+    // A church he only gave an address for takes its site's own name.
+    const plain=f.title===new URL(f.link).hostname.replace(/^www\./,'');next={...withNew(f,found.episodes,now,found.more||''),title:plain?found.title:f.title};}
    // A miss is tried again the next time he opens it.
    catch(e){next={...f,reason:e?.reason||'unreachable'};}
-   if(await getNote(f.id))await putNote(next);
+   const still=await getNote(f.id);if(still)await putNote({...next,synced:still.synced});
+   onEach?.();
   }
   return listFollows();
  })().finally(()=>{checking=null;});

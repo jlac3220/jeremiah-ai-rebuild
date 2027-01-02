@@ -112,6 +112,13 @@ assert.equal(unfinished([{ideas:{}},{kind:'audio'},{kind:'pdf',pages:[],reason:'
 const e1={title:'A',link:'https://c/a'},e2={title:'B',link:'https://c/b'},e3={title:'C',audio:'https://c/c.mp3?sig=1',date:5};
 let fo={seen:[e1].map(epKey),fresh:[]};fo=withNew(fo,[e2,e1],9);assert.deepEqual([fo.fresh.map(e=>e.title),fo.checkedAt],[['B'],9]);
 fo=withNew(fo,[e3,e2,e1],10);assert.deepEqual(fo.fresh.map(e=>e.title),['C','B']);assert.equal(withNew(fo,[{...e3,audio:'https://c/c.mp3?sig=2'}],11).fresh.length,2,'a changed download address is not a new sermon');
+fo=withNew({seen:[],fresh:[],checkedAt:0},[e1,e2],9);assert.deepEqual([fo.fresh.length,fo.episodes.length],[0,2],'the first look fills the list without calling it all new');
+// His churches: the five he named to begin with, then his own adding and removing.
+const {churches,FIRST_CHURCHES}=await import('../server/churchList.mjs');
+let asked;const ev=async(s,k,a)=>{asked=a;return ['https://b.example/','Beta','https://a.example/','Alpha'];};
+assert.deepEqual((await churches('list',null,{evalFn:ev})).map(c=>c.title),['Alpha','Beta']);assert.equal(asked.length,2+FIRST_CHURCHES.length*2);
+await churches('add',{link:'https://www.new.example',title:''},{evalFn:ev});assert.deepEqual(JSON.parse(asked[1]),{link:'https://www.new.example/',title:'new.example'});
+await assert.rejects(churches('add',{link:'http://10.0.0.1/'},{evalFn:ev}),e=>e.reason==='link');
 // PDFs: found, read on the device page by page, and long ones split by pages.
 for(const [u,r] of [['https://x.example/a-good_study.pdf',{type:'application/pdf',text:''}],['https://x.example/get',{type:'application/pdf',text:''}],['https://x.example/b.pdf',{type:'application/octet-stream',text:''}]])assert.equal((await findLink(u,{read:async()=>({...r,url:u})})).kind,'pdf');
 assert.equal((await findLink('https://drive.google.com/file/d/ab-C_1/view',{read:async u=>{assert.equal(u,'https://drive.google.com/uc?export=download&id=ab-C_1');return {type:'application/pdf',url:u,text:''};}})).title,'PDF');
@@ -141,7 +148,7 @@ r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500]]);
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
-for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
+for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
 assert.equal((await call('extract-words',{audio:'x',part:-1})).status,400);assert.equal((await call('extract-find',{url:'x'},{env:{}})).status,404);
 r=await call('extract-standards',{points:['God is one (Isaiah 44:6)'],no:['Old idea']});assert.equal(r.json.reason,'incomplete','the wrong shape is refused');{const b=JSON.parse(r.sent[0].o.body);assert.match(b.input,/^POINTS:\n1\. God is one[\s\S]*NO:\nOld idea/);assert.equal(b.text.format.name,'standards');assert.match(b.instructions,/NB\.15\.4 /);}

@@ -6,8 +6,9 @@
 //   extract-words  {audio, part}          -> {text, parts}     a few minutes at a time
 //   extract-ideas  {title, source, words} -> {summary, points}
 //   extract-standards {points, no}      -> suggested standards, drawn from all he has saved
+//   extract-churches {op, church}       -> his list of churches, the same on every device
 //
-// Nothing is stored here, logs never hold links or words, and nothing found this way
+// Nothing else is stored here, logs never hold links or words, and nothing found this way
 // reaches the standards or what Jeremiah teaches. His rule (Dec 31 2026): information
 // only, never anyone else's wording, so a point that runs too close is marked.
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
@@ -20,6 +21,7 @@ import {TRANSCRIBE_FALLBACK,TRANSCRIBE_MODEL} from './sermonHandler.mjs';
 import {findLink} from './linkFinder.mjs';
 import {audioPart} from './audioParts.mjs';
 import {readRange} from './safeFetch.mjs';
+import {churches} from './churchList.mjs';
 import {createYoutube,hearPart} from './youtube.mjs';
 import PASSAGES from './data/studyPassages.mjs';
 
@@ -94,16 +96,21 @@ const standardsText=()=>{const c=talkCorpus();return c.audiences.adult.map(id=>{
 const outputText=d=>(d?.output||[]).flatMap(o=>o?.content||[]).filter(c=>c?.type==='output_text').map(c=>c.text||'').join('');
 const log=o=>{try{console.log(JSON.stringify({event:'extract',...o}));}catch{/* logging only */}};
 
-export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env,own:EXTRACT_BUDGET}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
+export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env,own:EXTRACT_BUDGET}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,evalFn=redisEval,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'',no=(s,reason,more)=>sendJson(res,s,{ok:false,reason,...more});
  if(!voicePreviewGate(env,req).enabled){no(404,'off');return;}
- if(!['extract-find','extract-file','extract-words','extract-ideas','extract-standards'].includes(action)){no(404,'unknown');return;}
+ if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards'].includes(action)){no(404,'unknown');return;}
  if(req.method!=='POST'){no(405,'method');return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){no(403,'owner-only');return;}
  let body;try{body=await readJsonBody(req,600_000);}catch{no(400,'body');return;}
  const say=e=>no(e?.reason?e.status||422:502,e?.reason||'unreachable');
- await service(req,res,'sermon',async()=>{
+ await service(req,res,'extract',async()=>{
+  if(action==='extract-churches'){
+   const op=body?.op||'list';if(!['list','add','remove'].includes(op)){no(400,'body');return;}
+   try{sendJson(res,200,{ok:true,churches:await churches(op,body?.church,{evalFn})});log({action,status:200});}catch(e){log({action,status:503,reason:e?.reason||e?.code||'error'});no(e?.reason?422:503,e?.reason||'list');}
+   return;
+  }
   if(action==='extract-find'){
    try{sendJson(res,200,{ok:true,found:await find(clip(body?.url,2000),{youtube})});log({action,status:200});}catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
    return;

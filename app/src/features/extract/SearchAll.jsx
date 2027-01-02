@@ -11,7 +11,7 @@ export function AllProgress({reload,onConfirm}){
  return <section className="ex-show ex-all" role="status"><h2>{q.title}</h2>
   <p>{q.left.length?`${done} of ${q.total} done.`:`Finished. Points from ${got} of ${q.total}.`}{on&&q.left[0]?` Now: ${q.left[0].title}`:''}</p>
   {q.left.length>0&&<progress max={q.total} value={done}/>}
-  {on?<p>Keep the app open. If you leave, it picks up where it stopped.</p>:q.left.length>0&&<p>{q.why?problem(q.why):'Paused. Your place is saved.'}</p>}
+  {on?<p>{q.why==='gate_limit'?problem(q.why):'Keep the app open. If you leave, it picks up where it stopped.'}</p>:q.left.length>0&&<p>{q.why?problem(q.why):'Paused. Your place is saved.'}</p>}
   {q.skipped.length>0&&<details className="nt-words"><summary>{q.skipped.length} couldn’t be read</summary><ul>{q.skipped.map((s,i)=><li key={i}><strong>{s.title}</strong><br/>{problem(s.why)}</li>)}</ul></details>}
   <div className="ac-row">{on?<button type="button" onClick={pauseAll}>Pause after this one</button>:<>{q.left.length>0&&<button type="button" onClick={()=>{if(q.why==='owner-only')void onConfirm().then(ok=>{if(ok)void goAll();});else void goAll();}}>Keep going</button>}<button type="button" onClick={()=>void clearAll()}>{q.left.length?'Stop for good':'Clear this'}</button></>}</div>
  </section>;

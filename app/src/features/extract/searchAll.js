@@ -69,6 +69,8 @@ export function goAll({get=fromList,run=runItem}={}){
      if(!id){const had=(await listNotes()).find(n=>n.folder==='Links'&&(e.audio?n.audio===e.audio:sameLink(n.link,e.link)));id=had?had.id:(await get(e,q.show)).id;}
      await finish(id,run);misses=0;
     }catch(x){why=x?.reason||'storage';}
+    // Too many requests for now: wait and go on with the same one.
+    if(why==='gate_limit'){await save({why});for(let i=0;i<300&&!halt;i++)await new Promise(r=>setTimeout(r,1000));await save({why:''});continue;}
     if(STOP.has(why)||why&&++misses>=4){await save({state:'paused',why});return;}
     const now=await getAll();
     await save({left:now.left.slice(1),skipped:why?[...now.skipped,{title:e.title,why}]:now.skipped});
