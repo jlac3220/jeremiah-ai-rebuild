@@ -1,3 +1,4 @@
+import Limit from './Limit.jsx';
 import {useEffect,useRef,useState} from 'react';
 import {getNote,putNote} from '../notes/notesStore.js';
 import {ask,ideasAsText,outlineText,problem} from './extractJob.js';
@@ -27,5 +28,5 @@ export default function NoteCheck({n,reload}){
     <input ref={file} type="file" accept=".pdf,application/pdf" hidden onChange={e=>void pick(e)}/><button type="button" className="ex-pick" disabled={!!busy} onClick={()=>file.current?.click()}>{busy==='read'?'Reading it…':'Choose a PDF'}</button>
     <button className="nt-gold" disabled={!!busy||real.trim().length<200}>{busy==='check'?'Comparing. This takes a minute or so…':`Compare them, about ${money(PRICE.write)}`}</button><div className="ac-row"><button type="button" onClick={()=>setOpen(false)}>Cancel</button></div></form>
    :<button type="button" className="ex-pick" onClick={()=>setOpen(true)}>Compare with someone’s real notes</button>}
-  {why&&<p className="nt-problem" role="alert">{problem(why)}</p>}</section>;
+  {why&&<p className="nt-problem" role="alert">{problem(why)}</p>}{why==='budget'&&<Limit/>}</section>;
 }

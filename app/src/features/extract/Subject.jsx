@@ -1,3 +1,4 @@
+import Limit from './Limit.jsx';
 import {useEffect,useState} from 'react';
 import {copyText} from '../ask-jeremiah/copyText.js';
 import {verseLink} from '../notes/sermonNotes.js';
@@ -27,7 +28,7 @@ export default function Subject({list,onOpen,onRead}){
  const from=found?[...new Map(found.map(p=>[p.id,p.title]))]:[],g=past.find(x=>x.id===openId);
  return <section className="ex-show"><h2>Look up one subject</h2><p>For a standard you’re thinking about. It searches the full words of everything you’ve scanned, so nothing has to be redone.</p>
   <form className="pp-form" onSubmit={e=>void look(e)}><label>Subject, verse or draft standard<textarea rows={3} value={subject} required placeholder="Baptism in Jesus’ name in Acts 2:38" onChange={e=>{setSubject(e.target.value);setFound(null);}}/></label><button className="nt-gold" disabled={!!busy||subject.trim().length<3}>{busy==='look'?'Searching…':'Search my scans, free'}</button></form>
-  {why&&<p className="nt-problem" role="alert">{problem(why)}</p>}
+  {why&&<p className="nt-problem" role="alert">{problem(why)}</p>}{why==='budget'&&<Limit/>}
   {found&&(found.length?<div className="ex-all ex-found"><p><strong>{from.length} of your scans talk about this.</strong></p><ul>{from.slice(0,12).map(([id,title])=><li key={id}><button type="button" onClick={()=>onOpen(id)}><strong>{title}</strong></button></li>)}</ul>{from.length>12&&<p>And {from.length-12} more.</p>}<button type="button" className="nt-gold" disabled={!!busy} onClick={()=>void gather()}>{busy==='gather'?'Gathering it. This takes a minute or so…':`Gather what they teach, about ${money(PRICE.write)}`}</button></div>:<p>{problem('nothing-saved')}</p>)}
   {past.length>0&&<><h3 className="ex-past">Subjects you’ve looked up</h3><ul>{past.map(x=><li key={x.id}><button type="button" aria-expanded={openId===x.id} onClick={()=>setOpenId(openId===x.id?'':x.id)}><strong>{x.subject}</strong><small>{x.points.length} {x.points.length===1?'point':'points'}</small></button>
    {openId===x.id&&g&&<div className="ex-group"><p>{g.summary}</p>{g.statement&&<p className="ex-draft"><strong>Suggested wording</strong><br/>{g.statement}</p>}

@@ -6,6 +6,7 @@ import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getNote,listNotes} from '../notes/notesStore.js';
 import {ask,fromList,problem} from '../extract/extractJob.js';
+import Limit from '../extract/Limit.jsx';
 import ShareSermon from '../share/ShareSermon.jsx';
 import {shareOf} from '../share/sermonShare.js';
 import {findNames,HOURS,minutesFor,names,onNames,stopNames} from './findNames.js';
@@ -78,7 +79,7 @@ function Names({place,onOpen,onDone}){
  const go=()=>{setSure(false);void findNames(x.left,place).then(()=>done.current());};
  if(run&&(going||run.done>0||run.why))return <section className="lb-names" aria-label="Finding names"><p role="status"><strong>{going?run.stopping?'Stopping after this one…':`Looking for names: ${Math.min(run.done+1,run.total)} of ${run.total}`:`Looked at ${run.done}. Found ${run.found.length}.`}</strong></p>
   {going&&<p>{run.title}. You can use the rest of the app. If you leave it, this waits for you.</p>}
-  {!going&&run.why&&<p>{problem(run.why)}</p>}{!going&&run.done>run.found.length&&<p>For the others, no name was shown or said. Open one and tap Add who it is if you know.</p>}
+  {!going&&run.why&&<><p>{problem(run.why)}</p>{run.why==='budget'&&<Limit/>}</>}{!going&&run.done>run.found.length&&<p>For the others, no name was shown or said. Open one and tap Add who it is if you know.</p>}
   {run.found.length>0&&<ul>{run.found.slice(0,8).map(n=><li key={n.id}><button type="button" onClick={()=>onOpen(n.id)}><b>{n.name}</b> {n.title}<small>{n.how==='screen'?'Name on the screen':n.how==='said'?'Introduced by name':''}</small></button></li>)}</ul>}
   {going?<button type="button" className="ex-pick" disabled={run.stopping} onClick={stopNames}>Stop</button>:x?.left.length>0&&!sure&&<button type="button" className="ex-pick" onClick={()=>setSure(true)}>Look at the other {x.left.length}</button>}
   {sure&&<Sure x={x} go={go} no={()=>setSure(false)}/>}</section>;

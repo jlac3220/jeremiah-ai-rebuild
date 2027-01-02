@@ -18,7 +18,8 @@
 // only, never anyone else's wording, so a point that runs too close is marked.
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {ownerOnly} from './practiceTranscribeHandler.mjs';
-import {createLiveBudget,EXTRACT_BUDGET,talkCorpus} from './liveTalkHandler.mjs';
+import {createExtractBudget,limitNow,setExtra} from './extractLimit.mjs';
+import {talkCorpus} from './liveTalkHandler.mjs';
 import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
@@ -138,10 +139,10 @@ export function standardsText(){
 const outputText=d=>(d?.output||[]).flatMap(o=>o?.content||[]).filter(c=>c?.type==='output_text').map(c=>c.text||'').join('');
 const log=o=>{try{console.log(JSON.stringify({event:'extract',...o}));}catch{/* logging only */}};
 
-export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env,own:EXTRACT_BUDGET}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,evalFn=redisEval,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
+export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createExtractBudget({env}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,evalFn=redisEval,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'',no=(s,reason,more)=>sendJson(res,s,{ok:false,reason,...more});
  if(!voicePreviewGate(env,req).enabled){no(404,'off');return;}
- if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-study','extract-who','extract-check','extract-style','extract-gather'].includes(action)){no(404,'unknown');return;}
+ if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-study','extract-who','extract-limit','extract-check','extract-style','extract-gather'].includes(action)){no(404,'unknown');return;}
  if(req.method!=='POST'){no(405,'method');return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){no(403,'owner-only');return;}
@@ -159,6 +160,10 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
   }
   if(action==='extract-study'){
    try{sendJson(res,200,{ok:true,...await studyLibrary(body?.op,body,{evalFn,fetcher})});log({action,status:200});}catch(e){log({action,status:e?.status||503,reason:e?.reason||e?.code||'error'});no(e?.status||503,e?.reason||'library-off');}
+   return;
+  }
+  if(action==='extract-limit'){
+   try{sendJson(res,200,{ok:true,limit:body?.op==='set'?await setExtra(body,{evalFn}):await limitNow({evalFn})});log({action,status:200});}catch(e){no(e?.status||503,e?.reason||'budget-check');}
    return;
   }
   if(action==='extract-style'){

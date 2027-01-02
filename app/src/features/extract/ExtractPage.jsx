@@ -10,6 +10,7 @@ import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,e
 import ShareSermon from '../share/ShareSermon.jsx';
 import {shareOf} from '../share/sermonShare.js';
 import {preacherIn} from './preacher.js';
+import Limit from './Limit.jsx';
 import NoteCheck from './NoteCheck.jsx';
 import Outline from './Outline.jsx';
 import Subject from './Subject.jsx';
@@ -79,7 +80,7 @@ function Standards({list,onOpen,onNavigate,onDone}){
   {!many?<p>Get points from a sermon, podcast, page or book first, then come back.</p>:fresh>0?<><button type="button" className="nt-gold" disabled={busy} onClick={()=>void look()}>{busy?'Looking. This takes a minute or so…':`${scan?'Look through what’s new':'Look for new standards'}, about ${cost(fresh)}`}</button><p className="ex-tip ex-since">{fresh} {fresh===1?'note':'notes'} {scan?'since you last looked':'to look through'}.</p></>:<p className="ex-tip ex-since">You’ve looked through everything. Last looked {dayOf(scan?.lookedAt||0)}.</p>}
   {scan&&every>fresh&&!busy&&<div className="ac-row"><button type="button" onClick={()=>void look(true)}>Look through all of it again, about {cost(every)}</button></div>}
   {old.length>0&&(redo?<ChooseAll title="Bring up to date" again things={old.map(n=>n.kind==='pdf'?{...n,done:[]}:{...n,kind:'page'})} note="These get preacher’s notes and a fresh comparison with today’s standards. It uses the words already saved, so nothing is listened to again." onStarted={()=>onDone()} onClose={()=>setRedo(false)}/>:<button type="button" className="ex-pick" onClick={()=>setRedo(true)}>Bring {old.length} older {old.length===1?'scan':'scans'} up to date</button>)}
-  {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
+  {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}{why==='budget'&&<Limit/>}
   {scan&&!busy&&!all.some(i=>i.say!=='no')&&<p>Nothing new stood out. Your standards already cover it.</p>}
   {part('To look at',all.filter(i=>!i.say))}{part('Kept',kept)}
   {kept.length>0&&<button type="button" className="nt-gold" onClick={async()=>{if(await copyText(scanAsText(kept))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy what I kept for Claude'}</button>}
@@ -195,7 +196,7 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
   <button type="button" className="ex-pick" disabled={busy} onClick={()=>picker.current?.click()}>Choose PDFs from this device</button>
   {told&&<p className="ex-tip" role="status">{told}</p>}
   <AllProgress reload={reload} onConfirm={confirmAccess}/>
-  {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
+  {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}{why==='budget'&&<Limit/>}
   {show&&<section className="ex-show"><h2>{show.title}</h2><p>Tap one to watch or hear it, or to get its points. Nothing is spent until you say so.</p>
    <div className="ac-row">{following?<button type="button" onClick={()=>void drop(following)}>Take off my {following.church?'churches':'podcasts'}</button>:<button type="button" onClick={async()=>{keep();await addChurch(show.link,show.title,show);await again();}}>Add to my {show.church?'churches':'podcasts'}</button>}<button type="button" onClick={()=>{setShow(null);setUrl('');}}>Close this list</button></div>
    {all==='show'?<ChooseAll key={look} title="Search all of them" show={show} things={episodes.filter(e=>!saved(e)?.ideas)} note={look.trim()?`Only the ones with “${look.trim()}” in the title.`:show.episodes.length>10?'To search just one subject, type it in Find one by title first.':''} onStarted={()=>{setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" disabled={busy||filling} onClick={()=>void wantAll()}>Search all of them</button>}
@@ -275,7 +276,7 @@ function Item({n,already,reload,onGone,onNavigate}){
   {(n.todo&&!fresh||!n.ideas&&n.kind!=='pdf'||busy&&!n.ideas)&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`The app is listening for you: part ${Math.min(heard+1,parts)} of ${parts}`:'The app is listening for you…':'Writing it up next to your standards…'}</p>
      {n.kind==='audio'&&parts>0&&<progress max={parts+1} value={heard}/>}<p>Keep the app open. {n.kind==='audio'?'A long episode takes several minutes.':'This takes a minute or so.'}</p></div>
    :n.reason==='thin'?<div className="ex-wait"><p>{problem('thin')}</p><button type="button" className="nt-gold" onClick={hear}>{again}</button></div>
-   :<div className="ex-wait"><p>{n.reason?problem(n.reason):heard&&n.kind==='audio'?'This one isn’t finished.':'Saved. You don’t have its points yet.'}</p><button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard&&n.kind==='audio'?'Keep going':`Get its points, about ${money(estimate([n]).low)}`}</button></div>)}
+   :<div className="ex-wait"><p>{n.reason?problem(n.reason):heard&&n.kind==='audio'?'This one isn’t finished.':'Saved. You don’t have its points yet.'}</p>{n.reason==='budget'&&<Limit/>}<button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard&&n.kind==='audio'?'Keep going':`Get its points, about ${money(estimate([n]).low)}`}</button></div>)}
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
   {fresh&&!busy&&<Pages n={n} onGo={pagesGo}/>}
   {n.ideas&&!busy&&thin(n)&&<div className="ex-wait"><p><strong>Don’t use these notes yet.</strong> The app only caught {n.texts.join(' ').split(/\s+/).filter(Boolean).length} words of this one. That’s fixed now.</p><button type="button" className="nt-gold" onClick={hear}>{again}</button></div>}
