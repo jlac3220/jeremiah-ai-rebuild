@@ -114,10 +114,11 @@ let fo={seen:[e1].map(epKey),fresh:[]};fo=withNew(fo,[e2,e1],9);assert.deepEqual
 fo=withNew(fo,[e3,e2,e1],10);assert.deepEqual(fo.fresh.map(e=>e.title),['C','B']);assert.equal(withNew(fo,[{...e3,audio:'https://c/c.mp3?sig=2'}],11).fresh.length,2,'a changed download address is not a new sermon');
 fo=withNew({seen:[],fresh:[],checkedAt:0},[e1,e2],9);assert.deepEqual([fo.fresh.length,fo.episodes.length],[0,2],'the first look fills the list without calling it all new');
 // His churches: the five he named to begin with, then his own adding and removing.
-const {churches,FIRST_CHURCHES}=await import('../server/churchList.mjs');
-let asked;const ev=async(s,k,a)=>{asked=a;return ['https://b.example/','Beta','https://a.example/','Alpha'];};
-assert.deepEqual((await churches('list',null,{evalFn:ev})).map(c=>c.title),['Alpha','Beta']);assert.equal(asked.length,2+FIRST_CHURCHES.length*2);
-await churches('add',{link:'https://www.new.example',title:''},{evalFn:ev});assert.deepEqual(JSON.parse(asked[1]),{link:'https://www.new.example/',title:'new.example'});
+const {churches}=await import('../server/churchList.mjs');
+let asked;const ev=async(s,k,a)=>{if(k[0].endsWith(':podcasts')){asked.pod=a;return ['https://p.example/','Pod'];}asked={church:a};return ['https://b.example/','Beta','https://a.example/','Alpha'];};
+assert.deepEqual((await churches('list',null,{evalFn:ev})).map(c=>[c.title,c.kind]),[['Alpha','church'],['Beta','church'],['Pod','podcast']]);assert.deepEqual([asked.church.length,asked.pod.length],[12,4],'five churches and one podcast to begin with');
+await churches('add',{link:'https://www.new.example',title:''},{evalFn:ev});assert.deepEqual(JSON.parse(asked.church[1]),{link:'https://www.new.example/',title:'new.example'});
+await churches('add',{link:'https://p2.example/',title:'P2',kind:'podcast'},{evalFn:ev});assert.deepEqual([asked.church[0],asked.pod[0]],['list','add'],'each goes to its own list');
 await assert.rejects(churches('add',{link:'http://10.0.0.1/'},{evalFn:ev}),e=>e.reason==='link');
 // PDFs: found, read on the device page by page, and long ones split by pages.
 for(const [u,r] of [['https://x.example/a-good_study.pdf',{type:'application/pdf',text:''}],['https://x.example/get',{type:'application/pdf',text:''}],['https://x.example/b.pdf',{type:'application/octet-stream',text:''}]])assert.equal((await findLink(u,{read:async()=>({...r,url:u})})).kind,'pdf');

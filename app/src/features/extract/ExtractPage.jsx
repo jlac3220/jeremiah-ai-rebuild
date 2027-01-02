@@ -98,7 +98,7 @@ function Book({shelf,onOpen}){
 }
 
 function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
- const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShowNow]=useState(()=>lastShow),[working,setWorking]=useState(''),[look,setLook]=useState(''),[seek,setSeek]=useState(''),[told,setTold]=useState(''),[all,setAll]=useState(null),[church,setChurch]=useState(''),[adding,setAdding]=useState(false),[picked,setPicked]=useState('');const picker=useRef(null);
+ const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShowNow]=useState(()=>lastShow),[working,setWorking]=useState(''),[look,setLook]=useState(''),[seek,setSeek]=useState(''),[told,setTold]=useState(''),[all,setAll]=useState(null),[church,setChurch]=useState(''),[adding,setAdding]=useState(''),[picked,setPicked]=useState('');const picker=useRef(null);
  const setShow=s=>{remember(s);setShowNow(s);};
  // Ask the phone not to clear saved things when it is short of room.
  const keep=()=>{void navigator.storage?.persist?.().catch(()=>{});};
@@ -162,7 +162,7 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
  }
  async function addOne(e){
   e.preventDefault();setWhy('');setBusy(true);
-  try{const f=await addChurch(church);setChurch('');setAdding(false);keep();await again();void checkFollows({onEach:again}).then(again);setTold(`${f.title} is on your list.`);}catch(x){setWhy(x.reason||'link');}
+  try{const f=await addChurch(church,'',null,adding!=='podcast');setChurch('');setAdding('');keep();await again();void checkFollows({onEach:again}).then(again);setTold(`${f.title} is on your list.`);}catch(x){setWhy(x.reason||'link');}
   setBusy(false);
  }
  const episodes=show?.episodes.filter(e=>e.title.toLowerCase().includes(look.trim().toLowerCase()))||[];
@@ -178,7 +178,7 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
   <AllProgress reload={reload} onConfirm={confirmAccess}/>
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
   {show&&<section className="ex-show"><h2>{show.title}</h2><p>Tap one to watch or hear it, or to get its points. Nothing is spent until you say so.</p>
-   <div className="ac-row">{following?<button type="button" onClick={()=>void drop(following)}>Take off my churches</button>:<button type="button" onClick={async()=>{keep();await addChurch(show.link,show.title,show);await again();}}>Add to my churches</button>}<button type="button" onClick={()=>{setShow(null);setUrl('');}}>Close this list</button></div>
+   <div className="ac-row">{following?<button type="button" onClick={()=>void drop(following)}>Take off my {following.church?'churches':'podcasts'}</button>:<button type="button" onClick={async()=>{keep();await addChurch(show.link,show.title,show);await again();}}>Add to my {show.church?'churches':'podcasts'}</button>}<button type="button" onClick={()=>{setShow(null);setUrl('');}}>Close this list</button></div>
    {all==='show'?<ChooseAll key={look} title="Search all of them" show={show} things={episodes.filter(e=>!saved(e)?.ideas)} note={look.trim()?`Only the ones with “${look.trim()}” in the title.`:show.episodes.length>10?'To search just one subject, type it in Find one by title first.':''} onStarted={()=>{setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" disabled={busy} onClick={()=>void wantAll()}>Search all of them</button>}
    {show.episodes.some(e=>saved(e)?.ideas)&&<p className="ex-tip"><em className="ex-done">✓ You have points from {show.episodes.filter(e=>saved(e)?.ideas).length} of these.</em> Search all skips them.</p>}
    {following&&<p className="ex-tip">On your list for good, and checked every week. You’ll see an alert when there’s something new.</p>}
@@ -188,10 +188,10 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
    {!episodes.length&&<p>None has those words in its title.</p>}
    {episodes.length>150&&<p>Showing 150 of {episodes.length}. Find one by title to see the rest.</p>}
    {show.more&&<button type="button" className="ex-pick" disabled={busy} onClick={()=>void more()}>Show older ones</button>}</section>}
-  {!show&&<section className="ex-show ex-folders"><h2>My churches</h2>
-   <ul>{follows.map(f=><li key={f.id}><button type="button" disabled={busy} onClick={()=>void openFollow(f)}><strong>{f.title}</strong><small>{f.fresh.length?`${f.fresh.length} new`:f.episodes?.length?`${f.episodes.length}${f.more||f.cut?'+':''} ready`:f.reason?'Couldn’t load':'Loading…'}</small></button></li>)}</ul>
-   {adding?<form className="pp-form ex-church" onSubmit={e=>void addOne(e)}><label>Church’s website, podcast or YouTube<input type="text" inputMode="url" value={church} required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="examplechurch.org" onChange={e=>setChurch(e.target.value)}/></label><button className="nt-gold" disabled={busy||!church.trim()}>Add it</button><div className="ac-row"><button type="button" onClick={()=>setAdding(false)}>Cancel</button></div></form>
-    :<button type="button" className="ex-pick" onClick={()=>setAdding(true)}>Add a church</button>}</section>}
+  {!show&&[['church','My churches','Add a church','Church’s website, podcast or YouTube','examplechurch.org'],['podcast','My podcasts','Add a podcast','Link from Apple Podcasts, Spotify or its site','https://']].map(([kind,name,add,ask1,eg])=><section key={kind} className="ex-show ex-folders"><h2>{name}</h2>
+   <ul>{follows.filter(f=>f.church===(kind==='church')).map(f=><li key={f.id}><button type="button" disabled={busy} onClick={()=>void openFollow(f)}><strong>{f.title}</strong><small>{f.fresh.length?`${f.fresh.length} new`:f.episodes?.length?`${f.episodes.length}${f.more||f.cut?'+':''} ready`:f.reason?'Couldn’t load':'Loading…'}</small></button></li>)}</ul>
+   {adding===kind?<form className="pp-form ex-church" onSubmit={e=>void addOne(e)}><label>{ask1}<input type="text" inputMode="url" value={church} required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={eg} onChange={e=>setChurch(e.target.value)}/></label><button className="nt-gold" disabled={busy||!church.trim()}>Add it</button><div className="ac-row"><button type="button" onClick={()=>setAdding('')}>Cancel</button></div></form>
+    :<button type="button" className="ex-pick" onClick={()=>{setChurch('');setAdding(kind);}}>{add}</button>}</section>)}
   {!show&&<section className="ex-show ex-folders"><h2>My sources</h2>
    {list.length>0&&<label className="ex-look">Search them<input type="search" value={seek} placeholder="A title, verse, standard or word" onChange={e=>setSeek(e.target.value)}/></label>}
    {!seek.trim()&&undone.length>1&&(all==='undone'?<ChooseAll title="Everything unfinished" things={undone} onStarted={()=>{setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" onClick={()=>setAll('undone')}>Get points from everything unfinished ({undone.length})</button>)}

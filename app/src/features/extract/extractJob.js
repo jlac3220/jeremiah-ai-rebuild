@@ -86,17 +86,18 @@ export function withNew(f,episodes,now,more=''){
  const first=!f.checkedAt&&!f.seen.length,seen=new Set(f.seen),fresh=first?[]:episodes.filter(e=>!seen.has(epKey(e)));
  return {...f,seen:[...new Set([...seen,...episodes.map(epKey)])].slice(-3000),fresh:[...fresh,...f.fresh].slice(0,100),episodes:episodes.slice(0,KEEP),more,cut:episodes.length>KEEP,checkedAt:now,reason:''};
 }
-export const addChurch=async(link,title='',show=null)=>{
+const kindOf=f=>f.church?'church':'podcast';
+export const addChurch=async(link,title='',show=null,church=show?Boolean(show.church):true)=>{
  const url=/^https?:\/\//i.test(link.trim())?link.trim():'https://'+link.trim();
  const had=isFollow(await listFollows(),url);if(had)return had;
  const name=title||show?.title||new URL(url).hostname.replace(/^www\./,'');
- const f=show?{...withNew(blank({link:url,title:name,church:show.church}),show.episodes,Date.now(),show.more||'')}:blank({link:url,title:name});
+ const f=show?{...withNew(blank({link:url,title:name,church}),show.episodes,Date.now(),show.more||'')}:blank({link:url,title:name,church});
  await putNote(f);
  // Kept here either way. If the server can't be reached it goes up the next time.
- await ask('churches',{op:'add',church:{link:url,title:name}}).then(()=>putNote({...f,synced:true})).catch(()=>{});
+ await ask('churches',{op:'add',church:{link:url,title:name,kind:kindOf(f)}}).then(()=>putNote({...f,synced:true})).catch(()=>{});
  return f;
 };
-export async function dropChurch(f){await ask('churches',{op:'remove',church:{link:f.link}});await deleteNote(f.id);}
+export async function dropChurch(f){await ask('churches',{op:'remove',church:{link:f.link,kind:kindOf(f)}});await deleteNote(f.id);}
 // Bring this device and the server's list together.
 export async function syncChurches(send=op=>ask('churches',op)){
  let {churches}=await send({op:'list'});
@@ -104,10 +105,10 @@ export async function syncChurches(send=op=>ask('churches',op)){
   const there=churches.find(c=>sameLink(c.link,f.link));
   if(there){if(!f.synced)await putNote({...f,synced:true});}
   else if(f.synced)await deleteNote(f.id); // he took it off on another device
-  else{({churches}=await send({op:'add',church:{link:f.link,title:f.title}}));await putNote({...f,synced:true});}
+  else{({churches}=await send({op:'add',church:{link:f.link,title:f.title,kind:kindOf(f)}}));await putNote({...f,synced:true});}
  }
  const here=await listFollows();
- for(const c of churches)if(!here.some(f=>sameLink(f.link,c.link)))await putNote({...blank(c),synced:true});
+ for(const c of churches)if(!here.some(f=>sameLink(f.link,c.link)))await putNote({...blank({...c,church:c.kind!=='podcast'}),synced:true});
 }
 let checking=null;
 export function checkFollows({force=false,now=Date.now(),find=url=>ask('find',{url}),sync=syncChurches,onEach}={}){
