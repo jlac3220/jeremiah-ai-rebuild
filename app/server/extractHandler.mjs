@@ -9,6 +9,7 @@
 //   extract-churches {op, church}       -> his list of churches, the same on every device
 //   extract-library  {op, id, data}     -> his finished scans, kept for good
 //   extract-gather   {subject, passages} -> what his saved scans say about one subject
+//   extract-study    {op, …}            -> the searchable library in Supabase
 //
 // Nothing else is stored here, logs never hold links or words, and nothing found this way
 // reaches the standards or what Jeremiah teaches. His rule (Dec 31 2026): information
@@ -26,6 +27,7 @@ import {readRange} from './safeFetch.mjs';
 import {churches} from './churchList.mjs';
 import {isOutOfCredit} from '../src/services/credit.js';
 import {library} from './scanLibrary.mjs';
+import {keepScan,opener,studyLibrary} from './studyLibrary.mjs';
 import {fingerprint,onceOnly} from './onceOnly.mjs';
 import {createYoutube,hearPart} from './youtube.mjs';
 import PASSAGES from './data/studyPassages.mjs';
@@ -135,15 +137,24 @@ const log=o=>{try{console.log(JSON.stringify({event:'extract',...o}));}catch{/* 
 export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env,own:EXTRACT_BUDGET}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,evalFn=redisEval,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'',no=(s,reason,more)=>sendJson(res,s,{ok:false,reason,...more});
  if(!voicePreviewGate(env,req).enabled){no(404,'off');return;}
- if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-gather'].includes(action)){no(404,'unknown');return;}
+ if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-study','extract-gather'].includes(action)){no(404,'unknown');return;}
  if(req.method!=='POST'){no(405,'method');return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){no(403,'owner-only');return;}
- let body;try{body=await readJsonBody(req,1_000_000);}catch{no(400,'body');return;}
+ let body;try{body=await readJsonBody(req,3_000_000);}catch{no(400,'body');return;}
  const say=e=>no(e?.reason?e.status||422:502,e?.reason||'unreachable');
  await service(req,res,'extract',async()=>{
   if(action==='extract-library'){
-   try{sendJson(res,200,{ok:true,...await library(body?.op,body,{evalFn})});}catch(e){log({action,status:e?.status||503,reason:e?.reason||e?.code||'error'});no(e?.status||503,e?.reason||'list');}
+   try{
+    // Into the searchable library first. That is the one that grows; this copy brings a scan back to a new device.
+    if(body?.op==='put')await keepScan(String(body?.data||''),await opener({evalFn,fetcher}));
+    if(body?.op==='remove')await (await opener({evalFn,fetcher}))('remove',{device_id:String(body?.id||'')});
+    sendJson(res,200,{ok:true,...await library(body?.op,body,{evalFn})});log({action,status:200});
+   }catch(e){log({action,status:e?.status||503,reason:e?.reason||e?.code||'error'});no(e?.status||503,e?.reason||'list');}
+   return;
+  }
+  if(action==='extract-study'){
+   try{sendJson(res,200,{ok:true,...await studyLibrary(body?.op,body,{evalFn,fetcher})});log({action,status:200});}catch(e){log({action,status:e?.status||503,reason:e?.reason||e?.code||'error'});no(e?.status||503,e?.reason||'library-off');}
    return;
   }
   if(action==='extract-churches'){

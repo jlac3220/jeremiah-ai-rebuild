@@ -10,6 +10,7 @@ import ProgressPage from "../features/progress/ProgressPage";
 import ProfilePage from "../features/profile/ProfilePage";
 const People = lazy(() => import("../features/live/People.jsx"));
 const TeachPage = lazy(() => import("../features/teach/TeachPage.jsx"));
+const LibraryPage = lazy(() => import("../features/library/LibraryPage.jsx"));
 const ExtractPage = lazy(() => import("../features/extract/ExtractPage.jsx"));
 const AnswerCheck = lazy(() => import("../features/live/AnswerCheck.jsx"));
 const NotesPage = lazy(() => import("../features/notes/NotesPage.jsx"));
@@ -69,6 +70,8 @@ export default function AppRouter({ currentRoute, onNavigate }) {
       return <Suspense fallback={null}><People onBack={() => onNavigate(ROUTES.PROFILE)} /></Suspense>;
     case ROUTES.TEACH:
       return <Suspense fallback={null}><TeachPage onBack={() => onNavigate(ROUTES.PROFILE)} /></Suspense>;
+    case ROUTES.LIBRARY:
+      return <Suspense fallback={null}><LibraryPage onNavigate={onNavigate} /></Suspense>;
     case ROUTES.EXTRACT:
       return <Suspense fallback={null}><ExtractPage onNavigate={onNavigate} /></Suspense>;
     case ROUTES.ANSWER_CHECK:

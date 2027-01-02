@@ -13,6 +13,7 @@ export const ROUTES = {
   PEOPLE: "people",
   TEACH: "teach",
   EXTRACT: "extract",
+  LIBRARY: "library",
   BIBLE_SUPPORT: "bibleSupport",
   ASK_JEREMIAH: "askJeremiah",
   PILOT: "pilot",

@@ -43,6 +43,7 @@ export const PROBLEMS={
  budget:'The limit for this is used up for now ($5 a day, $20 a month). Your place is saved. Try again tomorrow.',
  'no-credit':'Your OpenAI credit is used up. Add some, then tap Keep going. Your place is saved.',
  gate_limit:'It has asked for a lot at once, so it’s waiting a few minutes. It goes on by itself.',list:'I couldn’t reach your church list. Try again in a moment.',
+ 'library-off':'I couldn’t reach your library. Try again in a moment.',
  'nothing-saved':'Nothing you’ve saved talks about that yet. Try other words for it.',
  library:'That library file didn’t come through whole. Download it again and try once more.',
 };
@@ -84,7 +85,7 @@ export async function fromList(e,show){
  const found=e.audio?{kind:'audio',audio:e.audio,seconds:e.seconds}:(await ask('find',{url:e.link})).found;
  if(found.kind==='show')throw Object.assign(new Error('list'),{reason:'no-audio'});
  if(found.kind==='pdf')return savePdf(await fetchPdf(found.url),{name:e.title,link:e.link,source:show.title,shelf:show.church?'sermon':'pdf'});
- const n=newItem({...found,title:e.title,source:show.title,church:show.church},e.link||show.link);await putNote(n);return {...n,whole:true};
+ const n={...newItem({...found,title:e.title,source:show.title,church:show.church},e.link||show.link),entry:e.audio||e.link,date:e.date||0};await putNote(n);return {...n,whole:true};
 }
 
 // His churches and shows. The list lives on the server, so it's permanent and the same on
@@ -129,6 +130,15 @@ export async function syncChurches(send=op=>ask('churches',op)){
  }
  const here=await listFollows();
  for(const c of churches)if(!here.some(f=>sameLink(f.link,c.link)))await putNote({...blank({...c,church:c.kind!=='podcast'}),synced:true});
+}
+// Every title on his lists goes into the library, so a sermon can be found by preacher or
+// subject before anyone has listened to it. Free, and only what hasn't gone yet.
+export async function catalogLists(send=b=>ask('study',b)){
+ for(const f of await listFollows()){
+  const mark=`${f.episodes?.length||0}|${f.episodes?.[0]?epKey(f.episodes[0]):''}`;if(!f.episodes?.length||f.cataloged===mark)continue;
+  for(let i=0;i<f.episodes.length;i+=500)await send({op:'catalog',place:f.title,kind:kindOf(f),rows:f.episodes.slice(i,i+500).map(({title,audio,link,date,seconds})=>({title,audio,link,date,seconds}))});
+  const now=await getNote(f.id);if(now)await putNote({...now,cataloged:mark});
+ }
 }
 let checking=null;
 export function checkFollows({force=false,now=Date.now(),find=(url,church)=>ask('find',{url,church}),sync=syncChurches,onEach}={}){

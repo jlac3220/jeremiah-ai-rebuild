@@ -82,6 +82,16 @@ const scanned={id:'x1',folder:'Links',kind:'audio',title:'Sermon A',kept:'m',tex
 {const {kept:_k,...rest}=scanned;assert.deepEqual(await unpack(await pack(scanned)),rest);}
 await assert.rejects(library('put',{id:'x1aa',data:'z'.repeat(1_000_000)},{}),e=>e.reason==='library-big');await assert.rejects(library('drop',{},{}),e=>e.reason==='body');
 let hits=await findPassages([scanned,{...scanned,id:'x2',title:'Other',texts:['Nothing but gardening and roses all afternoon long, and nobody minded it at all.']}],'Water baptism and repentance, Acts 2:38');assert.deepEqual([hits.length,hits[0].id],[1,'x1']);assert.equal((await findPassages([scanned],'the and of')).length,0);
+// The library: who preached it, what is being asked for, and what goes in.
+{const L=await import('../server/studyLibrary.mjs');
+for(const [t,who] of [['The God Connection | Senior Pastor Kenneth Carpenter','Kenneth Carpenter'],['Two Crosses | Dr. James Hughes','James Hughes'],['Do You Love Me - Mark Condon, Life at Tupelo | Sunday Online Worship Service','Mark Condon'],['Your Strength & Your Shield - Paul J. Pamer 09.20.2026','Paul J. Pamer'],['Wednesday Night Bible Study',''],['Life at Tupelo | Sunday Online Worship Service | 12.27.2026','']])assert.equal(L.preacherIn(t),who,t);
+let q=L.readQuery('OG.1.2 Bernard');assert.deepEqual([q.standards,q.words,'ref' in q],[['OG.1.2'],['bernard'],false]);assert(q.std_refs.length>3);
+q=L.readQuery('Acts 2:38 FAC Knoxville');assert.deepEqual([q.ref,q.words,'standards' in q],[{book:'acts',chapter:2,from:38,to:38},['fac','knoxville'],false]);assert.equal(L.readQuery('OG.1').standards.length,5);assert.deepEqual(L.readQuery('the').words,[]);
+assert.deepEqual(L.refsIn('Acts chapter two, verse thirty-eight and 1 Tim. 2:5').map(r=>r.book+r.chapter+':'+r.from),['acts2:38','1 timothy2:5']);
+const row=L.rowsFor({id:'n1aa',kind:'audio',shelf:'sermon',audio:'youtube:aaaaaaaaaaa',title:'One God | Pastor Brent',source:'FAC',texts:['He read John 3:5.'],ideas:{points:[{point:'P',verses:['Isaiah 44:6'],standards:[{id:'OG.1.2'}],fit:'has'}],notes:[{subject:'S',what:'W',verses:[]}]}});
+assert.deepEqual([row.item.key,row.item.person,row.item.state,row.notes.length,row.refs[0].book,row.noteRefs[0].chapter],['youtube:aaaaaaaaaaa','Brent','noted',2,'john',44]);assert.equal(L.catalogRows([{title:'One God',audio:'youtube:aaaaaaaaaaa'}],{place:'FAC'})[0].key,row.item.key,'a listed sermon and its scan are one thing');
+const asked=[],o={evalFn:async()=>'k'.repeat(48),fetcher:async(u,x)=>{asked.push({u,b:JSON.parse(x.body)});return new Response('{"total":0,"rows":[]}');}};await L.studyLibrary('find',{q:'acts 2:38'},o);assert(!asked[0].u.includes('kkkk'),'the key is never in an address');assert.equal(asked[0].b.p_op,'find');
+await assert.rejects(L.studyLibrary('stats',{},{...o,fetcher:async()=>new Response('{"error":"key"}')}),e=>e.reason==='library-off');}
 // The phone can drop and ask again: the work is done once, held, and a failure isn't held.
 const {onceOnly}=await import('../server/onceOnly.mjs');
 {const mem=new Map(),evalFn=async(s,[d,b],a)=>{if(s.startsWith('local')){if(mem.has(d))return mem.get(d);if(mem.has(b))return 'WAIT';mem.set(b,1);return 'GO';}mem.delete(b);if(a[0])mem.set(d,a[0]);return 1;};
@@ -165,7 +175,7 @@ r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500]]);
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
-for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-library',{op:'list'}],['extract-gather',{subject:'abc',passages:['x']}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
+for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-library',{op:'list'}],['extract-study',{op:'find',q:'x'}],['extract-gather',{subject:'abc',passages:['x']}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
 {const {isOutOfCredit}=await import('../src/services/credit.js');assert(isOutOfCredit('credit_balance_exhausted')&&isOutOfCredit('insufficient_quota')&&!isOutOfCredit('rate_limit_exceeded'));}
 assert.match((await call('extract-ideas',{title:'s',words:said.repeat(4)})).json.stamp,/^[0-9a-f]{8}$/);

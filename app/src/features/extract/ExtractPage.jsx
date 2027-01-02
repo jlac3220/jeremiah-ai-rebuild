@@ -6,7 +6,7 @@ import {accessLabel,confirmAccess} from '../live/access.js';
 import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getPieces,listNotes,putNote} from '../notes/notesStore.js';
-import {addChurch,answerScan,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
+import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
 import Subject from './Subject.jsx';
 import {forget,syncLibrary} from './scanLibrary.js';
 import {addLibrary,isLibrary} from './library.js';
@@ -39,6 +39,8 @@ export default function ExtractPage({onNavigate}){
  // Each finished scan goes to his library for good, and comes back on a new device.
  const scans=list?.filter(n=>n.ideas).length;
  useEffect(()=>{if(scans!==undefined&&ownerHere())void syncLibrary({onEach:load}).catch(()=>{});},[scans,load]);
+ const titles=follows.reduce((t,f)=>t+(f.episodes?.length||0),0);
+ useEffect(()=>{if(titles&&ownerHere()){const t=setTimeout(()=>void catalogLists().catch(()=>{}),4000);return()=>clearTimeout(t);}return undefined;},[titles]);
  const item=list?.find(n=>n.id===openId);
  return <div className="ld-page ld-nav-page pf-page nt-page ex-page"><div className="ld-content">
   <header className="ld-header page-bar"><h1 className="page-bar-title">Get ideas</h1></header>
@@ -205,6 +207,7 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
    {adding===kind?<form className="pp-form ex-church" onSubmit={e=>void addOne(e)}><label>{ask1}<input type="text" inputMode="url" value={church} required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={eg} onChange={e=>setChurch(e.target.value)}/></label><button className="nt-gold" disabled={busy||!church.trim()}>Add it</button><div className="ac-row"><button type="button" onClick={()=>setAdding('')}>Cancel</button></div></form>
     :<button type="button" className="ex-pick" onClick={()=>{setChurch('');setAdding(kind);}}>{add}</button>}</section>)}
   {!show&&<section className="ex-show ex-folders"><h2>My sources</h2>
+   <a className="ex-watch" href="#library">Search your whole library</a>
    {list.length>0&&<label className="ex-look">Search them<input type="search" value={seek} placeholder="A title, verse, standard or word" onChange={e=>setSeek(e.target.value)}/></label>}
    {!seek.trim()&&undone.length>1&&(all==='undone'?<ChooseAll title="Everything unfinished" things={undone} onStarted={()=>{setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" onClick={()=>setAll('undone')}>Get points from everything unfinished ({undone.length})</button>)}
    {!seek.trim()&&<button type="button" className="ex-pick" onClick={()=>onShelf('standards')}>Look for new standards</button>}

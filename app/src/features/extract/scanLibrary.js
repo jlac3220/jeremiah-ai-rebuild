@@ -2,6 +2,7 @@
 // and comes back on any device. Nothing is ever listened to twice.
 import {deleteNote,getNote,listNotes,putNote} from '../notes/notesStore.js';
 import {ask} from './extractJob.js';
+import {pieces} from './pieces.js';
 const send=(op,x={})=>ask('library',{op,...x});
 const b64=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s);};
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -15,14 +16,14 @@ export async function unpack(data){
  return JSON.parse(new TextDecoder().decode(raw));
 }
 // A mark of what was sent, so a changed scan goes up again.
-const markOf=n=>[n.ideas?.points.length,n.stamp||'',n.shelf||'',n.done?.length||0].join('|');
+const markOf=n=>['db1',n.ideas?.points.length??'words',n.stamp||'',n.shelf||'',n.done?.length||0].join('|');
 let busy=null;
 export function syncLibrary({call=send,onEach}={}){
  busy=busy||(async()=>{
   const {ids,gone}=await call('list'),there=new Set(ids),off=new Set(gone);
   for(const n of (await listNotes()).filter(x=>x.folder==='Links')){
    if(off.has(n.id)&&n.kept){await deleteNote(n.id);onEach?.();continue;} // deleted on another device
-   if(!n.ideas||n.kept===markOf(n)&&there.has(n.id))continue;
+   const full=n.ideas||n.kind==='pdf'&&n.pages?.join('').length>=300;if(!full||n.kept===markOf(n)&&there.has(n.id))continue;
    try{await call('put',{id:n.id,data:await pack(n)});const now=await getNote(n.id);if(now)await putNote({...now,kept:markOf(n)});}
    catch(e){if(!/^library/.test(e?.reason||''))throw e;}
   }
@@ -37,7 +38,6 @@ const COMMON=new Set('the and that this with from have has had were was are for 
 const stem=w=>w.replace(/(ations?|ings?|edly|ed|es|s|ly)$/,'').slice(0,12);
 export const wordsOf=t=>(t.toLowerCase().match(/[a-z]{3,}/g)||[]).filter(w=>!COMMON.has(w)).map(stem).filter(w=>w.length>2);
 const refs=t=>(t.toLowerCase().match(/\b(?:[123] ?)?[a-z]+\.? \d+:\d+/g)||[]).map(r=>r.replace(/\./g,''));
-export const pieces=(text,size=1100)=>{const out=[];let now='';for(const s of text.split(/(?<=[.!?])\s+|\n+/)){if(now&&now.length+s.length>size){out.push(now);now='';}now+=(now?' ':'')+s;while(now.length>size*1.5){out.push(now.slice(0,size));now=now.slice(size);}}if(now.trim())out.push(now);return out;};
 const allWords=n=>n.kind==='pdf'?n.pages:n.texts.filter(t=>typeof t==='string');
 export async function findPassages(list,subject,{most=36,each=4}={}){
  const want=[...new Set(wordsOf(subject))],verses=refs(subject);if(!want.length&&!verses.length)return [];
