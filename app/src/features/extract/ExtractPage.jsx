@@ -247,7 +247,7 @@ function Item({n,already,reload,onGone,onNavigate}){
   <p className="nt-when">{[dayOf(n.createdAt),n.author||n.ideas?.who,n.source!==n.title&&n.source].filter(Boolean).join(' · ')} {n.link&&<a href={n.link} target="_blank" rel="noreferrer">Open the link</a>}</p>
   {n.kind==='pdf'&&<Saved n={n}/>}
   {n.kind==='audio'&&<Watch audio={n.audio} link={n.link}/>}
-  {(n.todo&&!fresh||!n.ideas&&n.kind!=='pdf'||busy)&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`The app is listening for you: part ${Math.min(heard+1,parts)} of ${parts}`:'The app is listening for you…':'Writing it up next to your standards…'}</p>
+  {(n.todo&&!fresh||!n.ideas&&n.kind!=='pdf'||busy&&!n.ideas)&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`The app is listening for you: part ${Math.min(heard+1,parts)} of ${parts}`:'The app is listening for you…':'Writing it up next to your standards…'}</p>
      {n.kind==='audio'&&parts>0&&<progress max={parts+1} value={heard}/>}<p>Keep the app open. {n.kind==='audio'?'A long episode takes several minutes.':'This takes a minute or so.'}</p></div>
    :<div className="ex-wait"><p>{n.reason?problem(n.reason):heard&&n.kind==='audio'?'This one isn’t finished.':'Saved. You don’t have its points yet.'}</p><button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard&&n.kind==='audio'?'Keep going':`Get its points, about ${money(estimate([n]).low)}`}</button></div>)}
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
@@ -263,6 +263,8 @@ function Item({n,already,reload,onGone,onNavigate}){
      {p.verses.length>0&&<div className="ac-row">{p.verses.map((ref,k)=>{const v=verseLink(ref);return v?<button type="button" key={k} onClick={()=>read(v)}>{v.reference}</button>:<span key={k}>{ref}</span>;})}</div>}</li>)}</ul></section>;})}
    <p className="nt-care">Written by AI from the {n.kind==='audio'?'recording':n.kind==='book'?'words you put in':n.kind==='pdf'?'PDF':'page'}, so it can {n.kind==='audio'?'mishear':'misread'} or miss something. Check the verses. Nothing here has been added to your standards.</p>
    <button type="button" className="nt-gold" onClick={async()=>{if(await copyText(ideasAsText(n))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy it all for Claude'}</button></>}
+  {n.ideas&&!busy&&n.kind!=='pdf'&&<button type="button" className="ex-pick" onClick={go}>Compare with my standards again, about {money(estimate([{folder:'Links',kind:'page'}]).low)}</button>}
+  {busy&&n.ideas&&<p className="ex-tip" role="status">Comparing again…</p>}
   {long&&n.ideas&&!busy&&!n.todo&&<Pages key={n.done.length} n={n} onGo={pagesGo}/>}
   {heard>0&&<details className="nt-words"><summary>{n.kind==='audio'?'What was said, for checking':n.kind==='book'?'The words you put in':'What the page said, saved'}</summary><p>{n.texts.filter(Boolean).join('\n\n')}</p></details>}
   <label className="ex-look ex-move">Folder<select value={shelfOf(n)} onChange={async e=>{await moveItem(n.id,e.target.value);await reload();}}>{SHELVES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>

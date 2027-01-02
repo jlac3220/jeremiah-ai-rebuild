@@ -144,7 +144,7 @@ async function call(action,body,{owner=true,env=ENV,reserve}={}){
 let r=await call('extract-find',{url:'https://pod.example/e/idols'});assert.equal(r.json.found.kind,'audio');assert.equal(r.sent.length,0);
 r=await call('extract-find',{url:'http://127.0.0.1/'});assert.deepEqual([r.status,r.json.reason],[422,'link']);
 r=await call('extract-words',{audio:'https://cdn.example/secret.mp3',part:0});assert.deepEqual([r.json.text,r.json.parts,r.held],['In the beginning',4,[22_500]]);
-r=await call('extract-ideas',{title:'Idols',words:said.repeat(4)});assert.equal(r.json.ideas.points.length,2);assert.match(JSON.parse(r.sent[0].o.body).instructions,/OG\.1\.1 [\s\S]*NB\.15\.4 /);assert.equal(JSON.parse(r.sent[0].o.body).store,false);
+r=await call('extract-ideas',{title:'Idols',words:said.repeat(4)});assert.equal(r.json.ideas.points.length,2);assert.match(JSON.parse(r.sent[0].o.body).instructions,/Words taught here: [^\n]*Echad[\s\S]*OG\.1\.1 [\s\S]*Isaiah 40–46 constitutes[\s\S]*NB\.15\.4 /,'compares with the teaching notes, verses and words too');assert.equal(JSON.parse(r.sent[0].o.body).store,false);
 r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal(r.status,200);assert(PDF.equals(r.raw));
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500]]);
