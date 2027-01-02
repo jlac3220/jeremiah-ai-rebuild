@@ -29,6 +29,6 @@ export function shareOf({title,person='',place='',date='',link='',outlines=null,
 }
 // One send, two links (owner, Jan 2 2027: "a link to the notes and a watch"). The watch link is
 // in the words; the notes link goes last, alone, because that is the one a phone turns into a picture.
-export const sendWords=s=>({text:s.link?`${/youtu/.test(s.link)?'Watch':'Listen to'} “${s.title}”${s.person?`, ${s.person}`:''}:\n${s.link}\n\nRead the complete notes:`:`Read the complete notes on “${s.title}”:`,url:s.notes});
+export const sendWords=s=>({text:s.link?`▶️ ${/youtu/.test(s.link)?'WATCH':'LISTEN'} “${s.title}”${s.person?`, ${s.person}`:''}\n${s.link}\n\n📖 READ THE NOTES`:`📖 READ THE NOTES on “${s.title}”`,url:s.notes});
 export const OURS='Notes by Jeremiah, in our own words';
 export const shareText=s=>[`*${s.title}*`.replace(/\*/g,''),[s.person,s.place,s.date].filter(Boolean).join(' · '),...(s.text?['','Text: '+s.text]:[]),...(s.thought?[s.thought]:[]),...s.sections.flatMap((x,i)=>['',`${i+1}. ${x.heading}`,...(x.line?[x.line]:[]),...(x.verses.length?[x.verses.join('; ')]:[])]),...(s.appeal?['',s.appeal]:[]),...(s.sections.length?['',OURS+'. Check them against the Word.']:[]),...(s.notes?['','Complete notes:',s.notes]:s.link?['',s.link]:[])].join('\n');

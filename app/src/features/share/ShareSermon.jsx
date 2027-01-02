@@ -26,7 +26,7 @@ export default function ShareSermon({share:given}){
  const copy=async(what,text)=>{if(await copyText(text)){setCopied(what);setTimeout(()=>setCopied(''),1800);}};
  const draw=()=>{void shareCard(share).then(file=>setTall({file,url:URL.createObjectURL(file)})).catch(()=>{});};
  return <section className="sh" aria-label="Share this message">
-  {full&&<><p>This is about what they’ll see. {share.link?`The ${/youtu/.test(share.link)?'watch':'listen'} link plays the message. Tapping the picture opens the complete notes.`:'Tapping the picture opens the complete notes.'}</p>
+  {full&&<><p>This is about what they’ll see. {share.link?`The ${/youtu/.test(share.link)?'watch':'listen'} link plays the message. The picture opens a page with the message first, then the notes.`:'Tapping the picture opens the complete notes.'}</p>
   <p className="sh-words">{both.text.split('\n').map((l,i)=><span key={i} className={/^https?:/.test(l)?'is-link':undefined}>{l.replace(/^https?:\/\//,'')}</span>)}</p>
   <div className="sh-bubble"><img src={cover||'/share/jeremiah.jpg'} width="1080" height="1080" alt=""/><p><strong>{[share.title,share.person].filter(Boolean).join(' • ')}</strong></p></div></>}
   {!share.sections.length&&<p>This one has no notes yet. Get its points first, and one tap will open them. For now you can send the message itself.</p>}

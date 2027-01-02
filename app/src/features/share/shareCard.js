@@ -60,7 +60,7 @@ export async function coverCard(s){
  g=c.createLinearGradient(W/2-190,0,W/2+190,0);g.addColorStop(0,'#ffb000');g.addColorStop(.5,'#ff4b1f');g.addColorStop(1,'#1f6fe0');c.fillStyle=g;c.fillRect(W/2-190,barY,380,7);
  c.fillStyle=GOLD;c.font=`bold ${t.z}px ${SERIF}`;t.rows.forEach((l,i)=>c.fillText(l,W/2,titleY-(t.rows.length-1-i)*t.z*1.08));
  if(s.person){let z=50;do{c.font=`${z}px ${SERIF}`;z-=2;}while(c.measureText(s.person).width>IN&&z>28);c.fillStyle=CREAM;c.fillText(s.person,W/2,pill-50);}
- const say='Tap for the complete notes';c.font=`bold 44px ${SANS}`;const bw=c.measureText(say).width+130;
+ const say=s.link?`▶  ${/youtu/.test(s.link)?'Watch':'Listen'}  or  read the notes`:'Tap for the complete notes';c.font=`bold 44px ${SANS}`;const bw=c.measureText(say).width+130;
  g=c.createLinearGradient(W/2-bw/2,0,W/2+bw/2,0);g.addColorStop(0,'#ffdd94');g.addColorStop(1,'#ffbe4d');c.fillStyle=g;c.beginPath();c.roundRect(W/2-bw/2,pill,bw,104,52);c.fill();c.fillStyle='#071a30';c.fillText(say,W/2,pill+68);
  const blob=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.84));if(!blob)throw new Error('No picture');
  const pic=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob);});
