@@ -9,7 +9,7 @@ export default function SharedNotes({id}){
   return()=>{on=false;};
  },[id,go]);
  return <main className="sn nt-page">
-  <header className="sn-top" style={n?.scene?{'--scene':`url(/images/discovery/${n.scene}.webp)`}:undefined}><div><h1>{n?.title||'Notes'}</h1>{n?.person&&<p className="sn-who">{n.person}</p>}{n&&<p className="sn-at">{[n.place,n.date].filter(Boolean).join(' • ')}</p>}</div></header>
+  <header className="sn-top"><div><h1>{n?.title||'Notes'}</h1>{n?.person&&<p className="sn-who">{n.person}</p>}{n&&<p className="sn-at">{[n.place,n.date].filter(Boolean).join(' • ')}</p>}</div></header>
   <div className="sn-body">
    {n?.link&&<a className="sn-watch" href={n.link} target="_blank" rel="noreferrer">{/youtu/.test(n.link)?'Watch the message':'Hear the message'}</a>}
    {n?n.outlines.length>0&&<Outline list={n.outlines}/>:why?<div role="alert"><p>{why==='gone'?'These notes aren’t shared any more. Ask the person who sent them for a new link.':'The notes didn’t open. Check your connection and try again.'}</p>{why!=='gone'&&<button type="button" className="sn-watch" onClick={()=>setGo(go+1)}>Try again</button>}</div>:<p role="status">Opening the notes…</p>}
