@@ -19,7 +19,7 @@ export function estimate(things){
  }
  return {low,most,guessed,tubeHours:tube/3600,days:Math.max(1,Math.ceil(most/PRICE.dayCap),Math.ceil(tube/3600/PRICE.googleHours)),overMonth:most>PRICE.monthCap};
 }
-export const money=x=>x<0.1?'10 cents':x<1?`${Math.round(x*10)*10} cents`:x<10?`$${x.toFixed(2).replace(/\.?0+$/,m=>m.startsWith('.')?'':m)}`:`$${Math.round(x)}`;
+export const money=x=>x<0.95?`${Math.max(1,Math.round(x*10))*10} cents`:x<10?`$${x.toFixed(2).replace(/\.?0+$/,m=>m.startsWith('.')?'':m)}`:`$${Math.round(x)}`;
 export const unfinished=list=>list.filter(n=>!n.ideas&&n.reason!=='pdf-scan'&&(n.kind!=='pdf'||n.pages.length));
 
 // These stop the whole run, because the next one would fail the same way.

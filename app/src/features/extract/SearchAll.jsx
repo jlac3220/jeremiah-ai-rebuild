@@ -26,6 +26,6 @@ export function ChooseAll({title,things,show,note,onStarted,onClose}){
   <p>About {money(e.low)}, and most likely under {money(e.most)}. It’s an estimate, not a bill.{e.guessed?` ${e.guessed===pick.length?'The site doesn’t say how long they are':`${e.guessed} don’t say how long they are`}, so I’m guessing an hour each.`:''}</p>
   {tube&&<p>Google listens for free, up to about {PRICE.googleHours} hours of video a day. This is about {Math.max(1,Math.round(e.tubeHours))}.</p>}
   {e.overMonth?<p>This is more than the ${PRICE.monthCap} a month the app lets itself spend here. It will stop at that and wait.</p>:e.days>1&&<p>It stops at each day’s limit, so this takes about {e.days} days. Open the app each day and tap Keep going.</p>}
-  <button type="button" className="nt-gold" disabled={busy||allGoing()} onClick={()=>{setBusy(true);void startAll({title:show?.title||title,show,entries:pick}).catch(()=>{});onStarted();}}>{allGoing()?'One search is already going':`Start, about ${money(e.low)}`}</button>
+  <button type="button" className="nt-gold" disabled={busy||allGoing()} onClick={()=>{setBusy(true);void startAll({title:show?.title||title,show,entries:pick}).catch(()=>{});onStarted(pick);}}>{allGoing()?'One search is already going':`Start, about ${money(e.low)}`}</button>
   <div className="ac-row"><button type="button" onClick={onClose}>Not now</button></div></section>;
 }

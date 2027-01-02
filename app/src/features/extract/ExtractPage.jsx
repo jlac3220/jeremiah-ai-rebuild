@@ -9,7 +9,7 @@ import {deleteNote,getPieces,listNotes,putNote} from '../notes/notesStore.js';
 import {addChurch,answerScan,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,pointsFor,problem,runItem,sameLink,savePdf,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
 import {addLibrary,isLibrary} from './library.js';
 import {lastThatFits} from './pdfPages.js';
-import {unfinished} from './searchAll.js';
+import {estimate,money,unfinished} from './searchAll.js';
 import {AllProgress,ChooseAll} from './SearchAll.jsx';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
@@ -62,7 +62,7 @@ function Standards({list,onOpen,onNavigate}){
   <div className="ex-say"><button type="button" aria-pressed={i.say==='yes'} onClick={()=>void say(i.id,i.say==='yes'?'':'yes')}>{i.say==='yes'?'Kept':'Keep it'}</button><button type="button" onClick={()=>void say(i.id,'no')}>Not this</button></div></li>;
  const part=(name,l)=>l.length>0&&<section className="ex-group"><h3>{name}</h3><ul>{l.map(card)}</ul></section>;
  return <><h2>New standards</h2><p>This looks through everything you’ve saved for Bible teaching your standards leave out. You decide. Nothing is added by itself.</p>
-  {many?<button type="button" className="nt-gold" disabled={busy} onClick={()=>void look()}>{busy?'Looking. This takes a minute or so…':scan?'Look again':'Look for new standards'}</button>:<p>Save a sermon, podcast, page or book first, then come back.</p>}
+  {many?<button type="button" className="nt-gold" disabled={busy} onClick={()=>void look()}>{busy?'Looking. This takes a minute or so…':`${scan?'Look again':'Look for new standards'}, about ${money(estimate([{folder:'Scan'}]).low)}`}</button>:<p>Save a sermon, podcast, page or book first, then come back.</p>}
   {many>0&&<p className="ex-tip ex-since">{scan?`Last looked ${dayOf(scan.lookedAt)}.${added>0?` ${added} more ${added===1?'point':'points'} since then.`:''}`:`${many} ${many===1?'point':'points'} to look through.`}</p>}
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
   {scan&&!busy&&!all.some(i=>i.say!=='no')&&<p>Nothing new stood out. Your standards already cover it.</p>}
@@ -92,15 +92,15 @@ function Book({shelf,onOpen}){
   <label>{sermon?'What was said':'What it says'}<textarea rows={8} value={f.words} required onChange={set('words')}/></label>
   <p className="ex-tip">Type it, paste it, or point your iPhone at the page: tap inside the box, then choose Scan Text.{f.words&&!enough&&f.book.trim()?' Add a bit more, at least a paragraph.':''}</p>
   {why&&<p className="nt-problem" role="alert">{problem(why)}</p>}
-  <button className="nt-gold" disabled={!enough}>Get its points</button></form>;
+  <button className="nt-gold" disabled={!enough}>Get its points, about {money(estimate([{folder:'Links',kind:'book'}]).low)}</button></form>;
 }
 
 function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
- const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShowNow]=useState(()=>lastShow),[working,setWorking]=useState(''),[look,setLook]=useState(''),[seek,setSeek]=useState(''),[told,setTold]=useState(''),[all,setAll]=useState(null),[church,setChurch]=useState(''),[adding,setAdding]=useState(false);const picker=useRef(null);
+ const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShowNow]=useState(()=>lastShow),[working,setWorking]=useState(''),[look,setLook]=useState(''),[seek,setSeek]=useState(''),[told,setTold]=useState(''),[all,setAll]=useState(null),[church,setChurch]=useState(''),[adding,setAdding]=useState(false),[picked,setPicked]=useState('');const picker=useRef(null);
  const setShow=s=>{remember(s);setShowNow(s);};
  // Ask the phone not to clear saved things when it is short of room.
  const keep=()=>{void navigator.storage?.persist?.().catch(()=>{});};
- const pdf=async(data,about)=>{const n=await savePdf(data,about);keep();if(n.whole)void runItem(n.id).catch(()=>{});onOpen(n.id);};
+ const pdf=async(data,about)=>{const n=await savePdf(data,about);keep();onOpen(n.id);};
  async function choose(e){
   const files=[...(e.target.files||[])];e.target.value='';if(!files.length)return;
   setBusy(true);setWhy('');setShow(null);
@@ -113,10 +113,10 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
    }catch(x){setWhy(x.reason||'storage');}
   }
   keep();await reload();setBusy(false);
-  if(files.length===1&&one){setTold('');if(one.whole)void runItem(one.id).catch(()=>{});onOpen(one.id);return;}
+  if(files.length===1&&one){setTold('');onOpen(one.id);return;}
   setTold(added||had?`${added} added.${had?` ${had} were already here.`:''}${added?' To get their points, tap Get points from everything unfinished.':''}`:'');
  }
- const begin=async found=>{const had=found.kind==='audio'&&list.find(x=>x.audio===found.audio);if(had){onOpen(had.id);return;}keep();const n=newItem(found,url.trim());await putNote(n);void runItem(n.id).catch(()=>{});onOpen(n.id);};
+ const begin=async found=>{const had=found.kind==='audio'&&list.find(x=>x.audio===found.audio);if(had){onOpen(had.id);return;}keep();const n=newItem(found,url.trim());await putNote(n);onOpen(n.id);};
  async function find(){
   const had=list.find(x=>x.kind!=='audio'&&sameLink(x.link,url.trim()));if(had){onOpen(had.id);return;}
   setBusy(true);setWhy('');setShow(null);
@@ -130,18 +130,12 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
  // Once he has opened a new one it is no longer new.
  const used=async list2=>{if(following){const gone=new Set(list2.map(epKey));await putNote({...following,fresh:fresh.filter(x=>!gone.has(epKey(x)))});await again();}};
  async function take(e){
-  const had=saved(e);if(had){await used([e]);onOpen(had.id);return;}
   setBusy(true);setWhy('');setWorking(epKey(e));
-  try{const n=await fromList(e,show);keep();await used([e]);if(n.whole)void runItem(n.id).catch(()=>{});onOpen(n.id);}catch(x){setWhy(x.reason||'storage');}
+  try{const had=saved(e),n=had||await fromList(e,show);keep();await used([e]);if(!n.ideas)void runItem(n.id).catch(()=>{});onOpen(n.id);}catch(x){setWhy(x.reason||'storage');}
   setBusy(false);setWorking('');
  }
- // Saves every new one first, then works through them, so none is lost if he leaves.
- async function takeAll(){
-  setBusy(true);setWhy('');const ids=[],done=[];
-  for(const e of fresh){setWorking(epKey(e));if(saved(e)){done.push(e);continue;}try{const n=await fromList(e,show);done.push(e);if(n.whole)ids.push(n.id);}catch(x){setWhy(x.reason||'storage');}}
-  keep();await used(done);void reload();setBusy(false);setWorking('');
-  for(const id of ids)await runItem(id).catch(()=>{});void reload();
- }
+ // A tap never spends anything. It opens the notes he has, or asks what he'd like.
+ const tap=e=>{const had=saved(e);if(had?.ideas){void used([e]);onOpen(had.id);}else setPicked(picked===epKey(e)?'':epKey(e));};
  async function more(){
   setBusy(true);setWhy('');
   try{const {found}=await ask('find',{url:show.more}),have=new Set(show.episodes.map(epKey));const add=(found.episodes||[]).filter(e=>!have.has(epKey(e)));setShow({...show,episodes:[...show.episodes,...add],more:add.length?found.more||'':''});}catch(x){setWhy(x.reason||'storage');}
@@ -181,13 +175,13 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
   {told&&<p className="ex-tip" role="status">{told}</p>}
   <AllProgress reload={reload} onConfirm={confirmAccess}/>
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
-  {show&&<section className="ex-show"><h2>{show.title}</h2><p>Tap one and the app listens for you, then writes out the main points to read. {show.episodes.some(e=>e.audio?.startsWith('youtube:'))?'':'An hour costs about 30 to 50 cents.'}</p>
+  {show&&<section className="ex-show"><h2>{show.title}</h2><p>Tap one to watch or hear it, or to get its points. Nothing is spent until you say so.</p>
    <div className="ac-row">{following?<button type="button" onClick={()=>void drop(following)}>Take off my churches</button>:<button type="button" onClick={async()=>{keep();await addChurch(show.link,show.title,show);await again();}}>Add to my churches</button>}<button type="button" onClick={()=>{setShow(null);setUrl('');}}>Close this list</button></div>
    {all==='show'?<ChooseAll key={look} title="Search all of them" show={show} things={episodes.filter(e=>!saved(e)?.ideas)} note={look.trim()?`Only the ones with “${look.trim()}” in the title.`:show.episodes.length>10?'To search just one subject, type it in Find one by title first.':''} onStarted={()=>{setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" disabled={busy} onClick={()=>void wantAll()}>Search all of them</button>}
    {following&&<p className="ex-tip">On your list for good, and checked every week. You’ll see an alert when there’s something new.</p>}
-   {fresh.length>1&&<button type="button" className="nt-gold" disabled={busy} onClick={()=>void takeAll()}>{busy?'Saving them…':`Get points from all ${fresh.length} new ones`}</button>}
+   {fresh.length>1&&(all==='fresh'?<ChooseAll title="The new ones" show={show} things={fresh.filter(e=>!saved(e)?.ideas)} onStarted={p=>{void used(p);setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" disabled={busy} onClick={()=>setAll('fresh')}>Get points from the {fresh.length} new ones</button>)}
    {show.episodes.length>8&&<label className="ex-look">Find one by title<input value={look} onChange={e=>setLook(e.target.value)}/></label>}
-   <ul>{episodes.slice(0,150).map(e=><li key={epKey(e)}><button type="button" disabled={busy} onClick={()=>void take(e)}><strong>{e.title}</strong><small>{[working===epKey(e)?'Opening it…':saved(e)?'Saved':isNew(e)?'New':'',e.date?dayOf(e.date)+', '+new Date(e.date).getFullYear():'',e.seconds?lengthOf(e.seconds*1000):''].filter(Boolean).join(' · ')}</small></button></li>)}</ul>
+   <ul>{episodes.slice(0,150).map(e=><li key={epKey(e)}><button type="button" disabled={busy} aria-expanded={picked===epKey(e)} onClick={()=>tap(e)}><strong>{e.title}</strong><small>{[working===epKey(e)?'Opening it…':saved(e)?'Saved':isNew(e)?'New':'',e.date?dayOf(e.date)+', '+new Date(e.date).getFullYear():'',e.seconds?lengthOf(e.seconds*1000):''].filter(Boolean).join(' · ')}</small></button>{picked===epKey(e)&&<div className="ex-pickone"><Watch audio={e.audio} link={e.link} onUse={()=>void used([e])}/><button type="button" className="nt-gold" disabled={busy} onClick={()=>void take(e)}>{busy?'Opening it…':`Get its points, about ${money(estimate([e]).low)}`}</button></div>}</li>)}</ul>
    {!episodes.length&&<p>None has those words in its title.</p>}
    {episodes.length>150&&<p>Showing 150 of {episodes.length}. Find one by title to see the rest.</p>}
    {show.more&&<button type="button" className="ex-pick" disabled={busy} onClick={()=>void more()}>Show older ones</button>}</section>}
@@ -219,7 +213,15 @@ function Pages({n,onGo}){
   <p>{n.done.length?`So far: pages ${n.done.map(d=>`${d.from}–${d.to}`).join(', ')} of ${all}.`:`This PDF has ${all} pages, more than one go can hold. Pick which to read.`}</p>
   <div><label>From page<input inputMode="numeric" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To page<input inputMode="numeric" value={to} onChange={e=>setTo(e.target.value)}/></label></div>
   {sound&&b>most&&<p>That’s too much for one go. From page {a}, stop at {most}.</p>}
-  <button className="nt-gold" disabled={!sound||b>most}>{n.done.length?'Read these pages too':'Read these pages'}</button></form>;
+  <button className="nt-gold" disabled={!sound||b>most}>{n.done.length?'Get points from these too':'Get points from these pages'}, about {money(estimate([{folder:'Links',kind:'page'}]).low)}</button></form>;
+}
+
+// To watch or hear it himself. Costs nothing.
+function Watch({audio,link,onUse}){
+ const tube=audio?.startsWith('youtube:')?audio.slice(8):'';
+ if(tube)return <a className="ex-watch" href={`https://www.youtube.com/watch?v=${tube}`} target="_blank" rel="noreferrer" onClick={onUse}>Watch on YouTube</a>;
+ if(audio)return <audio controls preload="none" src={audio} onPlay={onUse}>Your browser can’t play this.</audio>;
+ return link?<a className="ex-watch" href={link} target="_blank" rel="noreferrer" onClick={onUse}>Open it on their site</a>:null;
 }
 
 function Item({n,reload,onGone,onNavigate}){
@@ -241,9 +243,10 @@ function Item({n,reload,onGone,onNavigate}){
  return <article className="ex-item"><h2>{n.title}</h2>
   <p className="nt-when">{[dayOf(n.createdAt),n.author||n.ideas?.who,n.source!==n.title&&n.source].filter(Boolean).join(' · ')} {n.link&&<a href={n.link} target="_blank" rel="noreferrer">Open the link</a>}</p>
   {n.kind==='pdf'&&<Saved n={n}/>}
+  {n.kind==='audio'&&<Watch audio={n.audio} link={n.link}/>}
   {(n.todo&&!fresh||!n.ideas&&n.kind!=='pdf'||busy)&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`The app is listening for you: part ${Math.min(heard+1,parts)} of ${parts}`:'The app is listening for you…':'Writing it up next to your standards…'}</p>
      {n.kind==='audio'&&parts>0&&<progress max={parts+1} value={heard}/>}<p>Keep the app open. {n.kind==='audio'?'A long episode takes several minutes.':'This takes a minute or so.'}</p></div>
-   :<div className="ex-wait"><p>{n.reason?problem(n.reason):'This one isn’t finished.'}</p><button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard?'Keep going':'Start'}</button></div>)}
+   :<div className="ex-wait"><p>{n.reason?problem(n.reason):heard&&n.kind==='audio'?'This one isn’t finished.':'Saved. You don’t have its points yet.'}</p><button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard&&n.kind==='audio'?'Keep going':`Get its points, about ${money(estimate([n]).low)}`}</button></div>)}
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
   {fresh&&!busy&&<Pages n={n} onGo={pagesGo}/>}
   {n.ideas&&<>{n.ideas.summary.split('\n\n').map((s,i)=><p className="ex-sum" key={i}>{s}</p>)}

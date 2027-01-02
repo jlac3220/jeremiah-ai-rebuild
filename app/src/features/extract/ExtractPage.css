@@ -50,3 +50,10 @@
 .nt-page.ex-page .ex-sizes{display:grid;margin:10px 0}
 .nt-page.ex-page .ex-sizes label{display:grid;grid-template-columns:28px 1fr auto;align-items:center;min-height:52px;border-bottom:1px solid #122f4d28;font:400 1.04rem var(--body)}
 .nt-page.ex-page .ex-sizes input{width:20px;height:20px;accent-color:#0c2a48}
+.nt-page.ex-page .ex-pickone{display:grid;gap:10px;padding:14px 0 20px;border-bottom:1px solid #122f4d28}
+.nt-page.ex-page .ex-pickone .nt-gold{margin-top:0}
+.nt-page.ex-page .ex-watch{display:flex;align-items:center;justify-content:center;min-height:52px;border:1px solid #123e6488;border-radius:14px;background:#fff;color:#0c2a48;font:650 1.02rem var(--body);text-decoration:none}
+.nt-page.ex-page .ex-item>.ex-watch,.nt-page.ex-page .ex-item>audio{margin:14px 0 4px}
+.nt-page.ex-page audio{width:100%}
+.nt-page.ex-page li button[aria-expanded=true]{border-bottom-color:transparent!important}
+.nt-page.ex-page .ex-show li .ex-pickone .nt-gold{display:flex;align-items:center;justify-content:center;min-height:56px;padding:0 18px;border:0;border-radius:14px;background:linear-gradient(135deg,#ffdc8a,#ffc04f);text-align:center}
