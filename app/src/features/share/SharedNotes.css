@@ -1,22 +1,23 @@
+/* The page a shared picture opens. The top is the picture again, with its two buttons real. */
 .sn{min-height:100vh;background:#fffaf0;color:#0c2a48;--serif:Georgia,"Times New Roman",serif;--body:Inter,-apple-system,"Helvetica Neue",Arial,sans-serif;font:400 1.08rem/1.5 var(--body)}
-.sn .sn-top{display:flex;align-items:flex-end;min-height:296px;padding:0 22px 20px;background:linear-gradient(#071a3000 38%,#071a30d9 66%,#071a30 84%),#031019 url(/brand/ask-glass.webp) center -24px/auto 236px no-repeat;color:#fff8ea;border-bottom:4px solid;border-image:linear-gradient(90deg,#ffb000,#ff4b1f,#1f6fe0) 1}
-.sn .sn-top>div{width:100%;max-width:720px;margin:0 auto}
-.sn h1{margin:0;font:700 clamp(2.1rem,9vw,3.2rem)/1.05 var(--serif);color:#fff8ea;text-wrap:balance}
-.sn .sn-who{margin:6px 0 0;font:400 1.3rem/1.3 var(--serif);color:#ffd27a}
+.sn .sn-top{position:relative;overflow:hidden;padding:0 20px 34px;background:linear-gradient(#031019 0 120px,#071a30 330px,#0b2f56);color:#fff8ea;text-align:center;border-bottom:4px solid;border-image:linear-gradient(90deg,#ffb000,#ff4b1f,#1f6fe0) 1}
+.sn .sn-flame{display:block;width:auto;max-width:none;height:min(44vh,360px);margin:-24px 0 -70px 50%;transform:translateX(-50%);-webkit-mask:linear-gradient(#000 66%,#0000 92%);mask:linear-gradient(#000 66%,#0000 92%)}
+.sn .sn-top>div{position:relative;max-width:620px;margin:0 auto}
+.sn .sn-name{display:inline-block;margin:0;padding-bottom:10px;border-bottom:3px solid;border-image:linear-gradient(90deg,#ffb000,#ff4b1f,#1f6fe0) 1;font:700 1.9rem/1 var(--serif);color:#fff8ea}
+.sn h1{margin:18px 0 0;font:700 clamp(2.1rem,9vw,3.2rem)/1.08 var(--serif);color:#ffd27a;text-wrap:balance}
+.sn .sn-who{margin:8px 0 0;font:400 1.35rem/1.3 var(--serif);color:#fff8ea}
 .sn .sn-at{margin:4px 0 0;color:#d5dfeb}
-.sn .sn-body{max-width:720px;margin:0 auto;padding:22px 18px 60px}
-.sn .sn-watch{display:grid;place-items:center;width:100%;min-height:54px;border:0;border-radius:14px;background:linear-gradient(90deg,#ffdd94,#ffc357);color:#071a30;font:700 1.08rem var(--body);text-decoration:none}
-.sn .sn-watch:focus-visible{outline:3px solid #0b4a9e;outline-offset:3px}
-.sn .ol{margin-top:20px}
+.sn .sn-two{display:flex;gap:12px;margin-top:24px}
+.sn .sn-two>*{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:62px;padding:0 12px;border:0;border-radius:31px;background:#fff8ea;color:#071a30;font:700 1.14rem var(--body);text-decoration:none}
+.sn .sn-two>a{background:linear-gradient(90deg,#ffdd94,#ffbe4d)}
+.sn .sn-two>*:focus-visible,.sn .sn-watch:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.sn .sn-body{max-width:720px;margin:0 auto;padding:8px 18px 60px}
+.sn .sn-body>p,.sn [role=alert]{margin-top:24px}
+.sn #notes{scroll-margin-top:4px}
+.sn h2{margin:24px 0 0;font:700 1.5rem/1.2 var(--serif);color:#0c2a48}
+.sn .ol{margin-top:12px}
+.sn .sn-watch{width:100%;min-height:54px;border:0;border-radius:27px;background:linear-gradient(90deg,#ffdd94,#ffbe4d);color:#071a30;font:700 1.08rem var(--body)}
 .sn footer{display:flex;gap:16px;align-items:flex-start;margin-top:30px}
 .sn footer p{margin:0;font-size:1rem;color:#405672}
 .sn footer strong{display:block;font:700 1.15rem var(--serif);color:#0c2a48}
-@media print{.sn .sn-watch{display:none}.sn .sn-top{min-height:0;padding-top:20px}}
-.sn h2{margin:30px 0 0;font:700 1.5rem/1.2 var(--serif);color:#0c2a48}
-.sn .ol{margin-top:12px}
-.sn .sn-play{position:relative;display:block;border-radius:18px;overflow:hidden;background:#071a30;box-shadow:0 10px 30px #122f4d33;text-decoration:none}
-.sn .sn-play img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
-.sn .sn-play span{display:flex;align-items:center;justify-content:center;gap:12px;min-height:68px;padding:0 18px;background:linear-gradient(90deg,#ffdd94,#ffbe4d);color:#071a30;font:700 1.3rem var(--body)}
-.sn .sn-play svg{flex:none}
-.sn .sn-play:focus-visible{outline:3px solid #0b4a9e;outline-offset:3px}
-@media print{.sn .sn-play{display:none}}
+@media print{.sn .sn-two,.sn .sn-flame{display:none}}

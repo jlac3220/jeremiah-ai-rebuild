@@ -7,6 +7,3 @@
 .nt-page .sh .sh-bubble img{display:block;width:100%;height:auto}
 .nt-page .sh .sh-bubble p{margin:0;padding:12px 16px 14px}
 .nt-page .sh .ac-row{align-items:center}.nt-page .sh .ac-row>*{margin:0;line-height:44px}
-.nt-page .sh .sh-words{display:grid;gap:2px;max-width:300px;margin:0 0 8px auto;padding:12px 16px;border-radius:20px;background:#0a6cf0;color:#fff;overflow-wrap:anywhere}
-.nt-page .sh .sh-words span:empty{height:.6em}
-.nt-page .sh .sh-words .is-link{text-decoration:underline}

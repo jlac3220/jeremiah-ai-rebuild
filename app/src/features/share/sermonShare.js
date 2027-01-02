@@ -27,8 +27,5 @@ export function shareOf({title,person='',place='',date='',link='',outlines=null,
  if(outline?.sections?.length)return {...base,text:outline.text||'',thought:outline.thought||'',sections:fromOutline(outline).slice(0,6),appeal:outline.appeal||outline.closing?.at(-1)||''};
  return {...base,sections:points.filter(p=>p.fit!=='differs'&&!p.close).slice(0,5).map(p=>({heading:p.point,line:'',verses:(p.verses||[]).slice(0,3)}))};
 }
-// One send, two links (owner, Jan 2 2027: "a link to the notes and a watch"). The watch link is
-// in the words; the notes link goes last, alone, because that is the one a phone turns into a picture.
-export const sendWords=s=>({text:s.link?`▶️ ${/youtu/.test(s.link)?'WATCH':'LISTEN'} “${s.title}”${s.person?`, ${s.person}`:''}\n${s.link}\n\n📖 READ THE NOTES`:`📖 READ THE NOTES on “${s.title}”`,url:s.notes});
 export const OURS='Notes by Jeremiah, in our own words';
 export const shareText=s=>[`*${s.title}*`.replace(/\*/g,''),[s.person,s.place,s.date].filter(Boolean).join(' · '),...(s.text?['','Text: '+s.text]:[]),...(s.thought?[s.thought]:[]),...s.sections.flatMap((x,i)=>['',`${i+1}. ${x.heading}`,...(x.line?[x.line]:[]),...(x.verses.length?[x.verses.join('; ')]:[])]),...(s.appeal?['',s.appeal]:[]),...(s.sections.length?['',OURS+'. Check them against the Word.']:[]),...(s.notes?['','Complete notes:',s.notes]:s.link?['',s.link]:[])].join('\n');
