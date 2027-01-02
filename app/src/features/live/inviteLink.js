@@ -35,4 +35,6 @@ God bless you!
 
 ${link}`;
 // The page anyone can look at, with no invitation in it.
+// One message's complete notes, for anyone he sends it to.
+export const notesLink=(origin,id,pass='')=>`${origin}/api/jeremiah/live-voice?action=notes&id=${id}${pass?'&_vercel_share='+encodeURIComponent(pass):''}`;
 export const howLink=(origin,pass='')=>`${origin}/${pass?'?_vercel_share='+encodeURIComponent(pass):''}#how-it-works`;

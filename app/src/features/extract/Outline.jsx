@@ -12,11 +12,11 @@ function Verse({line,onRead}){
   loadBibleChapter('kjv',book,Number(chapter)).then(c=>{const all=getChapterVerses(c),last=Math.min(Number(to)||Number(from),Number(from)+4),t=all.filter(x=>Number(x.number??x.verse)>=Number(from)&&Number(x.number??x.verse)<=last).map(x=>x.text).join(' ');if(on)setSaid(t);}).catch(()=>{});
   return()=>{on=false;};
  },[k]);
- return <li className="ol-verse">{v?<button type="button" onClick={()=>onRead(v)}>{v.reference}</button>:<b>{line.ref}</b>}{said&&<q>{said}</q>}{line.text&&<span>{line.text}</span>}</li>;
+ return <li className="ol-verse">{v&&onRead?<button type="button" onClick={()=>onRead(v)}>{v.reference}</button>:<b>{v?.reference||line.ref}</b>}{said&&<q>{said}</q>}{line.text&&<span>{line.text}</span>}</li>;
 }
 export default function Outline({list,onRead}){
  return list.map((o,n)=><section className="ol" key={n}>{o.where&&<p className="ol-where">{o.where[0].toUpperCase()+o.where.slice(1)}</p>}
-  {o.text&&<p className="ol-text">Text: {(()=>{const v=verseLink(o.text);return v?<button type="button" onClick={()=>onRead(v)}>{v.reference}</button>:o.text;})()}</p>}
+  {o.text&&<p className="ol-text">Text: {(()=>{const v=verseLink(o.text);return v&&onRead?<button type="button" onClick={()=>onRead(v)}>{v.reference}</button>:o.text;})()}</p>}
   {o.thought&&<p className="ol-thought">{o.thought}</p>}
   {o.opening.length>0&&<ul>{o.opening.map((l,i)=><li key={i}>{l}</li>)}</ul>}
   {o.sections.map((s,i)=><div key={i}><h3><span>{i+1}</span>{s.heading}</h3><ul>{s.lines.map((l,k)=>l.kind==='verse'?<Verse key={k} line={l} onRead={onRead}/>:<li key={k} className={'ol-'+l.kind}>{l.kind==='story'&&<b>Story </b>}{l.text}{l.close&&<em> (Too close to their words. Say it fresh.)</em>}</li>)}</ul></div>)}

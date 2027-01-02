@@ -13,6 +13,7 @@ import {handleExtract} from '../../server/extractHandler.mjs';
 import {handleBibleRead} from '../../server/bibleReadHandler.mjs';
 import {handleAnswerWays} from '../../server/answerWays.mjs';
 import {handleMembers} from '../../server/members.mjs';
+import {handleSharedNotes,handleSharedPage} from '../../server/sharedNotes.mjs';
 import {handleLiveTalk} from '../../server/liveTalkHandler.mjs';
 
 export default async function handler(req,res){
@@ -25,6 +26,9 @@ export default async function handler(req,res){
  if(action.startsWith('sermon-')){await handleSermon(req,res);return;}
  // `?action=extract-*`: ideas from a podcast or web page (server/extractHandler.mjs).
  if(action.startsWith('extract-')){await handleExtract(req,res);return;}
+ // `?action=shared-notes`: one message's notes, for whoever he sent the link (server/sharedNotes.mjs).
+ if(action==='shared-notes'){await handleSharedNotes(req,res);return;}
+ if(action==='notes'){await handleSharedPage(req,res);return;}
  // `?action=answer-ways`: one answer three ways, by ear (server/answerWays.mjs).
  if(action==='answer-ways'){await handleAnswerWays(req,res);return;}
  // `?action=bible-read`: Jeremiah reads a chapter (server/bibleReadHandler.mjs).

@@ -25,8 +25,11 @@ if (!isStandalonePilot()) takeInvitation();
 const signIn = LIVE_MOCK_PREVIEW_BUILD && !ownerHere();
 const preview = !isStandalonePilot() && (signIn || query.get('account') === '1' || location.hash === '#how-it-works' || (query.get('guest') !== '1' && (memberHere() || Boolean(invitation()))));
 const Gate = lazy(()=>import('./account/AccountPreview.jsx'));
+// A link to one message's notes opens just those notes (owner, Jan 2 2027).
+const notesId = document.querySelector('meta[name=jeremiah-notes]')?.content;
+const SharedNotes = lazy(()=>import('./features/share/SharedNotes.jsx'));
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    {preview ? <Suspense fallback={<p>Opening Jeremiah…</p>}><Gate><App /></Gate></Suspense> : <App />}
+    {notesId ? <Suspense fallback={<p>Opening the notes…</p>}><SharedNotes id={notesId}/></Suspense> : preview ? <Suspense fallback={<p>Opening Jeremiah…</p>}><Gate><App /></Gate></Suspense> : <App />}
   </StrictMode>,
 )

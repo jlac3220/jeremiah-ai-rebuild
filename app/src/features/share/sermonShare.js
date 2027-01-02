@@ -21,10 +21,11 @@ export function shareLink(link){
  for(const k of [...u.searchParams.keys()])if(/^(utm_|_branch|%24|\$|si$|dlsi$|nd$|product$|feature$|fbclid|gclid)/.test(k))u.searchParams.delete(k);
  return u.href;
 }
-export function shareOf({title,person='',place='',date='',link='',outline=null,points=[]}){
- const base={title:shortTitle(title,person,place),person,place:bare(place)===bare(person)?'':place,date:sayDate(date),link:shareLink(link),text:'',thought:'',sections:[],appeal:''};
+export function shareOf({title,person='',place='',date='',link='',outlines=null,points=[]}){
+ const outline=outlines?.[0],full=(outlines||[]).filter(o=>o?.sections?.length).map(o=>({text:'',thought:'',opening:[],closing:[],appeal:'',...o}));
+ const base={title:shortTitle(title,person,place),person,place:bare(place)===bare(person)?'':place,date:sayDate(date),link:shareLink(link),text:'',thought:'',sections:[],appeal:'',full,notes:''};
  if(outline?.sections?.length)return {...base,text:outline.text||'',thought:outline.thought||'',sections:fromOutline(outline).slice(0,6),appeal:outline.appeal||outline.closing?.at(-1)||''};
  return {...base,sections:points.filter(p=>p.fit!=='differs'&&!p.close).slice(0,5).map(p=>({heading:p.point,line:'',verses:(p.verses||[]).slice(0,3)}))};
 }
 export const OURS='Notes by Jeremiah, in our own words';
-export const shareText=s=>[`*${s.title}*`.replace(/\*/g,''),[s.person,s.place,s.date].filter(Boolean).join(' · '),...(s.text?['','Text: '+s.text]:[]),...(s.thought?[s.thought]:[]),...s.sections.flatMap((x,i)=>['',`${i+1}. ${x.heading}`,...(x.line?[x.line]:[]),...(x.verses.length?[x.verses.join('; ')]:[])]),...(s.appeal?['',s.appeal]:[]),...(s.sections.length?['',OURS+'. Check them against the Word.']:[]),...(s.link?['',s.link]:[])].join('\n');
+export const shareText=s=>[`*${s.title}*`.replace(/\*/g,''),[s.person,s.place,s.date].filter(Boolean).join(' · '),...(s.text?['','Text: '+s.text]:[]),...(s.thought?[s.thought]:[]),...s.sections.flatMap((x,i)=>['',`${i+1}. ${x.heading}`,...(x.line?[x.line]:[]),...(x.verses.length?[x.verses.join('; ')]:[])]),...(s.appeal?['',s.appeal]:[]),...(s.sections.length?['',OURS+'. Check them against the Word.']:[]),...(s.notes?['','Complete notes:',s.notes]:s.link?['',s.link]:[])].join('\n');

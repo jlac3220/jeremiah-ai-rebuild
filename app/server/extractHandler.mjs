@@ -18,6 +18,7 @@
 // only, never anyone else's wording, so a point that runs too close is marked.
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {ownerOnly} from './practiceTranscribeHandler.mjs';
+import {shareNotes} from './sharedNotes.mjs';
 import {createExtractBudget,limitNow,setExtra} from './extractLimit.mjs';
 import {talkCorpus} from './liveTalkHandler.mjs';
 import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
@@ -142,7 +143,7 @@ const log=o=>{try{console.log(JSON.stringify({event:'extract',...o}));}catch{/* 
 export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createExtractBudget({env}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,evalFn=redisEval,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'',no=(s,reason,more)=>sendJson(res,s,{ok:false,reason,...more});
  if(!voicePreviewGate(env,req).enabled){no(404,'off');return;}
- if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-study','extract-who','extract-limit','extract-check','extract-style','extract-gather'].includes(action)){no(404,'unknown');return;}
+ if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-study','extract-who','extract-limit','extract-share','extract-check','extract-style','extract-gather'].includes(action)){no(404,'unknown');return;}
  if(req.method!=='POST'){no(405,'method');return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){no(403,'owner-only');return;}
@@ -164,6 +165,10 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
   }
   if(action==='extract-limit'){
    try{sendJson(res,200,{ok:true,limit:body?.op==='set'?await setExtra(body,{evalFn}):await limitNow({evalFn})});log({action,status:200});}catch(e){no(e?.status||503,e?.reason||'budget-check');}
+   return;
+  }
+  if(action==='extract-share'){
+   try{sendJson(res,200,{ok:true,...await shareNotes(body?.op,body,{evalFn})});log({action,status:200});}catch(e){no(e?.status||503,e?.reason||'list');}
    return;
   }
   if(action==='extract-style'){

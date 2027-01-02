@@ -280,7 +280,7 @@ function Item({n,already,reload,onGone,onNavigate}){
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
   {fresh&&!busy&&<Pages n={n} onGo={pagesGo}/>}
   {n.ideas&&!busy&&thin(n)&&<div className="ex-wait"><p><strong>Don’t use these notes yet.</strong> The app only caught {n.texts.join(' ').split(/\s+/).filter(Boolean).length} words of this one. That’s fixed now.</p><button type="button" className="nt-gold" onClick={hear}>{again}</button></div>}
-  {(n.kind==='audio'||n.ideas)&&!busy&&!(n.ideas&&thin(n))&&<ShareSermon share={shareOf({title:n.title,person:n.author||preacherIn(n.title,n.source)||n.who||n.ideas?.who||'',place:n.source,date:n.date||'',link:n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):n.link,outline:n.ideas?.outlines?.[0],points:n.ideas?.points})}/>}
+  {(n.kind==='audio'||n.ideas)&&!busy&&!(n.ideas&&thin(n))&&<ShareSermon share={shareOf({title:n.title,person:n.author||preacherIn(n.title,n.source)||n.who||n.ideas?.who||'',place:n.source,date:n.date||'',link:n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):n.link,outlines:n.ideas?.outlines,points:n.ideas?.points})}/>}
   {n.ideas&&<>{n.ideas.summary.split('\n\n').map((s,i)=><p className="ex-sum" key={i}>{s}</p>)}
    {n.ideas.outlines?.length>0?<Outline list={n.ideas.outlines} onRead={read}/>:<p className="ex-tip">These were written before preacher’s notes. Tap Write the notes again below to get them.</p>}
    <NoteCheck n={n} reload={reload}/>
