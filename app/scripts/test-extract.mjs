@@ -183,7 +183,18 @@ r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500]]);
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
-for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-library',{op:'list'}],['extract-style',{}],['extract-check',{ours:'x'.repeat(200),real:'y'.repeat(300)}],['extract-study',{op:'find',q:'x'}],['extract-gather',{subject:'abc',passages:['x']}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
+// Who preached, when the title doesn't say: only a name shown or said, kept so it's paid for once.
+{const L=await import('../server/studyLibrary.mjs'),{whoPreached,lookAt}=await import('../server/youtube.mjs'),gem=t=>({env:KEYS,fetcher:async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:t}]}}]}))});
+assert.deepEqual(await whoPreached('aaaaaaaaaaa',0,4800,gem('{"name":"Nate Whitley","how":"screen"}')),{name:'Nate Whitley',how:'screen'});
+for(const t of ['{"name":"Nate Whitley","how":"none"}','{"name":"Unknown","how":"said"}','{"name":"the man in the blue suit","how":"said"}','sorry'])assert.equal((await whoPreached('aaaaaaaaaaa',0,4800,gem(t))).name,'');
+assert.deepEqual([lookAt(4800,0),lookAt(4800,1)],[{from:1200,to:2400},{from:240,to:1200}]);
+assert.deepEqual(await hearPart('aaaaaaaaaaa',0,800,gem('PREACHER: Pastor Nate Whitley\n\nGod is one.')),{text:'God is one.',parts:1,who:'Pastor Nate Whitley'});
+assert.equal((await hearPart('aaaaaaaaaaa',0,800,gem('PREACHER: Nate Whitley\nNONE'))).text,'');
+assert.equal(L.cleanName('Dr. Anthony McCool “Remember the Rags.”'),'Anthony McCool');assert.equal(L.rowsFor({id:'n1',title:'Sunday Evening Worship Service',source:'FAC',who:'Pastor Nate Whitley',texts:['x']}).item.person,'Nate Whitley');
+const {findNames}=await import('../src/features/library/findNames.js');let n=0;
+let f=await findNames([{id:1,title:'a'},{id:2,title:'b'}],'',{send:async(a,b)=>{n++;return b.id===1?{name:'Nate Whitley',how:'said',last:true}:{name:'',last:b.part===1};}});assert.deepEqual([n,f.done,f.found.map(x=>x.name),f.going],[3,2,['Nate Whitley'],false]);
+f=await findNames([{id:1,title:'a'},{id:2,title:'b'}],'',{send:async()=>{throw Object.assign(new Error('x'),{reason:'google-limit'});}});assert.deepEqual([f.done,f.why],[0,'google-limit'],'stops where it is');}
+for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-who',{id:1,part:0}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-library',{op:'list'}],['extract-style',{}],['extract-check',{ours:'x'.repeat(200),real:'y'.repeat(300)}],['extract-study',{op:'find',q:'x'}],['extract-gather',{subject:'abc',passages:['x']}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
 {const {isOutOfCredit}=await import('../src/services/credit.js');assert(isOutOfCredit('credit_balance_exhausted')&&isOutOfCredit('insufficient_quota')&&!isOutOfCredit('rate_limit_exceeded'));}
 assert.match((await call('extract-ideas',{title:'s',words:said.repeat(4)})).json.stamp,/^[0-9a-f]{8}$/);

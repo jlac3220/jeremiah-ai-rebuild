@@ -135,7 +135,7 @@ export async function syncChurches(send=op=>ask('churches',op)){
 // subject before anyone has listened to it. Free, and only what hasn't gone yet.
 export async function catalogLists(send=b=>ask('study',b)){
  for(const f of await listFollows()){
-  const mark=`v2|${f.episodes?.length||0}|${f.episodes?.[0]?epKey(f.episodes[0]):''}`;if(!f.episodes?.length||f.cataloged===mark)continue;
+  const mark=`v3|${f.episodes?.length||0}|${f.episodes?.[0]?epKey(f.episodes[0]):''}`;if(!f.episodes?.length||f.cataloged===mark)continue;
   for(let i=0;i<f.episodes.length;i+=500)await send({op:'catalog',place:f.title,kind:kindOf(f),rows:f.episodes.slice(i,i+500).map(({title,audio,link,date,seconds})=>({title,audio,link,date,seconds}))});
   const now=await getNote(f.id);if(now)await putNote({...now,cataloged:mark});
  }
@@ -223,7 +223,7 @@ export function runItem(id){
    // Several parts are heard at once, but saved one after another so none is lost.
    let line=Promise.resolve();const keep=f=>{const p=line.then(f);line=p.catch(()=>{});return p;};
    const words=async part=>{const r=await ask('words',{audio:n.audio,part});await keep(async()=>{const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});
-    const texts=[...now.texts];for(let i=texts.length;i<r.parts;i++)texts[i]=null;texts[part]=r.text;n={...now,texts,parts:r.parts};await putNote(n);});};
+    const texts=[...now.texts];for(let i=texts.length;i<r.parts;i++)texts[i]=null;texts[part]=r.text;n={...now,texts,parts:r.parts,...(r.who&&!now.who&&{who:r.who})};await putNote(n);});};
    if(n.kind==='audio'){
      if(!n.parts)await words(0);
     const todo=Array.from({length:n.parts},(_,i)=>i).filter(i=>typeof n.texts[i]!=='string');

@@ -24,3 +24,9 @@
 .nt-page.lb-page .lb-inside{margin-top:24px}
 .nt-page.lb-page .ex-item>.nt-gold{margin-top:14px}
 .nt-page.ex-page .ex-folders>.ex-watch{margin:10px 0}
+.nt-page.lb-page .lb-names{margin-top:18px;padding:16px;border:1px solid #123e6440;border-radius:16px;background:#fff}
+.nt-page.lb-page .lb-names p{margin:0 0 8px;font:400 1rem/1.5 var(--body)}
+.nt-page.lb-page .lb-names ul{margin:0 0 10px;padding:0;list-style:none}
+.nt-page.lb-page .lb-names li button{display:block;width:100%;min-height:44px;padding:8px 0;border:0;border-bottom:1px solid #122f4d28;background:none;color:inherit;text-align:left;font:400 1rem/1.4 var(--body)}
+.nt-page.lb-page .lb-names li small{display:block;color:#405672;font-size:.92rem}
+.nt-page.lb-page .lb-two{display:flex;flex-wrap:wrap;gap:10px}

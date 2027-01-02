@@ -6,6 +6,7 @@ import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getNote,listNotes} from '../notes/notesStore.js';
 import {ask,fromList,problem} from '../extract/extractJob.js';
+import {findNames,HOURS,minutesFor,names,onNames,stopNames} from './findNames.js';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
 import '../live/AnswerCheck.css';
@@ -50,9 +51,10 @@ function Search({onOpen,onNavigate}){
  const read=got?.read,seen=read?[read.standards.length?`standard ${read.standards.length>3?`${read.standards[0]} to ${read.standards.at(-1)}`:read.standards.join(', ')}`:'',read.ref?`${bookName(read.ref.book)} ${read.ref.chapter}${read.ref.from?`:${read.ref.from}${read.ref.to>read.ref.from?`–${read.ref.to}`:''}`:''}`:'',read.words.length?read.words.map(w=>`“${w.split('|')[0]}”`).join(', '):''].filter(Boolean).join(' + '):'';
  return <><label className="ex-look lb-q">Search everything<input type="search" value={f.q} autoComplete="off" autoCapitalize="none" placeholder="OG.1.2 Bernard, or Acts 2:38" onChange={e=>set('q',e.target.value)}/></label>
   <div className="lb-kinds" role="group" aria-label="Kind">{KINDS.filter(([k])=>!k||!stats||stats.kinds[k]).map(([k,name])=><button type="button" key={k} aria-pressed={f.kind===k} onClick={()=>set('kind',k)}>{name}</button>)}</div>
-  {stats&&<div className="lb-picks"><label>Preacher or author<select value={f.person} onChange={e=>set('person',e.target.value)}><option value="">Anyone</option>{stats.people.map(([n,c])=><option key={n} value={n}>{n} ({c})</option>)}</select></label>
+  {stats&&<div className="lb-picks"><label>Preacher or author<select value={f.person} onChange={e=>set('person',e.target.value)}><option value="">Anyone</option><option value="-">No name yet</option>{stats.people.map(([n,c])=><option key={n} value={n}>{n} ({c})</option>)}</select></label>
    <label>Church or source<select value={f.place} onChange={e=>set('place',e.target.value)}><option value="">Any</option>{stats.places.map(([n,c])=><option key={n} value={n}>{n} ({c})</option>)}</select></label>
    <label className="lb-wide"><input type="checkbox" checked={f.state==='text'} onChange={e=>set('state',e.target.checked?'text':'')}/>Only what’s been read or heard</label></div>}
+  {stats&&<Names place={f.place} onOpen={onOpen} onDone={()=>{void look(f);study('stats').then(setStats).catch(()=>{});}}/>}
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
   {got&&<p className="lb-count" role="status">{busy?'Searching…':`${got.total.toLocaleString()} found${seen?` for ${seen}`:''}`}{filtered&&<button type="button" onClick={()=>setF(o=>({...o,kind:'',person:'',place:'',state:''}))}>Clear filters</button>}</p>}
   {stats&&!stats.items&&<p>Your library is empty so far. Open <a href="#extract">Get ideas</a> and leave it open a minute. Your church lists, scans and PDFs will move in by themselves.</p>}
@@ -62,6 +64,31 @@ function Search({onOpen,onNavigate}){
   {got&&got.rows.length<got.total&&<button type="button" className="ex-pick" disabled={busy} onClick={()=>void look(f,got.rows.length)}>Show more</button>}
   {stats?.items>0&&<p className="nt-care">{stats.items.toLocaleString()} in your library. {stats.text.toLocaleString()} with full text, {stats.noted.toLocaleString()} with points. {stats.words.toLocaleString()} words. Private to you. <button type="button" className="lb-link" onClick={()=>onNavigate(ROUTES.EXTRACT)}>Add more</button></p>}
  </>;
+}
+
+// Sermons whose title doesn't say who preached. The price comes first; a tap never spends.
+function Names({place,onOpen,onDone}){
+ const [x,setX]=useState(null),[sure,setSure]=useState(false),[run,setRun]=useState(names()),done=useRef(onDone);
+ useEffect(()=>{done.current=onDone;});
+ useEffect(()=>onNames(setRun),[]);
+ const going=Boolean(run?.going);
+ useEffect(()=>{let on=true;setSure(false);if(!going)study('unnamed',{place}).then(r=>{if(on)setX(r);}).catch(()=>{if(on)setX(null);});return()=>{on=false;};},[place,going]);
+ const go=()=>{setSure(false);void findNames(x.left,place).then(()=>done.current());};
+ if(run&&(going||run.done>0||run.why))return <section className="lb-names" aria-label="Finding names"><p role="status"><strong>{going?run.stopping?'Stopping after this one…':`Looking for names: ${Math.min(run.done+1,run.total)} of ${run.total}`:`Looked at ${run.done}. Found ${run.found.length}.`}</strong></p>
+  {going&&<p>{run.title}. You can use the rest of the app. If you leave it, this waits for you.</p>}
+  {!going&&run.why&&<p>{problem(run.why)}</p>}{!going&&run.done>run.found.length&&<p>For the others, no name was shown or said. Open one and tap Add who it is if you know.</p>}
+  {run.found.length>0&&<ul>{run.found.slice(0,8).map(n=><li key={n.id}><button type="button" onClick={()=>onOpen(n.id)}><b>{n.name}</b> {n.title}<small>{n.how==='screen'?'Name on the screen':n.how==='said'?'Introduced by name':''}</small></button></li>)}</ul>}
+  {going?<button type="button" className="ex-pick" disabled={run.stopping} onClick={stopNames}>Stop</button>:x?.left.length>0&&!sure&&<button type="button" className="ex-pick" onClick={()=>setSure(true)}>Look at the other {x.left.length}</button>}
+  {sure&&<Sure x={x} go={go} no={()=>setSure(false)}/>}</section>;
+ if(!x?.total)return null;
+ return <section className="lb-names" aria-label="Missing names"><p><strong>{x.total.toLocaleString()} {x.total===1?'sermon has':'sermons have'} no preacher’s name{place?` at ${place}`:''}.</strong></p>
+  {x.left.length>0?sure?<Sure x={x} go={go} no={()=>setSure(false)}/>:<button type="button" className="ex-pick" onClick={()=>setSure(true)}>Find the names</button>:<p>I’ve looked at all I can. Open one and tap Add who it is if you know.</p>}</section>;
+}
+function Sure({x,go,no}){
+ const hours=minutesFor(x.left)/60,days=Math.ceil(hours/HOURS);
+ return <><p>The app watches up to 40 minutes of each YouTube video, for a name on the screen or an introduction. Some won’t have either.</p>
+  <p><strong>{x.left.length} to look at, up to {hours<1?'1 hour':`${Math.round(hours)} hours`} of video.</strong> Free on Google’s free plan, which allows about {HOURS} hours a day{days>1?`, so this could take ${days} days`:''}. If you turned on billing with Google, up to about ${Math.max(.05,hours*60*.0018).toFixed(2)}.</p>
+  <div className="lb-two"><button type="button" className="nt-gold" onClick={go}>Yes, look</button><button type="button" className="ex-pick" onClick={no}>Not now</button></div></>;
 }
 
 function Item({id,onNavigate,onPerson}){

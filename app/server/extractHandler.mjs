@@ -30,12 +30,12 @@ import {churches} from './churchList.mjs';
 import {isOutOfCredit} from '../src/services/credit.js';
 import {CHECK_INSTRUCTIONS,CHECK_SCHEMA,cleanCheck,cleanOutline,noteStyle,OUTLINE_INSTRUCTIONS,OUTLINE_SCHEMA,setNoteStyle,styleText} from './preachersNotes.mjs';
 import {library} from './scanLibrary.mjs';
-import {keepScan,opener,studyLibrary} from './studyLibrary.mjs';
+import {cleanName,keepScan,opener,studyLibrary} from './studyLibrary.mjs';
 import {fingerprint,onceOnly} from './onceOnly.mjs';
-import {createYoutube,hearPart} from './youtube.mjs';
+import {createYoutube,hearPart,lookAt,whoPreached} from './youtube.mjs';
 import PASSAGES from './data/studyPassages.mjs';
 
-export const EXTRACT_COST=Object.freeze({minuteMicros:4_500,watchMicros:1_300,ideasMicros:200_000});
+export const EXTRACT_COST=Object.freeze({minuteMicros:4_500,watchMicros:1_300,lookMicros:1_800,ideasMicros:200_000});
 const MAX_WORDS=120_000,FILE_PART=3_000_000,MAX_FILE=60_000_000;
 const HINT='A Bible teaching podcast or sermon, quoting the King James Bible: thee, thou, hath, saith, Holy Ghost, Shema, Pentecost, Deuteronomy, Isaiah, Corinthians.';
 export const FITS=Object.freeze(['adds','has','differs','outside']);
@@ -141,7 +141,7 @@ const log=o=>{try{console.log(JSON.stringify({event:'extract',...o}));}catch{/* 
 export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env,own:EXTRACT_BUDGET}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,evalFn=redisEval,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'',no=(s,reason,more)=>sendJson(res,s,{ok:false,reason,...more});
  if(!voicePreviewGate(env,req).enabled){no(404,'off');return;}
- if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-study','extract-check','extract-style','extract-gather'].includes(action)){no(404,'unknown');return;}
+ if(!['extract-find','extract-churches','extract-file','extract-words','extract-ideas','extract-standards','extract-library','extract-study','extract-who','extract-check','extract-style','extract-gather'].includes(action)){no(404,'unknown');return;}
  if(req.method!=='POST'){no(405,'method');return;}
  const pk=await verifyOwnerPasskeySession(req,{env,store});
  if(!(isOwnerReq(req)||pk.owner)){no(403,'owner-only');return;}
@@ -187,10 +187,11 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
    }catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
    return;
   }
+  const naming=action==='extract-who';if(naming&&(!Number.isInteger(body?.id)||![0,1].includes(body?.part))){no(400,'body');return;}
   const tube=action==='extract-words'&&/^youtube:([\w-]{11})$/.exec(typeof body?.audio==='string'?body.audio:'')?.[1];
-  if(!tube&&!env.OPENAI_API_KEY){no(503,'missing_api_key');return;}
+  if(!tube&&!naming&&!env.OPENAI_API_KEY){no(503,'missing_api_key');return;}
   // Everything from here costs something, so each answer is worked out once and held.
-  const words0=action==='extract-words',id=fingerprint(action,...(words0?[String(body?.audio),String(body?.part)]:[String(body?.title||''),String(body?.words||''),JSON.stringify([body?.points||0,body?.no||0,body?.again||0,body?.subject||0,body?.passages||0,body?.ours||0,body?.real||0])]));
+  const words0=action==='extract-words',id=fingerprint(action,...(naming?[String(body.id),String(body.part)]:words0?[String(body?.audio),String(body?.part)]:[String(body?.title||''),String(body?.words||''),JSON.stringify([body?.points||0,body?.no||0,body?.again||0,body?.subject||0,body?.passages||0,body?.ours||0,body?.real||0])]));
   const paid=async()=>{
    let out={s:502,b:{ok:false,reason:'incomplete'}};
    const done=b=>{out={s:200,b};},no=(s,reason,more)=>{out={s,b:{ok:false,reason,...more}};},say=e=>no(e?.reason?e.status||422:502,e?.reason||'unreachable');
@@ -198,11 +199,26 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
   const hold=async costMicros=>{try{await reserve({costMicros});return true;}catch(e){const used=e?.code==='budget'&&e.which;no(used?429:503,used?'budget':'budget-check');return false;}};
   const auth={Authorization:'Bearer '+env.OPENAI_API_KEY};
   let r,data;
+  if(naming){
+   if(!youtube){no(503,'youtube');return;}
+   try{
+    const db=await opener({evalFn,fetcher}),i=await db('item',{id:body.id}),v=/^youtube:([\w-]{11})$/.exec(i?.audio||'')?.[1];
+    if(!v){no(422,'no-audio');return;}if(i.person){done({ok:true,name:i.person,how:'',last:true});return;}
+    let seconds;try{({seconds}=await youtube.video(v));}catch(e){if(['gone','youtube-closed'].includes(e?.reason))await db('who',{id:body.id,person:''});throw e;}
+    const {from,to}=lookAt(seconds,body.part);
+    if(!await hold(Math.ceil((to-from)/60*EXTRACT_COST.lookMicros)))return;
+    const w=await whoPreached(v,body.part,seconds,{env,fetcher}),name=cleanName(w.name),last=Boolean(name)||body.part===1;
+    // Marked as looked at, so the same sermon is never paid for twice.
+    if(last)await db('who',{id:body.id,person:name});
+    log({action,status:200,part:body.part,found:Boolean(name)});done({ok:true,name,how:w.how,last});
+   }catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
+   return;
+  }
   if(action==='extract-words'){
    const part=body?.part;if(!Number.isInteger(part)||part<0||part>200){no(400,'body');return;}
    if(tube){
     if(!youtube){no(503,'youtube');return;}
-    try{const {seconds}=await youtube.video(tube);if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.watchMicros)))return;const h=await hearPart(tube,part,seconds,{env,fetcher});log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts});}
+    try{const {seconds}=await youtube.video(tube);if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.watchMicros)))return;const h=await hearPart(tube,part,seconds,{env,fetcher});log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts,...(h.who&&{who:cleanName(h.who)})});}
     catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
     return;
    }

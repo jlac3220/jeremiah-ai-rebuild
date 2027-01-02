@@ -25,7 +25,7 @@ const one=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
 const TITLE=/^(?:(?:guest|senior|lead|student|youth|associate|assistant|visiting|evangelist|missionary|minister|elder|apostle|bishop|prophet|pastors?|dr|rev|reverend|bro|brother|sis|sister|speaker|speakers|by|with)\.?\s+)+/i;
 const HONOR=/\b(?:pastors?|bishop|dr|rev|reverend|bro|brother|sis|sister|evangelist|elder|apostle|minister|missionary)\b\.?\s/i;
 const NOT_NAME=/\b(service|church|worship|live|stream|online|sunday|monday|tuesday|wednesday|thursday|friday|saturday|morning|evening|night|bible|study|episode|season|part|ep|am|pm|youth|training|ministry|ministries|panel|testimony|testimonies|worship|praise|music|trailer|promo|highlights|prayer|devotion|conference|revival|camp|choir|series|lesson|the|of|and the|in|to|is|a)\b/i;
-export const cleanName=s=>one(s,160).replace(/^["'“]|["'”]$/g,'').replace(TITLE,'').replace(/\s*[,|].*$/,'').trim();
+export const cleanName=s=>one(s,160).replace(/^["'“]|["'”]$/g,'').replace(TITLE,'').replace(/\s*[,|“"].*$/,'').trim();
 // "The God Connection | Senior Pastor Kenneth Carpenter" -> Kenneth Carpenter
 export function preacherIn(title,place=''){
  const same=s=>s.toLowerCase().replace(/[^a-z]/g,''),home=same(place);
@@ -44,7 +44,7 @@ const keyOf=(entry,audio,link,id)=>audio?.startsWith('youtube:')?audio:entry||au
 // One saved scan from his device -> what the library keeps.
 export function rowsFor(n){
  const texts=(n.kind==='pdf'?n.pages:n.texts)||[],author=n.kind==='pdf'||n.kind==='book'?one(n.author,160).replace(TITLE,''):'',place=one(n.source,160)===author?'':one(n.source,160);
- const person=author||preacherIn(n.title,n.source)||(/\b(hosts?|speakers?|unnamed|not named|author|church|podcast)\b/i.test(n.ideas?.who||'')?'':cleanName(n.ideas?.who||''));
+ const person=author||preacherIn(n.title,n.source)||cleanName(n.who||'')||(/\b(hosts?|speakers?|unnamed|not named|author|church|podcast)\b/i.test(n.ideas?.who||'')?'':cleanName(n.ideas?.who||''));
  const kind=KINDS.includes(n.shelf)?n.shelf:n.kind==='audio'?'podcast':n.kind==='page'?'website':n.kind==='pdf'||n.kind==='book'?n.kind:'other';
  const link=n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):one(n.link,2000);
  const words=texts.reduce((t,x)=>t+(String(x||'').match(/\S+/g)||[]).length,0);
@@ -83,6 +83,7 @@ export async function studyLibrary(op,b,{evalFn,fetcher}){
  const db=await opener({evalFn,fetcher});
  if(op==='find'){const q=readQuery(b?.q);return {...await db('find',{...q,kind:one(b?.kind,20),person:one(b?.person,160),place:one(b?.place,160),state:one(b?.state,10),offset:Number(b?.offset)||0,limit:30}),read:{standards:q.standards?.slice(0,12)||[],ref:q.ref||null,words:q.words}};}
  if(op==='stats')return db('stats');
+ if(op==='unnamed')return db('unnamed',{place:one(b?.place,160)});
  if(op==='item')return {item:await db('item',{id:Number(b?.id)||0})};
  if(op==='inside')return db('inside',{id:Number(b?.id)||0,q:one(b?.q,200)});
  if(op==='edit')return db('edit',{id:Number(b?.id)||0,person:one(b?.person,160),place:one(b?.place,160)});
