@@ -54,7 +54,7 @@ function Search({onOpen,onNavigate}){
   {stats&&<div className="lb-picks"><label>Preacher or author<select value={f.person} onChange={e=>set('person',e.target.value)}><option value="">Anyone</option><option value="-">No name yet</option>{stats.people.map(([n,c])=><option key={n} value={n}>{n} ({c})</option>)}</select></label>
    <label>Church or source<select value={f.place} onChange={e=>set('place',e.target.value)}><option value="">Any</option>{stats.places.map(([n,c])=><option key={n} value={n}>{n} ({c})</option>)}</select></label>
    <label className="lb-wide"><input type="checkbox" checked={f.state==='text'} onChange={e=>set('state',e.target.checked?'text':'')}/>Only what’s been read or heard</label></div>}
-  {stats&&<Names place={f.place} onOpen={onOpen} onDone={()=>{void look(f);study('stats').then(setStats).catch(()=>{});}}/>}
+  {stats&&<Names key={f.place} place={f.place} onOpen={onOpen} onDone={()=>{void look(f);study('stats').then(setStats).catch(()=>{});}}/>}
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
   {got&&<p className="lb-count" role="status">{busy?'Searching…':`${got.total.toLocaleString()} found${seen?` for ${seen}`:''}`}{filtered&&<button type="button" onClick={()=>setF(o=>({...o,kind:'',person:'',place:'',state:''}))}>Clear filters</button>}</p>}
   {stats&&!stats.items&&<p>Your library is empty so far. Open <a href="#extract">Get ideas</a> and leave it open a minute. Your church lists, scans and PDFs will move in by themselves.</p>}
@@ -72,7 +72,7 @@ function Names({place,onOpen,onDone}){
  useEffect(()=>{done.current=onDone;});
  useEffect(()=>onNames(setRun),[]);
  const going=Boolean(run?.going);
- useEffect(()=>{let on=true;setSure(false);if(!going)study('unnamed',{place}).then(r=>{if(on)setX(r);}).catch(()=>{if(on)setX(null);});return()=>{on=false;};},[place,going]);
+ useEffect(()=>{let on=true;if(!going)study('unnamed',{place}).then(r=>{if(on)setX(r);}).catch(()=>{if(on)setX(null);});return()=>{on=false;};},[place,going]);
  const go=()=>{setSure(false);void findNames(x.left,place).then(()=>done.current());};
  if(run&&(going||run.done>0||run.why))return <section className="lb-names" aria-label="Finding names"><p role="status"><strong>{going?run.stopping?'Stopping after this one…':`Looking for names: ${Math.min(run.done+1,run.total)} of ${run.total}`:`Looked at ${run.done}. Found ${run.found.length}.`}</strong></p>
   {going&&<p>{run.title}. You can use the rest of the app. If you leave it, this waits for you.</p>}
