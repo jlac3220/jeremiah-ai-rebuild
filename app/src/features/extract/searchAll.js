@@ -34,7 +34,8 @@ let going=null,halt=false;
 export const allGoing=()=>Boolean(going);
 export const pauseAll=()=>{halt=true;tell();};
 // Everything left in one saved thing: for a long PDF, every run of pages.
-export async function finish(id,run=runItem){
+export async function finish(id,run=runItem,again=false){
+ if(again){const n=await getNote(id);if(!n)return;if(n.kind!=='pdf'){await run(id);return;}if(n.again!==again)await putNote({...n,again,ideas:null,done:[],todo:null});}
  for(let i=0;i<60;i++){
   const n=await getNote(id);if(!n)return;
   if(n.kind!=='pdf'){if(!n.ideas)await run(id);return;}
@@ -44,9 +45,9 @@ export async function finish(id,run=runItem){
  }
 }
 async function awake(){try{return await navigator.wakeLock?.request('screen');}catch{return null;}}
-export async function startAll({title,show=null,entries}){
+export async function startAll({title,show=null,entries,again=false}){
  // Only what is needed to open each one again later.
- const left=entries.map(e=>e.folder?{id:e.id,title:e.title}:{title:e.title,audio:e.audio||'',link:e.link||'',seconds:e.seconds||0,date:e.date||0});
+ const left=entries.map(e=>e.folder?{id:e.id,title:e.title,...(again&&{again:Date.now()})}:{title:e.title,audio:e.audio||'',link:e.link||'',seconds:e.seconds||0,date:e.date||0});
  await putNote({id:ID,folder:'Scan',title,show:show&&{title:show.title,link:show.link,church:Boolean(show.church)},left,total:left.length,skipped:[],state:'going',why:'',createdAt:Date.now()});
  return goAll();
 }
@@ -67,7 +68,7 @@ export function goAll({get=fromList,run=runItem}={}){
     try{
      let id=e.id;
      if(!id){const had=(await listNotes()).find(n=>n.folder==='Links'&&(e.audio?n.audio===e.audio:sameLink(n.link,e.link)));id=had?had.id:(await get(e,q.show)).id;}
-     await finish(id,run);misses=0;
+     await finish(id,run,e.again);misses=0;
     }catch(x){why=x?.reason||'storage';}
     // Too many requests for now: wait and go on with the same one.
     if(why==='gate_limit'){await save({why});for(let i=0;i<300&&!halt;i++)await new Promise(r=>setTimeout(r,1000));await save({why:''});continue;}

@@ -43,6 +43,7 @@ export const PROBLEMS={
  budget:'The limit for this is used up for now ($5 a day, $20 a month). Your place is saved. Try again tomorrow.',
  'no-credit':'Your OpenAI credit is used up. Add some, then tap Keep going. Your place is saved.',
  gate_limit:'It has asked for a lot at once, so it’s waiting a few minutes. It goes on by itself.',list:'I couldn’t reach your church list. Try again in a moment.',
+ 'nothing-saved':'Nothing you’ve saved talks about that yet. Try other words for it.',
  library:'That library file didn’t come through whole. Download it again and try once more.',
 };
 export const problem=r=>PROBLEMS[r]||`That didn’t finish${r?` (${r})`:''}. Your place is saved. Try again.`;
@@ -75,7 +76,7 @@ export async function savePdf(data,{name,link='',source='',shelf='pdf'}){
 export const sameLink=(a,b)=>{const k=x=>{try{const u=new URL(x);for(const p of [...u.searchParams.keys()])if(/^(utm_|si$|fbclid|gclid)/.test(p))u.searchParams.delete(p);return u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'')+u.search;}catch{return x;}};return Boolean(a&&b)&&k(a)===k(b);};
 export function findIn(list,words){
  const w=words.toLowerCase().split(/\s+/).filter(Boolean);
- return list.filter(n=>{const t=[n.title,n.source,n.author,n.link,n.ideas?.who,n.ideas?.summary,...(n.ideas?.points||[]).flatMap(p=>[p.point,p.note,...p.verses,...p.standards.flatMap(s=>[s.id,s.title])])].filter(Boolean).join(' ').toLowerCase();return w.every(x=>t.includes(x));});
+ return list.filter(n=>{const t=[n.title,n.source,n.author,n.link,n.ideas?.who,n.ideas?.summary,...(n.ideas?.notes||[]).flatMap(t=>[t.subject,t.what,...t.verses]),...(n.ideas?.points||[]).flatMap(p=>[p.point,p.note,...p.verses,...p.standards.flatMap(s=>[s.id,s.title])])].filter(Boolean).join(' ').toLowerCase();return w.every(x=>t.includes(x));});
 }
 
 // A sermon or episode from a list. Some lists give the sound, some only the sermon's page.
@@ -113,9 +114,13 @@ export const addChurch=async(link,title='',show=null,church=show?Boolean(show.ch
  return f;
 };
 export async function dropChurch(f){await ask('churches',{op:'remove',church:{link:f.link,kind:kindOf(f)}});await deleteNote(f.id);}
+// Which version of his standards is in the app now, so older comparisons can be spotted.
+const STAMP='jeremiah.standards.stamp';
+export const outdated=list=>{let now='';try{now=localStorage.getItem(STAMP)||'';}catch{/* unknown */}return now?list.filter(n=>n.ideas&&n.stamp!==now):[];};
 // Bring this device and the server's list together.
 export async function syncChurches(send=op=>ask('churches',op)){
- let {churches}=await send({op:'list'});
+ let {churches,stamp}=await send({op:'list'});
+ if(stamp)try{localStorage.setItem(STAMP,stamp);}catch{/* only used to offer a fresh comparison */}
  for(const f of await listFollows()){
   const there=churches.find(c=>sameLink(c.link,f.link));
   if(there){if(!f.synced)await putNote({...f,synced:true});}
@@ -149,14 +154,19 @@ export function checkFollows({force=false,now=Date.now(),find=(url,church)=>ask(
 // standards conflict with are left behind here, so they can never become a suggestion.
 const SCAN='standards-scan';
 export const getScan=async()=>(await getNote(SCAN))||null;
-export const pointsFor=list=>list.filter(n=>n.ideas).flatMap(n=>n.ideas.points.filter(p=>p.fit==='adds'||p.fit==='outside').map(p=>({item:n.id,title:n.title,text:[p.point,p.note,p.verses.length?`(${p.verses.join('; ')})`:''].filter(Boolean).join(' ')})));
-export async function scanStandards(list){
- const points=pointsFor(list).slice(0,400),old=await getScan(),ideas=old?.ideas||[];
- const {ideas:got}=await ask('standards',{points:points.map(p=>p.text),no:ideas.filter(i=>i.say==='no').map(i=>i.title)});
+export const pointsFor=(list,skip=[])=>list.filter(n=>n.ideas&&!skip.includes(n.id)).flatMap(n=>[...n.ideas.points,...(n.ideas.notes||[]).map(t=>({fit:'outside',point:`${t.subject}: ${t.what}`,note:'',verses:t.verses}))].filter(p=>p.fit==='adds'||p.fit==='outside').map(p=>({item:n.id,title:n.title,text:[p.point,p.note,p.verses.length?`(${p.verses.join('; ')})`:''].filter(Boolean).join(' ')})));
+export const SCAN_GO=300;
+export async function scanStandards(list,all=false){
+ const old=await getScan(),ideas=old?.ideas||[],points=pointsFor(list,all?[]:old?.looked||[]),got=[];
+ // A few hundred at a time, however much he has saved.
+ for(let k=0;k<points.length;k+=SCAN_GO){
+  const go=points.slice(k,k+SCAN_GO),r=await ask('standards',{points:go.map(p=>p.text),no:[...ideas.filter(i=>i.say==='no'),...got].map(i=>i.title)});
+  got.push(...r.ideas.map(i=>({...i,from:i.from.map(n=>n+k)})));
+ }
  // What he kept or turned down stays. Anything he hadn't answered gives way to the new look.
- const answered=ideas.filter(i=>i.say),have=new Set(answered.map(i=>i.title.toLowerCase()));
+ const answered=ideas.filter(i=>i.say||!all),have=new Set(answered.map(i=>i.title.toLowerCase()));
  const fresh=got.filter(i=>!have.has(i.title.toLowerCase())).map((i,k)=>({...i,id:Date.now().toString(36)+k,say:'',from:[...new Map(i.from.map(n=>[points[n-1].item,{id:points[n-1].item,title:points[n-1].title}])).values()]}));
- const next={id:SCAN,folder:'Scan',title:'New standards',createdAt:old?.createdAt||Date.now(),lookedAt:Date.now(),count:points.length,ideas:[...fresh,...answered]};
+ const next={id:SCAN,folder:'Scan',title:'New standards',createdAt:old?.createdAt||Date.now(),lookedAt:Date.now(),looked:[...new Set([...(all?[]:old?.looked||[]),...list.filter(n=>n.ideas).map(n=>n.id)])],ideas:[...fresh,...answered]};
  await putNote(next);return next;
 }
 export async function answerScan(id,say){const s=await getScan();if(!s)return null;const next={...s,ideas:s.ideas.map(i=>i.id===id?{...i,say}:i)};await putNote(next);return next;}
@@ -195,13 +205,13 @@ export function runItem(id){
    }
    const at=n.kind==='pdf'&&n.todo;if(n.kind==='pdf'&&!at)return;
    const again=n.ideas&&!at?Date.now():0; // a fresh comparison, not the held one
-   const {ideas}=await ask('ideas',{title:[n.title,n.kind==='book'&&n.source!==n.title?n.source:'',n.author].filter(Boolean).join(', '),again,words:at?n.pages.slice(at.from-1,at.to).join('\n'):n.texts.join('\n')});
+   const {ideas,stamp}=await ask('ideas',{title:[n.title,n.kind==='book'&&n.source!==n.title?n.source:'',n.author].filter(Boolean).join(', '),again,words:at?n.pages.slice(at.from-1,at.to).join('\n'):n.texts.join('\n')});
    if(at){
     // Each run of pages adds to what the earlier pages gave.
     const label=`pages ${at.from}–${at.to}`,long=n.pages.length>at.to-at.from+1,old=n.ideas;
     const points=[...(old?.points||[]),...ideas.points.map(p=>long?{...p,where:label}:p)];
-    await save({ideas:{who:old?.who||ideas.who,summary:old?`${old.summary}\n\n${ideas.summary}`:ideas.summary,points},done:[...n.done,at],todo:null,state:'done'});
-   }else await save({ideas,state:'done'});
+    await save({ideas:{who:old?.who||ideas.who,summary:old?`${old.summary}\n\n${ideas.summary}`:ideas.summary,points,notes:[...(old?.notes||[]),...(ideas.notes||[])]},stamp,done:[...n.done,at],todo:null,state:'done'});
+   }else await save({ideas,stamp,state:'done'});
   }catch(e){if(e?.reason!=='deleted')await save({reason:e?.reason||'storage'}).catch(()=>{});throw e;}
   finally{running.delete(id);}
  })());

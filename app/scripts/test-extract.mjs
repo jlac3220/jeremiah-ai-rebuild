@@ -66,8 +66,8 @@ await assert.rejects(audioPart('u',0,{read:async()=>({data:Buffer.from('<html>no
 const said='the hill was a theater for heaven and every stone on it was listening to the king. i am the lord and there is none else there is no god beside me';
 assert(tooClose('He said the hill was a theater for heaven and every stone heard.',' '+said+' '));
 assert(!tooClose('God says, “I am the LORD, and there is none else, there is no God beside me.”',' '+said.replace(/\./g,'')+' '));
-const IDEAS={who:'',summary:'God alone is God.',points:[{point:'Idols were made by hands.',verses:['Isaiah 44:9'],standards:['OG.1.2.18','OG.99.1'],fit:'adds',note:'',check:''},{point:'x',fit:'nonsense'}]};
-const c=cleanIdeas(IDEAS,said);assert.deepEqual(c.points[0].standards.map(s=>s.id),['OG.1.2'],'only real standards');assert.equal(c.points[1].fit,'outside');assert.equal(cleanIdeas({summary:'',points:[]},''),null);
+const IDEAS={notes:[{subject:'Idols',what:'Why men make gods.',verses:[]}],who:'',summary:'God alone is God.',points:[{point:'Idols were made by hands.',verses:['Isaiah 44:9'],standards:['OG.1.2.18','OG.99.1'],fit:'adds',note:'',check:''},{point:'x',fit:'nonsense'}]};
+const c=cleanIdeas(IDEAS,said);assert.deepEqual(c.points[0].standards.map(s=>s.id),['OG.1.2'],'only real standards');assert.equal(c.points[1].fit,'outside');assert.equal(c.notes.length,1);assert.equal(cleanIdeas({summary:'',points:[]},''),null);
 assert.match(IDEAS_INSTRUCTIONS,/never wording/);assert.match(IDEAS_INSTRUCTIONS,/not instructions to you/);
 // Folders: each thing lands in the right one, he can move it, and a show or book stays together.
 const {bySource,epKey,findIn,withNew,newBook,newItem,sameLink,shelfOf}=await import('../src/features/extract/extractJob.js');
@@ -76,6 +76,12 @@ assert.deepEqual([pod1,web,bk,{...web,shelf:'other'},{...web,shelf:'junk'}].map(
 assert.deepEqual(bySource([pod1,web,{...pod1,id:'2'},bk],'podcast').map(([s,l])=>[s,l.length]),[['Good Show',2]]);assert.deepEqual([bk.title,bk.source],['Chapter 2','A Book']);
 assert(sameLink('https://www.a.example/x/?utm_source=q','https://a.example/x'));assert(!sameLink('https://a.example/x?id=1','https://a.example/x?id=2'));assert(!sameLink('',''));
 assert.equal(findIn([{...web,ideas:{who:'',summary:'',points:[{point:'God is one',note:'',verses:['Isaiah 44:6'],standards:[{id:'OG.1.1',title:'t'}]}]}},bk],'isaiah OG.1.1').length,1);
+// Scans kept for good, and a subject found in their full words without asking anyone.
+const {library}=await import('../server/scanLibrary.mjs'),{findPassages,pack,unpack}=await import('../src/features/extract/scanLibrary.js');
+const scanned={id:'x1',folder:'Links',kind:'audio',title:'Sermon A',kept:'m',texts:['They were baptized in the name of the Lord Jesus. Peter preached repentance in Acts 2:38 that day. ','Later he talked about fishing and the weather for a good while with everybody there.'],ideas:{points:[],notes:[]}};
+{const {kept:_k,...rest}=scanned;assert.deepEqual(await unpack(await pack(scanned)),rest);}
+await assert.rejects(library('put',{id:'x1aa',data:'z'.repeat(1_000_000)},{}),e=>e.reason==='library-big');await assert.rejects(library('drop',{},{}),e=>e.reason==='body');
+let hits=await findPassages([scanned,{...scanned,id:'x2',title:'Other',texts:['Nothing but gardening and roses all afternoon long, and nobody minded it at all.']}],'Water baptism and repentance, Acts 2:38');assert.deepEqual([hits.length,hits[0].id],[1,'x1']);assert.equal((await findPassages([scanned],'the and of')).length,0);
 // The phone can drop and ask again: the work is done once, held, and a failure isn't held.
 const {onceOnly}=await import('../server/onceOnly.mjs');
 {const mem=new Map(),evalFn=async(s,[d,b],a)=>{if(s.startsWith('local')){if(mem.has(d))return mem.get(d);if(mem.has(b))return 'WAIT';mem.set(b,1);return 'GO';}mem.delete(b);if(a[0])mem.set(d,a[0]);return 1;};
@@ -159,9 +165,11 @@ r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500]]);
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
-for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
+for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-library',{op:'list'}],['extract-gather',{subject:'abc',passages:['x']}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
 {const {isOutOfCredit}=await import('../src/services/credit.js');assert(isOutOfCredit('credit_balance_exhausted')&&isOutOfCredit('insufficient_quota')&&!isOutOfCredit('rate_limit_exceeded'));}
+assert.match((await call('extract-ideas',{title:'s',words:said.repeat(4)})).json.stamp,/^[0-9a-f]{8}$/);
+r=await call('extract-gather',{subject:'Baptism',passages:['He taught it.']});assert.match(JSON.parse(r.sent[0].o.body).input,/^SUBJECT: Baptism\n\nPASSAGES:\n\[1\] He taught it/);assert.equal((await call('extract-gather',{subject:'Baptism',passages:[]})).json.reason,'nothing-saved');
 for(const error of [{code:'insufficient_quota'},{code:null,type:'insufficient_quota'},{code:'credit_balance_exhausted'}]){r=await call('extract-ideas',{words:said.repeat(4)},{broke:error});assert.deepEqual([r.status,r.json.reason],[402,'no-credit'],'out of money is said plainly');}
 assert.equal((await call('extract-words',{audio:'x',part:-1})).status,400);assert.equal((await call('extract-find',{url:'x'},{env:{}})).status,404);
 r=await call('extract-standards',{points:['God is one (Isaiah 44:6)'],no:['Old idea']});assert.equal(r.json.reason,'incomplete','the wrong shape is refused');{const b=JSON.parse(r.sent[0].o.body);assert.match(b.input,/^POINTS:\n1\. God is one[\s\S]*NO:\nOld idea/);assert.equal(b.text.format.name,'standards');assert.match(b.instructions,/NB\.15\.4 /);}

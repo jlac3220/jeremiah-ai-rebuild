@@ -5,8 +5,10 @@ import {copyText} from '../ask-jeremiah/copyText.js';
 import {accessLabel,confirmAccess} from '../live/access.js';
 import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
-import {deleteNote,getPieces,listNotes,putNote} from '../notes/notesStore.js';
-import {addChurch,answerScan,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,pointsFor,problem,runItem,sameLink,savePdf,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
+import {getPieces,listNotes,putNote} from '../notes/notesStore.js';
+import {addChurch,answerScan,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
+import Subject from './Subject.jsx';
+import {forget,syncLibrary} from './scanLibrary.js';
 import {addLibrary,isLibrary} from './library.js';
 import {lastThatFits} from './pdfPages.js';
 import {estimate,money,unfinished} from './searchAll.js';
@@ -34,6 +36,9 @@ export default function ExtractPage({onNavigate}){
  useEffect(()=>{void again();if(ownerHere())void checkFollows({onEach:again}).then(setFollows).catch(()=>{});},[again]);
  const visit=id=>{setShelf(id);window.scrollTo(0,0);};
  const open=(id,had=false)=>{setAlready(had);try{sessionStorage.setItem(OPEN,id);}catch{/* optional */}setOpenId(id);void load();window.scrollTo(0,0);};
+ // Each finished scan goes to his library for good, and comes back on a new device.
+ const scans=list?.filter(n=>n.ideas).length;
+ useEffect(()=>{if(scans!==undefined&&ownerHere())void syncLibrary({onEach:load}).catch(()=>{});},[scans,load]);
  const item=list?.find(n=>n.id===openId);
  return <div className="ld-page ld-nav-page pf-page nt-page ex-page"><div className="ld-content">
   <header className="ld-header page-bar"><h1 className="page-bar-title">Get ideas</h1></header>
@@ -41,7 +46,7 @@ export default function ExtractPage({onNavigate}){
    <button type="button" className="nt-back" onClick={()=>{if(item){visit(shelfOf(item));open('');}else if(shelf)visit('');else onNavigate(ROUTES.PROFILE);}}>‹ {item?nameOf(shelfOf(item)):shelf?'Get ideas':'Admin'}</button>
    {!ownerHere()?<p>This page isn’t open.</p>
     :item?<Item key={item.id} n={item} already={already} reload={load} onGone={()=>open('')} onNavigate={onNavigate}/>
-    :shelf==='standards'?<Standards list={list||[]} onOpen={open} onNavigate={onNavigate}/>
+    :shelf==='standards'?<Standards list={list||[]} onOpen={open} onNavigate={onNavigate} onDone={()=>visit('')}/>
     :shelf?<Shelf id={shelf} list={list||[]} onOpen={open}/>
     :<Start list={list||[]} follows={follows} again={again} reload={load} onOpen={open} onShelf={visit} onSermons={()=>onNavigate(ROUTES.NOTES)}/>}
    {note&&<p className="nt-problem" role="alert">{note}</p>}
@@ -50,11 +55,11 @@ export default function ExtractPage({onNavigate}){
 
 const Rows=({items,onOpen})=><ul>{items.map(n=><li key={n.id}><button type="button" onClick={()=>onOpen(n.id)}><strong>{n.title}</strong><small>{dayOf(n.createdAt)}</small><Mark n={n}/></button></li>)}</ul>;
 // "An engine that allows a scan for new standards too" (owner, Jan 2 2027).
-function Standards({list,onOpen,onNavigate}){
+function Standards({list,onOpen,onNavigate,onDone}){
  const [scan,setScan]=useState(null),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[copied,setCopied]=useState(false);
  useEffect(()=>{getScan().then(setScan).catch(()=>{});},[]);
- const many=pointsFor(list).length,added=many-(scan?.count||0);
- async function look(){setBusy(true);setWhy('');try{setScan(await scanStandards(list));}catch(e){setWhy(e.reason||'storage');}setBusy(false);}
+ const fresh=pointsFor(list,scan?.looked||[]).length,every=pointsFor(list).length,old=outdated(list),[redo,setRedo]=useState(false),many=every,cost=n=>money(Math.max(1,Math.ceil(n/SCAN_GO))*0.1);
+ async function look(all=false){setBusy(true);setWhy('');try{setScan(await scanStandards(list,all));}catch(e){setWhy(e.reason||'storage');}setBusy(false);}
  async function confirm(){try{if(await confirmAccess())await look();}catch{/* they can tap again */}}
  const read=v=>{setBibleReaderIntent(v.open,{translation:'kjv',returnRoute:ROUTES.EXTRACT,source:'notes'});onNavigate(ROUTES.BIBLE_SUPPORT);};
  const say=async(id,x)=>setScan(await answerScan(id,x)),all=scan?.ideas||[],kept=all.filter(i=>i.say==='yes');
@@ -64,12 +69,14 @@ function Standards({list,onOpen,onNavigate}){
   <div className="ex-say"><button type="button" aria-pressed={i.say==='yes'} onClick={()=>void say(i.id,i.say==='yes'?'':'yes')}>{i.say==='yes'?'Kept':'Keep it'}</button><button type="button" onClick={()=>void say(i.id,'no')}>Not this</button></div></li>;
  const part=(name,l)=>l.length>0&&<section className="ex-group"><h3>{name}</h3><ul>{l.map(card)}</ul></section>;
  return <><h2>New standards</h2><p>This looks through everything you’ve saved for Bible teaching your standards leave out. You decide. Nothing is added by itself.</p>
-  {many?<button type="button" className="nt-gold" disabled={busy} onClick={()=>void look()}>{busy?'Looking. This takes a minute or so…':`${scan?'Look again':'Look for new standards'}, about ${money(estimate([{folder:'Scan'}]).low)}`}</button>:<p>Save a sermon, podcast, page or book first, then come back.</p>}
-  {many>0&&<p className="ex-tip ex-since">{scan?`Last looked ${dayOf(scan.lookedAt)}.${added>0?` ${added} more ${added===1?'point':'points'} since then.`:''}`:`${many} ${many===1?'point':'points'} to look through.`}</p>}
+  {!many?<p>Get points from a sermon, podcast, page or book first, then come back.</p>:fresh>0?<><button type="button" className="nt-gold" disabled={busy} onClick={()=>void look()}>{busy?'Looking. This takes a minute or so…':`${scan?'Look through what’s new':'Look for new standards'}, about ${cost(fresh)}`}</button><p className="ex-tip ex-since">{fresh} {fresh===1?'note':'notes'} {scan?'since you last looked':'to look through'}.</p></>:<p className="ex-tip ex-since">You’ve looked through everything. Last looked {dayOf(scan?.lookedAt||0)}.</p>}
+  {scan&&every>fresh&&!busy&&<div className="ac-row"><button type="button" onClick={()=>void look(true)}>Look through all of it again, about {cost(every)}</button></div>}
+  {old.length>0&&(redo?<ChooseAll title="Compare again" again things={old.map(n=>n.kind==='pdf'?{...n,done:[]}:{...n,kind:'page'})} note="Your standards have changed since these were compared. It uses the words already saved, so nothing is listened to again." onStarted={()=>onDone()} onClose={()=>setRedo(false)}/>:<button type="button" className="ex-pick" onClick={()=>setRedo(true)}>Compare {old.length} older {old.length===1?'scan':'scans'} with today’s standards</button>)}
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
   {scan&&!busy&&!all.some(i=>i.say!=='no')&&<p>Nothing new stood out. Your standards already cover it.</p>}
   {part('To look at',all.filter(i=>!i.say))}{part('Kept',kept)}
-  {kept.length>0&&<button type="button" className="nt-gold" onClick={async()=>{if(await copyText(scanAsText(kept))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy what I kept for Claude'}</button>}</>;
+  {kept.length>0&&<button type="button" className="nt-gold" onClick={async()=>{if(await copyText(scanAsText(kept))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy what I kept for Claude'}</button>}
+  <Subject list={list} onOpen={onOpen} onRead={read}/></>;
 }
 // One folder, kept together by show, site or book.
 function Shelf({id,list,onOpen}){
@@ -268,11 +275,12 @@ function Item({n,already,reload,onGone,onNavigate}){
      {p.verses.length>0&&<div className="ac-row">{p.verses.map((ref,k)=>{const v=verseLink(ref);return v?<button type="button" key={k} onClick={()=>read(v)}>{v.reference}</button>:<span key={k}>{ref}</span>;})}</div>}</li>)}</ul></section>;})}
    <p className="nt-care">Written by AI from the {n.kind==='audio'?'recording':n.kind==='book'?'words you put in':n.kind==='pdf'?'PDF':'page'}, so it can {n.kind==='audio'?'mishear':'misread'} or miss something. Check the verses. Nothing here has been added to your standards.</p>
    <button type="button" className="nt-gold" onClick={async()=>{if(await copyText(ideasAsText(n))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy it all for Claude'}</button></>}
+  {n.ideas?.notes?.length>0&&<details className="nt-words"><summary>Everything else it taught, kept for later ({n.ideas.notes.length})</summary><ul>{n.ideas.notes.map((t,i)=><li key={i}><p><strong>{t.subject}.</strong> {t.what}{t.verses.length>0&&` (${t.verses.join('; ')})`}</p></li>)}</ul></details>}
   {n.ideas&&!busy&&n.kind!=='pdf'&&<button type="button" className="ex-pick" onClick={go}>Compare with my standards again, about {money(estimate([{folder:'Links',kind:'page'}]).low)}</button>}
   {busy&&n.ideas&&<p className="ex-tip" role="status">Comparing again…</p>}
   {long&&n.ideas&&!busy&&!n.todo&&<Pages key={n.done.length} n={n} onGo={pagesGo}/>}
   {heard>0&&<details className="nt-words"><summary>{n.kind==='audio'?'What was said, for checking':n.kind==='book'?'The words you put in':'What the page said, saved'}</summary><p>{n.texts.filter(Boolean).join('\n\n')}</p></details>}
   <label className="ex-look ex-move">Folder<select value={shelfOf(n)} onChange={async e=>{await moveItem(n.id,e.target.value);await reload();}}>{SHELVES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-  <div className="ac-row ex-end">{sure?<><button type="button" className="is-remove" onClick={async()=>{await deleteNote(n.id);onGone();}}>Yes, delete it</button><button type="button" onClick={()=>setSure(false)}>Keep it</button></>:<button type="button" className="is-remove" onClick={()=>setSure(true)}>Delete</button>}</div>
+  <div className="ac-row ex-end">{sure?<><button type="button" className="is-remove" onClick={async()=>{await forget(n.id);onGone();}}>Yes, delete it</button><button type="button" onClick={()=>setSure(false)}>Keep it</button></>:<button type="button" className="is-remove" onClick={()=>setSure(true)}>Delete</button>}</div>
  </article>;
 }
