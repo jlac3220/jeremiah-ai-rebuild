@@ -6,11 +6,12 @@ import {accessLabel,confirmAccess} from '../live/access.js';
 import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getPieces,listNotes,putNote} from '../notes/notesStore.js';
-import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,fillLists,findIn,fromList,getScan,isFollow,KEEP,listenAgain,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,thin,withNew} from './extractJob.js';
+import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,fillLists,findIn,fromList,getScan,goBack,isFollow,KEEP,listenAgain,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,thin,withNew} from './extractJob.js';
 import ShareSermon from '../share/ShareSermon.jsx';
 import {shareOf} from '../share/sermonShare.js';
 import {preacherIn} from './preacher.js';
 import Limit from './Limit.jsx';
+import {loopedIn} from './unloop.js';
 import NoteCheck from './NoteCheck.jsx';
 import Outline from './Outline.jsx';
 import Subject from './Subject.jsx';
@@ -277,9 +278,11 @@ function Item({n,already,reload,onGone,onNavigate}){
      {n.kind==='audio'&&parts>0&&<progress max={parts+1} value={heard}/>}<p>Keep the app open. {n.kind==='audio'?'A long episode takes several minutes.':'This takes a minute or so.'}</p></div>
    :n.reason==='thin'?<div className="ex-wait"><p>{problem('thin')}</p><button type="button" className="nt-gold" onClick={hear}>{again}</button></div>
    :<div className="ex-wait"><p>{n.reason?problem(n.reason):heard&&n.kind==='audio'?'This one isn’t finished.':'Saved. You don’t have its points yet.'}</p>{n.reason==='budget'&&<Limit/>}<button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard&&n.kind==='audio'?'Keep going':`Get its points, about ${money(estimate([n]).low)}`}</button></div>)}
+  {n.before&&!n.ideas&&!busy&&<button type="button" className="ex-pick" onClick={()=>{void goBack(n.id).then(reload);}}>Go back to the notes I had</button>}
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
   {fresh&&!busy&&<Pages n={n} onGo={pagesGo}/>}
   {n.ideas&&!busy&&thin(n)&&<div className="ex-wait"><p><strong>Don’t use these notes yet.</strong> The app only caught {n.texts.join(' ').split(/\s+/).filter(Boolean).length} words of this one. That’s fixed now.</p><button type="button" className="nt-gold" onClick={hear}>{again}</button></div>}
+  {n.ideas&&n.kind==='audio'&&!busy&&!thin(n)&&loopedIn(n.texts)&&<div className="ex-wait"><p>These notes are good to use, but the app got stuck repeating a song for a while, so a few minutes of preaching may be missing. That’s fixed now. Your notes are kept until the new ones are done.</p><button type="button" className="ex-pick" onClick={hear}>{again}</button></div>}
   {(n.kind==='audio'||n.ideas)&&!busy&&!(n.ideas&&thin(n))&&<ShareSermon share={shareOf({title:n.title,person:n.author||preacherIn(n.title,n.source)||n.who||n.ideas?.who||'',place:n.source,date:n.date||'',link:n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):n.link,outlines:n.ideas?.outlines,points:n.ideas?.points})}/>}
   {n.ideas&&<>{n.ideas.summary.split('\n\n').map((s,i)=><p className="ex-sum" key={i}>{s}</p>)}
    {n.ideas.outlines?.length>0?<Outline list={n.ideas.outlines} onRead={read}/>:<p className="ex-tip">These were written before preacher’s notes. Tap Write the notes again below to get them.</p>}

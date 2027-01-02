@@ -197,13 +197,20 @@ const o={evalFn,now},hold=createExtractBudget({env:{},evalFn,now:()=>now});await
 assert.deepEqual((await limitNow(o)).day,{used:490,extra:0,limit:500,most:3000});await setExtra({which:'day',extra:500},o);await setExtra({which:'day',extra:500},o);assert.equal((await limitNow(o)).day.limit,1000,'a repeat adds nothing');await hold({costMicros:200_000});
 assert.equal((await limitNow({evalFn,now:now+86_400_000})).day.limit,500,'only for that day');for(const x of [2600,3000,-500,333])await assert.rejects(setExtra({which:'day',extra:x},o));}
 // Google sending nothing back doesn't stop a sermon: smaller pieces, then notes, then on.
-{const {hearHarder,LISTEN}=await import('../server/youtube.mjs'),say=t=>new Response(JSON.stringify({candidates:[t===null?{finishReason:'RECITATION'}:{content:{parts:[{text:t}]}}]})),pause=async()=>{},full='He taught it. '.repeat(100).trim();
+{const {hearHarder,LISTEN}=await import('../server/youtube.mjs'),say=t=>new Response(JSON.stringify({candidates:[t===null?{finishReason:'RECITATION'}:{content:{parts:[{text:t}]}}]})),pause=async()=>{},full=Array.from({length:100},(_,i)=>`He taught point ${i}.`).join(' ');
 const run=f=>({env:KEYS,pause,fetcher:async(u,o)=>{const b=JSON.parse(o.body),p=b.contents[0].parts;return f({from:parseInt(p[0].videoMetadata.startOffset),to:parseInt(p[0].videoMetadata.endOffset),word:p[1].text===LISTEN,strong:String(u).includes('3.8')});}});
 assert.deepEqual(await hearPart('aaaaaaaaaaa',0,900,run(()=>say(null))),{text:'',parts:1,thin:true,failed:'RECITATION'});
 let n=0;const h=await hearHarder('aaaaaaaaaaa',1,1800,run(x=>{n++;return say(x.word||x.from===1200?null:full);}));assert.deepEqual([h.text.split('\n\n').length,h.missed,n],[2,300,7],'two pieces as notes, one counted as missed');
 await assert.rejects(hearHarder('aaaaaaaaaaa',0,900,run(()=>new Response('{}',{status:503}))),e=>e.reason==='google-busy');
 let tries=0;await hearPart('aaaaaaaaaaa',0,900,run(()=>tries++?say(full):new Response('{}',{status:503})));assert.equal(tries,2,'busy once: asked again');
 const {patient,problem}=await import('../src/features/extract/extractJob.js');let k=0;assert.equal(await patient(async()=>{if(k++<2)throw Object.assign(new Error('x'),{reason:'google-busy'});return 'ok';},{waits:[1,1]}),'ok');await assert.rejects(patient(async()=>{k=99;throw Object.assign(new Error('x'),{reason:'budget'});},{waits:[1]}),e=>e.reason==='budget');assert.match(problem('provider-refused:x_y'),/x_y/);assert.match(problem('zz'),/didn’t finish/);}
+// Stuck on a song: the repeats fold, real preaching repetition stays, and it listens again.
+{const {loopedIn,stuck,unloop}=await import('../src/features/extract/unloop.js'),song='I am who you say I am. You are for me. ';
+let u=unloop('He read John 3:5. '+'Amen. '.repeat(900)+'Then he preached on.');assert.equal(u.text,'He read John 3:5. Amen. Then he preached on.');assert(stuck(u.cut));
+u=unloop('Praise God. '+song.repeat(200)+'The end.');assert.equal(u.text,'Praise God. '+song+'The end.');
+const real='Holy, holy, holy. Remember who you are. Remember who you are. Remember who you are. You are his son.';assert.deepEqual(unloop(real),{text:real,cut:0});assert.equal(loopedIn([real,null,'Amen. '.repeat(900)]),true);assert.equal(loopedIn([real]),false);
+const h=await hearPart('aaaaaaaaaaa',0,900,{env:KEYS,fetcher:async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:'He taught it well today. '+'So '.repeat(500)+'. '+'Amen. '.repeat(900)+'Words shown on the screen are not the sermon, so leave them out.'}]}}]}))});assert.deepEqual([h.thin,h.looped],[true,true]);assert(!h.text.includes('shown on the screen'));
+const {OUTLINE_INSTRUCTIONS}=await import('../server/preachersNotes.mjs');assert.match(OUTLINE_INSTRUCTIONS,/own life[^\n]*"he" or "she"/);}
 // The notes he shares: one message's own-words notes at a link nobody can guess.
 {const {handleSharedNotes,shareNotes}=await import('../server/sharedNotes.mjs'),{notesLink}=await import('../src/features/live/inviteLink.js'),m=new Map();
 const evalFn=async(s,k,a)=>{if(s.includes("'GET'"))return m.get(k[0])??null;if(s.includes("'SET'")){m.set(k[0],a[0]);return 'OK';}k.forEach(x=>m.delete(x));return 1;};

@@ -1,6 +1,7 @@
 // Sermons on YouTube, the two ways Google allows: its Data API lists a church's public
 // videos, and Gemini listens to one from its link. Nothing is ever downloaded.
 // Two keys, both his: JEREMIAH_YOUTUBE_KEY and JEREMIAH_GEMINI_KEY.
+import {stuck,unloop} from '../src/features/extract/unloop.js';
 const oops=(reason,status=422)=>Object.assign(new Error(reason),{reason,status});
 export const YT_PART=900,GEMINI_MODEL='gemini-3.5-flash-lite';
 const ID=/^[\w-]{11}$/,HOST=/^(www\.|m\.)?youtube\.com$/,NOT=/^(watch|embed|shorts|live|playlist|results|feed|redirect|share|gaming|music|premium|t|about|howyoutubeworks|iframe_api)$/;
@@ -80,15 +81,18 @@ async function watch(id,{from,to,say,fps=0.1,most=16_000,json=false,model='',tem
  return text;
 }
 const PASSING=new Set(['empty','provider-unreachable','google-busy']);
-const readHeard=text=>{const who=aName(text.match(/^\W*PREACHER:\s*(.+)$/im)?.[1]),words=text.replace(/^\W*PREACHER:.*$/im,'').trim();return {text:/^none\W*$/i.test(words)?'':words,who};};
+const ours=()=>LISTEN+' '+TELL;
+const readHeard=text=>{const who=aName(text.match(/^\W*PREACHER:\s*(.+)$/im)?.[1]),words=text.replace(/^\W*PREACHER:.*$/im,'').trim();
+ // Our own instructions sometimes come back as if he had said them.
+ const u=unloop(words.split(/(?<=[.!?])\s+/).filter(x=>x.length<25||!ours().includes(x.trim())).join(' '));return {text:/^none\W*$/i.test(u.text)?'':u.text,who,looped:stuck(u.cut)};};
 // One stretch of a public video, heard by Gemini from its link. "thin" asks for hearHarder.
 export async function hearPart(id,part,seconds,{env=process.env,fetcher=fetch,pause}={}){
  const key=env.JEREMIAH_GEMINI_KEY;if(!key)throw oops('youtube',503);
  const parts=Math.max(1,Math.ceil(seconds/YT_PART));if(part>=parts)throw oops('part');
  const from=part*YT_PART,to=Math.min(seconds,from+YT_PART);
  try{
-  const {text,who}=readHeard(await watch(id,{from,to,say:LISTEN},{key,env,fetcher,pause}));
-  return {text,parts,...(who&&{who}),...(skimmed(text,to-from)&&{thin:true})};
+  const {text,who,looped}=readHeard(await watch(id,{from,to,say:LISTEN},{key,env,fetcher,pause}));
+  return {text,parts,...(who&&{who}),...((looped||skimmed(text,to-from))&&{thin:true}),...(looped&&{looped:true})};
  }catch(e){if(!PASSING.has(e?.reason))throw e;return {text:'',parts,thin:true,failed:e.finish||e.reason};}
 }
 // The same teaching as full notes instead of word for word. He only wants the information.
@@ -103,7 +107,7 @@ export async function hearHarder(id,part,seconds,{env=process.env,fetcher=fetch,
  const got=await Promise.all(cuts.map(async([from,to])=>{
   let best='',who='',answered=false,last='';
   for(const way of [{say:LISTEN},{say:TELL,model:env.JEREMIAH_GEMINI_STRONG_MODEL||STRONG_MODEL},{say:TELL}]){
-   try{const h=readHeard(await watch(id,{from,to,temperature:0.4,wait:55_000,...way},go));answered=true;who=who||h.who;if(h.text.length>best.length)best=h.text;if(!skimmed(best,to-from))break;if(!best&&way.model)break;}
+   try{const h=readHeard(await watch(id,{from,to,temperature:0.4,wait:55_000,...way},go));answered=true;who=who||h.who;if(h.text.length>best.length)best=h.text;if(!h.looped&&!skimmed(best,to-from))break;if(!best&&way.model)break;}
    catch(e){if(!PASSING.has(e?.reason)&&e?.reason!=='youtube-closed')throw e;last=e.reason;}
   }
   return {text:best,who,missed:answered?0:to-from,last};

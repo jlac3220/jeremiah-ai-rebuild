@@ -3,6 +3,7 @@
 // preacher"). One function opens it, and only with a key made here and kept on the server:
 // nobody types it, and the public key in the app can't read a line.
 import {randomBytes} from 'node:crypto';
+import {unloop} from '../src/features/extract/unloop.js';
 import {cleanName,preacherIn,TITLE} from '../src/features/extract/preacher.js';
 export {cleanName,preacherIn};
 import {gunzipSync} from 'node:zlib';
@@ -31,7 +32,7 @@ export const refsIn=text=>parseReferences(writeReferences(String(text||'')).repl
 const keyOf=(entry,audio,link,id)=>audio?.startsWith('youtube:')?audio:entry||audio||link||'device:'+id;
 // One saved scan from his device -> what the library keeps.
 export function rowsFor(n){
- const texts=(n.kind==='pdf'?n.pages:n.texts)||[],author=n.kind==='pdf'||n.kind==='book'?one(n.author,160).replace(TITLE,''):'',place=one(n.source,160)===author?'':one(n.source,160);
+ const texts=(n.kind==='pdf'?n.pages:n.kind==='audio'?n.texts?.map(t=>unloop(t).text):n.texts)||[],author=n.kind==='pdf'||n.kind==='book'?one(n.author,160).replace(TITLE,''):'',place=one(n.source,160)===author?'':one(n.source,160);
  const person=author||preacherIn(n.title,n.source)||cleanName(n.who||'')||(/\b(hosts?|speakers?|unnamed|not named|author|church|podcast)\b/i.test(n.ideas?.who||'')?'':cleanName(n.ideas?.who||''));
  const kind=KINDS.includes(n.shelf)?n.shelf:n.kind==='audio'?'podcast':n.kind==='page'?'website':n.kind==='pdf'||n.kind==='book'?n.kind:'other';
  const link=n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):one(n.link,2000);

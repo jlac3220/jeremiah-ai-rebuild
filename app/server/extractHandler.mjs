@@ -233,7 +233,8 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
      if(h.thin){
       if(h.failed)log({action,part,empty:h.failed});
       if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.strongMicros)))return;
-      const again=await hearHarder(tube,part,seconds,{env,fetcher});if(again.text.length>h.text.length)h={...h,text:again.text,who:h.who||again.who};h.missed=again.missed;log({action,part,again:true,missed:again.missed});
+      const again=await hearHarder(tube,part,seconds,{env,fetcher});// A stuck song swallowed what came after it, so the fresh pieces win even if they are a bit shorter.
+      if(again.text.length>h.text.length*(h.looped?.6:1))h={...h,text:again.text,who:h.who||again.who};h.missed=again.missed;log({action,part,again:true,missed:again.missed});
      }
      log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts,...(h.missed&&{missed:h.missed}),...(h.who&&{who:cleanName(h.who)})});}
     catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}

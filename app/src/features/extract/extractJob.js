@@ -3,6 +3,7 @@
 import {deleteNote,getNote,listNotes,putNote,putPiece} from '../notes/notesStore.js';
 import {isOutOfCredit,setCreditOut} from '../../services/credit.js';
 import {lastThatFits,MAX_PDF,pdfPages} from './pdfPages.js';
+import {unloop} from './unloop.js';
 const ENDPOINT='/api/jeremiah/live-voice?action=extract-';
 // The phone cuts the line whenever he leaves the app. So wait until he's back and ask
 // again: the server holds what it finished, and the answer isn't paid for twice.
@@ -220,7 +221,9 @@ const LATER=new Set(['google-busy','provider-unreachable','slow','unreachable','
 export async function patient(get,{waits=[8_000,30_000]}={}){for(let i=0;;i++)try{return await get();}catch(e){if(i>=waits.length||!LATER.has(e?.reason))throw e;await wait(waits[i]);}}
 // Ten minutes or more of sound with under 15 words a minute wasn't really heard.
 export const thin=n=>n.kind==='audio'&&n.ms>=600_000&&n.parts>0&&n.texts.filter(t=>typeof t==='string').length===n.parts&&n.texts.join(' ').split(/\s+/).filter(Boolean).length<n.ms/60_000*15;
-export async function listenAgain(id){const n=await getNote(id);if(n)await putNote({...n,texts:[],parts:0,ideas:null,missed:null,reason:'',listened:Date.now()});return runItem(id);}
+// Good notes are put aside, not thrown away, until the new ones are finished.
+export async function listenAgain(id){const n=await getNote(id);if(n)await putNote({...n,before:n.ideas&&!thin(n)?{texts:n.texts,parts:n.parts,ideas:n.ideas,stamp:n.stamp,missed:n.missed||null,state:n.state}:n.before||null,texts:[],parts:0,ideas:null,missed:null,reason:'',listened:Date.now()});return runItem(id);}
+export async function goBack(id){const n=await getNote(id);if(n?.before)await putNote({...n,...n.before,before:null,reason:''});}
 const running=new Map();
 export const isRunning=id=>running.has(id);
 // Each finished part is saved, so the page reads progress from the saved item.
@@ -244,13 +247,13 @@ export function runItem(id){
    if(thin(n))throw Object.assign(new Error('thin'),{reason:'thin'});
    const at=n.kind==='pdf'&&n.todo;if(n.kind==='pdf'&&!at)return;
    const again=n.ideas&&!at?Date.now():0; // a fresh comparison, not the held one
-   const {ideas,stamp}=await ask('ideas',{title:[n.title,n.kind==='book'&&n.source!==n.title?n.source:'',n.author].filter(Boolean).join(', '),again,words:at?n.pages.slice(at.from-1,at.to).join('\n'):n.texts.join('\n')});
+   const {ideas,stamp}=await ask('ideas',{title:[n.title,n.kind==='book'&&n.source!==n.title?n.source:'',n.author].filter(Boolean).join(', '),again,words:at?n.pages.slice(at.from-1,at.to).join('\n'):(n.kind==='audio'?n.texts.map(t=>unloop(t).text):n.texts).join('\n')});
    if(at){
     // Each run of pages adds to what the earlier pages gave.
     const label=`pages ${at.from}–${at.to}`,long=n.pages.length>at.to-at.from+1,old=n.ideas;
     const points=[...(old?.points||[]),...ideas.points.map(p=>long?{...p,where:label}:p)];
     await save({ideas:{who:old?.who||ideas.who,summary:old?`${old.summary}\n\n${ideas.summary}`:ideas.summary,points,notes:[...(old?.notes||[]),...(ideas.notes||[])],outlines:[...(old?.outlines||[]),...(ideas.sermon?[{...ideas.sermon,...(long&&{where:label})}]:[])]},stamp,done:[...n.done,at],todo:null,state:'done'});
-   }else await save({ideas:{...ideas,outlines:ideas.sermon?[ideas.sermon]:[]},stamp,state:'done'});
+   }else await save({ideas:{...ideas,outlines:ideas.sermon?[ideas.sermon]:[]},stamp,state:'done',before:null});
   }catch(e){if(e?.reason!=='deleted')await save({reason:e?.reason||'storage'}).catch(()=>{});throw e;}
   finally{running.delete(id);}
  })());
