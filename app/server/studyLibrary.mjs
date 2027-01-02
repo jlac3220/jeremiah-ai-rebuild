@@ -44,7 +44,8 @@ export function rowsFor(n){
  const kind=KINDS.includes(n.shelf)?n.shelf:n.kind==='audio'?'podcast':n.kind==='page'?'website':n.kind==='pdf'||n.kind==='book'?n.kind:'other';
  const link=n.audio?.startsWith('youtube:')?'https://www.youtube.com/watch?v='+n.audio.slice(8):one(n.link,2000);
  const words=texts.reduce((t,x)=>t+(String(x||'').match(/\S+/g)||[]).length,0);
- const notes=[...(n.ideas?.points||[]).map(p=>({sort:'point',body:one(p.point,900),fit:p.fit,remark:one(p.note,500),verify:one(p.check,500),too_close:Boolean(p.close),standards:(p.standards||[]).map(s=>s.id),verses:p.verses||[]})),
+ const notes=[...(n.ideas?.outlines||[]).flatMap(o=>(o.sections||[]).map(s=>({sort:'outline',subject:one(s.heading,120),body:s.lines.map(l=>l.ref?`${l.ref}: ${l.text}`:l.text).join('\n').slice(0,4000),verses:s.lines.map(l=>l.ref).filter(Boolean)}))),
+  ...(n.ideas?.points||[]).map(p=>({sort:'point',body:one(p.point,900),fit:p.fit,remark:one(p.note,500),verify:one(p.check,500),too_close:Boolean(p.close),standards:(p.standards||[]).map(s=>s.id),verses:p.verses||[]})),
   ...(n.ideas?.notes||[]).map(t=>({sort:'note',subject:one(t.subject,120),body:one(t.what,900),verses:t.verses||[]}))].filter(x=>x.body).map((x,i)=>({...x,n:i}));
  const passages=[],refs=[];
  texts.forEach((t,page)=>{for(const body of pieces(String(t||'').replace(/\u0000/g,''))){const k=passages.length;passages.push({n:k,page:n.kind==='pdf'?page+1:null,body});for(const r of refsIn(body))refs.push({...r,n:k});}});

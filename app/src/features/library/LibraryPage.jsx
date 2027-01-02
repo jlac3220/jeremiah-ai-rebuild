@@ -80,7 +80,7 @@ function Item({id,onNavigate,onPerson}){
   catch(e){setWhy(e.reason||'storage');setBusy(false);}
  }
  async function look(e){e.preventDefault();if(!q.trim())return;try{setInside((await study('inside',{id,q})).rows);}catch(x){setWhy(x.reason||'library-off');}}
- const points=i.notes.filter(n=>n.sort==='point'),more=i.notes.filter(n=>n.sort==='note'),tube=i.audio.startsWith('youtube:');
+ const outline=i.notes.filter(n=>n.sort==='outline'),points=i.notes.filter(n=>n.sort==='point'),more=i.notes.filter(n=>n.sort==='note'),tube=i.audio.startsWith('youtube:');
  const refs=l=><div className="ac-row">{l.map((ref,k)=>{const v=verseLink(ref);return v?<button type="button" key={k} onClick={()=>read(v)}>{v.reference}</button>:<span key={k}>{ref}</span>;})}</div>;
  return <article className="ex-item"><h2>{i.title}</h2><p className="nt-when">{[KIND[i.kind],i.date?date(i.date):'',i.seconds?lengthOf(i.seconds*1000):'',i.words?`${i.words.toLocaleString()} words`:''].filter(Boolean).join(' · ')}</p>
   {edit?<form className="pp-form" onSubmit={async e=>{e.preventDefault();await study('edit',{id,...edit}).catch(x=>setWhy(x.reason));setEdit(null);await load();}}><label>Preacher or author<input value={edit.person} onChange={e=>setEdit({...edit,person:e.target.value})}/></label><label>Church or source<input value={edit.place} onChange={e=>setEdit({...edit,place:e.target.value})}/></label><button className="nt-gold">Save</button></form>
@@ -91,6 +91,7 @@ function Item({id,onNavigate,onPerson}){
   {i.summary&&<p className="ex-sum">{i.summary}</p>}
   {i.words>0&&<form className="lb-inside" onSubmit={e=>void look(e)}><label className="ex-look">Find in the full text<input type="search" value={q} onChange={e=>setQ(e.target.value)}/></label><button className="ex-pick">Find</button></form>}
   {inside&&(inside.length?<ul className="lb-list">{inside.map(t=><li key={t.n}><p className="lb-snip">{t.page?<b>Page {t.page}. </b>:null}…<Marked text={t.text}/>…</p></li>)}</ul>:<p>Those words aren’t in this one.</p>)}
+  {outline.length>0&&<section className="ex-group"><h3>Notes</h3><ul>{outline.map(n=><li key={n.n}><p className="ex-point">{n.subject}</p>{n.body.split('\n').map((l,k)=><p key={k}>{l}</p>)}{refs(n.verses)}</li>)}</ul></section>}
   {points.length>0&&<section className="ex-group"><h3>Points</h3><ul>{points.map(n=><li key={n.n}><p className="ex-point">{n.body}</p>{n.fit==='differs'&&<p className="lb-off"><strong>Doesn’t match your standards.</strong></p>}{n.remark&&<p>{n.remark}</p>}{n.verify&&<p><strong>Check first: </strong>{n.verify}</p>}{n.too_close&&<p><strong>Too close to their words.</strong> Say it fresh before you use it.</p>}{n.standards.length>0&&<p className="ex-std"><b>{n.standards.join(', ')}</b></p>}{refs(n.verses)}</li>)}</ul></section>}
   {more.length>0&&<section className="ex-group"><h3>Everything else it taught</h3><ul>{more.map(n=><li key={n.n}><p><strong>{n.subject}.</strong> {n.body}</p>{refs(n.verses)}</li>)}</ul></section>}
   {i.verses.length>0&&<section className="ex-group"><h3>Verses it uses most</h3>{refs(i.verses.map(v=>`${bookName(v.book)} ${v.chapter}:${v.from}`))}</section>}

@@ -117,7 +117,7 @@ export const addChurch=async(link,title='',show=null,church=show?Boolean(show.ch
 export async function dropChurch(f){await ask('churches',{op:'remove',church:{link:f.link,kind:kindOf(f)}});await deleteNote(f.id);}
 // Which version of his standards is in the app now, so older comparisons can be spotted.
 const STAMP='jeremiah.standards.stamp';
-export const outdated=list=>{let now='';try{now=localStorage.getItem(STAMP)||'';}catch{/* unknown */}return now?list.filter(n=>n.ideas&&n.stamp!==now):[];};
+export const outdated=list=>{let now='';try{now=localStorage.getItem(STAMP)||'';}catch{/* unknown */}return list.filter(n=>n.ideas&&(!n.ideas.outlines||now&&n.stamp!==now));};
 // Bring this device and the server's list together.
 export async function syncChurches(send=op=>ask('churches',op)){
  let {churches,stamp}=await send({op:'list'});
@@ -220,16 +220,17 @@ export function runItem(id){
     // Each run of pages adds to what the earlier pages gave.
     const label=`pages ${at.from}–${at.to}`,long=n.pages.length>at.to-at.from+1,old=n.ideas;
     const points=[...(old?.points||[]),...ideas.points.map(p=>long?{...p,where:label}:p)];
-    await save({ideas:{who:old?.who||ideas.who,summary:old?`${old.summary}\n\n${ideas.summary}`:ideas.summary,points,notes:[...(old?.notes||[]),...(ideas.notes||[])]},stamp,done:[...n.done,at],todo:null,state:'done'});
-   }else await save({ideas,stamp,state:'done'});
+    await save({ideas:{who:old?.who||ideas.who,summary:old?`${old.summary}\n\n${ideas.summary}`:ideas.summary,points,notes:[...(old?.notes||[]),...(ideas.notes||[])],outlines:[...(old?.outlines||[]),...(ideas.sermon?[{...ideas.sermon,...(long&&{where:label})}]:[])]},stamp,done:[...n.done,at],todo:null,state:'done'});
+   }else await save({ideas:{...ideas,outlines:ideas.sermon?[ideas.sermon]:[]},stamp,state:'done'});
   }catch(e){if(e?.reason!=='deleted')await save({reason:e?.reason||'storage'}).catch(()=>{});throw e;}
   finally{running.delete(id);}
  })());
  return running.get(id);
 }
 export const GROUPS=[['adds','Worth a look','It fits your standards and brings something more.'],['differs','Doesn’t match your standards','Know it, but don’t teach it as it is.'],['has','You already teach this',''],['outside','Outside One God and New Birth','']];
+export const outlineText=list=>(list||[]).flatMap(o=>['',...(o.where?[o.where]:[]),...(o.text?['Text: '+o.text]:[]),...(o.thought?['Thought: '+o.thought]:[]),...o.opening.map(l=>'- '+l),...o.sections.flatMap((s,i)=>['',`${i+1}. ${s.heading.toUpperCase()}`,...s.lines.map(l=>l.kind==='verse'?`   ${l.ref}${l.text?': '+l.text:''}`:l.kind==='story'?`   Story: ${l.text}`:l.kind==='turn'?`   >> ${l.text}`:`   - ${l.text}`)]),'',...o.closing.map(l=>'- '+l),...(o.appeal?['Appeal: '+o.appeal]:[])]);
 export function ideasAsText(n){
- const out=[n.title,[n.author||n.ideas.who,n.source!==n.title&&n.source].filter(Boolean).join(' · '),n.link,'',n.ideas.summary];
+ const out=[n.title,[n.author||n.ideas.who,n.source!==n.title&&n.source].filter(Boolean).join(' · '),n.link,'',n.ideas.summary,...outlineText(n.ideas.outlines)];
  for(const [fit,name] of GROUPS){const l=n.ideas.points.filter(p=>p.fit===fit);if(!l.length)continue;out.push('',name);
   for(const p of l)out.push('• '+p.point+(p.where?` (${p.where})`:'')+(p.verses.length?` (${p.verses.join('; ')})`:'')+(p.standards.length?` [${p.standards.map(s=>s.id).join(', ')}]`:''),...(p.note?['  '+p.note]:[]),...(p.check?['  Check first: '+p.check]:[]),...(p.close?['  Too close to their words. Say it fresh.']:[]));}
  return out.filter((l,i)=>l||out[i-1]).join('\n');

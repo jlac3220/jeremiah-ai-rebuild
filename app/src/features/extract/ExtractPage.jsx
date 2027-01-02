@@ -7,11 +7,13 @@ import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {getPieces,listNotes,putNote} from '../notes/notesStore.js';
 import {addChurch,answerScan,catalogLists,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,outdated,pointsFor,problem,runItem,sameLink,savePdf,SCAN_GO,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
+import NoteCheck from './NoteCheck.jsx';
+import Outline from './Outline.jsx';
 import Subject from './Subject.jsx';
 import {forget,syncLibrary} from './scanLibrary.js';
 import {addLibrary,isLibrary} from './library.js';
 import {lastThatFits} from './pdfPages.js';
-import {estimate,money,unfinished} from './searchAll.js';
+import {estimate,finish,money,unfinished} from './searchAll.js';
 import {AllProgress,ChooseAll} from './SearchAll.jsx';
 import '../profile/ProfilePage.css';
 import '../notes/NotesPage.css';
@@ -73,7 +75,7 @@ function Standards({list,onOpen,onNavigate,onDone}){
  return <><h2>New standards</h2><p>This looks through everything you’ve saved for Bible teaching your standards leave out. You decide. Nothing is added by itself.</p>
   {!many?<p>Get points from a sermon, podcast, page or book first, then come back.</p>:fresh>0?<><button type="button" className="nt-gold" disabled={busy} onClick={()=>void look()}>{busy?'Looking. This takes a minute or so…':`${scan?'Look through what’s new':'Look for new standards'}, about ${cost(fresh)}`}</button><p className="ex-tip ex-since">{fresh} {fresh===1?'note':'notes'} {scan?'since you last looked':'to look through'}.</p></>:<p className="ex-tip ex-since">You’ve looked through everything. Last looked {dayOf(scan?.lookedAt||0)}.</p>}
   {scan&&every>fresh&&!busy&&<div className="ac-row"><button type="button" onClick={()=>void look(true)}>Look through all of it again, about {cost(every)}</button></div>}
-  {old.length>0&&(redo?<ChooseAll title="Compare again" again things={old.map(n=>n.kind==='pdf'?{...n,done:[]}:{...n,kind:'page'})} note="Your standards have changed since these were compared. It uses the words already saved, so nothing is listened to again." onStarted={()=>onDone()} onClose={()=>setRedo(false)}/>:<button type="button" className="ex-pick" onClick={()=>setRedo(true)}>Compare {old.length} older {old.length===1?'scan':'scans'} with today’s standards</button>)}
+  {old.length>0&&(redo?<ChooseAll title="Bring up to date" again things={old.map(n=>n.kind==='pdf'?{...n,done:[]}:{...n,kind:'page'})} note="These get preacher’s notes and a fresh comparison with today’s standards. It uses the words already saved, so nothing is listened to again." onStarted={()=>onDone()} onClose={()=>setRedo(false)}/>:<button type="button" className="ex-pick" onClick={()=>setRedo(true)}>Bring {old.length} older {old.length===1?'scan':'scans'} up to date</button>)}
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
   {scan&&!busy&&!all.some(i=>i.say!=='no')&&<p>Nothing new stood out. Your standards already cover it.</p>}
   {part('To look at',all.filter(i=>!i.say))}{part('Kept',kept)}
@@ -243,8 +245,10 @@ function Watch({audio,link,onUse}){
 }
 
 function Item({n,already,reload,onGone,onNavigate}){
- const [busy,setBusy]=useState(()=>isRunning(n.id)),[sure,setSure]=useState(false),[copied,setCopied]=useState(false);
+ const [redoing,setRedoing]=useState(false),[busy,setBusy]=useState(()=>isRunning(n.id)),[sure,setSure]=useState(false),[copied,setCopied]=useState(false);
  const go=()=>{void runItem(n.id).catch(()=>{});setBusy(true);};
+ // Uses the words already saved, so nothing is listened to again.
+ const rewrite=()=>{if(n.kind!=='pdf'){go();return;}setRedoing(true);void finish(n.id,runItem,Date.now()).catch(()=>{}).finally(()=>void reload().then(()=>setRedoing(false)));};
  const pagesGo=async todo=>{await putNote({...n,todo,reason:''});go();};
  const long=n.kind==='pdf'&&n.pages.length>0&&!(n.done.length===1&&n.done[0].from===1&&n.done[0].to===n.pages.length);
  const fresh=long&&!n.ideas&&!n.reason&&n.todo?.to!==n.pages.length;
@@ -258,6 +262,7 @@ function Item({n,already,reload,onGone,onNavigate}){
  async function confirm(){try{if(await confirmAccess())go();}catch{/* they can tap again */}}
  const heard=n.texts.filter(t=>typeof t==='string').length,parts=n.parts;
  const read=v=>{setBibleReaderIntent(v.open,{translation:'kjv',returnRoute:ROUTES.EXTRACT,source:'notes'});onNavigate(ROUTES.BIBLE_SUPPORT);};
+ if(redoing)return <article className="ex-item"><h2>{n.title}</h2><p className="ex-tip" role="status">Writing the notes again, a stretch of pages at a time. Keep the app open.</p></article>;
  return <article className="ex-item">{already&&<p className="ex-already" role="status">You already have this one. {n.ideas?'Here are its points.':'You just haven’t gotten its points yet.'} Nothing was spent.</p>}<h2>{n.title}</h2>
   <p className="nt-when">{[dayOf(n.createdAt),n.author||n.ideas?.who,n.source!==n.title&&n.source].filter(Boolean).join(' · ')} {n.link&&<a href={n.link} target="_blank" rel="noreferrer">Open the link</a>}</p>
   {n.kind==='pdf'&&<Saved n={n}/>}
@@ -268,6 +273,9 @@ function Item({n,already,reload,onGone,onNavigate}){
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
   {fresh&&!busy&&<Pages n={n} onGo={pagesGo}/>}
   {n.ideas&&<>{n.ideas.summary.split('\n\n').map((s,i)=><p className="ex-sum" key={i}>{s}</p>)}
+   {n.ideas.outlines?.length>0?<Outline list={n.ideas.outlines} onRead={read}/>:<p className="ex-tip">These were written before preacher’s notes. Tap Write the notes again below to get them.</p>}
+   <NoteCheck n={n} reload={reload}/>
+   <h3 className="ex-beside">Beside your standards</h3>
    {GROUPS.map(([fit,name,line])=>{const l=n.ideas.points.filter(p=>p.fit===fit);return l.length>0&&<section key={fit} className={'ex-group ex-'+fit}><h3>{name}</h3>{line&&<p>{line}</p>}
     <ul>{l.map((p,i)=><li key={i}><p className="ex-point">{p.point}</p>
      {p.where&&<p className="ex-std">From {p.where}</p>}
@@ -279,8 +287,8 @@ function Item({n,already,reload,onGone,onNavigate}){
    <p className="nt-care">Written by AI from the {n.kind==='audio'?'recording':n.kind==='book'?'words you put in':n.kind==='pdf'?'PDF':'page'}, so it can {n.kind==='audio'?'mishear':'misread'} or miss something. Check the verses. Nothing here has been added to your standards.</p>
    <button type="button" className="nt-gold" onClick={async()=>{if(await copyText(ideasAsText(n))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy it all for Claude'}</button></>}
   {n.ideas?.notes?.length>0&&<details className="nt-words"><summary>Everything else it taught, kept for later ({n.ideas.notes.length})</summary><ul>{n.ideas.notes.map((t,i)=><li key={i}><p><strong>{t.subject}.</strong> {t.what}{t.verses.length>0&&` (${t.verses.join('; ')})`}</p></li>)}</ul></details>}
-  {n.ideas&&!busy&&n.kind!=='pdf'&&<button type="button" className="ex-pick" onClick={go}>Compare with my standards again, about {money(estimate([{folder:'Links',kind:'page'}]).low)}</button>}
-  {busy&&n.ideas&&<p className="ex-tip" role="status">Comparing again…</p>}
+  {n.ideas&&!busy&&!n.todo&&<button type="button" className="ex-pick" onClick={rewrite}>Write the notes again, about {money(estimate([n.kind==='pdf'?{...n,done:[]}:{folder:'Links',kind:'page'}]).low)}</button>}
+  {busy&&n.ideas&&<p className="ex-tip" role="status">Writing them again. This takes a minute or so…</p>}
   {long&&n.ideas&&!busy&&!n.todo&&<Pages key={n.done.length} n={n} onGo={pagesGo}/>}
   {heard>0&&<details className="nt-words"><summary>{n.kind==='audio'?'What was said, for checking':n.kind==='book'?'The words you put in':'What the page said, saved'}</summary><p>{n.texts.filter(Boolean).join('\n\n')}</p></details>}
   <label className="ex-look ex-move">Folder<select value={shelfOf(n)} onChange={async e=>{await moveItem(n.id,e.target.value);await reload();}}>{SHELVES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>

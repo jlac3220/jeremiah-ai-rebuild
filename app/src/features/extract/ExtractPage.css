@@ -71,3 +71,12 @@
 .nt-page.ex-page .ex-off{color:#9d2117}
 .nt-page.ex-page .ex-show li .nt-gold{display:flex;align-items:center;justify-content:center;min-height:56px;border:0;border-radius:14px;background:linear-gradient(135deg,#ffdc8a,#ffc04f)}
 .nt-page.ex-page .ex-show li .ac-row button{display:inline-flex;width:auto;min-height:44px;padding:0;border:0}
+.nt-page.ex-page .ex-beside{margin:36px 0 0;font:700 1.35rem/1.25 var(--serif)}
+.nt-page.ex-page .nc{margin-top:18px}
+.nt-page.ex-page .nc h3{margin:0 0 8px;font:700 1.2rem/1.3 var(--serif)}
+.nt-page.ex-page .nc h4{margin:16px 0 4px;font:700 1rem/1.3 var(--body)}
+.nt-page.ex-page .nc .ex-all{margin-bottom:12px}
+.nt-page.ex-page .nc .ex-all p,.nt-page.ex-page .nc .ex-all li{font:400 1.02rem/1.5 var(--body)}
+.nt-page.ex-page .nc .ex-all ul{margin:0;padding-left:20px;list-style:disc}
+.nt-page.ex-page .nc .nt-gold{margin-top:14px}
+.nt-page.ex-page .nc-link{min-height:44px;padding:0;border:0;background:none;color:#0b4a9e;font:650 1rem var(--body)}

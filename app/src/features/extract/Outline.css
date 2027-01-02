@@ -1,0 +1,19 @@
+/* Preacher's notes (owner, Jan 2 2027). Made to be read at a glance from a pulpit. */
+.nt-page .ol{margin-top:22px;padding:22px 20px 24px;border-radius:16px;background:#fff;box-shadow:0 1px 0 #122f4d1f,0 8px 24px #122f4d14}
+.nt-page .ol p{margin:0;font:400 1.08rem/1.5 var(--body)}
+.nt-page .ol .ol-where{margin-bottom:8px;color:#405672}
+.nt-page .ol button{display:inline;min-height:0;padding:4px 0;border:0;background:none;color:#0b4a9e;font:700 1.06rem var(--body);text-align:left}
+.nt-page .ol .ol-thought{margin:10px 0 6px;font:700 1.34rem/1.35 var(--serif);text-wrap:balance}
+.nt-page .ol h3{display:flex;gap:12px;align-items:baseline;margin:28px 0 8px;font:700 1.3rem/1.25 var(--serif);color:#0c2a48}
+.nt-page .ol h3 span{flex:none;color:#b7791f}
+.nt-page .ol ul{display:grid;gap:10px;margin:10px 0 0;padding:0;list-style:none}
+.nt-page .ol li{position:relative;padding:0 0 0 20px;border:0;font:400 1.08rem/1.5 var(--body)}
+.nt-page .ol li::before{content:"";position:absolute;left:4px;top:.66em;width:6px;height:6px;border-radius:50%;background:#b7791f}
+.nt-page .ol .ol-verse{display:grid;gap:2px;padding:10px 14px;border-radius:12px;background:#f6efdf}
+.nt-page .ol .ol-verse::before,.nt-page .ol .ol-turn::before{content:none}
+.nt-page .ol q{font:400 1.06rem/1.5 var(--serif);quotes:"“" "”"}
+.nt-page .ol .ol-verse span{color:#405672;font-size:1rem}
+.nt-page .ol .ol-story{color:#33475f}
+.nt-page .ol .ol-turn{margin-top:4px;padding-left:0;font-weight:700}
+.nt-page .ol .ol-appeal{margin-top:16px;font-weight:600}
+.nt-page .ol em{font:400 .95rem var(--body);color:#9d2117}

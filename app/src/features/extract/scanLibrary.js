@@ -16,7 +16,7 @@ export async function unpack(data){
  return JSON.parse(new TextDecoder().decode(raw));
 }
 // A mark of what was sent, so a changed scan goes up again.
-const markOf=n=>['db1',n.ideas?.points.length??'words',n.stamp||'',n.shelf||'',n.done?.length||0].join('|');
+const markOf=n=>['db1',n.ideas?.points.length??'words',n.stamp||'',n.shelf||'',n.done?.length||0,n.ideas?.outlines?.length||0].join('|');
 let busy=null;
 export function syncLibrary({call=send,onEach}={}){
  busy=busy||(async()=>{
