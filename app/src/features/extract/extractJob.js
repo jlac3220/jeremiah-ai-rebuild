@@ -1,18 +1,30 @@
 // A link -> its words -> ideas. Saved on this device after every step, so a long
 // episode picks up where it stopped.
 import {deleteNote,getNote,listNotes,putNote,putPiece} from '../notes/notesStore.js';
+import {isOutOfCredit,setCreditOut} from '../../services/credit.js';
 import {lastThatFits,MAX_PDF,pdfPages} from './pdfPages.js';
 const ENDPOINT='/api/jeremiah/live-voice?action=extract-';
+// The phone cuts the line whenever he leaves the app. So wait until he's back and ask
+// again: the server holds what it finished, and the answer isn't paid for twice.
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const back=()=>typeof document==='undefined'||document.visibilityState==='visible'?Promise.resolve():new Promise(r=>{const f=()=>{if(document.visibilityState==='visible'){document.removeEventListener('visibilitychange',f);r();}};document.addEventListener('visibilitychange',f);});
 export async function ask(action,body){
+ for(let i=0;;i++){
+  try{return await askOnce(action,body);}
+  catch(e){if(e.reason!=='offline'||i>=6)throw e;await back();await wait(Math.min(15_000,1500*2**i));}
+ }
+}
+async function askOnce(action,body){
  let r;
- try{r=await fetch(ENDPOINT+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
+ try{r=await fetch(ENDPOINT+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(300_000)});}
  catch{throw Object.assign(new Error('offline'),{reason:'offline'});}
  const j=await r.json().catch(()=>({}));
+ if(isOutOfCredit(j.reason))setCreditOut(true);else if(r.ok&&j.ok&&['ideas','standards'].includes(action))setCreditOut(false);
  if(!r.ok||!j.ok)throw Object.assign(new Error('failed'),{reason:j.reason||String(r.status)});
  return j;
 }
 export const PROBLEMS={
- 'owner-only':'Confirm it’s you first.',offline:'No internet right now. Try again when you’re connected.',
+ 'owner-only':'Confirm it’s you first.',offline:'The connection dropped. Your place is saved. Tap to go on.',
  link:'That doesn’t look like a web link. Copy the whole link and paste it again.',
  'no-sermons':'I found the church’s site, but its sermons are in a player I can’t read. Look for their podcast on Apple Podcasts or Spotify and paste that link.',
  'youtube-church':'This church keeps its sermons on YouTube, and the app needs your Google keys before it can open YouTube. Until then, if you have a sermon’s words, add them under Church sermons.',
@@ -29,6 +41,7 @@ export const PROBLEMS={
  'not-words':'I couldn’t find enough to read on that page.','too-short':'There weren’t enough words there to work with.',
  slow:'That site took too long to answer. Try again.',unreachable:'I couldn’t open that link. Check it and try again.',
  budget:'The limit for this is used up for now ($5 a day, $20 a month). Your place is saved. Try again tomorrow.',
+ 'no-credit':'Your OpenAI credit is used up. Add some, then tap Keep going. Your place is saved.',
  gate_limit:'It has asked for a lot at once, so it’s waiting a few minutes. It goes on by itself.',list:'I couldn’t reach your church list. Try again in a moment.',
  library:'That library file didn’t come through whole. Download it again and try once more.',
 };
@@ -170,14 +183,19 @@ export function runItem(id){
   const save=async patch=>{const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});const next={...now,...patch};await putNote(next);return next;};
   try{
    let n=await save({reason:''});
-   const words=async part=>{const r=await ask('words',{audio:n.audio,part});const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});
-    const texts=[...now.texts];for(let i=texts.length;i<r.parts;i++)texts[i]=null;texts[part]=r.text;n={...now,texts,parts:r.parts};await putNote(n);};
+   // Several parts are heard at once, but saved one after another so none is lost.
+   let line=Promise.resolve();const keep=f=>{const p=line.then(f);line=p.catch(()=>{});return p;};
+   const words=async part=>{const r=await ask('words',{audio:n.audio,part});await keep(async()=>{const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});
+    const texts=[...now.texts];for(let i=texts.length;i<r.parts;i++)texts[i]=null;texts[part]=r.text;n={...now,texts,parts:r.parts};await putNote(n);});};
    if(n.kind==='audio'){
      if(!n.parts)await words(0);
-    for(let i=0;i<n.parts;i++)if(typeof n.texts[i]!=='string')await words(i);
+    const todo=Array.from({length:n.parts},(_,i)=>i).filter(i=>typeof n.texts[i]!=='string');
+    const ear=async()=>{while(todo.length)await words(todo.shift());};
+    const done=await Promise.allSettled(Array.from({length:n.audio.startsWith('youtube:')?1:3},ear)),bad=done.find(d=>d.status==='rejected');if(bad)throw bad.reason;
    }
    const at=n.kind==='pdf'&&n.todo;if(n.kind==='pdf'&&!at)return;
-   const {ideas}=await ask('ideas',{title:[n.title,n.kind==='book'&&n.source!==n.title?n.source:'',n.author].filter(Boolean).join(', '),words:at?n.pages.slice(at.from-1,at.to).join('\n'):n.texts.join('\n')});
+   const again=n.ideas&&!at?Date.now():0; // a fresh comparison, not the held one
+   const {ideas}=await ask('ideas',{title:[n.title,n.kind==='book'&&n.source!==n.title?n.source:'',n.author].filter(Boolean).join(', '),again,words:at?n.pages.slice(at.from-1,at.to).join('\n'):n.texts.join('\n')});
    if(at){
     // Each run of pages adds to what the earlier pages gave.
     const label=`pages ${at.from}–${at.to}`,long=n.pages.length>at.to-at.from+1,old=n.ideas;

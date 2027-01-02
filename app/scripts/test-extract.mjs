@@ -76,6 +76,14 @@ assert.deepEqual([pod1,web,bk,{...web,shelf:'other'},{...web,shelf:'junk'}].map(
 assert.deepEqual(bySource([pod1,web,{...pod1,id:'2'},bk],'podcast').map(([s,l])=>[s,l.length]),[['Good Show',2]]);assert.deepEqual([bk.title,bk.source],['Chapter 2','A Book']);
 assert(sameLink('https://www.a.example/x/?utm_source=q','https://a.example/x'));assert(!sameLink('https://a.example/x?id=1','https://a.example/x?id=2'));assert(!sameLink('',''));
 assert.equal(findIn([{...web,ideas:{who:'',summary:'',points:[{point:'God is one',note:'',verses:['Isaiah 44:6'],standards:[{id:'OG.1.1',title:'t'}]}]}},bk],'isaiah OG.1.1').length,1);
+// The phone can drop and ask again: the work is done once, held, and a failure isn't held.
+const {onceOnly}=await import('../server/onceOnly.mjs');
+{const mem=new Map(),evalFn=async(s,[d,b],a)=>{if(s.startsWith('local')){if(mem.has(d))return mem.get(d);if(mem.has(b))return 'WAIT';mem.set(b,1);return 'GO';}mem.delete(b);if(a[0])mem.set(d,a[0]);return 1;};
+let n=0;const work=async()=>{n++;await new Promise(r=>setTimeout(r,30));return {s:200,n};},o={evalFn,pause:()=>new Promise(r=>setTimeout(r,10))};
+const [x,y]=await Promise.all([onceOnly('k',work,o),onceOnly('k',work,o)]);assert.deepEqual([x,y,n],[{s:200,n:1},{s:200,n:1},1]);assert.deepEqual(await onceOnly('k',work,o),{s:200,n:1});
+let m=0;const bad=async()=>({s:502,m:++m});await onceOnly('b',bad,{...o,keep:z=>z.s===200});await onceOnly('b',bad,{...o,keep:z=>z.s===200});assert.equal(m,2);
+await assert.rejects(onceOnly('t',async()=>{throw new Error('x');},o));assert.equal((await onceOnly('t',work,o)).s,200);
+assert.equal((await onceOnly('z',work,{evalFn:async()=>{throw new Error('down');}})).s,200,'works without the store');}
 // YouTube: channels and videos by Google's own doors, with his keys, and plainly off without them.
 const {createYoutube,hearPart,isoSeconds,youtubeRef}=await import('../server/youtube.mjs');
 for(const [u,x] of [['https://www.youtube.com/user/Promiseapostolic/videos',{channel:{forUsername:'Promiseapostolic'},page:''}],['https://www.youtube.com/@FACKnoxville',{channel:{forHandle:'@FACKnoxville'},page:''}],['http://youtube.com/lifeattupelo',{channel:{forHandle:'@lifeattupelo'},page:''}],['https://youtu.be/abcdefghijk?t=3',{video:'abcdefghijk'}],['https://www.youtube.com/watch?v=abcdefghijk',{video:'abcdefghijk'}],['https://www.youtube.com/embed/abcdefghijk',{video:'abcdefghijk'}],['https://www.youtube.com/',null],['https://evil.example/@x',null]])assert.deepEqual(youtubeRef(u),x,u);
@@ -136,11 +144,11 @@ const big=Array.from({length:10},()=>'x'.repeat(ONE_GO/4));assert.deepEqual([las
 // The door: owner only, budget held, the link and words never logged.
 const ENV={VERCEL:'1',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_PREVIEW:VOICE_PREVIEW_OPT_IN,JEREMIAH_LIVE_VOICE_PREVIEW_BRANCH:'codex/jeremiah-iphone-trial',JEREMIAH_LIVE_VOICE_BUDGET_CENTS:'300',JEREMIAH_LIVE_VOICE_MAX_ATTEMPTS:'600',OPENAI_API_KEY:'sk-test',JEREMIAH_OPENAI_MODEL_FAST:'gpt-6-luna'};
 const logs=[],was=console.log;
-async function call(action,body,{owner=true,env=ENV,reserve}={}){
+async function call(action,body,{owner=true,env=ENV,reserve,broke}={}){
  const sent=[],held=[],out={statusCode:0,setHeader(){},end(b){this.body=b;}};console.log=s=>logs.push(s);
  try{await handleExtract({method:'POST',url:'/api/jeremiah/live-voice?action='+action,headers:{host:'x.vercel.app','content-type':'application/json'},body},out,{env,store:{},isOwnerReq:()=>owner,service:async(_a,_b,_c,w)=>w(),reserve:reserve||(async x=>{held.push(x.costMicros);}),
   find:async(u,o)=>findLink(u,{read:pod,...o}),bytes:async(u,a,b)=>({data:(u.includes('web')?Buffer.from('<html>private page'):PDF).subarray(a,b+1),size:PDF.length}),cut:async()=>({audio:Buffer.alloc(9000),type:'audio/mpeg',parts:4,seconds:300}),
-  fetcher:async(url,o)=>{sent.push({url,o});if(String(url).includes('googleapis'))return google(url,o);return new Response(JSON.stringify(url.includes('transcriptions')?{text:'In the beginning '}:{output:[{content:[{type:'output_text',text:JSON.stringify(IDEAS)}]}]}),{status:200});}});}finally{console.log=was;}
+  fetcher:async(url,o)=>{sent.push({url,o});if(broke)return new Response(JSON.stringify({error:broke}),{status:429});if(String(url).includes('googleapis'))return google(url,o);return new Response(JSON.stringify(url.includes('transcriptions')?{text:'In the beginning '}:{output:[{content:[{type:'output_text',text:JSON.stringify(IDEAS)}]}]}),{status:200});}});}finally{console.log=was;}
  return {status:out.statusCode,json:typeof out.body==='string'?JSON.parse(out.body):null,raw:out.body,sent,held};
 }
 let r=await call('extract-find',{url:'https://pod.example/e/idols'});assert.equal(r.json.found.kind,'audio');assert.equal(r.sent.length,0);
@@ -153,6 +161,8 @@ r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,.
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
 for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-churches',{op:'list'}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
+{const {isOutOfCredit}=await import('../src/services/credit.js');assert(isOutOfCredit('credit_balance_exhausted')&&isOutOfCredit('insufficient_quota')&&!isOutOfCredit('rate_limit_exceeded'));}
+for(const error of [{code:'insufficient_quota'},{code:null,type:'insufficient_quota'},{code:'credit_balance_exhausted'}]){r=await call('extract-ideas',{words:said.repeat(4)},{broke:error});assert.deepEqual([r.status,r.json.reason],[402,'no-credit'],'out of money is said plainly');}
 assert.equal((await call('extract-words',{audio:'x',part:-1})).status,400);assert.equal((await call('extract-find',{url:'x'},{env:{}})).status,404);
 r=await call('extract-standards',{points:['God is one (Isaiah 44:6)'],no:['Old idea']});assert.equal(r.json.reason,'incomplete','the wrong shape is refused');{const b=JSON.parse(r.sent[0].o.body);assert.match(b.input,/^POINTS:\n1\. God is one[\s\S]*NO:\nOld idea/);assert.equal(b.text.format.name,'standards');assert.match(b.instructions,/NB\.15\.4 /);}
 assert.equal((await call('extract-standards',{points:[]})).json.reason,'too-short');assert.equal((await call('extract-standards',{points:['x']},{owner:false})).json.reason,'owner-only');

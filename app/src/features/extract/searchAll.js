@@ -23,7 +23,7 @@ export const money=x=>x<0.95?`${Math.max(1,Math.round(x*10))*10} cents`:x<10?`$$
 export const unfinished=list=>list.filter(n=>!n.ideas&&n.reason!=='pdf-scan'&&(n.kind!=='pdf'||n.pages.length));
 
 // These stop the whole run, because the next one would fail the same way.
-const STOP=new Set(['budget','budget-check','google-limit','offline','owner-only','401','missing_api_key','missing_brain_model','gemini-key','youtube-key','youtube','storage']);
+const STOP=new Set(['no-credit','budget','budget-check','google-limit','offline','owner-only','401','missing_api_key','missing_brain_model','gemini-key','youtube-key','youtube','storage']);
 const ID='search-all';
 export const getAll=async()=>(await getNote(ID))||null;
 export const clearAll=async()=>{const q=await getAll();if(q)await putNote({...q,left:[],state:'done',cleared:true});tell();};

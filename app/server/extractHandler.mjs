@@ -22,6 +22,8 @@ import {findLink} from './linkFinder.mjs';
 import {audioPart} from './audioParts.mjs';
 import {readRange} from './safeFetch.mjs';
 import {churches} from './churchList.mjs';
+import {isOutOfCredit} from '../src/services/credit.js';
+import {fingerprint,onceOnly} from './onceOnly.mjs';
 import {createYoutube,hearPart} from './youtube.mjs';
 import PASSAGES from './data/studyPassages.mjs';
 
@@ -142,6 +144,12 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
   }
   const tube=action==='extract-words'&&/^youtube:([\w-]{11})$/.exec(typeof body?.audio==='string'?body.audio:'')?.[1];
   if(!tube&&!env.OPENAI_API_KEY){no(503,'missing_api_key');return;}
+  // Everything from here costs something, so each answer is worked out once and held.
+  const words0=action==='extract-words',id=fingerprint(action,...(words0?[String(body?.audio),String(body?.part)]:[String(body?.title||''),String(body?.words||''),JSON.stringify([body?.points||0,body?.no||0,body?.again||0])]));
+  const paid=async()=>{
+   let out={s:502,b:{ok:false,reason:'incomplete'}};
+   const done=b=>{out={s:200,b};},no=(s,reason,more)=>{out={s,b:{ok:false,reason,...more}};},say=e=>no(e?.reason?e.status||422:502,e?.reason||'unreachable');
+   await (async()=>{
   const hold=async costMicros=>{try{await reserve({costMicros});return true;}catch(e){const used=e?.code==='budget'&&e.which;no(used?429:503,used?'budget':'budget-check');return false;}};
   const auth={Authorization:'Bearer '+env.OPENAI_API_KEY};
   let r,data;
@@ -149,7 +157,7 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
    const part=body?.part;if(!Number.isInteger(part)||part<0||part>200){no(400,'body');return;}
    if(tube){
     if(!youtube){no(503,'youtube');return;}
-    try{const {seconds}=await youtube.video(tube);if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.watchMicros)))return;const h=await hearPart(tube,part,seconds,{env,fetcher});log({action,status:200,part,parts:h.parts});sendJson(res,200,{ok:true,text:clip(h.text,60_000),parts:h.parts});}
+    try{const {seconds}=await youtube.video(tube);if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.watchMicros)))return;const h=await hearPart(tube,part,seconds,{env,fetcher});log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts});}
     catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
     return;
    }
@@ -159,8 +167,8 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
     return fetcher('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:auth,body:f,signal:AbortSignal.timeout(200_000)});};
    try{r=await write(env.JEREMIAH_SERMON_TRANSCRIBE_MODEL||TRANSCRIBE_MODEL);if(r.status===403||r.status===404)r=await write(TRANSCRIBE_FALLBACK);data=await r.json().catch(()=>null);}
    catch{log({action,status:502});no(502,'provider-unreachable');return;}
-   if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});no(502,'provider-refused',{code});return;}
-   log({action,status:200,part,parts:piece.parts});sendJson(res,200,{ok:true,text:clip(data?.text,60_000),parts:piece.parts});return;
+   if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});if(isOutOfCredit(code)||isOutOfCredit(data?.error?.type))no(402,'no-credit');else no(502,'provider-refused',{code});return;}
+   log({action,status:200,part,parts:piece.parts});done({ok:true,text:clip(data?.text,60_000),parts:piece.parts});return;
   }
   const scan=action==='extract-standards',points=scan&&Array.isArray(body?.points)?body.points.slice(0,400).map(p=>clip(p,700)).filter(Boolean):[];
   if(scan&&!points.length){no(422,'too-short');return;}
@@ -175,10 +183,14 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
      text:{format:{type:'json_schema',name:scan?'standards':'ideas',strict:true,schema:scan?SCAN_SCHEMA:IDEAS_SCHEMA}}})});
    data=await r.json().catch(()=>null);
   }catch{log({action,status:502});no(502,'provider-unreachable');return;}
-  if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});no(502,'provider-refused',{code});return;}
+  if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});if(isOutOfCredit(code)||isOutOfCredit(data?.error?.type))no(402,'no-credit');else no(502,'provider-refused',{code});return;}
   let ideas=null;try{const got=JSON.parse(outputText(data));ideas=scan?cleanScan(got,points.length):cleanIdeas(got,words);}catch{/* incomplete */}
   log({action,status:ideas?200:502});
   if(!ideas){no(502,'incomplete');return;}
-  sendJson(res,200,{ok:true,ideas});
+  done({ok:true,ideas});
+   })();
+   return out;
+  };
+  try{const a=await onceOnly(id,paid,{evalFn,keep:o=>o.s===200});sendJson(res,a.s,a.b);}catch(e){say(e);}
  },{exposeReason:true,...(pk.owner?{verifiedOwner:{secret:pk.secret}}:{})});
 }

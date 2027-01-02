@@ -62,3 +62,6 @@
 .nt-page.ex-page .ex-already{margin:0 0 16px;padding:12px 16px;border-radius:12px;background:#e4f3ea;color:#0f4a2c;font:600 1rem/1.45 var(--body)}
 /* A church can have a thousand. Rows off the screen wait to be drawn. */
 .nt-page.ex-page .ex-show li{content-visibility:auto;contain-intrinsic-size:auto 92px}
+.nt-page.ex-page .ex-step{margin:4px 0 10px;padding:12px 14px 4px;border-radius:12px;background:#f3ead6}
+.nt-page.ex-page .ex-step p{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;font:400 1rem/1.4 var(--body)}
+.nt-page.ex-page .ex-step span{font-variant-numeric:tabular-nums}

@@ -5,6 +5,7 @@ import { readJsonBody, sendJson } from "./httpUtils.mjs";
 import {answerTyped,mindModel,typedHold} from './typedJeremiah.mjs';
 import {handleMainVerses,mainVersesStore} from './mainVerses.mjs';
 import {answersStore,handleBasicAnswers} from './basicAnswers.mjs';
+import {isOutOfCredit} from '../src/services/credit.js';
 import {verifyMember} from './members.mjs';
 import {coachingStore,draftGuide,handleCoaching} from './coaching.mjs';
 
@@ -17,7 +18,7 @@ async function handleAskJeremiahUnchecked(req,res,{answer=answerTyped,owner=fals
  } catch(error){
   const status=error?.status||503;
   if(status===503||status===429)res.setHeader('Retry-After',status===429?'600':'60');
-  sendJson(res,status,{error:status===400?"Please enter a question of up to 1,600 characters.":status===429?"The pilot usage allowance has been reached. Please try again later.":"Ask Jeremiah is temporarily unavailable. Please retry shortly."});
+  sendJson(res,status,{error:status===400?"Please enter a question of up to 1,600 characters.":status===429?"The pilot usage allowance has been reached. Please try again later.":"Ask Jeremiah is temporarily unavailable. Please retry shortly.",...(isOutOfCredit(error?.provider?.code)?{reason:'no-credit'}:{})});
  }
 }
 

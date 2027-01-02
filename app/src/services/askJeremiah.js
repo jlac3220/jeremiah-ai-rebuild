@@ -1,3 +1,4 @@
+import {isOutOfCredit,setCreditOut} from './credit.js';
 export const askJeremiah=(question,history=[],signal)=>post('',{question,history},signal);
 // The owner's coaching (server/coaching.mjs): try that reply again, keep it,
 // list what was kept, remove one. Refused without the owner's passkey.
@@ -16,6 +17,7 @@ async function post(query,body,signal){
   body:JSON.stringify(body),signal
  });
  const data=await response.json().catch(()=>({}));
+ if(isOutOfCredit(data.reason))setCreditOut(true);
  if(!response.ok)throw Object.assign(new Error(data.error||"Ask Jeremiah is unavailable right now."),{status:response.status});
  return data;
 }

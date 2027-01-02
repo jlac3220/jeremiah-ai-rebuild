@@ -9,6 +9,7 @@ import { getLearningDashboard } from '../core/classroom/learningDashboard';
 import { setActiveClassroomStandardId, setActiveClassroomSessionPreset } from '../core/classroom/classroomSessionData';
 import { setClassroomEntryIntent, CLASSROOM_ENTRY_INTENTS } from '../core/classroom/classroomEntryIntent';
 import { applyClassroomTestEntry } from './applyClassroomTestEntry';
+const CreditNotice = LIVE_MOCK_PREVIEW_BUILD ? lazy(() => import('../features/live/CreditNotice.jsx')) : null;
 const NewSermons = LIVE_MOCK_PREVIEW_BUILD ? lazy(() => import('../features/extract/NewSermons.jsx')) : null;
 function readRoute() {
   const route = window.location.hash.slice(1).replace(/^(answerCheck)\/.*/, '$1'); // each owner tool has its own page
@@ -44,7 +45,7 @@ export default function AppShell() {
     navigate(route);
   }
   const showBottomNav = MAIN_NAV_ROUTES.includes(currentRoute) || currentRoute === ROUTES.CLASSROOM_STUDY || currentRoute === ROUTES.NOTES || currentRoute === ROUTES.ANSWER_CHECK || currentRoute === ROUTES.PEOPLE || currentRoute === ROUTES.TEACH || currentRoute === ROUTES.EXTRACT;
-  return <div className={showBottomNav ? "app-shell brand-surface" : "app-shell"}><a className="brand-skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a><main id="main-content" tabIndex={-1} className={showBottomNav ? 'app-main has-nav' : 'app-main'}><AppRouter currentRoute={currentRoute} onNavigate={navigate} /></main>{entry.testMode && <ClassroomTestBadge />}{NewSermons && showBottomNav && currentRoute !== ROUTES.EXTRACT && <Suspense fallback={null}><NewSermons /></Suspense>}{showBottomNav && <BottomNav currentRoute={currentRoute === ROUTES.CLASSROOM_STUDY ? ROUTES.CLASSROOM : currentRoute === ROUTES.NOTES || currentRoute === ROUTES.ANSWER_CHECK || currentRoute === ROUTES.TEACH || currentRoute === ROUTES.EXTRACT ? ROUTES.PROFILE : currentRoute} onNavigate={navigateFromNav} />}</div>;
+  return <div className={showBottomNav ? "app-shell brand-surface" : "app-shell"}><a className="brand-skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a><main id="main-content" tabIndex={-1} className={showBottomNav ? 'app-main has-nav' : 'app-main'}><AppRouter currentRoute={currentRoute} onNavigate={navigate} /></main>{entry.testMode && <ClassroomTestBadge />}{CreditNotice && <Suspense fallback={null}><CreditNotice /></Suspense>}{NewSermons && showBottomNav && currentRoute !== ROUTES.EXTRACT && <Suspense fallback={null}><NewSermons /></Suspense>}{showBottomNav && <BottomNav currentRoute={currentRoute === ROUTES.CLASSROOM_STUDY ? ROUTES.CLASSROOM : currentRoute === ROUTES.NOTES || currentRoute === ROUTES.ANSWER_CHECK || currentRoute === ROUTES.TEACH || currentRoute === ROUTES.EXTRACT ? ROUTES.PROFILE : currentRoute} onNavigate={navigateFromNav} />}</div>;
 }
 
 function ClassroomTestBadge() {

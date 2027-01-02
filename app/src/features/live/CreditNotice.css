@@ -1,0 +1,6 @@
+.cn-notice{position:fixed;z-index:70;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:16px 18px;border-radius:16px;background:#9d2117;color:#fff;box-shadow:0 10px 30px #0006;font:400 1.04rem/1.45 var(--body,system-ui)}
+.cn-notice p{margin:0 0 12px}
+.cn-notice div{display:flex;gap:10px}
+.cn-notice a,.cn-notice button{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;font:700 1.02rem var(--body,system-ui);text-decoration:none}
+.cn-notice a{background:#fff;color:#9d2117}
+.cn-notice button{border:1px solid #ffffffb0;background:none;color:#fff}

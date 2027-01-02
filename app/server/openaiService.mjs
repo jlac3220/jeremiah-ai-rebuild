@@ -15,7 +15,7 @@ export function configuredModel(kind){
 // Allow-listed provider error facts exposed on OpenAIServiceError.provider
 // (used by the Jeremiah Live voice lock to tell a voice/model rejection from
 // an unrelated request failure). Logging below is unchanged.
-const DETAIL_CODES=new Set(['invalid_api_key','insufficient_quota','model_not_found','unsupported_parameter','rate_limit_exceeded','invalid_request_error','invalid_value','unsupported_value']);
+const DETAIL_CODES=new Set(['invalid_api_key','insufficient_quota','credit_balance_exhausted','billing_hard_limit_reached','model_not_found','unsupported_parameter','rate_limit_exceeded','invalid_request_error','invalid_value','unsupported_value']);
 const DETAIL_PARAMS=new Set(['model','voice','input','response_format','speed','instructions','max_output_tokens','text.format']);
 // `beforeSend` (optional, SYNCHRONOUS): called on EVERY attempt, retries
 // included, immediately before `fetcher` with no await in between, so a

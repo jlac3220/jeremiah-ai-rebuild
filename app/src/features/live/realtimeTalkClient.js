@@ -1,3 +1,5 @@
+import {ownerHere} from './ownerPasskeyClient.js';
+import {isOutOfCredit,setCreditOut} from '../../services/credit.js';
 import {micProblem} from './micHelp.js';
 import {trialVoice} from './hisVoice.js';
 import {takeShortCall} from './shortCall.js';
@@ -204,11 +206,12 @@ export function createRealtimeTalk({onPhase=()=>{},onStatus=()=>{},onLines=()=>{
   const short=takeShortCall();
   const r=await post('talk-session',{...(short?{short:true}:{}),sdp:pc.localDescription.sdp,mode,...(verse?{verse}:{}),...(page?{page}:{}),...(chapter?{chapter}:{}),...(next?.reference?{next:next.reference}:{}),...(continues?{continues:true}:{}),...(history.length?{history}:{}),...(trialVoice()?{voice:trialVoice()}:{})});
   // Left while it was connecting: the provider ends a call nobody joins.
-  if(r.ok)callId=r.json?.sessionId||null;
+  if(r.ok){callId=r.json?.sessionId||null;setCreditOut(false);}
   if(ended){handBack();return;}
   if(!r.ok){
    const j=r.json||{};
-   const msg=r.status===403?'owner-only':j.reason==='budget'?budgetMessage(j.which):HOLD_WHY[j.reason]?HOLD_WHY[j.reason]:r.status===404?offMessage(j)
+   const broke=isOutOfCredit(j.code);if(broke)setCreditOut(true);
+   const msg=r.status===403?'owner-only':broke?(ownerHere()?'Your OpenAI credit is used up. Add some, then tap the flame.':'Jeremiah can’t talk right now. Please try again later.'):j.reason==='budget'?budgetMessage(j.which):HOLD_WHY[j.reason]?HOLD_WHY[j.reason]:r.status===404?offMessage(j)
     :'Could not start'+(j.code?' ('+j.code+(j.param?': '+j.param:'')+')':j.reason?' ('+j.reason+')':'')+'.';
    cleanup(msg,'error');return;
   }
