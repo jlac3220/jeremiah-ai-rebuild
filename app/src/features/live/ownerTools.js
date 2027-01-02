@@ -5,6 +5,8 @@ export const OWNER_TOOLS=[
   ['feedback','What people said','Their recordings and calls about the app'],
   ['people','Invite people','Send an invitation or change someone’s minutes','#people'],
   ['how','How it works page','What an invited person sees first','#how-it-works']]],
+ ['Teach a class',[
+  ['teach','Teach One God','Slides, teacher’s guide, handout and quiz for lesson 1','#teach']]],
  ['What he says',[
   ['basic','Approve his answers','The questions people ask most, for Basic'],
   ['coaching','What you’ve taught him','Your guidelines from Coach him']]],

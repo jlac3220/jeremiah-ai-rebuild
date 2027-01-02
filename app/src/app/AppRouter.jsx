@@ -9,6 +9,7 @@ import ClassroomPage from "../features/classroom/ClassroomPage";
 import ProgressPage from "../features/progress/ProgressPage";
 import ProfilePage from "../features/profile/ProfilePage";
 const People = lazy(() => import("../features/live/People.jsx"));
+const TeachPage = lazy(() => import("../features/teach/TeachPage.jsx"));
 const AnswerCheck = lazy(() => import("../features/live/AnswerCheck.jsx"));
 const NotesPage = lazy(() => import("../features/notes/NotesPage.jsx"));
 import BibleSupportPage from "../features/bible-support/BibleSupportPage";
@@ -65,6 +66,8 @@ export default function AppRouter({ currentRoute, onNavigate }) {
     // Owner's check of all his answers at once (Dec 23 2026), opened from Profile.
     case ROUTES.PEOPLE:
       return <Suspense fallback={null}><People onBack={() => onNavigate(ROUTES.PROFILE)} /></Suspense>;
+    case ROUTES.TEACH:
+      return <Suspense fallback={null}><TeachPage onBack={() => onNavigate(ROUTES.PROFILE)} /></Suspense>;
     case ROUTES.ANSWER_CHECK:
       return <Suspense fallback={null}><AnswerCheck onBack={() => onNavigate(ROUTES.PROFILE)} /></Suspense>;
 
