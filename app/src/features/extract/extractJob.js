@@ -47,9 +47,10 @@ export const PROBLEMS={
  gate_limit:'It has asked for a lot at once, so it’s waiting a few minutes. It goes on by itself.',list:'I couldn’t reach your church list. Try again in a moment.',
  'library-off':'I couldn’t reach your library. Try again in a moment.',
  'nothing-saved':'Nothing you’ve saved talks about that yet. Try other words for it.',
+ 'google-busy':'Google is too busy to listen right now. Your place is saved. Wait a few minutes, then tap Keep going. If it keeps saying this, today’s free 8 hours may be used up, and it will work again tomorrow.','provider-unreachable':'The listening took too long to answer. Your place is saved. Tap Keep going.',
  library:'That library file didn’t come through whole. Download it again and try once more.',
 };
-export const problem=r=>PROBLEMS[r]||`That didn’t finish${r?` (${r})`:''}. Your place is saved. Try again.`;
+export const problem=r=>PROBLEMS[r]||String(r).startsWith('provider-refused')&&`OpenAI didn’t take that one${String(r).includes(':')?` (${String(r).split(':')[1]})`:''}. Your place is saved. Tap Keep going.`||`That didn’t finish${r?` (${r})`:''}. Your place is saved. Try again.`;
 export const newItem=(found,link)=>({id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),folder:'Links',kind:found.kind,link,...(found.church&&{shelf:'sermon'}),title:found.title,source:found.source||'',audio:found.audio||'',ms:(found.seconds||0)*1000,createdAt:Date.now(),texts:found.kind==='page'?[found.text]:[],parts:found.kind==='page'?1:0,state:'saved',reason:''});
 
 // A PDF from a link, brought down in parts.
@@ -214,9 +215,12 @@ export function bySource(list,shelf){
 }
 export async function moveItem(id,shelf){const n=await getNote(id);if(n)await putNote({...n,shelf});}
 
+// A busy or slow answer is asked for again before he ever hears about it.
+const LATER=new Set(['google-busy','provider-unreachable','slow','unreachable','incomplete','500','502','503','504']);
+export async function patient(get,{waits=[8_000,30_000]}={}){for(let i=0;;i++)try{return await get();}catch(e){if(i>=waits.length||!LATER.has(e?.reason))throw e;await wait(waits[i]);}}
 // Ten minutes or more of sound with under 15 words a minute wasn't really heard.
 export const thin=n=>n.kind==='audio'&&n.ms>=600_000&&n.parts>0&&n.texts.filter(t=>typeof t==='string').length===n.parts&&n.texts.join(' ').split(/\s+/).filter(Boolean).length<n.ms/60_000*15;
-export async function listenAgain(id){const n=await getNote(id);if(n)await putNote({...n,texts:[],parts:0,ideas:null,reason:'',listened:Date.now()});return runItem(id);}
+export async function listenAgain(id){const n=await getNote(id);if(n)await putNote({...n,texts:[],parts:0,ideas:null,missed:null,reason:'',listened:Date.now()});return runItem(id);}
 const running=new Map();
 export const isRunning=id=>running.has(id);
 // Each finished part is saved, so the page reads progress from the saved item.
@@ -227,13 +231,14 @@ export function runItem(id){
    let n=await save({reason:''});
    // Several parts are heard at once, but saved one after another so none is lost.
    let line=Promise.resolve();const keep=f=>{const p=line.then(f);line=p.catch(()=>{});return p;};
-   const words=async part=>{const r=await ask('words',{audio:n.audio,part,...(n.listened&&{again:n.listened})});await keep(async()=>{const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});
-    const texts=[...now.texts];for(let i=texts.length;i<r.parts;i++)texts[i]=null;texts[part]=r.text;n={...now,texts,parts:r.parts,...(r.who&&!now.who&&{who:r.who})};await putNote(n);});};
+   const words=async part=>{const r=await patient(()=>ask('words',{audio:n.audio,part,...(n.listened&&{again:n.listened})}));await keep(async()=>{const now=await getNote(id);if(!now)throw Object.assign(new Error('deleted'),{reason:'deleted'});
+    const texts=[...now.texts];for(let i=texts.length;i<r.parts;i++)texts[i]=null;texts[part]=r.text;n={...now,texts,parts:r.parts,...(r.who&&!now.who&&{who:r.who}),...(r.missed&&{missed:{...now.missed,[part]:r.missed}})};await putNote(n);});};
    if(n.kind==='audio'){
      if(!n.parts)await words(0);
     const todo=Array.from({length:n.parts},(_,i)=>i).filter(i=>typeof n.texts[i]!=='string');
-    const ear=async()=>{while(todo.length)await words(todo.shift());};
-    const done=await Promise.allSettled(Array.from({length:n.audio.startsWith('youtube:')?1:3},ear)),bad=done.find(d=>d.status==='rejected');if(bad)throw bad.reason;
+    // One stretch that won't come doesn't hold up the rest. What stops them all still stops.
+    let held=null;const ear=async()=>{while(todo.length)try{await words(todo.shift());}catch(e){if(!LATER.has(e?.reason)||held)throw e;held=e;}};
+    const done=await Promise.allSettled(Array.from({length:n.audio.startsWith('youtube:')?1:3},ear)),bad=done.find(d=>d.status==='rejected');if(bad)throw bad.reason;if(held)throw held;
    }
    // Notes made from a handful of words would be made up from almost nothing.
    if(thin(n))throw Object.assign(new Error('thin'),{reason:'thin'});

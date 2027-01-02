@@ -293,6 +293,7 @@ function Item({n,already,reload,onGone,onNavigate}){
      {p.close&&<p><strong>Too close to their words.</strong> Say it fresh before you use it.</p>}
      {p.standards.map(s=><p className="ex-std" key={s.id}><b>{s.id}</b> {s.title}</p>)}
      {p.verses.length>0&&<div className="ac-row">{p.verses.map((ref,k)=>{const v=verseLink(ref);return v?<button type="button" key={k} onClick={()=>read(v)}>{v.reference}</button>:<span key={k}>{ref}</span>;})}</div>}</li>)}</ul></section>;})}
+   {n.missed&&<p className="ex-tip">About {Math.max(1,Math.round(Object.values(n.missed).reduce((t,x)=>t+x,0)/60))} minutes of this couldn’t be heard, so something may be missing from these notes.</p>}
    <p className="nt-care">Written by AI from the {n.kind==='audio'?'recording':n.kind==='book'?'words you put in':n.kind==='pdf'?'PDF':'page'}, so it can {n.kind==='audio'?'mishear':'misread'} or miss something. Check the verses. Nothing here has been added to your standards.</p>
    <button type="button" className="nt-gold" onClick={async()=>{if(await copyText(ideasAsText(n))){setCopied(true);setTimeout(()=>setCopied(false),1800);}}}>{copied?'Copied':'Copy it all for Claude'}</button></>}
   {n.ideas?.notes?.length>0&&<details className="nt-words"><summary>Everything else it taught, kept for later ({n.ideas.notes.length})</summary><ul>{n.ideas.notes.map((t,i)=><li key={i}><p><strong>{t.subject}.</strong> {t.what}{t.verses.length>0&&` (${t.verses.join('; ')})`}</p></li>)}</ul></details>}

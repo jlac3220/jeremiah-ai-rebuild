@@ -33,7 +33,7 @@ import {CHECK_INSTRUCTIONS,CHECK_SCHEMA,cleanCheck,cleanOutline,noteStyle,OUTLIN
 import {library} from './scanLibrary.mjs';
 import {cleanName,keepScan,opener,studyLibrary} from './studyLibrary.mjs';
 import {fingerprint,onceOnly} from './onceOnly.mjs';
-import {createYoutube,hearPart,lookAt,whoPreached} from './youtube.mjs';
+import {createYoutube,hearHarder,hearPart,lookAt,whoPreached} from './youtube.mjs';
 import PASSAGES from './data/studyPassages.mjs';
 
 export const EXTRACT_COST=Object.freeze({minuteMicros:4_500,watchMicros:1_300,lookMicros:1_800,strongMicros:6_000,ideasMicros:200_000});
@@ -224,9 +224,13 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
    if(tube){
     if(!youtube){no(503,'youtube');return;}
     try{const {seconds}=await youtube.video(tube);if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.watchMicros)))return;let h=await hearPart(tube,part,seconds,{env,fetcher});
-     // Hardly a word from a long stretch: listen again, harder. What it has is kept if that fails.
-     if(h.thin){try{await reserve({costMicros:Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.strongMicros)});const again=await hearPart(tube,part,seconds,{env,fetcher,strong:true});if(again.text.length>h.text.length)h={...again,who:again.who||h.who};log({action,again:true,better:!again.thin});}catch(e){log({action,again:true,reason:e?.reason||e?.code||'error'});}}
-     log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts,...(h.who&&{who:cleanName(h.who)})});}
+     // Nothing, or hardly a word, from a long stretch: again in smaller pieces.
+     if(h.thin){
+      if(h.failed)log({action,part,empty:h.failed});
+      if(!await hold(Math.ceil(Math.min(900,seconds)/60*EXTRACT_COST.strongMicros)))return;
+      const again=await hearHarder(tube,part,seconds,{env,fetcher});if(again.text.length>h.text.length)h={...h,text:again.text,who:h.who||again.who};h.missed=again.missed;log({action,part,again:true,missed:again.missed});
+     }
+     log({action,status:200,part,parts:h.parts});done({ok:true,text:clip(h.text,60_000),parts:h.parts,...(h.missed&&{missed:h.missed}),...(h.who&&{who:cleanName(h.who)})});}
     catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
     return;
    }
@@ -236,7 +240,7 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
     return fetcher('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:auth,body:f,signal:AbortSignal.timeout(200_000)});};
    try{r=await write(env.JEREMIAH_SERMON_TRANSCRIBE_MODEL||TRANSCRIBE_MODEL);if(r.status===403||r.status===404)r=await write(TRANSCRIBE_FALLBACK);data=await r.json().catch(()=>null);}
    catch{log({action,status:502});no(502,'provider-unreachable');return;}
-   if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});if(isOutOfCredit(code)||isOutOfCredit(data?.error?.type))no(402,'no-credit');else no(502,'provider-refused',{code});return;}
+   if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});if(isOutOfCredit(code)||isOutOfCredit(data?.error?.type))no(402,'no-credit');else no(502,'provider-refused'+(code?':'+code:''),{code});return;}
    log({action,status:200,part,parts:piece.parts});done({ok:true,text:clip(data?.text,60_000),parts:piece.parts});return;
   }
   const gather=action==='extract-gather',subject=clip(body?.subject,600),passages=gather&&Array.isArray(body?.passages)?body.passages.slice(0,40).map(p=>clip(p,1800)).filter(Boolean):[];
@@ -257,7 +261,7 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
      text:{format:{type:'json_schema',name:check?'check':gather?'gather':scan?'standards':'ideas',strict:true,schema:check?CHECK_SCHEMA:gather?GATHER_SCHEMA:scan?SCAN_SCHEMA:IDEAS_SCHEMA}}})});
    data=await r.json().catch(()=>null);
   }catch{log({action,status:502});no(502,'provider-unreachable');return;}
-  if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});if(isOutOfCredit(code)||isOutOfCredit(data?.error?.type))no(402,'no-credit');else no(502,'provider-refused',{code});return;}
+  if(!r.ok){const code=clip(data?.error?.code,60)||null;log({action,status:r.status,code});if(isOutOfCredit(code)||isOutOfCredit(data?.error?.type))no(402,'no-credit');else no(502,'provider-refused'+(code?':'+code:''),{code});return;}
   let ideas=null;try{const got=JSON.parse(outputText(data));ideas=check?cleanCheck(got):gather?cleanGather(got,passages):scan?cleanScan(got,points.length):cleanIdeas(got,words);}catch{/* incomplete */}
   log({action,status:ideas?200:502});
   if(!ideas){no(502,'incomplete');return;}
