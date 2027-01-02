@@ -6,7 +6,7 @@ import {accessLabel,confirmAccess} from '../live/access.js';
 import {ownerHere} from '../live/ownerPasskeyClient.js';
 import {dayOf,lengthOf,verseLink} from '../notes/sermonNotes.js';
 import {deleteNote,getPieces,listNotes,putNote} from '../notes/notesStore.js';
-import {addChurch,answerScan,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,pointsFor,problem,runItem,sameLink,savePdf,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
+import {addChurch,answerScan,ask,bySource,checkFollows,dropChurch,epKey,fetchPdf,findIn,fromList,getScan,isFollow,KEEP,listFollows,GROUPS,ideasAsText,isRunning,moveItem,newBook,newItem,pointsFor,problem,runItem,sameLink,savePdf,scanAsText,scanStandards,shelfOf,SHELVES,withNew} from './extractJob.js';
 import {addLibrary,isLibrary} from './library.js';
 import {lastThatFits} from './pdfPages.js';
 import {estimate,money,unfinished} from './searchAll.js';
@@ -98,7 +98,7 @@ function Book({shelf,onOpen}){
 }
 
 function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
- const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShowNow]=useState(()=>lastShow),[working,setWorking]=useState(''),[look,setLook]=useState(''),[seek,setSeek]=useState(''),[told,setTold]=useState(''),[all,setAll]=useState(null),[church,setChurch]=useState(''),[adding,setAdding]=useState(''),[picked,setPicked]=useState('');const picker=useRef(null);
+ const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[why,setWhy]=useState(''),[show,setShowNow]=useState(()=>lastShow),[working,setWorking]=useState(''),[look,setLook]=useState(''),[seek,setSeek]=useState(''),[told,setTold]=useState(''),[all,setAll]=useState(null),[church,setChurch]=useState(''),[adding,setAdding]=useState(''),[picked,setPicked]=useState(''),[filling,setFilling]=useState(false);const picker=useRef(null);
  const setShow=s=>{remember(s);setShowNow(s);};
  // Ask the phone not to clear saved things when it is short of room.
  const keep=()=>{void navigator.storage?.persist?.().catch(()=>{});};
@@ -122,11 +122,11 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
  async function find(){
   const had=list.find(x=>x.kind!=='audio'&&sameLink(x.link,url.trim()));if(had){onOpen(had.id,true);return;}
   setBusy(true);setWhy('');setShow(null);
-  try{const {found}=await ask('find',{url:url.trim()});if(found.kind==='show'){setLook('');setShow({...found,link:url.trim()});}else if(found.kind==='pdf')await pdf(await fetchPdf(found.url),{name:found.title,link:url.trim(),source:found.source});else await begin(found);}
+  try{const {found}=await ask('find',{url:url.trim()});if(found.kind==='show'){setLook('');const s={...found,link:url.trim()};setShow(s);void fill(s);}else if(found.kind==='pdf')await pdf(await fetchPdf(found.url),{name:found.title,link:url.trim(),source:found.source});else await begin(found);}
   catch(e){setWhy(e.reason||'storage');}
   setBusy(false);
  }
- async function confirm(){try{if(await confirmAccess())await (show?.more&&!url?more():find());}catch{/* they can tap again */}}
+ async function confirm(){try{if(await confirmAccess())await (show?.more&&!url?fill(show):find());}catch{/* they can tap again */}}
  const saved=e=>list.find(x=>e.audio?x.audio===e.audio:sameLink(x.link,e.link));
  const following=show&&isFollow(follows,show.link),fresh=following?.fresh||[],isNew=e=>fresh.some(x=>epKey(x)===epKey(e));
  // Once he has opened a new one it is no longer new.
@@ -138,26 +138,31 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
  }
  // A tap never spends anything. It opens the notes he has, or asks what he'd like.
  const tap=e=>{const had=saved(e);if(had?.ideas){void used([e]);onOpen(had.id);}else setPicked(picked===epKey(e)?'':epKey(e));};
- async function more(){
-  setBusy(true);setWhy('');
-  try{const {found}=await ask('find',{url:show.more}),have=new Set(show.episodes.map(epKey));const add=(found.episodes||[]).filter(e=>!have.has(epKey(e)));setShow({...show,episodes:[...show.episodes,...add],more:add.length?found.more||'':''});}catch(x){setWhy(x.reason||'storage');}
-  setBusy(false);
+ // Brings in every older page on its own, and keeps them so the next time is instant.
+ async function fill(s){
+  setFilling(true);
+  try{
+   for(let i=0;s.more&&i<80&&lastShow?.link===s.link;i++){
+    const {found}=await ask('find',{url:s.more}),have=new Set(s.episodes.map(epKey)),add=(found.episodes||[]).filter(e=>!have.has(epKey(e)));
+    s={...s,episodes:[...s.episodes,...add],more:found.more&&found.more!==s.more?found.more:''};
+    if(lastShow?.link===s.link)setShow(s);
+   }
+   const f=isFollow(await listFollows(),s.link);
+   if(f)await putNote({...f,episodes:s.episodes.slice(0,KEEP),seen:[...new Set([...f.seen,...s.episodes.map(epKey)])].slice(-3000),more:s.more,full:!s.more});
+   await again();
+  }catch(x){setWhy(x.reason||'storage');}
+  setFilling(false);return s;
  }
  // The whole list, every page of it, before he is shown a price.
- async function wantAll(){
-  setBusy(true);setWhy('');let s=show;
-  try{if(s.cut){setTold('Reading the whole list…');const {found}=await ask('find',{url:s.link});if(found.kind==='show')s={...s,episodes:found.episodes,more:found.more||'',cut:false};}
-   for(let i=0;s.more&&i<60;i++){setTold(`Reading the whole list: ${s.episodes.length} so far…`);const {found}=await ask('find',{url:s.more}),have=new Set(s.episodes.map(epKey)),add=(found.episodes||[]).filter(e=>!have.has(epKey(e)));s={...s,episodes:[...s.episodes,...add],more:add.length?found.more||'':''};}}catch(x){setWhy(x.reason||'storage');}
-  setShow(s);setTold('');setBusy(false);setAll('show');
- }
+ async function wantAll(){setBusy(true);setWhy('');if(show.more&&!filling)await fill(show);setBusy(false);setAll('show');}
  const undone=unfinished(list);
  const drop=async f=>{setWhy('');try{await dropChurch(f);await again();if(show&&sameLink(show.link,f.link))setShow(null);}catch(x){setWhy(x.reason||'list');}};
  // His churches open at once from what's kept. One that hasn't loaded yet is opened fresh.
  async function openFollow(f){
   setUrl('');setWhy('');setLook('');setAll(null);
-  if(f.episodes?.length){const have=new Set(f.episodes.map(epKey));setShow({kind:'show',title:f.title,link:f.link,church:f.church,more:f.more,cut:f.cut,episodes:[...f.fresh.filter(e=>!have.has(epKey(e))),...f.episodes]});window.scrollTo(0,0);return;}
+  if(f.episodes?.length&&!f.cut){const have=new Set(f.episodes.map(epKey));const s={kind:'show',title:f.title,link:f.link,church:f.church,more:f.more,episodes:[...f.fresh.filter(e=>!have.has(epKey(e))),...f.episodes]};setShow(s);window.scrollTo(0,0);if(s.more)void fill(s);return;}
   setBusy(true);setTold(`Opening ${f.title}…`);
-  try{const {found}=await ask('find',{url:f.link});if(found.kind!=='show')throw Object.assign(new Error('list'),{reason:'no-audio'});await putNote({...withNew(f,found.episodes,Date.now(),found.more||'')});await again();setShow({...found,title:f.title,link:f.link});window.scrollTo(0,0);}catch(x){setWhy(x.reason||'storage');}
+  try{const {found}=await ask('find',{url:f.link,church:f.church});if(found.kind!=='show')throw Object.assign(new Error('list'),{reason:'no-audio'});await putNote({...withNew(f,found.episodes,Date.now(),found.more||'')});await again();const s={...found,church:f.church,title:f.title,link:f.link};setShow(s);window.scrollTo(0,0);void fill(s);}catch(x){setWhy(x.reason||'storage');}
   setTold('');setBusy(false);
  }
  async function addOne(e){
@@ -179,17 +184,17 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
   {show&&<section className="ex-show"><h2>{show.title}</h2><p>Tap one to watch or hear it, or to get its points. Nothing is spent until you say so.</p>
    <div className="ac-row">{following?<button type="button" onClick={()=>void drop(following)}>Take off my {following.church?'churches':'podcasts'}</button>:<button type="button" onClick={async()=>{keep();await addChurch(show.link,show.title,show);await again();}}>Add to my {show.church?'churches':'podcasts'}</button>}<button type="button" onClick={()=>{setShow(null);setUrl('');}}>Close this list</button></div>
-   {all==='show'?<ChooseAll key={look} title="Search all of them" show={show} things={episodes.filter(e=>!saved(e)?.ideas)} note={look.trim()?`Only the ones with “${look.trim()}” in the title.`:show.episodes.length>10?'To search just one subject, type it in Find one by title first.':''} onStarted={()=>{setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" disabled={busy} onClick={()=>void wantAll()}>Search all of them</button>}
+   {all==='show'?<ChooseAll key={look} title="Search all of them" show={show} things={episodes.filter(e=>!saved(e)?.ideas)} note={look.trim()?`Only the ones with “${look.trim()}” in the title.`:show.episodes.length>10?'To search just one subject, type it in Find one by title first.':''} onStarted={()=>{setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" disabled={busy||filling} onClick={()=>void wantAll()}>Search all of them</button>}
    {show.episodes.some(e=>saved(e)?.ideas)&&<p className="ex-tip"><em className="ex-done">✓ You have points from {show.episodes.filter(e=>saved(e)?.ideas).length} of these.</em> Search all skips them.</p>}
    {following&&<p className="ex-tip">On your list for good, and checked every week. You’ll see an alert when there’s something new.</p>}
    {fresh.length>1&&(all==='fresh'?<ChooseAll title="The new ones" show={show} things={fresh.filter(e=>!saved(e)?.ideas)} onStarted={p=>{void used(p);setAll(null);window.scrollTo(0,0);}} onClose={()=>setAll(null)}/>:<button type="button" className="ex-pick" disabled={busy} onClick={()=>setAll('fresh')}>Get points from the {fresh.length} new ones</button>)}
    {show.episodes.length>8&&<label className="ex-look">Find one by title<input value={look} onChange={e=>setLook(e.target.value)}/></label>}
-   <ul>{episodes.slice(0,150).map(e=><li key={epKey(e)}><button type="button" disabled={busy} aria-expanded={picked===epKey(e)} onClick={()=>tap(e)}><strong>{e.title}</strong><small>{[working===epKey(e)?'Opening it…':!saved(e)&&isNew(e)?'New':'',e.date?dayOf(e.date)+', '+new Date(e.date).getFullYear():'',e.seconds?lengthOf(e.seconds*1000):''].filter(Boolean).join(' · ')}</small><Mark n={saved(e)}/></button>{picked===epKey(e)&&<div className="ex-pickone"><Watch audio={e.audio} link={e.link} onUse={()=>void used([e])}/><button type="button" className="nt-gold" disabled={busy} onClick={()=>void take(e)}>{busy?'Opening it…':`Get its points, about ${money(estimate([e]).low)}`}</button></div>}</li>)}</ul>
+   <ul>{episodes.map(e=><li key={epKey(e)}><button type="button" disabled={busy} aria-expanded={picked===epKey(e)} onClick={()=>tap(e)}><strong>{e.title}</strong><small>{[working===epKey(e)?'Opening it…':!saved(e)&&isNew(e)?'New':'',e.date?dayOf(e.date)+', '+new Date(e.date).getFullYear():'',e.seconds?lengthOf(e.seconds*1000):''].filter(Boolean).join(' · ')}</small><Mark n={saved(e)}/></button>{picked===epKey(e)&&<div className="ex-pickone"><Watch audio={e.audio} link={e.link} onUse={()=>void used([e])}/><button type="button" className="nt-gold" disabled={busy} onClick={()=>void take(e)}>{busy?'Opening it…':`Get its points, about ${money(estimate([e]).low)}`}</button></div>}</li>)}</ul>
    {!episodes.length&&<p>None has those words in its title.</p>}
-   {episodes.length>150&&<p>Showing 150 of {episodes.length}. Find one by title to see the rest.</p>}
-   {show.more&&<button type="button" className="ex-pick" disabled={busy} onClick={()=>void more()}>Show older ones</button>}</section>}
+   {show.more&&<p className="ex-tip" role="status">{filling?`Loading the older ones… ${show.episodes.length} so far.`:`${show.episodes.length} so far.`}</p>}
+   {show.more&&!filling&&<button type="button" className="ex-pick" disabled={busy} onClick={()=>void fill(show)}>Show the rest</button>}</section>}
   {!show&&[['church','My churches','Add a church','Church’s website, podcast or YouTube','examplechurch.org'],['podcast','My podcasts','Add a podcast','Link from Apple Podcasts, Spotify or its site','https://']].map(([kind,name,add,ask1,eg])=><section key={kind} className="ex-show ex-folders"><h2>{name}</h2>
-   <ul>{follows.filter(f=>f.church===(kind==='church')).map(f=><li key={f.id}><button type="button" disabled={busy} onClick={()=>void openFollow(f)}><strong>{f.title}</strong><small>{f.fresh.length?`${f.fresh.length} new`:f.episodes?.length?`${f.episodes.length}${f.more||f.cut?'+':''} ready`:f.reason?'Couldn’t load':'Loading…'}</small></button></li>)}</ul>
+   <ul>{follows.filter(f=>f.church===(kind==='church')).map(f=><li key={f.id}><button type="button" disabled={busy} onClick={()=>void openFollow(f)}><strong>{f.title}</strong><small>{f.fresh.length?`${f.fresh.length} new`:f.episodes?.length?`${f.episodes.length}${f.more?'+':''} ready`:f.reason?'Couldn’t load':'Loading…'}</small></button></li>)}</ul>
    {adding===kind?<form className="pp-form ex-church" onSubmit={e=>void addOne(e)}><label>{ask1}<input type="text" inputMode="url" value={church} required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={eg} onChange={e=>setChurch(e.target.value)}/></label><button className="nt-gold" disabled={busy||!church.trim()}>Add it</button><div className="ac-row"><button type="button" onClick={()=>setAdding('')}>Cancel</button></div></form>
     :<button type="button" className="ex-pick" onClick={()=>{setChurch('');setAdding(kind);}}>{add}</button>}</section>)}
   {!show&&<section className="ex-show ex-folders"><h2>My sources</h2>

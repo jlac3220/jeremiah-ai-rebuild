@@ -76,7 +76,7 @@ export async function fromList(e,show){
 // His churches and shows. The list lives on the server, so it's permanent and the same on
 // every device. Each one's sermons are kept here, ready to open, and looked at again weekly.
 // Looking is free. Listening is his choice.
-export const WEEK=7*86_400_000,KEEP=150;
+export const WEEK=7*86_400_000,KEEP=3000;
 export const epKey=e=>e.link||`${e.title}|${e.date||e.audio}`;
 export const listFollows=async()=>(await listNotes()).filter(n=>n.folder==='Follow').sort((a,b)=>a.title.localeCompare(b.title));
 export const isFollow=(list,link)=>list.find(f=>sameLink(f.link,link));
@@ -84,7 +84,9 @@ const blank=({link,title,church=true})=>({id:'f'+Date.now().toString(36)+Math.ra
 export function withNew(f,episodes,now,more=''){
  // The first look fills the list. Nothing is "new" until a later one.
  const first=!f.checkedAt&&!f.seen.length,seen=new Set(f.seen),fresh=first?[]:episodes.filter(e=>!seen.has(epKey(e)));
- return {...f,seen:[...new Set([...seen,...episodes.map(epKey)])].slice(-3000),fresh:[...fresh,...f.fresh].slice(0,100),episodes:episodes.slice(0,KEEP),more,cut:episodes.length>KEEP,checkedAt:now,reason:''};
+ // Older ones already on the list stay: a weekly look only reads the newest page.
+ const now2=new Set(episodes.map(epKey)),all=[...episodes,...(f.episodes||[]).filter(e=>!now2.has(epKey(e)))],whole=Boolean(f.full)&&episodes.some(e=>seen.has(epKey(e)));
+ return {...f,full:whole||!more,seen:[...new Set([...seen,...episodes.map(epKey)])].slice(-3000),fresh:[...fresh,...f.fresh].slice(0,100),episodes:all.slice(0,KEEP),more:whole?'':more,cut:false,checkedAt:now,reason:''};
 }
 const kindOf=f=>f.church?'church':'podcast';
 export const addChurch=async(link,title='',show=null,church=show?Boolean(show.church):true)=>{
@@ -111,13 +113,13 @@ export async function syncChurches(send=op=>ask('churches',op)){
  for(const c of churches)if(!here.some(f=>sameLink(f.link,c.link)))await putNote({...blank({...c,church:c.kind!=='podcast'}),synced:true});
 }
 let checking=null;
-export function checkFollows({force=false,now=Date.now(),find=url=>ask('find',{url}),sync=syncChurches,onEach}={}){
+export function checkFollows({force=false,now=Date.now(),find=(url,church)=>ask('find',{url,church}),sync=syncChurches,onEach}={}){
  checking=checking||(async()=>{
   await sync().catch(()=>{});
   for(const f of await listFollows()){
    if(!force&&now-f.checkedAt<WEEK)continue;
    let next;
-   try{const {found}=await find(f.link);if(found.kind!=='show')throw Object.assign(new Error('list'),{reason:'no-audio'});
+   try{const {found}=await find(f.link,f.church);if(found.kind!=='show')throw Object.assign(new Error('list'),{reason:'no-audio'});
     // A church he only gave an address for takes its site's own name.
     const plain=f.title===new URL(f.link).hostname.replace(/^www\./,'');next={...withNew(f,found.episodes,now,found.more||''),title:plain?found.title:f.title};}
    // A miss is tried again the next time he opens it.

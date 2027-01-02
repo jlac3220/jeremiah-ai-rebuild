@@ -92,6 +92,7 @@ const lately=new Date(Date.now()-5*864e5).toUTCString().slice(5,16);
 assert.equal((await findLink('https://beth.example/',{read:beth(lately),youtube:tube})).title,'Good Show');
 assert.equal((await findLink('https://beth.example/',{read:beth('09 Aug 2024'),youtube:tube})).title,'FAC');
 assert.equal((await findLink('https://beth.example/',{read:beth('09 Aug 2024')})).title,'Good Show');
+assert.equal((await findLink('https://tupelo.example/',{read:site({'https://tupelo.example/watch':'<p>x</p>','https://tupelo.example/':`<title>Life at Tupelo</title><p>${'Everyone is welcome here with us. '.repeat(20)}</p><a href="/watch">Watch</a><a href="http://youtube.com/lifeattupelo">YouTube</a>`}),youtube:tube,church:true})).title,'FAC','a church on his list is treated as one, whatever its page says');
 googled.length=0;assert.deepEqual(await hearPart('aaaaaaaaaaa',5,4800,{env:KEYS,fetcher:google}),{text:'He taught that God is one.',parts:6});
 const said2=JSON.parse(googled[0].o.body).contents[0].parts[0];assert.deepEqual([said2.videoMetadata.startOffset,said2.videoMetadata.endOffset],['4500s','4800s']);assert(!googled.some(g=>/secret/.test(g.u)),'keys never in an address');
 await assert.rejects(hearPart('aaaaaaaaaaa',0,60,{env:KEYS,fetcher:async()=>new Response('{}',{status:429})}),e=>e.reason==='google-limit');
@@ -113,6 +114,7 @@ const e1={title:'A',link:'https://c/a'},e2={title:'B',link:'https://c/b'},e3={ti
 let fo={seen:[e1].map(epKey),fresh:[]};fo=withNew(fo,[e2,e1],9);assert.deepEqual([fo.fresh.map(e=>e.title),fo.checkedAt],[['B'],9]);
 fo=withNew(fo,[e3,e2,e1],10);assert.deepEqual(fo.fresh.map(e=>e.title),['C','B']);assert.equal(withNew(fo,[{...e3,audio:'https://c/c.mp3?sig=2'}],11).fresh.length,2,'a changed download address is not a new sermon');
 fo=withNew({seen:[],fresh:[],checkedAt:0},[e1,e2],9);assert.deepEqual([fo.fresh.length,fo.episodes.length],[0,2],'the first look fills the list without calling it all new');
+fo=withNew({...fo,episodes:[e1,e2],full:true},[e3,e1],10,'page2');assert.deepEqual([fo.episodes.map(e=>e.title),fo.more,fo.fresh.length],[['C','A','B'],'',1],'the older ones stay on the list');
 // His churches: the five he named to begin with, then his own adding and removing.
 const {churches}=await import('../server/churchList.mjs');
 let asked;const ev=async(s,k,a)=>{if(k[0].endsWith(':podcasts')){asked.pod=a;return ['https://p.example/','Pod'];}asked={church:a};return ['https://b.example/','Beta','https://a.example/','Alpha'];};

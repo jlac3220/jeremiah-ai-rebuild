@@ -124,7 +124,7 @@ export async function handleExtract(req,res,{env=process.env,store=redisPasskeyS
    return;
   }
   if(action==='extract-find'){
-   try{sendJson(res,200,{ok:true,found:await find(clip(body?.url,2000),{youtube})});log({action,status:200});}catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
+   try{sendJson(res,200,{ok:true,found:await find(clip(body?.url,2000),{youtube,church:body?.church===true})});log({action,status:200});}catch(e){log({action,status:422,reason:e?.reason||'error'});say(e);}
    return;
   }
   if(action==='extract-file'){

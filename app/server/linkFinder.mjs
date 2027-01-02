@@ -60,7 +60,7 @@ function nextPage(all,here){
  return (same.find(l=>/\bnext\b/.test(l.rel))||same.find(l=>/^(next|older)\b/i.test(l.text))||same.find(l=>new RegExp(`/page/${n+1}/?$`).test(l.u.pathname)))?.u.href||'';
 }
 const AUDIO=/\.(mp3|m4a|mp4a|aac)(\?|$)/i;
-export async function findLink(input,{read=readText,youtube=null}={}){
+export async function findLink(input,{read=readText,youtube=null,church=false}={}){
  let u=publicUrl(input);
  const drive=u.hostname==='drive.google.com'&&u.pathname.match(/^\/file\/d\/([\w-]+)/)?.[1];if(drive)u=publicUrl('https://drive.google.com/uc?export=download&id='+drive);
  const host=u.hostname.replace(/^www\.|^m\./,'');
@@ -124,7 +124,7 @@ export async function findLink(input,{read=readText,youtube=null}={}){
  };
  if(isList(here)){const l=await listFrom(r.text,here);if(l)return l;}
  if(home){
-  const isChurch=churchy||CHURCHY.test(title)||/\bchurch\b/i.test(r.text)&&/worship|jesus|\bbible\b/i.test(r.text);
+  const isChurch=church||churchy||/churchcenter\.com|tithe\.ly|nucleus\.church/i.test(r.text)||CHURCHY.test(title)||/\bchurch\b/i.test(r.text)&&/worship|jesus|\bbible\b/i.test(r.text);
   const cast=isChurch&&await listFrom(r.text,here,'podcast');
   // A podcast nobody has added to in a year isn't where its sermons are now.
   if(cast&&Date.now()-Math.max(...cast.episodes.map(e=>e.date))<365*86_400_000)return cast;
