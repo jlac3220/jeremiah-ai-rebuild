@@ -28,7 +28,8 @@ export const PROBLEMS={
  blocked:'That site won’t let the app open it. It may need a sign-in.',gone:'That page isn’t there any more. Check the link.',
  'not-words':'I couldn’t find enough to read on that page.','too-short':'There weren’t enough words there to work with.',
  slow:'That site took too long to answer. Try again.',unreachable:'I couldn’t open that link. Check it and try again.',
- budget:'Today’s limit for Jeremiah is used up. Your place is saved. Try again tomorrow.',
+ budget:'The limit for this is used up for now ($5 a day, $20 a month). Your place is saved. Try again tomorrow.',
+ library:'That library file didn’t come through whole. Download it again and try once more.',
 };
 export const problem=r=>PROBLEMS[r]||`That didn’t finish${r?` (${r})`:''}. Your place is saved. Try again.`;
 export const newItem=(found,link)=>({id:'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),folder:'Links',kind:found.kind,link,...(found.church&&{shelf:'sermon'}),title:found.title,source:found.source||'',audio:found.audio||'',ms:(found.seconds||0)*1000,createdAt:Date.now(),texts:found.kind==='page'?[found.text]:[],parts:found.kind==='page'?1:0,state:'saved',reason:''});

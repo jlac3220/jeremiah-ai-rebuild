@@ -71,7 +71,7 @@ export async function findLink(input,{read=readText,youtube=null}={}){
  }
  const feed=async url=>{const r=await read(url,{max:12_000_000});const f=readFeed(r.text);if(!f.episodes.length)throw bad('no-audio');return f;};
  const churchy=CHURCHY.test(u.href);
- const show=f=>({kind:'show',title:f.title,church:churchy||CHURCHY.test(f.title),episodes:f.episodes.slice(0,300).map(({link:_l,...e})=>e)});
+ const show=f=>({kind:'show',title:f.title,church:churchy||CHURCHY.test(f.title),episodes:f.episodes.slice(0,1500).map(({link:_l,...e})=>e)});
  const one=(f,e)=>({kind:'audio',title:e.title,source:f.title,audio:e.audio,seconds:e.seconds,church:churchy||CHURCHY.test(f.title)});
  const pick=(f,title)=>{const k=key(title);return k&&(f.episodes.find(e=>key(e.title)===k)||f.episodes.find(e=>k.length>12&&(key(e.title).includes(k)||k.includes(key(e.title)))));};
  const itunes=async q=>JSON.parse((await read('https://itunes.apple.com/'+q)).text||'{}').results||[];

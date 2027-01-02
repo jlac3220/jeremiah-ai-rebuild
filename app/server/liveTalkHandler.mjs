@@ -83,6 +83,8 @@ export function liveBudgetCaps(env=process.env){
 export const RECORDING_BUDGET=Object.freeze({prefix:'{jeremiah-recording-v1}:spend:',dailyCents:500,monthlyCents:2000});
 // Spoken lessons, the same way (owner, Dec 24 2026).
 export const LESSON_BUDGET=Object.freeze({prefix:'{jeremiah-lesson-v1}:spend:',dailyCents:500,monthlyCents:2000});
+// Ideas from links and books: its own limit, so a big search can never use up Live's.
+export const EXTRACT_BUDGET=Object.freeze({prefix:'{jeremiah-extract-v1}:spend:',dailyCents:500,monthlyCents:2000});
 export const createRecordingBudget=(o={})=>createLiveBudget({...o,own:RECORDING_BUDGET});
 export function createLiveBudget({env=process.env,evalFn=redisEval,now=()=>Date.now(),own=null}={}){
  return async function reserve({costMicros}){

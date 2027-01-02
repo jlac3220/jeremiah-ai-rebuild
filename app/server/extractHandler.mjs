@@ -12,7 +12,7 @@
 // only, never anyone else's wording, so a point that runs too close is marked.
 import {withPilotService,redisEval} from './pilotSecurity.mjs';
 import {ownerOnly} from './practiceTranscribeHandler.mjs';
-import {createLiveBudget,talkCorpus} from './liveTalkHandler.mjs';
+import {createLiveBudget,EXTRACT_BUDGET,talkCorpus} from './liveTalkHandler.mjs';
 import {redisPasskeyStore,verifyOwnerPasskeySession} from './ownerPasskey.mjs';
 import {voicePreviewGate} from '../prototypes/jeremiah-live/voice/voicePreviewGate.mjs';
 import {readJsonBody,sendJson} from './httpUtils.mjs';
@@ -23,7 +23,7 @@ import {readRange} from './safeFetch.mjs';
 import {createYoutube,hearPart} from './youtube.mjs';
 import PASSAGES from './data/studyPassages.mjs';
 
-export const EXTRACT_COST=Object.freeze({minuteMicros:6_000,watchMicros:2_500,ideasMicros:250_000});
+export const EXTRACT_COST=Object.freeze({minuteMicros:4_500,watchMicros:1_300,ideasMicros:200_000});
 const MAX_WORDS=120_000,FILE_PART=3_000_000,MAX_FILE=60_000_000;
 const HINT='A Bible teaching podcast or sermon, quoting the King James Bible: thee, thou, hath, saith, Holy Ghost, Shema, Pentecost, Deuteronomy, Isaiah, Corinthians.';
 export const FITS=Object.freeze(['adds','has','differs','outside']);
@@ -94,7 +94,7 @@ const standardsText=()=>{const c=talkCorpus();return c.audiences.adult.map(id=>{
 const outputText=d=>(d?.output||[]).flatMap(o=>o?.content||[]).filter(c=>c?.type==='output_text').map(c=>c.text||'').join('');
 const log=o=>{try{console.log(JSON.stringify({event:'extract',...o}));}catch{/* logging only */}};
 
-export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
+export async function handleExtract(req,res,{env=process.env,store=redisPasskeyStore(redisEval),fetcher=fetch,service=withPilotService,reserve=createLiveBudget({env,own:EXTRACT_BUDGET}),isOwnerReq=ownerOnly,find=findLink,cut=audioPart,bytes=readRange,youtube=env.JEREMIAH_GEMINI_KEY?createYoutube({env,fetcher}):null}={}){
  const action=new URL(req.url||'/','http://x').searchParams.get('action')||'',no=(s,reason,more)=>sendJson(res,s,{ok:false,reason,...more});
  if(!voicePreviewGate(env,req).enabled){no(404,'off');return;}
  if(!['extract-find','extract-file','extract-words','extract-ideas','extract-standards'].includes(action)){no(404,'unknown');return;}

@@ -45,3 +45,8 @@
 .nt-page.ex-page .ex-say{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .nt-page.ex-page .ex-say button{min-height:48px;border:1px solid #123e6488;border-radius:12px;background:#fff;color:#0c2a48;font:650 1rem var(--body)}
 .nt-page.ex-page .ex-say button[aria-pressed=true]{background:#14603a;border-color:#14603a;color:#fff}
+.nt-page.ex-page .ex-all{padding:18px;border:1px solid #b7791f88;border-radius:16px;background:#fff}
+.nt-page.ex-page .ex-show .ex-all{margin-top:16px}
+.nt-page.ex-page .ex-sizes{display:grid;margin:10px 0}
+.nt-page.ex-page .ex-sizes label{display:grid;grid-template-columns:28px 1fr auto;align-items:center;min-height:52px;border-bottom:1px solid #122f4d28;font:400 1.04rem var(--body)}
+.nt-page.ex-page .ex-sizes input{width:20px;height:20px;accent-color:#0c2a48}

@@ -100,6 +100,14 @@ const {pointsFor}=await import('../src/features/extract/extractJob.js');
 const idea=(o={})=>({kind:'new',area:'Holiness',title:'A title',statement:'A teaching.',verses:['Hebrews 12:14'],why:'Left out.',near:[],from:[1],...o});
 assert.deepEqual(cleanScan({ideas:[idea(),idea({verses:[]}),idea({from:[9]}),idea({kind:'add',near:['OG.99.9']}),idea({kind:'add',near:['OG.1.1'],title:'Addition'})]},2).map(i=>i.title),['A title','Addition']);
 assert.deepEqual(pointsFor([{id:'1',title:'S',ideas:{points:['adds','has','differs','outside'].map(fit=>({fit,point:fit,note:'',verses:[]}))}},{id:'2'}]).map(p=>p.text),['adds','outside']);
+// Search all: a fair price first, then one at a time, stopping only when the next would fail too.
+const {estimate,money,unfinished}=await import('../src/features/extract/searchAll.js');
+let es=estimate([{title:'a',audio:'https://x/a.mp3',seconds:3600},{title:'b',link:'https://x/b'}]);assert.deepEqual([es.low.toFixed(2),es.most.toFixed(2),es.guessed,es.days],['0.74','0.94',1,1]);
+es=estimate(Array.from({length:20},()=>({audio:'youtube:a',seconds:7200})));assert.deepEqual([es.low.toFixed(2),es.tubeHours,es.days,es.overMonth],['2.00',40,5,false]);
+assert.equal(estimate(Array.from({length:602},()=>({audio:'x',seconds:3900}))).overMonth,true);
+assert.equal(estimate([{folder:'Links',kind:'pdf',pages:['x'.repeat(60_000),'x'.repeat(60_000),'y'],done:[]}]).low.toFixed(2),'0.20','a long PDF takes two goes');
+assert.deepEqual([0.06,0.66,1.2,4,210.4].map(money),['10 cents','70 cents','$1.20','$4','$210']);
+assert.equal(unfinished([{ideas:{}},{kind:'audio'},{kind:'pdf',pages:[],reason:'pdf-scan'},{kind:'pdf',pages:['a']}]).length,2);
 // The weekly check: only what wasn't there before is new, and it stays new until he opens it.
 const e1={title:'A',link:'https://c/a'},e2={title:'B',link:'https://c/b'},e3={title:'C',audio:'https://c/c.mp3?sig=1',date:5};
 let fo={seen:[e1].map(epKey),fresh:[]};fo=withNew(fo,[e2,e1],9);assert.deepEqual([fo.fresh.map(e=>e.title),fo.checkedAt],[['B'],9]);
@@ -127,11 +135,11 @@ async function call(action,body,{owner=true,env=ENV,reserve}={}){
 }
 let r=await call('extract-find',{url:'https://pod.example/e/idols'});assert.equal(r.json.found.kind,'audio');assert.equal(r.sent.length,0);
 r=await call('extract-find',{url:'http://127.0.0.1/'});assert.deepEqual([r.status,r.json.reason],[422,'link']);
-r=await call('extract-words',{audio:'https://cdn.example/secret.mp3',part:0});assert.deepEqual([r.json.text,r.json.parts,r.held],['In the beginning',4,[30_000]]);
+r=await call('extract-words',{audio:'https://cdn.example/secret.mp3',part:0});assert.deepEqual([r.json.text,r.json.parts,r.held],['In the beginning',4,[22_500]]);
 r=await call('extract-ideas',{title:'Idols',words:said.repeat(4)});assert.equal(r.json.ideas.points.length,2);assert.match(JSON.parse(r.sent[0].o.body).instructions,/OG\.1\.1 [\s\S]*NB\.15\.4 /);assert.equal(JSON.parse(r.sent[0].o.body).store,false);
 r=await call('extract-file',{url:'https://x.example/a.pdf',from:0});assert.equal(r.status,200);assert(PDF.equals(r.raw));
 assert.equal((await call('extract-file',{url:'https://web.example/',from:0})).json.reason,'pdf-bad','only PDFs come through');
-r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[37_500]]);
+r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0},{env:{...ENV,...KEYS}});assert.deepEqual([r.json.text,r.json.parts,r.held],['He taught that God is one.',6,[19_500]]);
 r=await call('extract-words',{audio:'youtube:aaaaaaaaaaa',part:0});assert.equal(r.json.reason,'youtube');assert.equal(r.sent.length,0);
 for(const [a,b] of [['extract-find',{url:'https://pod.example/'}],['extract-file',{url:'x',from:0}],['extract-words',{audio:'x',part:0}],['extract-ideas',{words:said}]]){r=await call(a,b,{owner:false});assert.equal(r.json.reason,'owner-only');assert.equal(r.sent.length,0);}
 r=await call('extract-ideas',{words:said.repeat(4)},{reserve:async()=>{throw Object.assign(new Error(),{code:'budget',which:'day'});}});assert.deepEqual([r.status,r.json.reason,r.sent.length],[429,'budget',0]);
