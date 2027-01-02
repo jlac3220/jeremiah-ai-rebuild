@@ -150,7 +150,7 @@ function Start({list,follows,again,reload,onOpen,onShelf,onSermons}){
   <input ref={picker} type="file" accept="application/pdf,.pdf" hidden onChange={choose}/>
   <button type="button" className="ex-pick" disabled={busy} onClick={()=>picker.current?.click()}>Choose a PDF from this device</button>
   {why&&<div className="nt-problem" role="alert">{problem(why)}{why==='owner-only'&&<button type="button" className="ac-copy" onClick={confirm}>{accessLabel()}</button>}</div>}
-  {show&&<section className="ex-show"><h2>{show.title}</h2><p>Pick one to listen to. An hour costs about 30 to 50 cents.</p>
+  {show&&<section className="ex-show"><h2>{show.title}</h2><p>Tap one and the app listens for you, then writes out the main points to read. {show.episodes.some(e=>e.audio?.startsWith('youtube:'))?'':'An hour costs about 30 to 50 cents.'}</p>
    <div className="ac-row">{following?<button type="button" onClick={async()=>{await deleteNote(following.id);await again();}}>Stop the weekly check</button>:<button type="button" onClick={async()=>{keep();await follow(show);await again();}}>Check for new ones every week</button>}<button type="button" onClick={()=>{setShow(null);setUrl('');}}>Close this list</button></div>
    {following&&<p className="ex-tip">Checked every week. You’ll see an alert when you open the app and there’s something new.</p>}
    {fresh.length>1&&<button type="button" className="nt-gold" disabled={busy} onClick={()=>void takeAll()}>{busy?'Saving them…':`Get points from all ${fresh.length} new ones`}</button>}
@@ -204,7 +204,7 @@ function Item({n,reload,onGone,onNavigate}){
  return <article className="ex-item"><h2>{n.title}</h2>
   <p className="nt-when">{[dayOf(n.createdAt),n.author||n.ideas?.who,n.source!==n.title&&n.source].filter(Boolean).join(' · ')} {n.link&&<a href={n.link} target="_blank" rel="noreferrer">Open the link</a>}</p>
   {n.kind==='pdf'&&<Saved n={n}/>}
-  {(n.todo&&!fresh||!n.ideas&&n.kind!=='pdf'||busy)&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`Listening: part ${Math.min(heard+1,parts)} of ${parts}`:'Listening…':'Writing it up next to your standards…'}</p>
+  {(n.todo&&!fresh||!n.ideas&&n.kind!=='pdf'||busy)&&(busy?<div className="ex-wait" role="status"><p>{n.kind==='audio'&&(!parts||heard<parts)?parts?`The app is listening for you: part ${Math.min(heard+1,parts)} of ${parts}`:'The app is listening for you…':'Writing it up next to your standards…'}</p>
      {n.kind==='audio'&&parts>0&&<progress max={parts+1} value={heard}/>}<p>Keep the app open. {n.kind==='audio'?'A long episode takes several minutes.':'This takes a minute or so.'}</p></div>
    :<div className="ex-wait"><p>{n.reason?problem(n.reason):'This one isn’t finished.'}</p><button type="button" className="nt-gold" onClick={n.reason==='owner-only'?confirm:go}>{n.reason==='owner-only'?accessLabel():heard?'Keep going':'Start'}</button></div>)}
   {n.reason==='pdf-scan'&&<p className="nt-problem">{problem('pdf-scan')}</p>}
